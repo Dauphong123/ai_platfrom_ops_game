@@ -1,0 +1,1070 @@
+(function (root) {
+  'use strict';
+  var AIPE = (root.AIPE = root.AIPE || {});
+
+  function deps() {
+    var eras = AIPE.WORLD_ERAS;
+    var runbooks = AIPE.WORLD_RUNBOOKS;
+    var defaults = AIPE.WORLD_REPO_DEFAULTS;
+    var sim = AIPE.WorldSim;
+    var bg = AIPE.BeginnerGuide;
+    if ((!eras || !runbooks) && typeof require === 'function') {
+      try {
+        var ed = require('../data/world-eras.js');
+        eras = eras || ed.WORLD_ERAS;
+        runbooks = runbooks || ed.WORLD_RUNBOOKS;
+        defaults = defaults || ed.WORLD_REPO_DEFAULTS;
+      } catch (e) {}
+    }
+    if (!sim && typeof require === 'function') {
+      try { sim = require('./world-sim.js'); } catch (e) {}
+    }
+    if (!bg && typeof require === 'function') {
+      try { bg = require('./beginner-guide.js'); } catch (e) {}
+    }
+    return { ERAS: eras || [], RUNBOOKS: runbooks || {}, DEFAULTS: defaults || {}, Sim: sim, BG: bg };
+  }
+
+  var BASE_COMMANDS = [
+    'help',
+    'clear',
+    'ls',
+    'tree',
+    'cat',
+    'set',
+    'test',
+    'status',
+    'git status',
+    'git diff',
+    'git add .',
+    'git commit -m "platform fix"',
+    'git push',
+    'git checkout --',
+    'docker build -t ghcr.io/kestrel/proxy:v2 .',
+    'docker push ghcr.io/kestrel/proxy:v2',
+    'make up',
+    'make down',
+    'make rebuild-fresh',
+    'docker inspect proxy',
+    'ulimit -n',
+    'kubectl get pods',
+    'kubectl describe pod proxy',
+    'kubectl logs proxy',
+    'kubectl get netpol',
+    'kubectl apply -f',
+    'kubectl apply -f platform/k8s/',
+    'kubectl apply -f .',
+    'kubectl rollout status deploy/llm-proxy',
+    'kubectl rollout restart deploy/llm-proxy',
+    'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule',
+    'kubectl delete pod proxy',
+    'curl -w',
+    'curl --direct',
+    'tcpdump',
+    'nvidia-smi',
+    'dcgm dmon',
+    'nccl-test',
+    'vllm metrics',
+    'guidellm bench',
+    'kueue list',
+    'mlflow inspect',
+    'litellm top-spenders',
+    'promptfoo eval',
+    'opencost report',
+    'cosign verify',
+    'audit-log query'
+  ];
+
+  function getAccessibleFiles(world, d) {
+    if (world.freeExplore) return Object.keys(d.DEFAULTS);
+    var era = d.ERAS[world.eraIdx || 0] || d.ERAS[0];
+    return (era && era.unlockedFiles) || Object.keys(world.files || {});
+  }
+
+  function getEraCommandHints(eraIdx) {
+    var map = {
+      0: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
+      1: ['nvidia-smi', 'dcgm dmon', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
+      2: ['kueue list', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      3: ['opencost report', 'cosign verify', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
+      4: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
+    };
+    return map[eraIdx] || map[0];
+  }
+
+  function resolveRepoFile(name, files) {
+    var clean = String(name || '').trim();
+    if (!clean) return null;
+    if (files.indexOf(clean) !== -1) return clean;
+    var low = clean.toLowerCase();
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (f.toLowerCase() === low || f.split('/').pop().toLowerCase() === low) return f;
+    }
+    return null;
+  }
+
+  function autocomplete(prefix, world, contextId) {
+    var d = deps();
+    var ctx = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
+    var p = String(prefix || '');
+    var trimmed = p.replace(/^\s+/, '');
+    var s0Ctx = (ctx !== 'desk' && d.BG && d.BG.getStage0CompletionContext)
+      ? d.BG.getStage0CompletionContext(world, ctx)
+      : null;
+    var files = s0Ctx ? s0Ctx.files : getAccessibleFiles(world, d);
+
+    if (trimmed.indexOf('set ') === 0) {
+      var rest = trimmed.slice(4);
+      var spIdx = rest.indexOf(' ');
+      if (spIdx === -1) {
+        var fTail = rest.toLowerCase();
+        return files
+          .filter(function (c) { return c.toLowerCase().indexOf(fTail) === 0 || c.split('/').pop().toLowerCase().indexOf(fTail) === 0; })
+          .map(function (c) { return 'set ' + c; });
+      }
+      var fToken = rest.slice(0, spIdx);
+      var fSrc = '';
+      if (s0Ctx) {
+        fSrc = s0Ctx.resolveFileText(fToken);
+      } else {
+        var targetFile = resolveRepoFile(fToken, files);
+        fSrc = (targetFile && ((world.workingFiles && world.workingFiles[targetFile]) || (world.files && world.files[targetFile]))) || '';
+      }
+      if (fSrc && d.Sim && d.Sim.parseKeyValues) {
+        var kv = d.Sim.parseKeyValues(fSrc);
+        var kTail = rest.slice(spIdx + 1).toLowerCase();
+        return Object.keys(kv)
+          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0; })
+          .map(function (k) { return 'set ' + fToken + ' ' + k; });
+      }
+      return [];
+    }
+    if (trimmed.indexOf('cat ') === 0 || (!s0Ctx && (trimmed.indexOf('git checkout -- ') === 0 || trimmed.indexOf('kubectl apply -f ') === 0))) {
+      var spaceIdx = trimmed.lastIndexOf(' ');
+      var cmdHead = trimmed.slice(0, spaceIdx + 1);
+      var tail = trimmed.slice(spaceIdx + 1).toLowerCase();
+      var candidates = s0Ctx ? files : files.concat(Object.keys(d.RUNBOOKS));
+      return candidates
+        .filter(function (c) { return c.toLowerCase().indexOf(tail) === 0; })
+        .map(function (c) { return cmdHead + c; });
+    }
+    var low = trimmed.toLowerCase();
+    var cmdList = s0Ctx ? s0Ctx.commands : BASE_COMMANDS;
+    return cmdList.filter(function (c) { return c.toLowerCase().indexOf(low) === 0; });
+  }
+
+  function applyCompletion(match) {
+    var m = String(match || '');
+    if (!m) return '';
+    if (m === 'cat' || m === 'set' || m === 'echo' || m === 'git checkout --' || m === 'kubectl apply -f') {
+      return m + ' ';
+    }
+    if (/^set\s+\S+(\s+\S+)?$/.test(m)) {
+      return m + ' ';
+    }
+    return m;
+  }
+
+  function recordEv(world, d, ev, listOut) {
+    if (d.Sim && d.Sim.addEvidence && d.Sim.addEvidence(world, ev)) {
+      listOut.push(ev);
+    }
+  }
+
+  function splitShellChain(raw) {
+    var out = [];
+    var cur = '';
+    var q = null;
+    var s = String(raw || '');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if ((ch === '"' || ch === "'") && s[i - 1] !== '\\') {
+        q = q === ch ? null : (q || ch);
+        cur += ch;
+      } else if (!q && ch === '&' && s[i + 1] === '&') {
+        if (cur.trim()) out.push(cur.trim());
+        cur = '';
+        i++;
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  function normalizeResult(r, isStage0) {
+    var outArr = Array.isArray(r && r.output) ? r.output.slice() : (r && r.output ? String(r.output).split('\n') : []);
+    var joined = outArr.join('\n');
+    var derivedOk = isStage0
+      ? !!(r && r.ok)
+      : (r && typeof r.ok === 'boolean' ? r.ok : !/^(error:|denied:|!\s*\[rejected\]|Error from server)/i.test(joined));
+    return {
+      ok: derivedOk,
+      infoOnly: !!(r && r.infoOnly),
+      clear: !!(r && (r.clear || r.clearLog)),
+      output: outArr,
+      streamLines: (r && r.streamLines && r.streamLines.length) ? r.streamLines.slice() : null,
+      reaction: (r && r.reaction) || '',
+      capturedEvidence: (r && r.capturedEvidence) || [],
+      stateChanged: !!(r && r.stateChanged),
+      justBuilt: !!(r && r.justBuilt),
+      allBuilt: !!(r && r.allBuilt),
+      comp: (r && r.comp) || null,
+      step: (r && r.step) || null,
+      alertNpc: (r && r.alertNpc) || null,
+      trustDelta: (r && r.trustDelta) || 0
+    };
+  }
+
+  function runCommandUnit(d, world, ctx, isS0, rawCmd, hooks) {
+    if (isS0) {
+      if (!d.BG || !d.BG.execStage0Command) {
+        return normalizeResult({ ok: false, output: ['Era 0 Foundation adapter unavailable.'] }, true);
+      }
+      return normalizeResult(d.BG.execStage0Command(world, ctx, rawCmd), true);
+    }
+    return normalizeResult(execSingle(world, rawCmd, hooks), false);
+  }
+
+  function run(world, contextId, rawCmd, hooks) {
+    var d = deps();
+    var ctx = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
+    var isS0 = ctx !== 'desk';
+    var parts = splitShellChain(rawCmd);
+    var finalRes;
+
+    if (parts.length <= 1) {
+      finalRes = runCommandUnit(d, world, ctx, isS0, rawCmd, hooks);
+    } else {
+      var combinedOut = [];
+      var combinedStream = [];
+      var combinedEv = [];
+      var anyChanged = false;
+      var anyOk = false;
+      var anyJustBuilt = false;
+      var anyAllBuilt = false;
+      var lastAlert = null;
+      var lastDelta = 0;
+      var lastRes = normalizeResult({}, isS0);
+
+      for (var i = 0; i < parts.length; i++) {
+        var r = runCommandUnit(d, world, ctx, isS0, parts[i], hooks);
+        lastRes = r;
+        if (r.clear) { finalRes = r; break; }
+        if (r.output.length) r.output.forEach(function (l) { combinedOut.push(l); });
+        if (r.streamLines && r.streamLines.length) r.streamLines.forEach(function (l) { combinedStream.push(l); });
+        if (r.capturedEvidence.length) r.capturedEvidence.forEach(function (e) { combinedEv.push(e); });
+        if (r.stateChanged) anyChanged = true;
+        if (r.justBuilt) anyJustBuilt = true;
+        if (r.allBuilt) anyAllBuilt = true;
+        if (r.alertNpc) { lastAlert = r.alertNpc; lastDelta = r.trustDelta || 0; }
+        if (r.ok) anyOk = true;
+        if (isS0 ? (!r.ok && !r.infoOnly) : !r.ok) break;
+      }
+
+      if (!finalRes) {
+        finalRes = {
+          ok: isS0 ? (anyOk && (lastRes.ok || lastRes.infoOnly)) : lastRes.ok,
+          infoOnly: isS0 && !anyOk && !!lastRes.infoOnly,
+          clear: false,
+          output: combinedOut,
+          streamLines: combinedStream.length ? combinedStream : null,
+          reaction: lastRes.reaction || '',
+          capturedEvidence: combinedEv,
+          stateChanged: anyChanged,
+          justBuilt: anyJustBuilt,
+          allBuilt: anyAllBuilt,
+          comp: lastRes.comp,
+          step: lastRes.step,
+          alertNpc: lastAlert,
+          trustDelta: lastDelta
+        };
+      }
+    }
+
+    var trimmed = String(rawCmd || '').trim();
+    if (world && trimmed) {
+      var summarySrc = finalRes.output.length ? finalRes.output : (finalRes.streamLines || []);
+      world.lastTerminal = {
+        cmd: trimmed,
+        output: summarySrc.join('\n').slice(0, 420),
+        ok: !!(finalRes.ok || finalRes.infoOnly),
+        padId: ctx,
+        eraIdx: isS0 ? 0 : ((world.eraIdx || 0) + 1)
+      };
+    }
+    return finalRes;
+  }
+
+  function exec(world, rawCmd, hooks) {
+    return run(world, 'desk', rawCmd, hooks);
+  }
+
+  function createSession(opts) {
+    var maxLines = (opts && typeof opts.maxLines === 'number') ? opts.maxLines : 90;
+    var defaultDeskBanner = [
+      'Kestrel AI Engineering Shell initialized. Type help, ls, cat runbooks/day0-lab.md, or click a quick command.'
+    ];
+    var logs = { desk: defaultDeskBanner.slice() };
+    var histories = {};
+    var historyIdx = {};
+
+    function normCtx(ctx) {
+      return (ctx && String(ctx).indexOf('s0-') === 0) ? String(ctx) : 'desk';
+    }
+    function ensureLog(ctx, fallbackBanner) {
+      var c = normCtx(ctx);
+      if (!logs[c]) {
+        logs[c] = Array.isArray(fallbackBanner) && fallbackBanner.length ? fallbackBanner.slice() : [];
+      }
+      return logs[c];
+    }
+    function capLog(c) {
+      if (logs[c] && logs[c].length > maxLines) {
+        logs[c] = logs[c].slice(-maxLines);
+      }
+    }
+
+    return {
+      getLines: function (ctx, fallbackBanner) {
+        return ensureLog(ctx, fallbackBanner);
+      },
+      appendLines: function (ctx, lines) {
+        var c = normCtx(ctx);
+        var buf = ensureLog(c);
+        (lines || []).forEach(function (l) { buf.push(l); });
+        capLog(c);
+        return buf;
+      },
+      clear: function (ctx) {
+        var c = normCtx(ctx);
+        logs[c] = [];
+        return logs[c];
+      },
+      resetStage0: function () {
+        Object.keys(logs).forEach(function (k) { if (k.indexOf('s0-') === 0) delete logs[k]; });
+        Object.keys(histories).forEach(function (k) { if (k.indexOf('s0-') === 0) delete histories[k]; });
+        Object.keys(historyIdx).forEach(function (k) { if (k.indexOf('s0-') === 0) delete historyIdx[k]; });
+      },
+      historyPrev: function (ctx) {
+        var c = normCtx(ctx);
+        var h = histories[c] || [];
+        if (!h.length) return null;
+        var idx = typeof historyIdx[c] === 'number' ? historyIdx[c] : h.length;
+        idx = Math.max(0, idx - 1);
+        historyIdx[c] = idx;
+        return h[idx] || '';
+      },
+      historyNext: function (ctx) {
+        var c = normCtx(ctx);
+        var h = histories[c] || [];
+        if (!h.length) return null;
+        var idx = typeof historyIdx[c] === 'number' ? historyIdx[c] : h.length;
+        idx = Math.min(h.length, idx + 1);
+        historyIdx[c] = idx;
+        return h[idx] || '';
+      },
+      complete: function (world, ctx, prefix) {
+        var c = normCtx(ctx);
+        var matches = autocomplete(prefix, world, c);
+        if (matches.length === 1) {
+          return { value: applyCompletion(matches[0]), candidates: matches };
+        }
+        if (matches.length > 1) {
+          var buf = ensureLog(c);
+          buf.push('Completions: ' + matches.slice(0, 6).join('  '));
+          capLog(c);
+        }
+        return { value: null, candidates: matches };
+      },
+      submit: function (world, ctx, rawCmd, hooks) {
+        var c = normCtx(ctx);
+        var cmd = String(rawCmd || '').trim();
+        var buf = ensureLog(c);
+        if (!cmd) return { cmd: '', res: normalizeResult({ infoOnly: true }, c !== 'desk'), lines: buf, shouldStream: false, streamLines: null, tailLines: [] };
+        if (!histories[c]) histories[c] = [];
+        histories[c].push(cmd);
+        historyIdx[c] = histories[c].length;
+        buf.push('$ ' + cmd);
+
+        var res = run(world, c, cmd, hooks);
+        if (res.clear) {
+          logs[c] = [];
+          return { cmd: cmd, res: res, lines: logs[c], shouldStream: false, streamLines: null, tailLines: [] };
+        }
+        var tailLines = res.reaction ? [res.reaction] : [];
+        if (res.streamLines && res.streamLines.length) {
+          return {
+            cmd: cmd,
+            res: res,
+            lines: buf,
+            shouldStream: true,
+            streamLines: res.streamLines,
+            tailLines: tailLines
+          };
+        }
+        if (res.output && res.output.length) {
+          res.output.forEach(function (l) { buf.push(l); });
+        }
+        tailLines.forEach(function (l) { buf.push(l); });
+        capLog(c);
+        return { cmd: cmd, res: res, lines: buf, shouldStream: false, streamLines: null, tailLines: tailLines };
+      }
+    };
+  }
+
+  function execSingle(world, rawCmd, hooks) {
+    var d = deps();
+    var cmd = String(rawCmd || '').trim();
+    var out = [];
+    var captured = [];
+    var stateChanged = false;
+
+    if (!cmd) return { output: [], capturedEvidence: [], stateChanged: false };
+
+    var m = world.metrics || (d.Sim ? d.Sim.evaluateWorld(world) : {});
+    var parsed = m.parsed || (d.Sim ? d.Sim.parseAllFiles(world.files) : {});
+    var mk = parsed['Makefile'] || {};
+    var df = parsed['apps/proxy/Dockerfile'] || {};
+    var k8s = parsed['platform/k8s/deployment.yaml'] || {};
+    var gpu = parsed['platform/gpu/fleet.yaml'] || {};
+    var trn = parsed['platform/train/kueue-mlflow.yaml'] || {};
+    var gw = parsed['platform/llmops/gateway.yaml'] || {};
+    var gov = parsed['platform/ops/governance.yaml'] || {};
+    var tm = parsed['platform/gateway/timeouts.yaml'] || {};
+
+    var low = cmd.toLowerCase();
+
+    if (low === 'clear') {
+      return { output: [], clear: true, capturedEvidence: [], stateChanged: false };
+    }
+
+    if (low === 'help') {
+      out.push('Available commands:');
+      out.push('  Working Tree:   ls | cat <file|runbook> | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
+      out.push('  Deploy Loop:    git status | git diff | git add . | git commit -m "msg" | git push');
+      out.push('                  docker build -t ghcr.io/kestrel/proxy:v2 . | docker push ghcr.io/kestrel/proxy:v2');
+      out.push('                  kubectl apply -f <file|platform/k8s/|.> | kubectl rollout status deploy/llm-proxy');
+      out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
+      out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
+      out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
+      out.push('  GPU & LLM:      nvidia-smi | dcgm dmon | nccl-test | vllm metrics | guidellm bench');
+      out.push('  ML & LLMOps:    kueue list | mlflow inspect | promptfoo eval | litellm top-spenders');
+      out.push('  Governance:     opencost report | cosign verify | audit-log query | clear');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'test' || low === 'status') {
+      var openIssues = m.issues || [];
+      var unappliedNow = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      if (!openIssues.length) {
+        out.push('ALL LIVE CLUSTER CHECKS PASSING! Walk to the Boardroom to ship this Era.');
+      } else {
+        out.push('Open Live Cluster checks (' + openIssues.length + '):');
+        openIssues.slice(0, 8).forEach(function (it) {
+          out.push('  [' + (it.severity === 'crit' ? 'CRIT' : 'WARN') + '] ' + it.file + ' — ' + it.title);
+        });
+      }
+      if (unappliedNow.length) {
+        out.push('Unapplied Working Tree files (' + unappliedNow.length + '): ' + unappliedNow.join(', '));
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('set ') === 0 || low.indexOf('config set ') === 0) {
+      var setBody = low.indexOf('config set ') === 0 ? cmd.slice('config set '.length).trim() : cmd.slice(4).trim();
+      var setParts = setBody.match(/^(\S+)\s+([A-Za-z0-9_.-]+)(?:\s*=\s*|\s+)(.+)$/);
+      if (!setParts) {
+        out.push('Usage: set <file> <KEY> <VALUE>  (e.g. set Makefile REBUILD_CMD make-down-up)');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var accFiles = getAccessibleFiles(world, d);
+      var matchedSetFile = resolveRepoFile(setParts[1], accFiles);
+      if (!matchedSetFile) {
+        out.push('set: ' + setParts[1] + ': file not unlocked or not found (run ls).');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var sKey = setParts[2].trim();
+      var sVal = setParts[3].trim().replace(/^["']|["']$/g, '');
+      if (d.Sim && d.Sim.editWorkingFileKey) {
+        d.Sim.editWorkingFileKey(world, matchedSetFile, sKey, sVal);
+        out.push('Working Tree updated: ' + matchedSetFile + ' (' + sKey + '=' + sVal + ') [UNAPPLIED]');
+        if (matchedSetFile === 'apps/proxy/Dockerfile') {
+          out.push('Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2  &&  kubectl apply -f apps/proxy/Dockerfile');
+        } else {
+          out.push('Next: kubectl apply -f ' + matchedSetFile + '   (or: git add . && git commit -m "fix" && git push)');
+        }
+        stateChanged = true;
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+    }
+
+    if (low.indexOf('echo ') === 0) {
+      var echoMatch = cmd.match(/^echo\s+["']?([^"']+?)["']?\s*>>?\s*(\S+)$/i);
+      if (!echoMatch) {
+        out.push('Usage: echo "KEY=VALUE" >> <file>  (e.g. echo "RUN_USER=10001" >> apps/proxy/Dockerfile)');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var kvMatch = echoMatch[1].trim().match(/^([A-Za-z0-9_.-]+)\s*(?:=|:)\s*(.+)$/);
+      if (!kvMatch) {
+        out.push('echo: expected KEY=VALUE or key: value inside quotes.');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var echoFiles = getAccessibleFiles(world, d);
+      var matchedEchoFile = resolveRepoFile(echoMatch[2], echoFiles);
+      if (!matchedEchoFile) {
+        out.push('echo: ' + echoMatch[2] + ': file not unlocked or not found (run ls).');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var eKey = kvMatch[1].trim();
+      var eVal = kvMatch[2].trim().replace(/^["']|["']$/g, '');
+      if (d.Sim && d.Sim.editWorkingFileKey) {
+        d.Sim.editWorkingFileKey(world, matchedEchoFile, eKey, eVal);
+        out.push('Working Tree updated: ' + matchedEchoFile + ' (' + eKey + '=' + eVal + ') [UNAPPLIED]');
+        if (matchedEchoFile === 'apps/proxy/Dockerfile') {
+          out.push('Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2  &&  kubectl apply -f apps/proxy/Dockerfile');
+        } else {
+          out.push('Next: kubectl apply -f ' + matchedEchoFile + '   (or: git add . && git commit -m "fix" && git push)');
+        }
+        stateChanged = true;
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+    }
+
+    if (low === 'ls' || low.indexOf('ls ') === 0 || low === 'tree') {
+      var files = getAccessibleFiles(world, d);
+      out.push('Repo configs (editable):');
+      files.forEach(function (f) { out.push('  ' + f); });
+      out.push('Runbooks (cat runbooks/<name>):');
+      Object.keys(d.RUNBOOKS).forEach(function (r) { out.push('  ' + r); });
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('cat ') === 0) {
+      var target = cmd.slice(4).trim();
+      var resolvedCat = resolveRepoFile(target, getAccessibleFiles(world, d)) || target;
+      var catBody = (world.workingFiles && world.workingFiles[resolvedCat]) || (world.files && world.files[resolvedCat]);
+      if (typeof catBody === 'string') {
+        var isMod = world.files && world.files[resolvedCat] !== catBody;
+        out.push('--- ' + resolvedCat + (isMod ? ' [WORKING TREE — UNAPPLIED]' : '') + ' ---');
+        catBody.split(/\r?\n/).forEach(function (l) { out.push(l); });
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (d.RUNBOOKS[target]) {
+        out.push('--- ' + target + ' ---');
+        d.RUNBOOKS[target].split(/\r?\n/).forEach(function (l) { out.push(l); });
+        if (target === 'runbooks/capacity-math.md') {
+          recordEv(world, d, {
+            id: 'ev-kv-math',
+            title: 'VRAM & KV Math Runbook',
+            source: 'cat runbooks/capacity-math.md',
+            summary: 'L4 8B INT4+FP8 KV fits ~60 users (128 KiB/tok); 70B FP8 @ 500 users needs 14 H100s.'
+          }, captured);
+        }
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      out.push('cat: ' + target + ': No such file or runbook (run ls).');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'git status') {
+      d.Sim && d.Sim.ensureWorkingTree && d.Sim.ensureWorkingTree(world);
+      var ds = world.deployState || { gitStaged: [], gitCommitted: [] };
+      var unapplied = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      var unstaged = unapplied.filter(function (f) { return ds.gitStaged.indexOf(f) === -1 && ds.gitCommitted.indexOf(f) === -1; });
+      out.push('On branch main');
+      if (!unapplied.length) out.push('nothing to commit, working tree matches Live Cluster');
+      if (ds.gitStaged.length) {
+        out.push('Changes to be committed (staged):');
+        ds.gitStaged.forEach(function (p) { out.push('  A ' + p); });
+      }
+      if (unstaged.length) {
+        out.push('Changes not staged for commit:');
+        unstaged.forEach(function (p) { out.push('  M ' + p); });
+      }
+      if (ds.gitCommitted.length) {
+        out.push('Committed locally (ahead of origin/main): ' + ds.gitCommitted.join(', '));
+      }
+      if (d.Sim && d.Sim.isImageDirty && d.Sim.isImageDirty(world)) {
+        out.push('Container Image: ' + (ds.imagePushed ? 'BUILT & PUSHED to ghcr.io' : (ds.imageBuilt ? 'BUILT locally (needs docker push)' : 'DIRTY (needs docker build + docker push)')));
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'git diff') {
+      d.Sim && d.Sim.ensureWorkingTree && d.Sim.ensureWorkingTree(world);
+      var anyDiff = false;
+      getAccessibleFiles(world, d).forEach(function (p) {
+        var wf = (world.workingFiles && world.workingFiles[p]) || world.files[p];
+        if (wf !== world.files[p]) {
+          anyDiff = true;
+          out.push('diff --git a/' + p + ' (Live) b/' + p + ' (Working Tree)');
+          var aLines = String(world.files[p] || '').split(/\r?\n/);
+          var bLines = String(wf || '').split(/\r?\n/);
+          bLines.forEach(function (line, idx) {
+            if (aLines[idx] !== line) {
+              if (aLines[idx] !== undefined) out.push('- ' + aLines[idx]);
+              out.push('+ ' + line);
+            }
+          });
+        }
+      });
+      if (!anyDiff) out.push('No unapplied differences between Working Tree and Live Cluster.');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('git add') === 0) {
+      var addArg = cmd.slice(7).trim() || '.';
+      var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArg) : { ok: false, reason: 'Unavailable' };
+      if (!stRes.ok) {
+        out.push(stRes.reason);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      out.push('Staged ' + stRes.staged.length + ' file(s): ' + stRes.staged.join(', '));
+      out.push('Next: git commit -m "platform update"');
+      return { output: out, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('git commit') === 0) {
+      var msgMatch = cmd.match(/-m\s+["']?([^"']+)["']?/i);
+      var cmRes = d.Sim && d.Sim.commitStagedFiles ? d.Sim.commitStagedFiles(world, msgMatch ? msgMatch[1] : 'platform update') : { ok: false, reason: 'Unavailable' };
+      if (!cmRes.ok) {
+        out.push('error: ' + cmRes.reason);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      out.push('[main ' + cmRes.sha + '] ' + cmRes.message);
+      out.push(' ' + cmRes.files.length + ' file(s) committed: ' + cmRes.files.join(', '));
+      out.push('Next: git push (or kubectl apply -f .)');
+      return { output: out, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('git push') === 0) {
+      var pushRes = d.Sim && d.Sim.pushGitOps ? d.Sim.pushGitOps(world, hooks) : { ok: false, reason: 'Unavailable' };
+      if (!pushRes.ok) {
+        out.push('! [rejected] ' + pushRes.reason);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (pushRes.synced) {
+        var pushStream = [
+          'Enumerating objects: 5, done.',
+          'Writing objects: 100% -> origin/main',
+          'Argo CD webhook triggered: syncing ' + pushRes.applied.join(', ') + '...',
+          'deployment.apps/llm-proxy rolled out cleanly -> Live Cluster updated!'
+        ];
+        return { output: pushStream, streamLines: pushStream, capturedEvidence: captured, stateChanged: true };
+      }
+      out.push('To github.com:kestrel-ai/platform.git');
+      out.push('   main -> origin/main (' + pushRes.pushed.join(', ') + ')');
+      out.push(pushRes.note);
+      return { output: out, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('docker build') === 0) {
+      if (d.Sim && d.Sim.buildWorkingImage) d.Sim.buildWorkingImage(world);
+      var dbStream = [
+        '[1/4] FROM python:3.12-slim',
+        '[2/4] WORKDIR /app && COPY apps/proxy/ .',
+        '[3/4] RUN pip install --no-cache-dir -r requirements.txt',
+        '[4/4] Configured entrypoint & runtime limits -> exporting layers',
+        'Successfully tagged ghcr.io/kestrel/proxy:v2 (Next: docker push ghcr.io/kestrel/proxy:v2)'
+      ];
+      return { output: dbStream, streamLines: dbStream, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('docker push') === 0) {
+      var dpRes = d.Sim && d.Sim.pushWorkingImage ? d.Sim.pushWorkingImage(world) : { ok: false, reason: 'Unavailable' };
+      if (!dpRes.ok) {
+        out.push('denied: ' + dpRes.reason);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var dpStream = [
+        'The push refers to repository [ghcr.io/kestrel/proxy]',
+        'Layer 1/3: Pushed [=====>] 100%',
+        'Layer 2/3: Pushed [=====>] 100%',
+        'v2: digest: sha256:9f2a88c1e4... size: 1842 (Ready for kubectl apply)'
+      ];
+      return { output: dpStream, streamLines: dpStream, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('kubectl rollout status') === 0) {
+      var unapp = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      if (unapp.length) {
+        out.push('Waiting: Working Tree has unapplied files (' + unapp.join(', ') + '). Run kubectl apply -f .');
+      } else {
+        out.push('deployment "llm-proxy" successfully rolled out (Live Cluster matches Working Tree).');
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('kubectl rollout restart') === 0) {
+      var rrRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, 'rollout', hooks) : { ok: false, reason: 'Unavailable' };
+      if (!rrRes.ok) {
+        out.push('Error from server (' + (rrRes.errCode || 'RolloutFailed') + '): ' + rrRes.reason);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (!rrRes.applied || !rrRes.applied.length) {
+        out.push('deployment.apps/llm-proxy restarted cleanly.');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var rrStream = [
+        'deployment.apps/llm-proxy restarted (' + rrRes.applied.join(', ') + ')',
+        'pod/llm-proxy-new ContainerCreating -> pulling image...',
+        'pod/llm-proxy-new 1/1 Running -> Live Cluster updated!'
+      ];
+      return { output: rrStream, streamLines: rrStream, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('git checkout -- ') === 0) {
+      var resetArg = cmd.slice('git checkout -- '.length).trim();
+      var resetPath = resolveRepoFile(resetArg, getAccessibleFiles(world, d)) || resetArg;
+      if (!d.DEFAULTS[resetPath]) {
+        out.push('error: pathspec ' + resetArg + ' did not match any known config file.');
+      } else if (d.Sim && d.Sim.revertWorkingFile) {
+        var rv = d.Sim.revertWorkingFile(world, resetPath, hooks);
+        out.push(rv.hadLocal ? ('Discarded unapplied Working Tree edits in ' + resetPath + '.') : ('Restored ' + resetPath + ' from starter baseline.'));
+        stateChanged = true;
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+    }
+
+    if (low === 'make down' || low === 'make up' || low === 'make rebuild-fresh') {
+      if (mk.REBUILD_CMD !== 'make-down-up') {
+        out.push('Makefile error: REBUILD_CMD is ' + (mk.REBUILD_CMD || 'manual') + ' — no scripted 3-node kind/k3d target found.');
+        recordEv(world, d, {
+          id: 'ev-day0-lab',
+          title: 'Day-0 Non-Reproducible Build',
+          source: cmd,
+          summary: 'Cluster lacked `REBUILD_CMD=make-down-up` and `50 EUR` billing circuit breaker.'
+        }, captured);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (low === 'make rebuild-fresh') {
+        var blocking = (m.issues || []).filter(function (i) { return i.id !== 'e5-fresh'; });
+        if (blocking.length > 0) {
+          out.push('make rebuild-fresh ABORTED: ' + blocking.length + ' open repo issue(s) remain:');
+          blocking.slice(0, 4).forEach(function (b) { out.push('  [' + b.file + '] ' + b.title); });
+          return { output: out, capturedEvidence: captured, stateChanged: false };
+        }
+        d.Sim.patchFileKey(world, 'platform/gateway/timeouts.yaml', 'fresh_account_rebuilt', 'true', hooks);
+        stateChanged = true;
+        out.push('Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.');
+        out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml.');
+      } else {
+        out.push('Recreated 3-node local kind cluster from platform/local/kind.yaml cleanly in 2m 38s.');
+        recordEv(world, d, {
+          id: 'ev-day0-lab',
+          title: 'Timed kind Rebuild Verified',
+          source: cmd,
+          summary: 'Clean 3-node kind/k3d teardown & rebuild verified in 2m 38s.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+    }
+
+    if (low.indexOf('docker inspect') === 0 || low === 'ulimit -n') {
+      var oom = df.ENTRYPOINT_FORM !== 'exec' || (parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536;
+      out.push('Container proxy: Image=' + (df.BASE_IMAGE || 'unpinned') + ' User=' + (df.RUN_USER || 'root') + ' Entrypoint=' + (df.ENTRYPOINT_FORM || 'shell'));
+      out.push('ulimit -n: ' + (df.ULIMIT_NOFILE || '1024') + (parseInt(df.ULIMIT_NOFILE, 10) < 65536 ? ' (WARNING: EMFILE above ~1k concurrent SSE clients!)' : ' (OK)'));
+      out.push('cgroup cpu.max quota: ' + (df.CPU_QUOTA_CORES || '1') + ' cores | OMP_NUM_THREADS=' + (df.OMP_NUM_THREADS || '8') +
+        ((parseFloat(df.OMP_NUM_THREADS) > parseFloat(df.CPU_QUOTA_CORES)) ? ' (THROTTLED: nr_throttled spiking!)' : ' (unthrottled)'));
+      if (oom || df.ENTRYPOINT_FORM !== 'exec') {
+        recordEv(world, d, {
+          id: 'ev-oom-137',
+          title: 'Container Exit 137 / PID 1 / cgroup Audit',
+          source: cmd,
+          summary: 'Shell PID 1 / FD 1024 / OMP thread contention detected in apps/proxy/Dockerfile.'
+        }, captured);
+      }
+      if ((parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536) {
+        recordEv(world, d, {
+          id: 'ev-fd-emfile',
+          title: 'EMFILE 1024 FD Saturation',
+          source: cmd,
+          summary: 'Proxy soft/hard nofile limit is ' + (df.ULIMIT_NOFILE || 1024) + ', below 65536.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl get pods') {
+      var crash = (parseInt(k8s.startupProbe_sec, 10) || 0) < 180;
+      out.push('NAME                        READY   STATUS             RESTARTS   AGE');
+      out.push('llm-proxy-7d9c4b-x2k9m      ' + (crash ? '0/1     CrashLoopBackOff   4' : '1/1     Running            0') + '          14m');
+      if ((world.eraIdx || 0) >= 1) {
+        var g2 = world.topology && world.topology.gpu2Cordoned ? 'Terminating/Cordoned' : ((gpu.xid79_action !== 'auto-taint') ? 'Error (XID 79)' : 'Running');
+        out.push('vllm-worker-gpu1-8b         1/1     Running            0          42m');
+        out.push('vllm-worker-gpu2            0/1     ' + g2 + '   2          19m');
+      }
+      if ((world.eraIdx || 0) >= 2) {
+        out.push('litellm-gateway-6f8b        1/1     Running            0          1h');
+        out.push('kueue-qlora-8b-job-0        ' + (trn.queue_scheduler === 'kueue-gang' ? '1/1     Running' : '0/1     Pending/Deadlock') + '            0          22m');
+      }
+      if (crash) {
+        recordEv(world, d, {
+          id: 'ev-probe-crashloop',
+          title: 'Startup Probe CrashLoopBackOff',
+          source: cmd,
+          summary: 'startupProbe_sec=' + (k8s.startupProbe_sec || 10) + ' kills slow weight initialization.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('kubectl describe pod') === 0 || low.indexOf('kubectl logs') === 0) {
+      if ((parseInt(k8s.startupProbe_sec, 10) || 0) < 180) {
+        out.push('Events: Warning Unhealthy: Startup probe failed after ' + (k8s.startupProbe_sec || 10) + 's while loading model weights');
+        recordEv(world, d, {
+          id: 'ev-probe-crashloop',
+          title: 'Startup Probe Killed Model Load',
+          source: cmd,
+          summary: 'startupProbe killed container before weight load completed; needs >=180s.'
+        }, captured);
+      }
+      if (df.ENTRYPOINT_FORM !== 'exec') {
+        out.push('Warning Killing: Container ignored SIGTERM under shell PID 1 and received SIGKILL (Exit 137, oom_kill=0)');
+        recordEv(world, d, {
+          id: 'ev-oom-137',
+          title: 'PID 1 SIGTERM Ignored -> Exit 137',
+          source: cmd,
+          summary: 'Proxy ignored SIGTERM under shell entrypoint.'
+        }, captured);
+      }
+      if ((world.eraIdx || 0) >= 4) {
+        var gwTo = parseFloat(tm.gateway_idle_timeout_sec) || 30;
+        var srvKa = parseFloat(tm.uvicorn_keepalive_sec) || 5;
+        if (gwTo >= srvKa) {
+          out.push('uvicorn access log: peer idle timeout closed keepalive socket at ' + srvKa + 's while gateway pool held ' + gwTo + 's (0.9% ECONNRESET)');
+        } else {
+          out.push('uvicorn access log: clean keepalive lifecycle (gateway ' + gwTo + 's < server ' + srvKa + 's, 0 resets)');
+        }
+      }
+      if (!out.length) out.push('Pod logs healthy: 0 crashloops, graceful drain preStop active.');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl get netpol') {
+      out.push('Ingress controller: ' + (k8s.ingress || 'ingress-nginx') + ' | NetworkPolicy: ' + (k8s.network_policy || 'allow-all'));
+      if (k8s.network_policy !== 'cilium-default-deny') {
+        out.push('WARNING: Open pod-to-pod & egress traffic allowed! Any compromised pickle weight can exfiltrate keys.');
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('kubectl taint nodes gpu-2') === 0) {
+      if (d.Sim) {
+        d.Sim.updateTopology(world, 'cordon-gpu2', null, hooks);
+        if (!world.topology.gpu2Cordoned) d.Sim.updateTopology(world, 'cordon-gpu2', null, hooks);
+        out.push('node/gpu-2 tainted (hardware=xid79:NoSchedule) and cordoned from serving pool.');
+        stateChanged = true;
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+    }
+
+    if (low.indexOf('kubectl delete pod') === 0) {
+      var hasTcp = (world.evidence || []).some(function (e) { return e.id === 'ev-tcpdump-rst'; });
+      if ((world.eraIdx || 0) >= 4 && !hasTcp) {
+        world.evidenceDestroyed = true;
+        out.push('WARNING: pod deleted before tcpdump/OTel evidence capture! Ephemeral socket traces lost!');
+        if (d.Sim) {
+          d.Sim.pushNotification(world, {
+            severity: 'crit',
+            from: 'MAYA · WAR ROOM',
+            npcId: 'maya',
+            station: 'warroom',
+            text: 'CONSEQUENCE: Deleting pods before `tcpdump` wiped forensic evidence! Maya trust -8%.'
+          });
+        }
+        return { output: out, capturedEvidence: captured, stateChanged: true, alertNpc: 'maya', trustDelta: -8 };
+      }
+      out.push('Deleted and recreated pod cleanly via ReplicaSet.');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low.indexOf('kubectl apply -f ') === 0) {
+      var ap = cmd.slice('kubectl apply -f '.length).trim();
+      var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
+      if (!apRes.ok) {
+        out.push('Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (!apRes.applied || !apRes.applied.length) {
+        out.push(apRes.note || 'unchanged');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var apStream = [
+        'Applying ' + apRes.applied.join(', ') + ' to Live Cluster...',
+        'pod/llm-proxy-new ContainerCreating -> pulling image & mounting config...',
+        'pod/llm-proxy-new 1/1 Running (readiness probe passed)',
+        'Live Cluster updated! Remaining open checks: ' + ((apRes.metrics && apRes.metrics.issues && apRes.metrics.issues.length) || 0)
+      ];
+      return { output: apStream, streamLines: apStream, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low.indexOf('curl') === 0) {
+      var isDirect = low.indexOf('--direct') !== -1;
+      if ((parseInt(df.SSE_KEEPALIVE_SEC, 10) || 0) <= 0) {
+        out.push('HTTP/1.1 200 SSE start... [hung 60s on quiet thinking pause] -> curl: (18) transfer closed with outstanding read data');
+        recordEv(world, d, {
+          id: 'ev-sse-drop',
+          title: '60s Reverse-Proxy SSE Stream Drop',
+          source: cmd,
+          summary: 'SSE_KEEPALIVE_SEC=0 caused upstream reverse proxy idle timeout mid-stream.'
+        }, captured);
+      } else if ((world.eraIdx || 0) >= 4 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
+        out.push('curl -> gateway path: 991/1000 HTTP 200, 9/1000 HTTP 502 (0.9% ECONNRESET: connection reset by peer)');
+      } else {
+        out.push('curl timing (-w): namelookup=2ms connect=4ms pretransfer=7ms starttransfer(TTFT)=' + m.ttftMs + 'ms total=1420ms HTTP=200 (direct_bypass=' + isDirect + ')');
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'tcpdump') {
+      var gwT = parseFloat(tm.gateway_idle_timeout_sec) || 30;
+      var srT = parseFloat(tm.uvicorn_keepalive_sec) || 5;
+      if (gwT >= srT) {
+        out.push('14:22:01.004 IP uvicorn.8000 -> gateway.pool: Flags [F.] (idle keepalive ' + srT + 's expired)');
+        out.push('14:22:01.005 IP gateway.pool -> uvicorn.8000: Flags [P.] POST /v1/chat/completions (reused ' + gwT + 's pooled conn)');
+        out.push('14:22:01.005 IP uvicorn.8000 -> gateway.pool: Flags [R.] (RST! ECONNRESET delivered on ~0.9% requests)');
+        recordEv(world, d, {
+          id: 'ev-tcpdump-rst',
+          title: 'tcpdump FIN/RST Keepalive Race',
+          source: 'tcpdump',
+          summary: 'Gateway pooled idle (' + gwT + 's) > Uvicorn keepalive (' + srT + 's) triggers FIN->POST->RST 0.9% ECONNRESET.'
+        }, captured);
+      } else {
+        out.push('tcpdump gateway <-> uvicorn: clean connection reuse (' + gwT + 's pool idle < ' + srT + 's server keepalive), 0 RST packets.');
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'nccl-test') {
+      var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
+      out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=' + (gpu.gpu_isolation || 'time-slicing'));
+      if (hasXid && (world.eraIdx || 0) >= 1) {
+        out.push('GPU 2 ALERT: NVRM Xid 79 (GPU has fallen off the bus)! NCCL allreduce stalled on time-sliced/un-tainted node.');
+        recordEv(world, d, {
+          id: 'ev-xid79',
+          title: 'XID 79 Bus Fault in nvidia-smi',
+          source: cmd,
+          summary: 'GPU-2 XID 79 fault detected; requires taint/cordon + `xid79_action: auto-taint`.'
+        }, captured);
+      }
+      if (gpu.dcgm_alert_metric !== 'sm-active') {
+        out.push('DCGM audit: Alert currently uses gpu-util (' + m.gpuUtilPct + '% looks busy), hiding real idle waste (1,728 EUR/wknd)! Switch to sm-active.');
+        recordEv(world, d, {
+          id: 'ev-sm-active-idle',
+          title: 'DCGM SM_ACTIVE vs GPU-Util Blind Spot',
+          source: cmd,
+          summary: 'SM_ACTIVE=' + m.smActivePct + '% exposed idle weekend GPU waste hidden by GPU-Util.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'vllm metrics' || low === 'guidellm bench') {
+      var hitRate = gpu.vllm_prefix_cache === 'true' && gpu.routing_pool === 'llmd-kv-aware' ? '82% (20ms prefill)' : '4% (320ms cold prefill!)';
+      out.push('Engine: TTFT p95=' + m.ttftMs + 'ms | ITL=' + m.itlMs + 'ms | Goodput=' + m.rps + ' req/s | Prefix Hit=' + hitRate);
+      out.push('Router=' + (gpu.routing_pool || 'round-robin') + ' | WeightLoader=' + (gpu.weight_loader || 'hub-cold'));
+      if (hitRate.indexOf('4%') === 0) {
+        recordEv(world, d, {
+          id: 'ev-prefix-miss',
+          title: 'Prefix Cache Miss & Round-Robin Skew',
+          source: cmd,
+          summary: 'Token-0 churn + round-robin router dropped prefix hit rate to 4% (320ms prefill).'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kueue list' || low === 'mlflow inspect') {
+      out.push('Scheduler=' + (trn.queue_scheduler || 'best-effort') + ' | Method=' + (trn.finetune_method || 'full-weights') +
+        ' | Ckpt=' + (trn.checkpoint_interval_min || '360') + 'm (' + (trn.checkpoint_write || 'overwrite') + ') | ChatTemplate=' + (trn.chat_template_pin || 'unpinned'));
+      if (trn.queue_scheduler !== 'kueue-gang' || trn.chat_template_pin !== 'mlflow-sha-pin') {
+        recordEv(world, d, {
+          id: 'ev-kueue-deadlock',
+          title: 'Kueue Gang / MLflow Template Finding',
+          source: cmd,
+          summary: 'BestEffort scheduling or unpinned MLflow chat_template risks NCCL deadlocks & silent eval drift.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'promptfoo eval' || low === 'litellm top-spenders') {
+      out.push('CI Eval Suite: ' + (gw.ci_eval_cases || 120) + ' ' + (gw.ci_eval_mode || 'unpaired') + ' cases (4.2% noise margin below 686 paired!)');
+      out.push('Gateway DB=' + (gw.gateway_usage_db || 'blocking-sync') + ' | Guardrail=' + (gw.output_guardrail || 'full-buffer') +
+        ' | MCP MaxSteps=' + (gw.mcp_max_steps || 0) + ' | TeamCap=' + (gw.team_budget_cap_eur || 0) + ' EUR');
+      if ((parseInt(gw.ci_eval_cases, 10) || 0) < 686 || gw.ci_eval_mode !== 'paired') {
+        recordEv(world, d, {
+          id: 'ev-eval-power',
+          title: 'Underpowered CI Eval Gate',
+          source: cmd,
+          summary: (gw.ci_eval_cases || 120) + ' unpaired evals suffer ~4.2% noise; need >=686 (690) paired.'
+        }, captured);
+      }
+      if ((parseInt(gw.mcp_max_steps, 10) || 0) === 0 || (parseInt(gw.team_budget_cap_eur, 10) || 0) === 0) {
+        recordEv(world, d, {
+          id: 'ev-mcp-loop',
+          title: 'Unbounded MCP Agent Spend Trace',
+          source: cmd,
+          summary: 'support-agent looped 84 MCP calls without step limit or team budget cap.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'opencost report') {
+      out.push('Monthly Projected GPU Bill: ' + m.monthlyBurnEur + ' EUR (night minReplicas=' + (gov.min_replicas_night || 8) + ', OpenCost=' + (gov.cost_attribution || 'none') + ')');
+      if (m.monthlyBurnEur > 18000 || gov.cost_attribution !== 'opencost') {
+        recordEv(world, d, {
+          id: 'ev-opencost-waste',
+          title: 'OpenCost Night Replica & Idle Audit',
+          source: cmd,
+          summary: 'Runaway monthly spend (' + m.monthlyBurnEur + ' EUR) without night floor=2 and OpenCost attribution.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'cosign verify' || low === 'audit-log query') {
+      out.push('Weights=' + (gov.weight_format || 'pickle-bin') + ' | Admission=' + (gov.admission_policy || 'none') +
+        ' | Retention=' + (gov.audit_retention_months || 1) + 'm | Art25Check=' + (gov.art25_provider_check || 'false'));
+      if (gov.weight_format !== 'safetensors' || gov.admission_policy !== 'kyverno-cosign') {
+        recordEv(world, d, {
+          id: 'ev-pickle-rce',
+          title: 'Unsigned Pickle Weight Security Gap',
+          source: cmd,
+          summary: 'Cluster accepts `.bin` pickle weights without Cosign/Kyverno enforcement.'
+        }, captured);
+      }
+      if ((parseInt(gov.audit_retention_months, 10) || 0) < 6 || gov.art25_provider_check !== 'true') {
+        recordEv(world, d, {
+          id: 'ev-eu-audit-gap',
+          title: 'EU AI Act Art. 26(6) & Art. 25 Gap',
+          source: cmd,
+          summary: 'Audit retention (' + (gov.audit_retention_months || 1) + 'm) < 6 months required by Art. 26(6).'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    out.push('Unknown command ' + cmd + '. Type help or click a quick CLI chip above.');
+    return { output: out, capturedEvidence: captured, stateChanged: false };
+  }
+
+  AIPE.WorldShell = {
+    splitShellChain: splitShellChain,
+    run: run,
+    exec: exec,
+    autocomplete: autocomplete,
+    applyCompletion: applyCompletion,
+    createSession: createSession,
+    getEraCommandHints: getEraCommandHints
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AIPE.WorldShell;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

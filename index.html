@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-incident="false">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RUNBOOK // AI Platform Engineer Career Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script defer src="js/icons.js"></script>
+  <script defer src="js/sound.js"></script>
+  <script defer src="js/visuals.js"></script>
+  <script defer src="data/team-npcs.js"></script>
+  <script defer src="data/career-codex.js"></script>
+  <script defer src="data/world-eras.js"></script>
+  <script defer src="js/beginner-guide.js"></script>
+  <script defer src="js/world-sim.js"></script>
+  <script defer src="js/world-shell.js"></script>
+  <script defer src="js/world-topology.js"></script>
+  <script defer src="js/optional-llm.js"></script>
+  <script defer src="js/world-nav.js"></script>
+  <script defer src="js/world-npcs.js"></script>
+  <script defer src="js/world-canvas.js"></script>
+  <script defer src="js/state.js"></script>
+  <script defer src="data/curriculum.js"></script>
+  <script defer src="data/questions-m0-m3.js"></script>
+  <script defer src="data/questions-m4-m6.js"></script>
+  <script defer src="data/questions-m7-m10.js"></script>
+  <script defer src="data/incidents.js"></script>
+  <script defer src="data/math-drills.js"></script>
+  <script defer src="data/architectures.js"></script>
+  <script defer src="data/interviews.js"></script>
+  <script defer src="js/views/checkpoints.js"></script>
+  <script defer src="js/views/campaign.js"></script>
+  <script defer src="js/pager-labs.js"></script>
+  <script defer src="js/views/pager.js"></script>
+  <script defer src="js/views/mathlab.js"></script>
+  <script defer src="js/views/architect.js"></script>
+  <script defer src="js/views/interview.js"></script>
+  <script defer src="js/views/codex.js"></script>
+  <script defer src="js/views/phone.js"></script>
+  <script defer src="js/views/world-terminal.js"></script>
+  <script defer src="js/views/world-stations.js"></script>
+  <script defer src="js/views/world.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark mono">RUNBOOK</span>
+        <span class="brand-sub">Kestrel AI Platform</span>
+      </div>
+
+      <div class="hud-telemetry" aria-label="Live Platform Telemetry">
+        <div class="hud-item">
+          <span class="hud-lbl">ERA</span>
+          <strong id="hud-era" class="hud-val mono">ERA 1 · DAY 1 LOFT</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-lbl">ROLE</span>
+          <strong id="hud-rank" class="hud-val">Junior AI Platform Engineer</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-lbl">TTFT</span>
+          <strong id="hud-ttft" class="hud-val mono">170 ms</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-lbl">MONTHLY EST.</span>
+          <strong id="hud-spend" class="hud-val mono">380 EUR</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-lbl">XP</span>
+          <strong id="hud-xp" class="hud-val mono">0 XP</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-lbl">TRUST</span>
+          <strong id="hud-trust" class="hud-val mono">58%</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-lbl">ERROR BUDGET</span>
+          <strong id="hud-budget" class="hud-val mono">100.0%</strong>
+        </div>
+        <span id="hud-burn-badge" class="pill pill-ok mono">SLO NOMINAL</span>
+        <button type="button" id="hud-clock" class="pill pill-btn mono" data-action="world-toggle-pause" title="Pause or resume live simulation">1x LIVE</button>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-keybinds" type="button" class="btn btn-ghost btn-sm" data-action="open-keybinds" title="Customize Keyboard Controls">Keys</button>
+        <button id="btn-theme" type="button" class="btn btn-ghost btn-sm" data-action="toggle-theme" title="Toggle Dark/Light Theme">Light</button>
+        <details class="save-menu audio-menu">
+          <summary id="btn-sound" class="btn btn-ghost btn-sm" title="Audio Controls"></summary>
+          <div class="save-menu-pop audio-pop">
+            <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-sound" id="btn-audio-mute">Mute Audio</button>
+            <label class="audio-slider-row mono" for="audio-volume-slider">
+              <span>Vol <span id="audio-vol-label">70%</span></span>
+              <input id="audio-volume-slider" type="range" min="0" max="100" value="70" />
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-ambient" id="btn-ambient-toggle">Ambient: OFF</button>
+          </div>
+        </details>
+        <details class="save-menu">
+          <summary class="btn btn-ghost btn-sm">Save</summary>
+          <div class="save-menu-pop">
+            <button type="button" class="btn btn-ghost btn-sm" data-action="export-save" title="Export JSON Save">Export JSON</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="import-save" title="Import JSON Save">Import JSON</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="reset-save" title="Reset All Progress">Reset Save</button>
+          </div>
+        </details>
+        <input id="save-import-file" type="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <main class="stage stage-sim">
+      <section id="view-world" class="game-view is-active"></section>
+      <div id="phone-root"></div>
+    </main>
+  </div>
+
+  <div id="tool-drawer" class="tool-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="tool-drawer-title">
+    <div class="tool-drawer-backdrop" data-action="close-tool-drawer"></div>
+    <div class="tool-drawer-panel">
+      <div class="tool-drawer-header">
+        <div>
+          <strong id="tool-drawer-title">Workbench Tool</strong>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="close-tool-drawer">&larr; Return to Workspace (Esc)</button>
+      </div>
+      <div class="tool-drawer-body">
+        <section id="view-campaign" class="game-view"></section>
+        <section id="view-pager" class="game-view"></section>
+        <section id="view-mathlab" class="game-view"></section>
+        <section id="view-architect" class="game-view"></section>
+        <section id="view-interview" class="game-view"></section>
+        <section id="view-codex" class="game-view"></section>
+      </div>
+    </div>
+  </div>
+
+  <div id="checkpoint-drawer" class="tool-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="checkpoint-drawer-title">
+    <div class="tool-drawer-backdrop" data-action="close-checkpoints"></div>
+    <div class="tool-drawer-panel">
+      <div class="tool-drawer-header">
+        <div>
+          <strong id="checkpoint-drawer-title">Checkpoints &amp; Era Rewind</strong>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="close-checkpoints">&larr; Close (Esc)</button>
+      </div>
+      <div id="checkpoint-drawer-body" class="tool-drawer-body"></div>
+    </div>
+  </div>
+
+  <div id="keybinds-modal" class="tool-drawer keybinds-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="keybinds-modal-title">
+    <div class="tool-drawer-backdrop" data-action="close-keybinds"></div>
+    <div class="tool-drawer-panel keybinds-dialog">
+      <div class="tool-drawer-header">
+        <div>
+          <strong id="keybinds-modal-title">Keyboard Controls &amp; Keybinds</strong>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="close-keybinds">&larr; Close (Esc)</button>
+      </div>
+      <div id="keybinds-modal-body" class="tool-drawer-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
+</body>
+</html>

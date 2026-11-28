@@ -1,0 +1,115 @@
+{
+  "project": "Kestrel AI Platform Ops",
+  "updated": "2026-11-26",
+  "note": "Features from the 2026-11-26 domain-model grilling. Terms follow GLOSSARY.md. Set \"passes\": true only after every step is verified and `node tests/verify.mjs` passes.",
+  "features": [
+    {
+      "id": "F01",
+      "title": "Era 0 is index 0 of the Era list",
+      "category": "core-model",
+      "adr": ["0009", "0005", "0004"],
+      "dependsOn": [],
+      "description": "Make Era 0 (Ground Zero) a full Era at index 0 of the Era list instead of the side flag `inAcademyStage`, so the Phone can rewind or jump to it like any other Era.",
+      "steps": [
+        "The Era list holds six Eras, Era 0 through Era 5, and `eraIdx` equals the Era number",
+        "`inAcademyStage` is removed or derived from `eraIdx === 0`",
+        "An old save with Era 1 at `eraIdx 0` loads, migrates to `eraIdx 1`, and keeps its files, topology and Carry-Over State",
+        "Rewind and jump from the Timeline Tree can target Era 0",
+        "Era names and numbers in the HUD, Phone and toasts match the new indexing (no off-by-one)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F02",
+      "title": "Branching Timeline Tree",
+      "category": "core-model",
+      "adr": ["0009"],
+      "dependsOn": ["F01"],
+      "description": "Rewinding or restoring a Checkpoint forks a new Timeline Branch and keeps the abandoned future as a sibling branch, instead of deleting later timeline nodes.",
+      "steps": [
+        "Rewinding from Era 3 to Era 1 creates a new branch; the old branch's Era 2 and Era 3 nodes still exist",
+        "Restoring a mid-Era Checkpoint also forks a new branch",
+        "The Phone Timeline Tree shows the branches and lets the player switch to an abandoned one",
+        "Each branch keeps its own Persistent Stack, Carry-Over State, Rank and Career Ending",
+        "An existing linear `timelineNodes` save migrates to a single-branch tree"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F03",
+      "title": "Canonical Stack data per Era",
+      "category": "content",
+      "adr": ["0009", "0005"],
+      "dependsOn": ["F01"],
+      "description": "A hand-written Canonical Stack delta for each Era: passing but brittle (exit targets met, optional hardening left at defaults so Recurring Faults can return), applied cumulatively on top of the previous Era's. It covers files, topology and deploy state. Era 0's delta is ADR-0005's minimal working base.",
+      "steps": [
+        "Each entry in the Era list carries a Canonical Stack delta",
+        "Era 0's delta is the same minimal base the old Era 0 skip path used (a single definition)",
+        "A test applies the deltas cumulatively and asserts each result clears that Era's exit targets",
+        "A test asserts at least one of each Era's Recurring Faults is still unresolved on the Canonical Stack"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F04",
+      "title": "Jump-to-Era fills a Canonical Stack and marks a Jumped Career",
+      "category": "core-model",
+      "adr": ["0009", "0010"],
+      "dependsOn": ["F02", "F03"],
+      "description": "`jumpToEra` applies the skipped Eras' Canonical Stack deltas, resets Carry-Over State to neutral for the skipped span, and flags the branch as a Jumped Career.",
+      "steps": [
+        "Jumping from Era 1 to Era 4 applies only the Era 2, 3 and 4 deltas; Era 1 work is untouched",
+        "A delta overwrites a key only while it still equals the repo default; keys the player touched are kept",
+        "After a jump the config is applied to the Live Cluster; pre-jump unapplied Working Tree changes stay unapplied and are flagged on the Mission Panel",
+        "The branch is marked as a Jumped Career and the Codex shows which Eras were skipped",
+        "Skipping Era 0 runs through the same path as a jump from Era 0 to Era 1"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F05",
+      "title": "Split Rank from Level; Career Ending rules",
+      "category": "progression",
+      "adr": ["0010"],
+      "dependsOn": ["F02", "F04"],
+      "description": "Rank (Junior, Mid-Level, Senior, Staff) is decided only at Era boundaries from Carry-Over State. The XP tiers in `RANKS` become Level. Practice Drills raise Level only. A Jumped Career can't reach the top Career Ending.",
+      "steps": [
+        "The HUD shows Rank and Level separately; the XP tiers are labelled Level",
+        "Completing Practice Drills changes Level but never Rank or Carry-Over State",
+        "Rank changes only when an Era resolves, based on Carry-Over State",
+        "A Jumped Career gains at most one Rank step per skipped Era and never above Senior from jumping",
+        "A Jumped Career can't get the top Career Ending; rewinding restores that branch's Rank"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F06",
+      "title": "Canonical player-facing names",
+      "category": "naming",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Rename player-facing UI text to match GLOSSARY.md: legacy drawers become Practice Drills, the pager tool becomes Incident Labs, Pager means only the Phone's live alerts, and 'Your Desk' becomes Desk.",
+      "steps": [
+        "No player-facing text says Chapter, Campaign, Workbench, Sandbox or Hands-On Labs",
+        "The Phone and Stations open the legacy tools under the Practice Drill name",
+        "The pager drill tool is labelled Incident Labs; only the Phone's alert app is called Pager",
+        "'Your Desk' is shown as Desk everywhere"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F07",
+      "title": "Rewrite README around the Floor",
+      "category": "docs",
+      "adr": [],
+      "dependsOn": ["F05", "F06"],
+      "description": "Replace the stale Story Campaign, Ops Sandbox and Workbench sections with the current model: six Eras on the Floor, Stations, the Phone, the Timeline Tree, Practice Drills, Rank and Level.",
+      "steps": [
+        "The README describes six Eras (Era 0 through Era 5) on the Floor",
+        "It uses only glossary terms (no Chapter, Sandbox or Workbench)",
+        "How to Play and Verification still work as written"
+      ],
+      "passes": false
+    }
+  ]
+}

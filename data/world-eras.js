@@ -1,0 +1,496 @@
+(function (root) {
+  'use strict';
+  var AIPE = (root.AIPE = root.AIPE || {});
+
+  var WORLD_ERAS = [
+    {
+      id: 'era-1',
+      num: 1,
+      name: 'Day 1 Loft',
+      subtitle: 'Local Lab, Linux Proxy & K8s GitOps',
+      missionPurpose: "Make Kestrel AI's local lab, streaming proxy, and Kubernetes cluster reproducible and crash-proof before renting cloud GPUs.",
+      focus: 'Reproducibility, Linux PID 1/FDs/SSE/cgroups, and Kubernetes probes + Cilium + Argo CD',
+      leadNpc: 'maya',
+      activeNpcs: ['maya', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
+      unlockedFiles: ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml'],
+      phoneBrief: [
+        'Welcome to Kestrel AI Berlin. Everything here lives in Git—no click-ops.',
+        'Check the Desk shell & config files: the local lab Makefile, FastAPI proxy Dockerfile, and K8s manifest all have day-1 bugs.',
+        'Fix them directly in the repo or Rack Topology before Error Budget burns, then visit Maya or Boardroom to ship Era 1.'
+      ],
+      targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Billing Guarded'
+    },
+    {
+      id: 'era-2',
+      num: 2,
+      name: 'The GPU Aisle',
+      subtitle: 'Capacity Math, GPU Isolation & vLLM / llm-d',
+      missionPurpose: 'Size GPU memory on paper, isolate multi-tenant GPUs safely, and eliminate slow TTFT and cold starts on vLLM.',
+      focus: 'VRAM/KV sizing (GiB vs GB), MIG/XID 79/SM_ACTIVE, PagedAttention, llm-d KV routing & ModelCar',
+      leadNpc: 'devon',
+      activeNpcs: ['maya', 'devon', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
+      unlockedFiles: [
+        'Makefile',
+        'apps/proxy/Dockerfile',
+        'platform/k8s/deployment.yaml',
+        'platform/gpu/fleet.yaml'
+      ],
+      phoneBrief: [
+        'Kestrel just bolted 24 GB L4 + 80 GB H100 racks onto your live Era 1 cluster.',
+        'Your old Era 1 configs are still running underneath! Now platform/gpu/fleet.yaml needs INT4+FP8 KV math, MIG, GFD pins, SM_ACTIVE alerts, XID 79 handling, and llm-d + ModelCar.',
+        'Watch for recurring Era 1/GPU faults—check nvidia-smi, dcgm dmon, and the Whiteboard sticky notes.'
+      ],
+      targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated'
+    },
+    {
+      id: 'era-3',
+      num: 3,
+      name: 'Multi-Team Scale',
+      subtitle: 'Kueue Training & 30-Team AI Gateway',
+      missionPurpose: 'Scale to 30 product teams and shared training jobs without NCCL deadlocks, silent prompt regressions, or runaway agent bills.',
+      focus: 'Kueue gang scheduling, QLoRA, Young 54m checkpoints, MLflow templates, LiteLLM/Agent Router, 690+ paired CI evals & 400ms rails',
+      leadNpc: 'elena',
+      activeNpcs: ['maya', 'devon', 'elena', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
+      unlockedFiles: [
+        'Makefile',
+        'apps/proxy/Dockerfile',
+        'platform/k8s/deployment.yaml',
+        'platform/gpu/fleet.yaml',
+        'platform/train/kueue-mlflow.yaml',
+        'platform/llmops/gateway.yaml'
+      ],
+      phoneBrief: [
+        '30 product teams and Elena launched on top of your live GPU Aisle while Devon runs LoRA fine-tuning jobs.',
+        'Check platform/train/kueue-mlflow.yaml and platform/llmops/gateway.yaml: fix NCCL queues, Young 54m atomic checkpoints, chat_template skew, ~690 paired CI gates, <400ms chunk rails, and MCP loop caps.',
+        'All earlier Era 1–2 layers stay live and can fail if stressed!'
+      ],
+      targetSummary: 'TTFT <= 900ms (inc. rails) · 0 Training Deadlocks · >= 686 Paired Eval · MCP Capped'
+    },
+    {
+      id: 'era-4',
+      num: 4,
+      name: 'Enterprise Reckoning',
+      subtitle: 'FinOps, Burn Alerts, Supply Chain & EU AI Act',
+      missionPurpose: 'Cut our 34,560 EUR/mo GPU bill, set real SRE burn alerts, block malicious pickle weights, and pass the EU AI Act audit.',
+      focus: 'OpenCost 5 cost levers, 14.4x/6x PAGE & 3x/1x TICKET burn rules, Cosign/Kyverno/safetensors & EU AI Act Art. 26(6) / Art. 25',
+      leadNpc: 'priya',
+      activeNpcs: ['maya', 'devon', 'elena', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
+      unlockedFiles: [
+        'Makefile',
+        'apps/proxy/Dockerfile',
+        'platform/k8s/deployment.yaml',
+        'platform/gpu/fleet.yaml',
+        'platform/train/kueue-mlflow.yaml',
+        'platform/llmops/gateway.yaml',
+        'platform/ops/governance.yaml'
+      ],
+      phoneBrief: [
+        'Priya flagged a 34,560 EUR/mo bill and Lukas brought EU AI Act external auditors into Kestrel.',
+        'Patch platform/ops/governance.yaml: OpenCost night scaling, multi-window SRE burn alerts (14.4x/6x PAGE, 3x/24h TICKET), Kyverno + Cosign + safetensors, and 6-month Art. 26(6)/Art. 25 audit logs.',
+        'Watch your Phone closely—any unfixed earlier tech debt compounds Spend and Audit Risk fast.'
+      ],
+      targetSummary: 'Monthly <= 18,000 EUR · Security 100 · EU AI Act >= 6m Logs · Correct Burn Rules'
+    },
+    {
+      id: 'era-5',
+      num: 5,
+      name: '03:14 War Room & Staff Board',
+      subtitle: 'Blind 0.9% ECONNRESET Outage & 70B @ 500 Defense',
+      missionPurpose: 'Survive the 03:14 UTC 0.9% ECONNRESET outage using evidence-first 6-step triage and defend our 70B @ 500 Staff architecture.',
+      focus: '6-step triage without wiping evidence, Gateway < Uvicorn keepalive fix, 70B@500 = 14 H100s, clean rebuild & DACH Staff launch',
+      leadNpc: 'maya',
+      activeNpcs: ['maya', 'devon', 'elena', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'warroom', 'boardroom'],
+      unlockedFiles: [
+        'Makefile',
+        'apps/proxy/Dockerfile',
+        'platform/k8s/deployment.yaml',
+        'platform/gpu/fleet.yaml',
+        'platform/train/kueue-mlflow.yaml',
+        'platform/llmops/gateway.yaml',
+        'platform/ops/governance.yaml',
+        'platform/gateway/timeouts.yaml'
+      ],
+      phoneBrief: [
+        'SEV-1 PAGER AT 03:14 UTC: 0.9% of all gateway requests fail randomly with ECONNRESET!',
+        'DO NOT delete pods before capturing tcpdump & OTel evidence in the shell! Diagnose the Gateway-vs-Uvicorn keepalive race in platform/gateway/timeouts.yaml.',
+        'Then verify 70B @ 500 concurrent users (14 H100s) and run make rebuild-fresh before meeting the Board.'
+      ],
+      targetSummary: '0% ECONNRESET · Evidence Intact · 14 H100 Sizing · Fresh Rebuild Verified'
+    }
+  ];
+
+  var WORLD_REPO_DEFAULTS = {
+    'Makefile': [
+      '# Kestrel AI Day-0 Cluster & Cost Controls',
+      '# Edit values cleanly and apply changes live.',
+      '# Targets: REBUILD_CMD=make-down-up, CLOUD_VM=full-vm, BILLING_ALERT_EUR=50, REPO_FOLDERS=5-folders-notes',
+      'REBUILD_CMD=manual',
+      'CLOUD_VM=container-only',
+      'BILLING_ALERT_EUR=0',
+      'REPO_FOLDERS=scripts-only',
+      'NOTES_WEEKLY_WORDS=0'
+    ].join('\n'),
+
+    'apps/proxy/Dockerfile': [
+      '# Kestrel Streaming FastAPI Gateway Container & cgroups',
+      '# Pin immutable digest (e.g. python:3.12-slim@sha256:9f2a), run non-root (10001), exec PID 1,',
+      '# raise ULIMIT_NOFILE to >=65536, enable 15s SSE keepalive, and match OMP_NUM_THREADS <= CPU_QUOTA_CORES.',
+      'BASE_IMAGE=python:3.12-slim',
+      'RUN_USER=root',
+      'ENTRYPOINT_FORM=shell',
+      'ULIMIT_NOFILE=1024',
+      'SSE_KEEPALIVE_SEC=0',
+      'CPU_QUOTA_CORES=1',
+      'OMP_NUM_THREADS=8'
+    ].join('\n'),
+
+    'platform/k8s/deployment.yaml': [
+      '# Kubernetes Serving & Platform Control Plane',
+      '# Startup weight load needs >= 180s (300s recommended), preStop >= 10s (15s) + PDB >= 1.',
+      '# Autoscale with keda-inflight (not CPU), route via gateway-api, isolate with cilium-default-deny, reconcile with argocd.',
+      'startupProbe_sec: 10',
+      'preStop_sleep_sec: 0',
+      'pdb_min_available: 0',
+      'autoscaler: cpu-hpa-70',
+      'ingress: ingress-nginx',
+      'network_policy: allow-all',
+      'gitops_sync: manual'
+    ].join('\n'),
+
+    'platform/gpu/fleet.yaml': [
+      '# Era 2: GPU Pool (24 GB L4 + 80 GB H100), DCGM, vLLM & llm-d Routing',
+      '# 8B on 24GB L4 (20.25 GiB usable - 1.5 GiB act): needs int4 weights + fp8 KV cache for ~30-60 users.',
+      '# Prod isolation: mig or whole; driver_pin: gfd-cuda-pinned; dcgm_alert_metric: sm-active; xid79_action: auto-taint',
+      '# Engine & routing: vllm_prefix_cache: true, vllm_chunked_prefill: true, routing_pool: llmd-kv-aware, weight_loader: modelcar-daemonset',
+      'l4_quantization: bf16',
+      'kv_cache_dtype: fp16',
+      'gpu_isolation: time-slicing',
+      'driver_pin: latest',
+      'dcgm_alert_metric: gpu-util',
+      'xid79_action: ignore',
+      'vllm_prefix_cache: false',
+      'vllm_chunked_prefill: false',
+      'routing_pool: round-robin',
+      'weight_loader: hub-cold',
+      'gpu_replicas_day: 6'
+    ].join('\n'),
+
+    'platform/train/kueue-mlflow.yaml': [
+      '# Era 3: Distributed Training Queue, Checkpointing & Model Registry',
+      '# Use kueue-gang to stop NCCL deadlocks, fsdp-qlora (13.6M LoRA params), Young interval ~54m (45-65m),',
+      '# atomic-last3 checkpoint writes, and mlflow-sha-pin for chat_template parity.',
+      'queue_scheduler: best-effort',
+      'finetune_method: full-weights',
+      'checkpoint_interval_min: 360',
+      'checkpoint_write: overwrite',
+      'chat_template_pin: unpinned'
+    ].join('\n'),
+
+    'platform/llmops/gateway.yaml': [
+      '# Era 3: 30-Team AI Gateway, CI Evals, Streaming Rails & MCP Bounds',
+      '# Async ring-buffered usage DB, >= 686 paired CI cases (690 recommended),',
+      '# chunk-400ms streaming guardrail (<60ms inline), bounded mcp_max_steps (4-12), team_budget_cap_eur (250-400).',
+      'gateway_usage_db: blocking-sync',
+      'ci_eval_cases: 120',
+      'ci_eval_mode: unpaired',
+      'output_guardrail: full-buffer',
+      'mcp_max_steps: 0',
+      'team_budget_cap_eur: 0'
+    ].join('\n'),
+
+    'platform/ops/governance.yaml': [
+      '# Era 4: FinOps OpenCost, SRE Multi-Window Burn Alerts, Supply Chain & EU AI Act',
+      '# Night scaling floor: min_replicas_night (1-3, e.g. 2) + cost_attribution: opencost',
+      '# Burn rules: page_burn_rule: 14.4x-1h-and-6x-6h | ticket_burn_rule: 3x-24h',
+      '# Supply chain: weight_format: safetensors | admission_policy: kyverno-cosign',
+      '# EU AI Act: audit_retention_months >= 6 (Art. 26(6)) | art25_provider_check: true',
+      'min_replicas_night: 8',
+      'cost_attribution: none',
+      'page_burn_rule: 1m-spike',
+      'ticket_burn_rule: 6x-6h',
+      'weight_format: pickle-bin',
+      'admission_policy: none',
+      'audit_retention_months: 1',
+      'art25_provider_check: false'
+    ].join('\n'),
+
+    'platform/gateway/timeouts.yaml': [
+      '# Era 5: SEV-1 Keep-Alive Timeout Race, Regression Test & Staff 70B Sizing',
+      '# Keep gateway_idle_timeout_sec strictly LESS than uvicorn_keepalive_sec (5s -> set gateway to 4s).',
+      '# Add regression_test_10s: true, size staff_70b_h100_count to 14 (500 concurrent users -> 7x2 H100s),',
+      '# and run make rebuild-fresh in the Desk terminal once your whole repo is green.',
+      'gateway_idle_timeout_sec: 30',
+      'uvicorn_keepalive_sec: 5',
+      'regression_test_10s: false',
+      'staff_70b_h100_count: 8',
+      'fresh_account_rebuilt: false'
+    ].join('\n')
+  };
+
+  var WORLD_RUNBOOKS = {
+    'runbooks/day0-lab.md': [
+      '# Day 0: Reproducible Local & Cloud Lab Rules',
+      '- Use WSL2 Ubuntu (16 GB RAM, >= 8 GB assigned to Docker) + Docker + kind or k3d + kubectl + Helm + Git + Make.',
+      '- Keep platform/local/kind.yaml in Git so `make down && make up` rebuilds a 3-node cluster in < 15 minutes (~2.5m typical).',
+      '- Always rent FULL GPU VMs in cloud (never container-only GPU marketplaces—kernel drivers & GPU Operator need host kernel access) with a backup provider.',
+      '- Set a 50 EUR billing alert and tear down idle machines; full-track spend stays ~300-450 EUR.',
+      '- Maintain 5 clean repo folders (apps/, platform/, bench/, runbooks/, notes/) and write 200-400 words weekly in notes/.'
+    ].join('\n'),
+
+    'runbooks/linux-proxy.md': [
+      '# Linux, Containers & Async Streaming Proxy Primitives',
+      '- PID 1 & SIGTERM: Shell form `/bin/sh -c` ignores SIGTERM unless `exec` is used; always pair exec form + non-root USER 10001 + digest pinning (:tag@sha256:...).',
+      '- OOM vs Exit 137: Exit code 137 = SIGKILL; check `dmesg` and cgroup `memory.events` (`oom_kill`) to confirm container memory ceiling.',
+      '- File Descriptors & Async: Linux default `ulimit -n` is 1024 -> `EMFILE: too many open files` under concurrency. Raise to `65536` and reuse async `httpx` connection pools.',
+      '- SSE Streaming: Proxy read timeouts kill quiet streams unless you send `: keep-alive` comments every ~15s and flush early headers.',
+      '- CPU cgroup throttling: Setting `OMP_NUM_THREADS=8` inside a `1 CPU` (`cpu.max`) container causes massive `nr_throttled` stalls.'
+    ].join('\n'),
+
+    'runbooks/k8s-gitops.md': [
+      '# Kubernetes Lifecycle, CNI Isolation & GitOps',
+      '- Large model loads take minutes: give `startupProbe` generous headroom (e.g. `300s`) so K8s does not CrashLoopBackOff a warming container.',
+      '- Pair `preStop: sleep 15s` with `PodDisruptionBudget` (`minAvailable >= 1`) so rolling upgrades drain active tokens with 0 HTTP 502s.',
+      '- Scale on `KEDA inflight_requests` + KV saturation, never naive `70% CPU` HPA (GPU inference proxies use little CPU).',
+      '- Replace retiring Ingress NGINX with Kubernetes Gateway API; enforce Cilium `default-deny` NetworkPolicy + ResourceQuota + RBAC per team.',
+      '- Reconcile all infra via Terraform + Helm + Argo CD (< 30 min rebuild from Git).'
+    ].join('\n'),
+
+    'runbooks/capacity-math.md': [
+      '# Memory, KV-Cache & Decode Economics Math',
+      '- Binary GiB (`2^30`) vs Decimal GB (`10^9`): an 80 GB H100 holds ~74.5 GiB (~71.6 GiB usable). A 24 GB L4 holds ~22.35 GiB (~20.25 GiB usable minus 1.5 GiB work -> ~18.75 GiB weights+KV).',
+      '- KV cost per token = `2 * layers * kv_heads * head_dim * bytes` -> ~128 KiB/tok (Llama-3.1-8B GQA FP16) or ~320 KiB/tok (70B GQA FP16).',
+      '- L4 8B INT4 (3.74 GiB weights -> 15.0 GiB KV): ~123k tokens -> ~30 concurrent 4k-tok users (~60 with FP8 KV).',
+      '- 70B FP8 (65.8 GiB) on 2x 80 GB H100 -> 73.5 GiB KV -> ~60 users (~241k tok) and single-request decode ceiling `2 * 3350 / 70.6 = ~95 tok/s` (batch-1 bounded by HBM bandwidth, typically 50-100 tok/s).',
+      '- Inspect `config.json` before deployment (look for MoE expert params vs active params and DeepSeek MLA tiny KV vectors).',
+      '- Cost math: 2x H100 at 6 EUR/h -> 0.67 EUR/1M tok at 100% (2,500 tok/s) vs 2.22 EUR/1M tok at 30% utilization. Idle 8-GPU weekend = 8 * 3 EUR * 72h = 1,728 EUR wasted.'
+    ].join('\n'),
+
+    'runbooks/gpu-operator.md': [
+      '# GPUs in Kubernetes: MIG, Driver Pinning, DCGM & XID 79',
+      '- Never use time-slicing in production when a single CUDA OOM/hang crashes sibling tenants: use Whole GPUs or hardware `MIG` slices (A100/H100+); reserve DRA `ResourceClaim` for explicit hardware requests.',
+      '- Pin GPU Operator + GFD CUDA/driver versions alongside Kubernetes node AMI releases.',
+      '- `DCGM_FI_DEV_GPU_UTIL` only measures whether ANY kernel ran (even 1 SM or polling loop); alert on `DCGM_FI_DEV_SM_ACTIVE` + GPU power draw to catch idle 1,728 EUR weekend nodes.',
+      '- Watch `XID 79` (GPU fell off bus) and NCCL collectives over `NVLink`: auto-cordon and apply `NoSchedule` taint immediately.'
+    ].join('\n'),
+
+    'runbooks/serving-vllm.md': [
+      '# Production LLM Serving, llm-d & OCI ModelCar',
+      '- Enable vLLM PagedAttention + `--enable-chunked-prefill` (prevents long prefills stalling decode ITL) + `--enable-prefix-caching`.',
+      '- Prefix-cache gotcha: dynamic request timestamps at token 0 bust prefix caches every call (`320ms` prefill vs `20ms` cached!). Put static system prompt at token 0.',
+      '- Use `llm-d` `InferencePool` + Endpoint Picker (`KV-aware` routing + disaggregated prefill/decode) instead of blind round-robin.',
+      '- Little Law: `L = lambda * W` and concurrency `<= KV_pool / avg_KV`.',
+      '- Replace 210-360s Hub cold starts with `OCI ModelCar` `DaemonSet` pre-pulled local node weights + warm headroom.',
+      '- Measure goodput under SLO with `GuideLLM`, and design 10-team multi-LoRA sharing (`300` 70B + `200` 8B) without per-team model copies.'
+    ].join('\n'),
+
+    'runbooks/training-kueue.md': [
+      '# Kueue Gang Scheduling, QLoRA, Young Formula & MLflow',
+      '- BestEffort pods start partially and deadlock NCCL (`30+ min` hung GPUs). Enqueue all workers via `Kueue` gang scheduling + cohort preemption so serving takes priority cleanly.',
+      '- FSDP + QLoRA `r=16` on Llama-3.1-8B trains only `13.6M` params (`~218 MB` Adam state vs `128 GB` full fine-tune).',
+      '- Young formula: `sqrt(2 * save_min * MTBF_min)` -> `sqrt(2 * 2 * 720) = 54 min` checkpoint cadence! Always write atomically and keep the last 3 clean snapshots.',
+      '- Never promote weights over SCP: log every run to `MLflow` with dataset digest, weights hash, and `chat_template` hash, gated by PR.'
+    ].join('\n'),
+
+    'runbooks/llmops-gateway.md': [
+      '# 30-Team AI Gateway, Statistical Evals, Streaming Rails & MCP',
+      '- Run `LiteLLM` + `Agent Router` (`Sep 2026` two-stage router) with async ring-buffered usage writes (DB contention must never block streaming inference).',
+      '- Eval power: `200` unpaired cases give `+-4.2%` confidence noise and miss `88% -> 85%` regressions! Use `~686-690 (700+)` paired cases before release (200 for fast PR smoke checks).',
+      '- Guardrails budget: `1,000ms SLO - 600ms model = 400ms` total budget! Keep regex PII + small classifier `< 60ms` inline, run output scan on `chunk` lookahead windows (never full-response buffering!), and run slow LLM-as-Judge async.',
+      '- Trace with OpenTelemetry GenAI semantic conventions (redacted prompts) and cap MCP agent loops (`<= 12` steps, `1.5-2x` = `~300 EUR` monthly cap vs `180 EUR` spend).'
+    ].join('\n'),
+
+    'runbooks/governance-eu.md': [
+      '# FinOps, Multi-Window SRE Burn Alerts, Supply Chain & EU AI Act',
+      '- 5 FinOps levers (`OpenCost` team chargeback, night `minReplicas=2` schedule, tiered 8B/70B routing, INT4/prefix cache, KV-aware bin-packing) slash `34,560 EUR/mo` bills.',
+      '- Multi-window SLO burn alerts: `14.4x` (1h) & `6x` (6h) -> **PAGE**; `3x` (24h) & `1x` (72h) -> **TICKET** (never misclassify 6x as ticket-only!).',
+      '- Graceful degradation: shed `70B -> 8B` quantized fallback when traffic overwhelms budget.',
+      '- Supply chain: `Syft` SBOM + `Cosign` immutable digest + `Kyverno` admission + `safetensors` ONLY (`.bin` pickle deserialization executes arbitrary RCE code) + egress `NetworkPolicy`.',
+      '- EU AI Act: **Article 26(6)** requires `>= 6-month` immutable request/model-digest/guardrail lineage logs; **Article 25** triggers Provider obligations if an enterprise rebrands or materially modifies weights/purpose.'
+    ].join('\n'),
+
+    'runbooks/triage-capstone.md': [
+      '# 6-Step Triage Method, ECONNRESET Incident & Staff Capstone',
+      '- 6 Steps: 1. Stop bleed (GitOps revert) -> 2. Exact symptom (who/when/rate/error) -> 3. Recent Git diff -> 4. Trace First Bad Hop (`0` restarts before `tcpdump` / direct curl!) -> 5. Minimal fix + `1` regression test -> 6. Blameless Postmortem.',
+      '- Unseen ECONNRESET (`0.9%`): gateway `idle_timeout=30s` held pooled connections longer than Uvicorn `keep_alive=5s`, hitting FIN/RST races! Fix: keep gateway pool timeout `< server keepalive` (`4s < 5s`) + `10s` automated test.',
+      '- Partner blind drills score `0-10` (passing Staff bar `>= 8/10`).',
+      '- 45-min Whiteboard Staff Defense: `Llama-3.1-70B FP8` for `500` concurrent users (`p99 TTFT < 1s`): 2x H100 TP=2 (~100 users/replica) -> 5 base -> +25% headroom (6) + 1 spare = `7 replicas * 2 = 14 H100 GPUs`.',
+      '- Prove fresh-account rebuild (`make rebuild-fresh`), publish `7-part` metrics write-up, prep `3` postmortem stories + CKS/CKA + `1` merged OSS PR for DACH Staff roles.'
+    ].join('\n')
+  };
+
+  var WHITEBOARD_NOTES = [
+    [
+      { title: 'PID 1 & FDs', body: 'Use `exec` form + `USER 10001` + `:tag@sha256:`. Raise `ULIMIT_NOFILE=65536` (`1024` causes `EMFILE`).' },
+      { title: 'SSE & CPU cgroups', body: 'Send `SSE_KEEPALIVE_SEC=15` against 60s proxy timeouts. Match `OMP_NUM_THREADS <= CPU_QUOTA_CORES` or hit `nr_throttled`.' },
+      { title: 'K8s Probes & CNI', body: '`startupProbe >= 180s` (300s safe), `preStop >= 10s` + `PDB >= 1`, `KEDA` in-flight scaling, `Gateway API`, `Cilium default-deny`, `Argo CD`.' }
+    ],
+    [
+      { title: 'GiB vs GB & L4 Fit', body: '`1 GiB = 2^30 B`. 8B INT4 (`3.74 GiB`) leaves `15.0 GiB` KV on L4 (`128 KiB/tok` -> `~30` users, `~60` with `fp8` KV).' },
+      { title: '70B Decode & Waste', body: '2x H100 FP8 KV holds `~60` users; decode ceiling `2 * 3350 / 70.6 = ~95 tok/s`. `30%` util = `2.22` vs `0.67 EUR/1M`; idle 8xGPU wknd = `1,728 EUR`.' },
+      { title: 'MIG, SM_ACTIVE, llm-d', body: 'Prod needs `mig`/`whole` + `gfd-cuda-pinned` + `sm-active` + `auto-taint` on `XID 79`. Keep static prompt at token 0 (`320ms->20ms`) + `llmd-kv-aware` + `modelcar-daemonset`.' }
+    ],
+    [
+      { title: 'Kueue + QLoRA + Young', body: '`kueue-gang` stops NCCL deadlocks. `fsdp-qlora` r=16 uses `13.6M` params. Young `sqrt(2*2*720) = 54m` + `atomic-last3` + `mlflow-sha-pin` `chat_template`.' },
+      { title: '690 Paired Eval Power', body: '`200` unpaired evals have `+-4.2%` noise and miss `-3%` drops! Gate releases with `>= 686` (`690`) paired evals.' },
+      { title: '400ms Rail & MCP Caps', body: '`1000ms SLO - 600ms model = 400ms` budget (`chunk-400ms` streaming, `<60ms` inline, async judge). Async DB ring buffer + `mcp_max_steps` (`4-12`) + `300 EUR` team cap.' }
+    ],
+    [
+      { title: 'FinOps 5 Levers', body: 'Schedule `min_replicas_night=2` (not `8`), `OpenCost` attribution, model tiering, INT4/prefix cache, KV-aware packing to slash `34,560 EUR/mo` spend.' },
+      { title: 'SRE Burn Alert Math', body: '`14.4x` (1h, empties `720h` budget in `50h`) & `6x` (6h) -> **PAGE**. `3x` (24h) & `1x` (72h) -> **TICKET**.' },
+      { title: 'Cosign & EU AI Act', body: 'Enforce `safetensors` only (no `.bin` pickle RCE) + `kyverno-cosign`. Retain `>= 6` months immutable logs (`Art. 26(6)`) + check `Art. 25` provider shifts.' }
+    ],
+    [
+      { title: '0.9% ECONNRESET Race', body: 'Never `kubectl delete pod` before capturing `tcpdump`! Keep `gateway_idle_timeout_sec < uvicorn_keepalive_sec` (`4 < 5s`) + `regression_test_10s: true`.' },
+      { title: '70B @ 500 Whiteboard', body: '2x H100 FP8 serves `~100` users -> `5` base replicas -> `+25%` headroom (`6`) + `1` spare = `7 replicas * 2 = 14 H100 GPUs` in `45 min`.' },
+      { title: 'Fresh Account Proof', body: 'Run `make rebuild-fresh` in Desk shell once all 8 repo files are green to prove clean-account reproducibility for the Board.' }
+    ]
+  ];
+
+  var RECURRING_FAULTS = [
+    {
+      id: 'fault-oom137',
+      minEra: 1,
+      title: 'Proxy Pod Exit 137 (OOMKilled / Unbounded FD Leak)',
+      ownerNpc: 'maya',
+      fileHint: 'apps/proxy/Dockerfile',
+      phoneAlert: 'ALERT [Maya · Proxy]: worker pod hit exit 137 & FD spike (`ulimit` / `OMP_NUM_THREADS` contention). Inspect `kubectl describe pod proxy` & `dmesg`!',
+      shellSymptom: 'pod/llm-proxy-7d9c restarted: Reason=OOMKilled ExitCode=137 (oom_kill=1), open_fds=1024 EMFILE, nr_throttled=412',
+      fixHint: 'Patch apps/proxy/Dockerfile (`ULIMIT_NOFILE=65536`, `OMP_NUM_THREADS <= CPU_QUOTA_CORES`, `CPU_QUOTA_CORES >= 4`, `ENTRYPOINT_FORM=exec`, `RUN_USER=10001`).',
+      isResolved: function (p) {
+        var df = p['apps/proxy/Dockerfile'] || {};
+        return Number(df.ULIMIT_NOFILE) >= 65536 && Number(df.CPU_QUOTA_CORES) >= 4 && Number(df.OMP_NUM_THREADS) <= Number(df.CPU_QUOTA_CORES) && df.ENTRYPOINT_FORM === 'exec';
+      }
+    },
+    {
+      id: 'fault-xid79',
+      minEra: 1,
+      title: 'GPU-2 XID 79 Bus Fault Stalling Inference',
+      ownerNpc: 'maya',
+      fileHint: 'platform/gpu/fleet.yaml',
+      phoneAlert: 'SEV-2 [Maya · GPU Aisle]: `XID 79` detected on `gpu-2`! Requests still route to wedged GPU until cordoned/tainted and `xid79_action: auto-taint` set.',
+      shellSymptom: 'NVRM: Xid (PCI:0000:86:00): 79, GPU has fallen off the bus on node gpu-2! Inference timeouts spiking.',
+      fixHint: 'Run `kubectl taint nodes gpu-2 hardware=xid79:NoSchedule` (or Cordon GPU-2 in Rack Topology) AND set `xid79_action: auto-taint` in `platform/gpu/fleet.yaml`.',
+      isResolved: function (p, w) {
+        var gf = p['platform/gpu/fleet.yaml'] || {};
+        return gf.xid79_action === 'auto-taint' && !!(w && w.topology && w.topology.gpu2Cordoned);
+      }
+    },
+    {
+      id: 'fault-prefix-drop',
+      minEra: 2,
+      title: 'Prefix Cache Eviction Storm (320ms Prefill Spike)',
+      ownerNpc: 'elena',
+      fileHint: 'platform/gpu/fleet.yaml',
+      phoneAlert: 'SLACK [Elena · Product]: Chat TTFT regressed from 20ms to 320ms prefill! Dynamic timestamp busted token-0 prefix cache + round-robin missed hot KV.',
+      shellSymptom: 'vllm:prefix_cache_hit_rate=0.04 (expected >= 0.78), prefill_ms=320, round_robin skipping warm KV node',
+      fixHint: 'Enable `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware` in `platform/gpu/fleet.yaml` (or Rack Topology).',
+      isResolved: function (p) {
+        var gf = p['platform/gpu/fleet.yaml'] || {};
+        return gf.vllm_prefix_cache === 'true' && gf.vllm_chunked_prefill === 'true' && gf.routing_pool === 'llmd-kv-aware';
+      }
+    },
+    {
+      id: 'fault-spot-preempt',
+      minEra: 2,
+      title: 'Spot GPU Preemption Lost 5 Hours of Fine-Tuning',
+      ownerNpc: 'devon',
+      fileHint: 'platform/train/kueue-mlflow.yaml',
+      phoneAlert: 'SLACK [Devon · ML]: Spot node reclaimed mid-run and corrupt `checkpoint_write: overwrite` lost 5h of LoRA progress!',
+      shellSymptom: 'TrainJob qlora-8b evicted before 360m checkpoint finished — partial safetensors file unreadable.',
+      fixHint: 'In `platform/train/kueue-mlflow.yaml`, tune `checkpoint_interval_min` to Young optimum (`45-65`, `54`) and `checkpoint_write: atomic-last3`.',
+      isResolved: function (p) {
+        var tr = p['platform/train/kueue-mlflow.yaml'] || {};
+        var iv = Number(tr.checkpoint_interval_min);
+        return iv >= 45 && iv <= 65 && tr.checkpoint_write === 'atomic-last3';
+      }
+    },
+    {
+      id: 'fault-mcp-loop',
+      minEra: 2,
+      title: 'Runaway MCP Tool-Calling Loop Tripling Team Spend',
+      ownerNpc: 'priya',
+      fileHint: 'platform/llmops/gateway.yaml',
+      phoneAlert: 'BILLING [Priya · FinOps]: Team `support-agent` hit 3x daily spend in an unbounded MCP loop (`mcp_max_steps=0`, `team_budget_cap_eur=0`)!',
+      shellSymptom: 'litellm trace: trace_id=tr-991a looped 84 sequential MCP tool calls without budget termination ($190/day burn).',
+      fixHint: 'Set `mcp_max_steps: 8` (1-12) and `team_budget_cap_eur: 300` (150-400) in `platform/llmops/gateway.yaml`.',
+      isResolved: function (p) {
+        var gw = p['platform/llmops/gateway.yaml'] || {};
+        var ms = Number(gw.mcp_max_steps);
+        var cap = Number(gw.team_budget_cap_eur);
+        return ms >= 1 && ms <= 12 && cap >= 150 && cap <= 400;
+      }
+    },
+    {
+      id: 'fault-pickle-deploy',
+      minEra: 3,
+      title: 'Unverified Pickle (.bin) Weight Attempted Egress Exfiltration',
+      ownerNpc: 'lukas',
+      fileHint: 'platform/ops/governance.yaml',
+      phoneAlert: 'SECURITY [Lukas · Audit]: Unsigned community `.bin` checkpoint attempted outbound DNS/HTTP during load! Kyverno/safetensors gate missing!',
+      shellSymptom: 'syscall alert: python pickle.__reduce__ attempted socket connect -> blocked only because Kyverno/NetPol needed enforcement.',
+      fixHint: 'Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign` in `platform/ops/governance.yaml`, and `network_policy: cilium-default-deny` in K8s.',
+      isResolved: function (p) {
+        var gov = p['platform/ops/governance.yaml'] || {};
+        var k8s = p['platform/k8s/deployment.yaml'] || {};
+        return gov.weight_format === 'safetensors' && gov.admission_policy === 'kyverno-cosign' && k8s.network_policy === 'cilium-default-deny';
+      }
+    }
+  ];
+
+  var CAREER_ENDINGS = {
+    'staff-architect': {
+      id: 'staff-architect',
+      rank: 'Staff AI Platform Architect',
+      badge: 'CLEAN PRODUCTION STACK',
+      summary: 'Every layer from Day-1 Linux containers and Cilium GitOps through 14-H100 70B capacity sizing, EU AI Act lineage, and the 03:14 ECONNRESET race was engineered cleanly with zero lasting debt.',
+      epilogue: 'Kestrel AI promotes you to Staff AI Platform Engineer. Product teams deploy faster inside strict unit economics, auditors sign off in one sitting, and your public 7-part architecture repo passes DACH Staff hiring panels effortlessly.'
+    },
+    'firefighter-survivor': {
+      id: 'firefighter-survivor',
+      rank: 'Resilient Senior Firefighter',
+      badge: 'SHIPPED WITH TECH DEBT',
+      summary: 'You kept Kestrel AI online through scaling spikes and the 03:14 outage, but shipped one or more Eras under technical debt compromises.',
+      epilogue: 'Production stands, though Priya watches GPU margins closely and Maya booked sprint time to pay down deferred debt. Open the Timeline Tree on your Phone anytime to rewind earlier Eras and earn the clean Staff Architect ending.'
+    },
+    'audit-restructuring': {
+      id: 'audit-restructuring',
+      rank: 'Probationary Platform Rebuild Lead',
+      badge: 'GOVERNANCE & RELIABILITY FREEZE',
+      summary: 'Accumulated security/audit gaps, uncontained debt, destroyed incident evidence, or low team trust forced leadership to freeze new model launches.',
+      epilogue: 'Lukas and Priya mandated a platform freeze until controls, evidence trails, and FinOps guardrails are brought back under SLA. Rewind via the Phone Timeline Tree to rewrite earlier Era architecture choices.'
+    }
+  };
+
+  var WORLD_STATIONS = [
+    { id: 'desk', label: 'YOUR DESK', sub: 'Shell & Git Repo', phoneName: 'Your Desk (Shell & Repo)', icon: 'terminal', overlayTitle: 'alex@kestrel:~/repo', x: 75, y: 118, w: 175, h: 108, standX: 205, standY: 268 },
+    { id: 'rack', label: 'GPU SERVER AISLE', sub: 'Live Topology & Nodes', phoneName: 'GPU Server Aisle (Topology)', icon: 'cpu', overlayTitle: 'GPU Server Aisle — Live Animated Topology', x: 345, y: 62, w: 270, h: 132, standX: 480, standY: 232 },
+    { id: 'whiteboard', label: 'GLASS WHITEBOARD', sub: 'Formulas & 45m Design', phoneName: 'Glass Whiteboard (Math)', icon: 'calculator', overlayTitle: 'Glass Whiteboard — Formulas, Blueprints & Simulators', x: 355, y: 274, w: 230, h: 94, standX: 470, standY: 400 },
+    { id: 'warroom', label: 'SEV-1 WAR ROOM', sub: 'Pager & Chaos Drills', phoneName: 'SEV-1 War Room (Drills)', icon: 'pager', overlayTitle: 'SEV-1 War Room — Live Pager & Fault Containment', x: 58, y: 318, w: 195, h: 112, standX: 282, standY: 368 },
+    { id: 'boardroom', label: 'BOARDROOM', sub: 'Era Sign-Off & Staff', phoneName: 'Boardroom (Ship Era)', icon: 'layers', overlayTitle: 'Boardroom — Era Sign-Off & Career Review', x: 702, y: 262, w: 205, h: 126, standX: 665, standY: 328 }
+  ];
+
+  AIPE.WORLD_STATIONS = WORLD_STATIONS;
+  AIPE.WORLD_ERAS = WORLD_ERAS;
+  AIPE.WORLD_REPO_DEFAULTS = WORLD_REPO_DEFAULTS;
+  AIPE.WORLD_RUNBOOKS = WORLD_RUNBOOKS;
+  AIPE.WHITEBOARD_NOTES = WHITEBOARD_NOTES;
+  AIPE.RECURRING_FAULTS = RECURRING_FAULTS;
+  AIPE.CAREER_ENDINGS = CAREER_ENDINGS;
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      WORLD_STATIONS: WORLD_STATIONS,
+      WORLD_ERAS: WORLD_ERAS,
+      WORLD_REPO_DEFAULTS: WORLD_REPO_DEFAULTS,
+      WORLD_RUNBOOKS: WORLD_RUNBOOKS,
+      WHITEBOARD_NOTES: WHITEBOARD_NOTES,
+      RECURRING_FAULTS: RECURRING_FAULTS,
+      CAREER_ENDINGS: CAREER_ENDINGS
+    };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

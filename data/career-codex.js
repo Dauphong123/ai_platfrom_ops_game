@@ -1,0 +1,279 @@
+(function (root) {
+  'use strict';
+  var AIPE = (root.AIPE = root.AIPE || {});
+
+  var CAREER_CODEX = {
+    roleOverview: {
+      id: 'role-overview',
+      title: 'AI Platform Engineer — Role Dossier',
+      mission: 'Turn raw ML models, GPUs, and training/inference clusters into reproducible, fast, cost-efficient, auditable platforms that product teams can safely build on.',
+      dayToDaySummary: 'An AI Platform Engineer owns the layers below and around models: Linux/cgroups debugging, Kubernetes & GitOps reconciliation, paper capacity sizing, GPU Operator/MIG/DCGM orchestration, vLLM/`llm-d` serving, Kueue/LoRA/MLflow training queues, 30-team AI Gateways with statistical evals & guardrails, FinOps, supply-chain security, EU AI Act lineage, and methodical 6-step on-call triage.',
+      timeSplit: [
+        { label: 'Model Serving & GPU Infra', pct: 35, color: 'accent' },
+        { label: 'Reliability, Triage & On-Call', pct: 25, color: 'ok' },
+        { label: 'LLMOps Gateway, Evals & Training', pct: 20, color: 'cyan' },
+        { label: 'FinOps, Security & Architecture RFCs', pct: 20, color: 'warn' }
+      ],
+      responsibilities: [
+        {
+          title: 'Linux, Containers & GitOps Foundations',
+          detail: 'Enforce nothing-exists-outside-Git rebuilds (`make down && make up`), debug exit `137` OOM/PID 1 hangs and `cpu.max` throttling, and run Calico/Cilium + Gateway API + Argo CD.'
+        },
+        {
+          title: 'Paper Capacity & High-Speed Serving',
+          detail: 'Compute VRAM/KV bounds (`GiB` vs `GB`, `128`/`320 KiB/tok`, decode ceilings, `0.67` vs `2.22 EUR/1M`) before renting; operate `vLLM` + `llm-d` `InferencePool` + DaemonSet pre-pulled ModelCar caches.'
+        },
+        {
+          title: 'GPU Orchestration & Training Queues',
+          detail: 'Isolate fleets via Whole GPU, `MIG` (`A100`/`H100`+), and DRA; catch `SM_ACTIVE` idle waste (`1,728 EUR/wknd`) and `XID 79`; eliminate NCCL deadlocks via **Kueue** cohorts & `54m` atomic spot checkpoints.'
+        },
+        {
+          title: '30-Team AI Gateway, Evals & Guardrails',
+          detail: 'Run `LiteLLM` / `Agent Router` (`Sep 2026`), buffer usage DB faults, enforce `~686–690 (700+)` paired eval gates, stay inside `400ms` streaming guardrail budgets, and cap MCP loops (`40 calls/req`).'
+        },
+        {
+          title: 'FinOps, Supply Chain & EU AI Act',
+          detail: 'Execute SRE burn alerts (`14.4x` & `6x` **PAGE**; `3x`/`1x` **TICKET**), **OpenCost** chargeback (`34,560 EUR`), `Syft`/`Cosign`/`Kyverno`/`safetensors`-only weights, and **EU AI Act Art. 26(6) / Art. 25** lineage.'
+        },
+        {
+          title: '6-Step Triage & Staff Capstone Defense',
+          detail: 'Score `>= 8/10` on blind 20-min partner drills (including unseen `0.9% ECONNRESET`), size `70B @ 500 users = 14 H100s` in 45 min, and rebuild portfolios on fresh cloud accounts.'
+        }
+      ],
+      coreSkills: [
+        { skill: 'Linux, Containers & Async HTTP', benchmark: 'Prove exit `137` OOM (`oom_kill`), PID 1 `SIGTERM`, `nr_throttled`, `curl -w` stages, `EMFILE` `1024`, and SSE drains.' },
+        { skill: 'Kubernetes, CNI & GitOps Rebuild', benchmark: 'Configure `startupProbe`, `preStop` + `PDB`, KEDA `inflight_requests`, Cilium policies, and <30m Argo rebuilds.' },
+        { skill: 'Capacity Math, GPUs & Kueue', benchmark: 'Derive KV concurrency, decode ceilings, MIG slicing, `SM_ACTIVE`, Young `54m` interval, and `13.6M` LoRA sizing on paper.' },
+        { skill: 'vLLM, llm-d & MLflow Lineage', benchmark: 'Fix token-0 prefix drops (`320ms->20ms`), 6m cold starts, `GuideLLM` Goodput, and MLflow chat-template skew.' },
+        { skill: 'AI Gateway, Evals & Compliance', benchmark: 'Spot `±4.2%` eval noise vs `~690` paired power, build streaming chunk rails, and query 6m `Art. 26(6)` logs.' },
+        { skill: '6-Step Method & DACH Launch', benchmark: 'Diagnose `0.9% ECONNRESET` via `tcpdump`, prepare 3 weekly stories, bridge via SRE/working-student, ship `1 PR`.' }
+      ],
+      toolStack: [
+        { layer: 'Foundations & K8s', oss: 'WSL2, Docker, kind/k3d, Cilium, Gateway API, Argo CD', cloud: 'AWS EKS (IRSA, VPC/NAT, S3), Terraform, Ansible' },
+        { layer: 'Serving & Routing', oss: 'vLLM, SGLang, KServe LLMInferenceService, llm-d', cloud: 'Run:ai Model Streamer, NVIDIA Dynamo, TensorRT-LLM' },
+        { layer: 'GPUs & Training', oss: 'GPU Operator, DRA, Kueue, Kubeflow TrainJob, KubeRay, MLflow', cloud: 'Slurm (sbatch/squeue/srun/scancel), Spot/Preemptible GPUs' },
+        { layer: 'Gateway & Observability', oss: 'LiteLLM, Agent Router, OpenTelemetry GenAI, Prometheus, Sloth', cloud: 'Langfuse, OpenCost, Grafana Cloud' },
+        { layer: 'Evals & Supply Chain', oss: 'Promptfoo, Presidio, Syft, Sigstore Cosign, Kyverno', cloud: 'safetensors, Vault/KMS, SLSA Provenance' },
+        { layer: 'Benchmarks & Chaos', oss: 'vllm bench serve, GuideLLM, inference-perf, nccl-tests, tcpdump', cloud: 'k6 / httpx load generators, Partner Chaos Drills' }
+      ],
+      teamTopology: [
+        { partner: 'ML Researchers (Devon)', interface: 'Size VRAM/KV before training, run Kueue cohorts + MLflow chat-template pins, and gate quantization/prompt evals.' },
+        { partner: 'Product Managers (Elena)', interface: 'Commit realistic p95/p99 TTFT + Goodput SLOs, streaming UX (`: keep-alive`), and 10-team/30-team model aliases.' },
+        { partner: 'SRE & Core Infra (Maya)', interface: 'Co-own Linux cgroups, Calico/Cilium GitOps rebuilds, KEDA, DCGM/XID 79 alerts, SRE burn rules, and 6-step War Room triage.' },
+        { partner: 'Security & Audit (Lukas)', interface: 'Enforce Kyverno/`cosign`/`safetensors`, egress `NetworkPolicy`, sub-400ms rails, MCP loop caps, and EU AI Act Art. 26(6)/25 logs.' },
+        { partner: 'Eng Leadership / FinOps (Priya)', interface: 'Run OpenCost utilization billing (`34,560 EUR/mo`, `0.67` vs `2.22 EUR`), fresh-account rebuild reviews, and Staff 70B board defenses.' }
+      ],
+      careerLadder: [
+        {
+          rank: 'Junior AI Platform Engineer',
+          chaptersRequired: 0,
+          erasRequired: 0,
+          scope: 'Era 0–1 · Ground Zero Foundations & Day 1 Loft',
+          focus: 'Automates `make down && make up` rebuilds, fixes PID 1/FD/throttling bugs, and runs KEDA + Gateway API GitOps.',
+          signal: 'Also DACH entry route: DevOps/SRE/Junior/working-student roles (`2–10 yr` bridging; business German for Airbus/TKMS or EN AI labs).'
+        },
+        {
+          rank: 'Mid-Level AI Platform Engineer',
+          chaptersRequired: 3,
+          erasRequired: 1,
+          scope: 'Era 2 · The GPU Aisle (Capacity Math, GPU Pools & vLLM)',
+          focus: 'Calculates GiB/KV/ceilings on paper within 20%, isolates MIG/Whole GPUs via `SM_ACTIVE`, and operates `InferencePool` + ModelCar caches.',
+          signal: 'Ships `bench/capacity.py` and verified `GuideLLM` Goodput benchmarks across Era 1–2.'
+        },
+        {
+          rank: 'Senior AI Platform Engineer',
+          chaptersRequired: 6,
+          erasRequired: 3,
+          scope: 'Era 3–4 · Multi-Team Scale & Enterprise Governance',
+          focus: 'Eliminates NCCL deadlocks via Kueue + atomic checkpoints, runs `~690` paired CI evals, streaming rails, OpenCost FinOps & EU AI Act lineage.',
+          signal: 'Passes executive audit gates across training, LLMOps security, and compliance.'
+        },
+        {
+          rank: 'Staff AI Platform Engineer',
+          chaptersRequired: 10,
+          erasRequired: 4,
+          scope: 'Era 5 · 03:14 War Room & Staff Board Defense',
+          focus: 'Scores `>= 8/10` on blind drills (`ECONNRESET`), defends `70B @ 500 = 14 H100s` in 45 min, rebuilds fresh accounts, ships public write-up & `1` OSS PR.',
+          signal: 'Completes all Eras with optional CKA / AWS Associate + 3 numbered postmortem stories.'
+        }
+      ]
+    },
+    badges: [
+      { id: 'reproducible-builder', name: 'Reproducible Builder', eraLabel: 'Era 0', chapter: 'Episode 0', desc: 'Built timed 1-command Git rebuilds, full VM + billing guards, and 5-folder notes habit.' },
+      { id: 'linux-foundation', name: 'Kernel-Savvy Builder', eraLabel: 'Era 0', chapter: 'Episode 1', desc: 'Fixed PID 1 SIGTERM traps, EMFILE FDs, cpu.max throttling, curl stages, and <200 MB SSE proxies.' },
+      { id: 'gitops-architect', name: 'GitOps Cluster Architect', eraLabel: 'Era 1', chapter: 'Episode 2', desc: 'Deployed Gateway API (replacing Ingress NGINX), startupProbe + preStop, Cilium isolation, and Argo CD.' },
+      { id: 'capacity-mathematician', name: 'Capacity Mathematician', eraLabel: 'Era 2', chapter: 'Episode 3', desc: 'Derived GiB KV concurrency, INT4/FP8 tradeoffs, decode ceilings, and 30% utilization cost penalties on paper.' },
+      { id: 'gpu-orchestrator', name: 'GPU Fleet Orchestrator', eraLabel: 'Era 2', chapter: 'Episode 4', desc: 'Configured Whole/MIG isolation, DRA awareness, SM_ACTIVE idle/throttle alerts, NCCL, and XID 79 taints.' },
+      { id: 'serving-architect', name: 'Serving Scale Architect', eraLabel: 'Era 2', chapter: 'Episode 5', desc: 'Operated vLLM + llm-d InferencePool KV routing, DaemonSet pre-pulled ModelCar, and Little law 10-team sizing.' },
+      { id: 'training-orchestrator', name: 'Training Queue Engineer', eraLabel: 'Era 3', chapter: 'Episode 6', desc: 'Eliminated deadlocks with Kueue cohorts, size-aware FSDP/QLoRA, Young 54m checkpoints, and MLflow templates.' },
+      { id: 'llmops-guardian', name: 'LLMOps Gateway Guardian', eraLabel: 'Era 3', chapter: 'Episode 7', desc: 'Ran LiteLLM/Agent Router (Sep 2026), ~690 paired CI gates, <400ms streaming chunk rails, and MCP loop caps.' },
+      { id: 'platform-governor', name: 'Platform Economics & Compliance Governor', eraLabel: 'Era 4', chapter: 'Episode 8', desc: 'Enforced 14.4x/6x PAGE alerts, OpenCost 5 levers, Syft/Cosign/Kyverno/safetensors, and EU Art. 26(6)/25 logs.' },
+      { id: 'incident-commander', name: 'SEV-1 Incident Commander', eraLabel: 'Era 5', chapter: 'Episode 9', desc: 'Resolved unseen 0.9% ECONNRESET tcpdump FIN/RST race via 6-step method at >= 8/10 rubric score.' },
+      { id: 'staff-capstone', name: 'Staff Platform Capstone', eraLabel: 'Era 5', chapter: 'Episode 10', desc: 'Defended 70B @ 500 users (14 H100s) in 45m, fresh-account rebuild, X ms/Y EUR post, and career launch.' },
+      { id: 'trusted-leader', name: 'Trusted Cross-Team Lead', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Maintained >= 80% average Team Trust across all 5 workplace stakeholders.' },
+      { id: 'zero-downtime', name: 'First-Pass Incident Ace', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Resolved the Era 5 War Room crisis cleanly with zero tech debt.' }
+    ],
+    entries: [
+      {
+        id: 'entry-ch0-bootstrap',
+        chapterNum: 0,
+        eraNum: 0,
+        title: 'Day-0 Reproducibility & Lab Discipline',
+        category: 'Setup & GitOps',
+        summary: 'Nothing exists unless it is in Git and rebuilds deterministically.',
+        bullets: [
+          'Use WSL2 Ubuntu on Windows (or native Linux/macOS terminal), assign `>= 8 GB` RAM to Docker (16 GB laptop runs 3-node `kind`/`k3d`), and tear down/rebuild via `make down && make up` (`< 15m`, typ. `< 3m`).',
+          'Request GPU quota early (with a backup cloud), rent **full VMs** (never container-only GPU offers blocking host drivers), set a `50 EUR` alert, and destroy VMs cleanly (`300-450 EUR` budget).',
+          'Maintain `apps/`, `platform/`, `bench/`, `runbooks/`, `notes/`, `Makefile` and write `200-400` weekly reflection words.'
+        ],
+        artifactTemplate: 'git ls-tree: Makefile apps/ platform/local/kind.yaml bench/ runbooks/ notes/ | Billing Guard: 50 EUR Alert + VM Teardown'
+      },
+      {
+        id: 'entry-ch1-linux',
+        chapterNum: 1,
+        eraNum: 0,
+        title: 'Linux Kernel Limits & Async Proxy Checklist',
+        category: 'Linux & Proxy',
+        summary: 'Diagnose process/network traps with `/proc`, `cgroups v2`, and `curl -w` before guessing.',
+        bullets: [
+          'Decode signals `>128`: `137` (`SIGKILL`), `143` (`SIGTERM`), `130` (`SIGINT`). Eliminate PID 1 trap using exec-form `CMD`, `exec`, or `--init` (`tini`) + `--timeout-graceful-shutdown 40`.',
+          'Verify OOM kills in cgroup `memory.max` (not host RAM) via `docker inspect`, `memory.events oom_kill`, and `dmesg` (never confuse reclaimable page cache); fix `EMFILE` (`1024` limit) via `--ulimit nofile=65536` and `cpu.max 50000 100000` stalls (`nr_throttled 540/600`) via `OMP_NUM_THREADS`/limit tuning.',
+          'Reuse one shared `httpx.AsyncClient`, send `: keep-alive` every `15s` to beat `60s` edge cuts, retry connect/`502`/`503`/`504` before first byte only, and ship non-root `@sha256` `<200 MB` Trivy-scanned images.'
+        ],
+        artifactTemplate: 'Exec CMD (PID 1 uvicorn, exit 0) | --ulimit nofile=65536 | Shared httpx.AsyncClient (: keep-alive 15s, pre-byte retry <=3) | <200 MB Trivy @sha256'
+      },
+      {
+        id: 'entry-ch2-k8s',
+        chapterNum: 2,
+        eraNum: 1,
+        title: 'Kubernetes Probes, CNI Isolation & GitOps Rebuild',
+        category: 'Kubernetes',
+        summary: 'Zero-error rollouts, real-signal KEDA scaling, and declarative rebuilds.',
+        bullets: [
+          'Expose via **Gateway API** (`Gateway` + `HTTPRoute`, replacing retired Ingress NGINX as of Mar 2026). Note scheduler places on **requests** (`7,000m / 500m = 14` pods), not real `20%` CPU.',
+          'Protect slow loads with `startupProbe` (`10s * 30 = 300s`), cut traffic cleanly with `preStop: sleep 5` + `terminationGracePeriodSeconds` + `PDB`, and alert p99 via `histogram_quantile(0.99, ...)`.',
+          'Enforce isolation with `Calico`/`Cilium` CNI (`NetworkPolicy`), `ResourceQuota`, `RBAC` (`can-i -> no`), scale proxies with **KEDA** (`sum(inflight_requests)` -> `4*75/50=6`), and reconcile **Terraform (EKS/IRSA/NAT/S3 or on-prem Ansible) + Helm + Argo CD**.'
+        ],
+        artifactTemplate: 'Gateway API HTTPRoute -> KEDA sum(inflight_requests) -> preStop sleep 5 + startupProbe 300s -> Cilium NetPol + Argo CD app-of-apps'
+      },
+      {
+        id: 'entry-ch3-math',
+        chapterNum: 3,
+        eraNum: 2,
+        title: 'ML Memory, KV Cache & Cost Economics Playbook',
+        category: 'Capacity Math',
+        summary: 'Prove concurrency, decode speed, and utilization unit costs on paper within <=20% of vLLM.',
+        bullets: [
+          'Convert decimal `GB` to binary `GiB` (`~7%` smaller: `24 GB = 22.5 GiB * 0.9 - 1.5 work`); separate **Prefill** (compute/TTFT) from **Decode** (memory bandwidth/ITL).',
+          'Compute `8B BF16` (`15 GiB`, `128 KiB/tok` GQA `32/8` -> `~7` @ `4k`, `~4` @ `8k`, `19 tok/s` L4 / `200` H100), `8B INT4` (`3.74 GiB` -> `15.0 GiB KV` -> `~30` users / `~60` FP8 KV), and `70B FP8 2xH100` (`65.8 GiB` -> `73.5 GiB KV`, `320 KiB/tok` -> `~60` users, `~95 tok/s`).',
+          'Explain why adding a 2nd GPU replica never speeds up 1 user (`speculative decoding` / TP / faster GPU needed), watch **MoE** total VRAM + **MLA**/sliding-window `config.json`, avoid `30%` idle penalties (`0.67` -> `2.22 EUR/1M`), and size full Adam training at `16 B/param` (`128 GB`).'
+        ],
+        artifactTemplate: 'M_weights = N*bytes | KV/tok = 2*L*kv_heads*d_head*bytes | Decode <= BW/M_weights | Cost/1M = (EUR/h / (tok/s * 3600)) * 1e6'
+      },
+      {
+        id: 'entry-ch4-gpus',
+        chapterNum: 4,
+        eraNum: 2,
+        title: 'GPU Operator, MIG vs Time-Slicing & DCGM Telemetry',
+        category: 'GPU Infra',
+        summary: 'Match CUDA drivers, isolate memory faults, and catch throttled or idle GPU fleets.',
+        bullets: [
+          'Align image `CUDA_VERSION` against GFD host driver labels (`12.4` vs `12.8` crash). Know both `nvidia.com/gpu` device plugin and Kubernetes **DRA** (GA 2025: `ResourceClaim`, `DeviceClass`).',
+          'Isolate production via **Whole GPU** or **MIG** (`1g.10gb` x7, `2g.20gb` x3, `3g.40gb` x2, `7g.80gb` x1 on `A100`/`H100`/`B200` only—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
+          'Catch weekend idle reservations (`8*3*72 = 1,728 EUR`) with `DCGM_FI_PROF_SM_ACTIVE < 0.05` & `FB_USED > 0`, watch `SW Power Cap` clock throttles (`nvidia-smi -q`), trace TP inside **NVLink** (`InfiniBand`/`RoCE` across hosts, `NCCL_DEBUG=INFO` `all_reduce_perf`), and auto-taint **`XID 79`**.'
+        ],
+        artifactTemplate: 'GPU Operator + GFD CUDA Pin -> Whole/MIG Prod + DRA -> avg(SM_ACTIVE[1h]) < 0.05 & XID 79 Auto-Taint + NVLink NCCL'
+      },
+      {
+        id: 'entry-ch5-serving',
+        chapterNum: 5,
+        eraNum: 2,
+        title: 'Production Serving: vLLM, llm-d & Cold-Start Control',
+        category: 'LLM Serving',
+        summary: 'Maximize Goodput and cache locality while eliminating 6-minute cold scale-ups.',
+        bullets: [
+          'Tune `vLLM` flags (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--tensor-parallel-size`, `--quantization`, `--enable-prefix-caching`), enable `chunked prefill` + `LMCache`, and compare `SGLang`, `Ray Serve`, `NVIDIA Dynamo`, and `TensorRT-LLM`.',
+          'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + Gateway API `InferencePool` (`llm-d`, CNCF Mar 2026)** on KV locality + queue depth (+ P/D disaggregation).',
+          'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `38` vs `9` vs `5` GPUs once evals pass; 10 teams = `30,660 EUR` 70B + `3,650 EUR` 8B), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
+        ],
+        artifactTemplate: 'KServe -> InferencePool (llm-d KV + Load Picker) -> vLLM (Chunked Prefill, Prefix Cache, DaemonSet Pre-Pulled ModelCar) | GuideLLM Goodput'
+      },
+      {
+        id: 'entry-ch6-training',
+        chapterNum: 6,
+        eraNum: 3,
+        title: 'Kueue Gang Queues, QLoRA, Young Checkpoints & MLflow',
+        category: 'Training & Fine-Tuning',
+        summary: 'Prevent NCCL allocation deadlocks, recover spot jobs cleanly, and guarantee template parity.',
+        bullets: [
+          'Eliminate partial-allocation deadlocks (`3 Running + 1 Pending`) via **Kueue** (`ClusterQueue`, `LocalQueue`, cohort borrowing `0+12 -> 8+8` & preemption, watching K8s `Workload API` alpha), **Kubeflow TrainJob**, `KubeRay`, `Kubeflow Pipelines`, and HPC **Slurm** (`sbatch`/`squeue`/`srun`/`scancel`).',
+          'Pick parallelism by memory (`DDP`, `FSDP` `128 GB`/`1.1 TB`, `Tensor`/`Pipeline parallel`) or shrink to **`LoRA r=16` (`13.6M` = `0.17%` = `218 MB`)** / **`QLoRA` 4-bit** (`24 GB` 1-GPU fit, multi-LoRA vLLM).',
+          'Set checkpoint period via **Young\'s formula (`~54m`, ~4% write)**, write atomically (`temp -> verify -> rename`, **keep last 3**, save on `SIGTERM`), and pin dataset, code, score & exact **`chat_template`** in **MLflow**.'
+        ],
+        artifactTemplate: 'Kueue Gang/Cohort -> QLoRA TrainJob (Young 54m Atomic Last-3 + SIGTERM) -> MLflow Version (chat_template) -> vLLM Multi-LoRA PR'
+      },
+      {
+        id: 'entry-ch7-llmops',
+        chapterNum: 7,
+        eraNum: 3,
+        title: '30-Team AI Gateway, Paired Eval Power & Streaming Rails',
+        category: 'LLMOps & Safety',
+        summary: 'Centralize keys, budgets, OTel traces, statistical gates, streaming guardrails, and MCP caps.',
+        bullets: [
+          'Operate `LiteLLM` or **Agent Router** (renamed Sep 2026) with virtual keys, model aliases, input/output/cached token caps (`180 EUR/mo` baseline -> `1.5-2x`, `80%` alert, `100%` block/downgrade), `429`/`5xx` fallbacks, PII-safe OTel/**Langfuse** spans, and **buffer usage DB faults async**.',
+          'Pair exact rules + reference checks + human-calibrated LLM judges; never trust `120`-case (`88%->85%`) or `200`-case (`±4.2 pts` CI) noise alone—run **`~686–690 (700+)`** paired cases pre-release + 5% canary.',
+          'Fit inline regex/classifiers inside the remaining `400ms` (`1s - 600ms` model), run heavy judges async, scan outputs via **streaming lookahead chunks** (fixing `TTFT == total time`), and enforce per-session step/token caps + `tokens/req` alerts on `40-call` **MCP agent** loops.'
+        ],
+        artifactTemplate: 'LiteLLM / Agent Router -> Regex/Clf (35ms Inline) -> Paired 690+ CI Gate + 5% Canary -> Chunk Stream Scan + MCP Session Caps'
+      },
+      {
+        id: 'entry-ch8-governance',
+        chapterNum: 8,
+        eraNum: 4,
+        title: 'SRE Burn Rules, OpenCost FinOps, Supply Chain & EU AI Act',
+        category: 'Governance & Audit',
+        summary: 'Run reliable, fairly billed, cryptographically signed, EU-auditable clusters.',
+        bullets: [
+          'Enforce `99.9%` (`43.2m`) / `99.5% 10M` (`50k fails` / `216m`) budgets with Google SRE / Sloth alerts: **`14.4x / 1h` & `6x / 6h` PAGE**; **`3x / 24h` & `1x / 3d` TICKET**; degrade strictly via **Queue -> Smaller Model -> Shed Low-Priority**; size `ceil(peak/goodput) + 25% + 1 spare`.',
+          'Bill `34,560 EUR/mo` (`16` GPUs, Team A `40%` = `4,608 GPU-h`) fairly via **OpenCost** (reservation for training, tokens for shared serving), fix `0.70 -> 1.40 EUR` night floors (`2` vs `8`), and execute all 5 savings levers in ranked order.',
+          'Enforce digest pins, CI scans, **Syft SBOM**, **Sigstore cosign**, **Kyverno**, **SLSA**, **`safetensors` ONLY** (zero pickle `.bin` RCE), KMS/Vault secrets, egress NetPol, GDPR, and **EU AI Act Art. 26(6) (`>= 6-month` Request-ID lineage)** + **Art. 25 Provider shifts**.'
+        ],
+        artifactTemplate: 'Page 14.4x/6x | Ticket 3x/1x | OpenCost (Resv/Tokens) | Syft+Cosign+Kyverno+safetensors | >=6m Request-ID Lineage (Art. 26(6) & 25)'
+      },
+      {
+        id: 'entry-ch9-debugging',
+        chapterNum: 9,
+        eraNum: 5,
+        title: '6-Step Debugging Method & Unseen Incident Rubric',
+        category: 'Incident Command',
+        summary: 'Diagnose any unseen failure systematically under 20 minutes.',
+        bullets: [
+          'Run the **6-Step Loop**: `(1)` Stop bleeding -> `(2)` State symptom precisely (`rate, time, scope`) -> `(3)` Check `Git` changes -> `(4)` Find first bad hop -> `(5)` One hypothesis, one cheap test (`restarts=0` -> direct call -> `tcpdump`) -> `(6)` Runbook + **blameless postmortem**.',
+          'Wield all 6 layer tools (K8s `describe`/`events`/`--previous`, Linux `dmesg`/`cgroup`/`ps`/`ss`, Net `curl -w`/`tcpdump`, vLLM metrics, `nvidia-smi`/DCGM XIDs, OTel/Git) across all **12 failure drills** plus unseen bugs (`0.9% ECONNRESET`: `30s` pool > `uvicorn 5s` keep-alive -> `FIN` then `RST`).',
+          'Practice `20-min` partner blind drills (`>= 8 out of 10` on the 5-dimension rubric) and lock `10s` idle-reuse CI tests + reset alerts.'
+        ],
+        artifactTemplate: '1.Stop Bleed -> 2.Exact Rate/Time/Scope -> 3.Git Diff -> 4.First Bad Hop -> 5.Cheap Test One-by-One -> 6.Runbook + 10s Test (8+/10)'
+      },
+      {
+        id: 'entry-ch10-capstone',
+        chapterNum: 10,
+        eraNum: 5,
+        title: 'Staff 70B Whiteboard Design & Portfolio Job Launch',
+        category: 'Capstone & Career',
+        summary: 'Fresh-account rebuild portability, public results write-up, 45-min whiteboard math, and EU market execution.',
+        bullets: [
+          'Execute the **45-min System Design framework** (`Clarify 5m -> Estimate 10m -> Draw 15m -> Failures 10m -> Trade-offs 5m`) on **70B FP8 @ 500 users** (`2,000` ctx -> `70 GB` KV / `320 KiB` = `210k` tok -> `~100/rep` -> `7` replicas / **`14 H100s`**, warm min `5`).',
+          'Prove 1-command rebuild on a **fresh cloud account**; compare `vLLM vs SGLang`, `Kueue vs plain Jobs`, `LiteLLM vs Agent Router`; fix 2 weak parts + write honest **"known limits"**; publish the 7-part post `"Serving open LLM on K8s at X ms p99 for Y EUR/1M"` alongside **3 numbered stories**.',
+          'Navigate DACH/EU hiring (`2–10 yr` postings -> bridge via DevOps/SRE/working-student; business German -> `Airbus`/`TKMS`, English -> AI startups; optional `CKA` + `AWS Associate`; `1h/wk` drills + **1 merged PR** into `vLLM`/`llm-d`/K8s).'
+        ],
+        artifactTemplate: '70B@500 = 7 rep / 14 H100s (warm 5) | Fresh-Account Git Build + Known Limits | 7-Part Blog + 3 Notes Stories + 1 Merged OSS PR'
+      }
+    ]
+  };
+
+  AIPE.CAREER_CODEX = CAREER_CODEX;
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = CAREER_CODEX;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

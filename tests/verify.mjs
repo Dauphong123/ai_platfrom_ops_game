@@ -1,0 +1,1609 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { makeEl, createScriptVm, bootAppVm } from './vm-harness.mjs';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+
+let checksPassed = 0;
+function check(label, fn) {
+  fn();
+  checksPassed += 1;
+}
+
+// 1. Verify index.html script refs, CSS ref, and file:/// compatibility
+const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+check('index.html has zero ES module scripts or fetch calls for local file:/// compatibility', () => {
+  assert.equal(/type=["']module["']/i.test(indexHtml), false, 'Must not use type="module"');
+  assert.equal(fs.existsSync(path.join(ROOT, 'styles.css')), true, 'styles.css missing');
+});
+
+const scriptMatches = [...indexHtml.matchAll(/<script\s+defer\s+src="([^"]+)"/g)].map((m) => m[1]);
+check('All script refs in index.html exist on disk and parse cleanly', () => {
+  assert.ok(scriptMatches.length >= 16, `Expected >= 16 scripts, found ${scriptMatches.length}`);
+  for (const rel of scriptMatches) {
+    const abs = path.join(ROOT, rel);
+    assert.equal(fs.existsSync(abs), true, `Missing script: ${rel}`);
+    const src = fs.readFileSync(abs, 'utf8');
+    new vm.Script(src, { filename: rel });
+    assert.equal(/\bfetch\s*\(/.test(src), false, `Disallowed fetch() in ${rel}`);
+  }
+});
+
+// 2. Load modules in CommonJS
+const { esc, Icons } = require(path.join(ROOT, 'js/icons.js'));
+const Sound = require(path.join(ROOT, 'js/sound.js'));
+const Visuals = require(path.join(ROOT, 'js/visuals.js'));
+const TEAM = require(path.join(ROOT, 'data/team-npcs.js'));
+const CAREER_CODEX = require(path.join(ROOT, 'data/career-codex.js'));
+const State = require(path.join(ROOT, 'js/state.js'));
+const MODULES = require(path.join(ROOT, 'data/curriculum.js'));
+const Q_M0_M3 = require(path.join(ROOT, 'data/questions-m0-m3.js'));
+const Q_M4_M6 = require(path.join(ROOT, 'data/questions-m4-m6.js'));
+const Q_M7_M10 = require(path.join(ROOT, 'data/questions-m7-m10.js'));
+const INCIDENTS = require(path.join(ROOT, 'data/incidents.js'));
+const PagerLabs = require(path.join(ROOT, 'js/pager-labs.js'));
+const { SIMULATOR_PRESETS, calcCapacity, MATH_DRILLS } = require(path.join(ROOT, 'data/math-drills.js'));
+const BLUEPRINTS = require(path.join(ROOT, 'data/architectures.js'));
+const { INTERVIEWS, LIGHTNING_CARDS } = require(path.join(ROOT, 'data/interviews.js'));
+const WORLD_DATA = require(path.join(ROOT, 'data/world-eras.js'));
+const BeginnerGuide = require(path.join(ROOT, 'js/beginner-guide.js'));
+const WorldSim = require(path.join(ROOT, 'js/world-sim.js'));
+const WorldShell = require(path.join(ROOT, 'js/world-shell.js'));
+const WorldTopology = require(path.join(ROOT, 'js/world-topology.js'));
+const OptionalLLM = require(path.join(ROOT, 'js/optional-llm.js'));
+const WorldNpcs = require(path.join(ROOT, 'js/world-npcs.js'));
+const WorldCanvas = require(path.join(ROOT, 'js/world-canvas.js'));
+
+// 3. Curriculum & Campaign questions checks
+const ALL_QUESTIONS = [...Q_M0_M3, ...Q_M4_M6, ...Q_M7_M10];
+check('All 11 modules m0..m10 exist in curriculum.js', () => {
+  assert.equal(MODULES.length, 11);
+  for (let i = 0; i <= 10; i++) {
+    assert.ok(MODULES.find((m) => m.id === `m${i}`), `Missing m${i}`);
+  }
+});
+
+check('>= 145 total campaign questions and >= 10 per module with valid answers', () => {
+  assert.ok(ALL_QUESTIONS.length >= 145, `Only ${ALL_QUESTIONS.length} questions`);
+  const seenIds = new Set();
+  for (let i = 0; i <= 10; i++) {
+    const count = ALL_QUESTIONS.filter((q) => q.moduleId === `m${i}`).length;
+    assert.ok(count >= 10, `Module m${i} has only ${count} questions`);
+  }
+  for (const q of ALL_QUESTIONS) {
+    assert.equal(seenIds.has(q.id), false, `Duplicate question ID: ${q.id}`);
+    seenIds.add(q.id);
+    assert.ok(q.prompt && q.explanation, `Missing prompt/explanation in ${q.id}`);
+    if (q.type === 'choice' || q.type === 'terminal') {
+      assert.ok(Array.isArray(q.options) && q.options.length >= 2, `Bad options in ${q.id}`);
+      assert.ok(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length, `Bad answer idx in ${q.id}`);
+    } else if (q.type === 'numeric') {
+      assert.equal(typeof q.expected, 'number', `Non-numeric expected in ${q.id}`);
+    } else if (q.type === 'order') {
+      assert.ok(Array.isArray(q.items) && q.items.length >= 2, `Bad order items in ${q.id}`);
+    } else {
+      assert.fail(`Unknown question type ${q.type} in ${q.id}`);
+    }
+  }
+});
+
+// 4. Incidents checks (12 official drills + 9 case files = 21)
+check('All 21 pager incidents (12 drills + 9 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 21);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 9);
+  const ids = new Set();
+  for (const inc of INCIDENTS) {
+    assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
+    ids.add(inc.id);
+    assert.ok(inc.hops.some((h) => h.id === inc.badHopId), `Invalid badHopId ${inc.badHopId} in ${inc.id}`);
+    assert.ok(inc.commands.some((c) => c.tier === 'targeted'), `No targeted command in ${inc.id}`);
+    for (const c of inc.commands) {
+      assert.ok(['targeted', 'useful', 'noisy'].includes(c.tier), `Invalid tier ${c.tier} in ${inc.id}`);
+    }
+    const maxP1 = Math.max(...inc.phase1Symptom.map((x) => x.pts));
+    const maxP4 = Math.max(...inc.phase4Fix.map((x) => x.pts));
+    const maxP5 = Math.max(...inc.phase5Prevention.map((x) => x.pts));
+    const correctCauses = inc.phase3Cause.options.filter((o) => o.correct).length;
+    assert.equal(correctCauses, 1, `Expected exactly 1 correct cause in ${inc.id}`);
+    assert.equal(maxP1 + 2 + 2 + maxP4 + maxP5, 10, `Max score must equal 10 in ${inc.id}`);
+  }
+});
+
+// 5. Programmatic cross-check of ALL 32 Math Drills + Capacity Simulator presets
+check('All 32 math drills match independent programmatic computations', () => {
+  assert.equal(MATH_DRILLS.length, 32);
+  const independent = {
+    'math-01': 137 - 128,
+    'math-02': 500 * 2,
+    'math-03': 50 + 50 + 50 + 50 + 20,
+    'math-04': 100 + 100 + 20 / 4,
+    'math-05': Math.round((0.11 - 0.045) * 1000),
+    'math-06': Math.min(Math.floor(7000 / 500), Math.floor((26 * 1024) / 512)),
+    'math-07': Math.ceil((4 * 75) / 50),
+    'math-08': 10 * 30,
+    'math-09': 8 * 2,
+    'math-10': (2 * 32 * 8 * 128 * 2) / 1024,
+    'math-11': (2 * 80 * 8 * 128 * 2) / 1024,
+    'math-12': Math.floor(30000 / 4000),
+    'math-13': 3350 / 16,
+    'math-14': Number(((2 / (2000 * 3600)) * 1e6).toFixed(2)),
+    'math-15': 8 * 16,
+    'math-16': Number((Math.sqrt((0.9 * 0.1) / 200) * 100).toFixed(1)),
+    'math-17': 690,
+    'math-18': 1000 - 600,
+    'math-19': 2 * 30 * 3,
+    'math-20': Number((0.001 * 43200).toFixed(1)),
+    'math-21': 10000000 * 0.005,
+    'math-22': 720 / 14.4,
+    'math-23': (Math.ceil((40 / 6) * 1.25) + 1) * 2 * 730 * 3,
+    'math-24': 7 * 2,
+    'math-25': Number((((15.0 * 1024 * 1024) / 128) / 4000).toFixed(1)),
+    'math-26': Math.floor(((73.5 * 1024 * 1024) / 320) / 4000),
+    'math-27': Math.round((2 * 3350) / 70.6),
+    'math-28': Number(((6 / (2500 * 0.3 * 3600)) * 1e6).toFixed(2)),
+    'math-29': 8 * 3 * 72,
+    'math-30': (200 / 10000) * 1000,
+    'math-31': Number(((32 * 425984) / 1e6).toFixed(1)),
+    'math-32': Math.round(Math.sqrt(2 * 2 * 720))
+  };
+  const seen = new Set();
+  for (const d of MATH_DRILLS) {
+    assert.equal(seen.has(d.id), false, `Duplicate math ID: ${d.id}`);
+    seen.add(d.id);
+    const calc = independent[d.id];
+    assert.notEqual(calc, undefined, `Missing independent check for ${d.id}`);
+    assert.ok(
+      Math.abs(calc - d.expected) <= Math.max(0.5, d.tolerance),
+      `Math mismatch on ${d.id}: expected ${d.expected}, independent ${calc}`
+    );
+  }
+
+  const p8b = calcCapacity(SIMULATOR_PRESETS.capacity[0]);
+  assert.equal(p8b.kvKiBPerTok, 128);
+  assert.equal(p8b.weightsGb, 16);
+  const p70b = calcCapacity(SIMULATOR_PRESETS.capacity[2]);
+  assert.equal(p70b.kvKiBPerTok, 320);
+  assert.equal(p70b.weightsGb, 70);
+  assert.equal(p70b.kvRoomGb, 70);
+  assert.ok(p70b.maxUsers >= 100 && p70b.maxUsers <= 115);
+});
+
+// 6. Blueprints, Interviews, Lightning Cards
+check('All 4 blueprints, 36 interview prompts, and >= 50 lightning cards validate cleanly', () => {
+  assert.equal(BLUEPRINTS.length, 4);
+  for (const bp of BLUEPRINTS) {
+    assert.ok(bp.sections.length >= 2);
+    for (const sec of bp.sections) {
+      if (sec.kind === 'sequence') assert.ok(sec.items.length >= 3);
+      else if (sec.kind === 'match') {
+        for (const p of sec.prompts) {
+          assert.ok(p.answer >= 0 && p.answer < p.options.length);
+        }
+      }
+    }
+  }
+  assert.ok(INTERVIEWS.length >= 36, `Expected >= 36 interview questions, got ${INTERVIEWS.length}`);
+  assert.equal(INTERVIEWS.length, 39);
+  const intIds = new Set();
+  for (const q of INTERVIEWS) {
+    assert.equal(intIds.has(q.id), false, `Duplicate interview ID ${q.id}`);
+    intIds.add(q.id);
+    assert.ok(q.rubric.length >= 3, `Interview ${q.id} needs >= 3 rubric items`);
+  }
+  assert.ok(LIGHTNING_CARDS.length >= 50);
+  for (const c of LIGHTNING_CARDS) {
+    assert.ok(c.answer >= 0 && c.answer < c.options.length);
+  }
+});
+
+// 7. Zero UI emojis in index.html, docs, data, & js/
+check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+  assert.equal(emojiRe.test(indexHtml), false, 'Emoji found in index.html');
+  const jsFiles = [
+    'GLOSSARY.md',
+    'docs/adr/0001-vanilla-canvas-static-runtime.md',
+    'docs/adr/0002-offline-evidence-npcs-with-optional-local-llm.md',
+    'docs/adr/0003-always-live-floor-with-three-tier-escalation.md',
+    'docs/adr/0004-five-cumulative-eras-and-physical-stations.md',
+    'data/team-npcs.js',
+    'data/career-codex.js',
+    'data/world-eras.js',
+    'js/icons.js',
+    'js/sound.js',
+    'js/visuals.js',
+    'js/world-sim.js',
+    'js/world-shell.js',
+    'js/world-topology.js',
+    'js/optional-llm.js',
+    'js/world-nav.js',
+    'js/world-npcs.js',
+    'js/world-canvas.js',
+    'js/state.js',
+    'js/app.js',
+    'js/views/checkpoints.js',
+    'js/views/campaign.js',
+    'js/views/pager.js',
+    'js/views/mathlab.js',
+    'js/views/architect.js',
+    'js/views/interview.js',
+    'js/views/codex.js',
+    'js/views/phone.js',
+    'js/views/world-terminal.js',
+    'js/views/world-stations.js',
+    'js/views/world.js',
+    'js/pager-labs.js',
+    'js/beginner-guide.js'
+  ];
+  for (const f of jsFiles) {
+    const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.equal(emojiRe.test(txt), false, `Emoji found in ${f}`);
+  }
+  assert.ok(Object.keys(Icons.PATHS).length >= 22);
+});
+
+// 8. HTML escaping & State simulation (XP, Ranks, Burn Alert, Leitner Box 1->2->3->Clear)
+check('HTML escaper and State progression/Leitner transitions work end-to-end', () => {
+  assert.equal(esc('<old-pod> & "test"'), '&lt;old-pod&gt; &amp; &quot;test&quot;');
+
+  State.resetAll();
+  const s0 = State.get();
+  assert.equal(s0.xp, 0);
+  assert.equal(s0.errorBudget, 100);
+  assert.equal(s0.burnAlert, 'NOMINAL');
+
+  const r1 = State.addXp(400);
+  assert.equal(r1.rankedUp, true);
+  assert.equal(r1.rank.title, 'L2 · Linux & Proxy Operator');
+
+  // 3 rapid misses trigger FAST_BURN
+  State.burnErrorBudget(5);
+  State.burnErrorBudget(5);
+  const b3 = State.burnErrorBudget(5);
+  assert.equal(b3.burnAlert, 'FAST_BURN');
+
+  // Leitner Box 1 -> 2 -> 3 -> Cleared
+  const wk = State.recordWeakMiss('q', 'm1-q2', 'FD limit');
+  assert.equal(wk.box, 1);
+  assert.equal(State.recordWeakHit(wk.key).promotedTo, 2);
+  assert.equal(State.recordWeakHit(wk.key).promotedTo, 3);
+  const finalHit = State.recordWeakHit(wk.key);
+  assert.equal(finalHit.cleared, true);
+  assert.equal(State.get().weakSpots[wk.key], undefined);
+});
+
+// 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
+check('Browser VM boot loads all 40 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 36, `Expected 36 deferred scripts in index.html, got ${scriptMatches.length}`);
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
+  assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
+  assert.equal(els['hud-era'].textContent, 'ERA 1 / 5 · DAY 1 LOFT', 'HUD should show Era 1 at boot');
+  assert.equal(ctx.AIPE.App.getActiveTool(), null, 'No tool drawer should be open at boot');
+
+  // Step onto the live floor & confirm floor canvas + phone HUD render
+  ctx.AIPE.WorldView.handleAction('world-start', makeEl('start'));
+  assert.equal(ctx.AIPE.State.get().world.started, true);
+  assert.ok(els['view-world'].innerHTML.includes('floor-canvas'), 'Floor canvas must mount on start');
+  assert.ok(els['phone-root'].innerHTML.includes('phone-fab'), 'Engineer Phone FAB must mount on floor');
+
+  for (const toolId of ['campaign', 'pager', 'mathlab', 'architect', 'interview', 'codex']) {
+    ctx.AIPE.App.openTool(toolId);
+    assert.equal(els['tool-drawer'].attrs['data-open'], 'true');
+    assert.ok(els[`view-${toolId}`].innerHTML.length > 100, `Tool ${toolId} rendered empty in drawer`);
+  }
+  ctx.AIPE.App.closeTool();
+  assert.equal(ctx.AIPE.App.getActiveTool(), null);
+
+  // Verify AIPE.TEAM has all 5 teammates and zero deleted legacy scripts
+  assert.equal(Object.keys(TEAM.npcs).length, 5, 'TEAM.npcs must define all 5 teammates');
+  assert.ok(ctx.AIPE.TEAM && ctx.AIPE.TEAM.npcs && ctx.AIPE.TEAM.npcs.maya, 'AIPE.TEAM must load in browser context');
+
+  // Verify one-way save migration from legacy story/sim into state.profile
+  ctx.AIPE.State.importSave(JSON.stringify({
+    xp: 200,
+    sim: { playerName: 'Sam', stage: 2 },
+    story: {
+      npcTrust: { maya: 85, devon: 70 },
+      npcMood: { maya: 'pleased' },
+      unlockedBadges: ['reproducible-builder'],
+      unlockedCodex: ['role-overview', 'entry-ch0-bootstrap']
+    },
+    world: { started: true, bootcampDone: true, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: { 'era-1': 'clean' } } }
+  }));
+  const migrated = ctx.AIPE.State.get();
+  assert.equal(migrated.sim, undefined, 'Migrated save must drop dead sim subtree');
+  assert.equal(migrated.story, undefined, 'Migrated save must drop dead story subtree');
+  assert.equal(migrated.profile.playerName, 'Sam', 'Legacy playerName must migrate to profile');
+  assert.equal(migrated.profile.npcTrust.maya, 85, 'Legacy npcTrust must migrate to profile');
+  assert.ok(migrated.profile.unlockedCodex.includes('entry-ch2-k8s'), 'Era 1 completion must unlock entry-ch2-k8s');
+  assert.ok(migrated.profile.unlockedBadges.includes('gitops-architect'), 'Era 1 completion must unlock gitops-architect');
+
+  // Verify CodexView renders Era-unlocked dossiers & badges
+  ctx.AIPE.App.openTool('codex', { tab: 'artifacts' });
+  assert.ok(els['view-codex'].innerHTML.includes('Era 1 · Kubernetes Probes'), 'CodexView must show Era-keyed dossier');
+
+  // Verify CheckpointsView Era 0-5 rewind strip preserves badges & Codex
+  ctx.AIPE.App.openCheckpoints();
+  assert.ok(els['checkpoint-drawer-body'].innerHTML.includes('cp-rewind-era'), 'CheckpointsView must render Era rewind strip');
+  ctx.AIPE.CheckpointsView.handleAction('cp-rewind-era', makeEl('rw0', { 'data-era': '0' }));
+  assert.equal(ctx.AIPE.State.get().world.inAcademyStage, true, 'Rewinding to Era 0 must enter Ground Zero');
+  assert.ok(ctx.AIPE.State.get().profile.unlockedBadges.includes('gitops-architect'), 'Era rewind must preserve unlocked badges');
+});
+
+check("formatRich XSS safety and SVG burn-rate illustration validate cleanly", () => {
+  // 6. formatRich XSS safety & SVG burn-rate check
+  const { ctx } = createScriptVm({ rootDir: ROOT, scripts: ['js/visuals.js'] });
+  const formatted = ctx.AIPE.Visuals.formatRich('<img src=x onerror=alert(1)> `vLLM` **continuous** *batching*');
+  assert.ok(formatted.includes('&lt;img src=x onerror=alert(1)&gt;'), 'formatRich must escape HTML tags before markdown parsing');
+  assert.ok(formatted.includes('<code class="inline-code">vLLM</code>'));
+  assert.ok(formatted.includes('<strong>continuous</strong>'));
+  assert.ok(formatted.includes('<em>batching</em>'));
+
+  const ch8Svg = ctx.AIPE.Visuals.renderConceptIllustration('ch8');
+  assert.ok(ch8Svg.includes('14.4x') && ch8Svg.includes('6x') && ch8Svg.includes('PAGE') && ch8Svg.includes('3x') && ch8Svg.includes('TICKET'));
+});
+
+// 21. Overhauled Walkable 2D Floor, Persistent Stack, Interactive Shell/Topology/NPCs, Escalation & Branching Timeline
+check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier escalation, branching timeline & glossary/ADRs work cleanly', () => {
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['Era', 'Floor', 'Station', 'Phone', 'Persistent Stack', 'Topology', 'Evidence', 'Recurring Fault', 'Escalation', 'Carry-Over State']) {
+    assert.ok(glossary.includes(`**${term}**`), `GLOSSARY.md missing canonical term ${term}`);
+  }
+  for (const adr of [
+    'docs/adr/0001-vanilla-canvas-static-runtime.md',
+    'docs/adr/0002-offline-evidence-npcs-with-optional-local-llm.md',
+    'docs/adr/0003-always-live-floor-with-three-tier-escalation.md',
+    'docs/adr/0004-five-cumulative-eras-and-physical-stations.md'
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, adr)) && fs.readFileSync(path.join(ROOT, adr), 'utf8').length > 100, `Missing/empty ADR: ${adr}`);
+  }
+
+  assert.equal(WORLD_DATA.WORLD_ERAS.length, 5);
+  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 8);
+  assert.equal(Object.keys(WORLD_DATA.WORLD_RUNBOOKS).length, 10);
+  assert.equal(WORLD_DATA.RECURRING_FAULTS.length, 6);
+  assert.equal(Object.keys(WORLD_DATA.CAREER_ENDINGS).length, 3);
+
+  // Verify zero multiple-choice buttons exist in WorldView / PhoneView
+  const worldJsSrc = fs.readFileSync(path.join(ROOT, 'js/views/world.js'), 'utf8');
+  const phoneJsSrc = fs.readFileSync(path.join(ROOT, 'js/views/phone.js'), 'utf8');
+  assert.equal(worldJsSrc.includes('story-pick-choice') || worldJsSrc.includes('story-set-control'), false);
+  assert.equal(phoneJsSrc.includes('story-pick-choice') || phoneJsSrc.includes('story-set-control'), false);
+
+  State.resetAll();
+  const w = State.get().world;
+  w.started = true;
+  w.metrics = WorldSim.evaluateWorld(w);
+  assert.equal(w.metrics.eraReadyClean, false);
+  assert.equal(w.metrics.eraReadyDebt, false);
+
+  // Shell autocomplete, runbooks, evidence capture & NPC evidence presentation
+  assert.ok(WorldShell.autocomplete('cat run', w).length >= 5, 'Shell autocomplete should suggest runbooks');
+  const rbOut = WorldShell.exec(w, 'cat runbooks/capacity-math.md');
+  assert.ok(rbOut.output.some((l) => l.includes('128 KiB/tok')) && w.evidence.some((e) => e.id === 'ev-kv-math'));
+  WorldShell.exec(w, 'docker inspect proxy');
+  assert.ok(w.evidence.some((e) => e.id === 'ev-oom-137'));
+  const beforeTrust = State.get().profile.npcTrust.maya;
+  const pres = WorldNpcs.presentEvidence(w, 'maya', 'ev-oom-137', State);
+  assert.equal(pres.relevant, true);
+  assert.ok(State.get().profile.npcTrust.maya > beforeTrust, 'Presenting relevant evidence to Maya must increase Trust');
+
+  // Escalation Tiers 1 -> 2 -> 3 & Recovery
+  for (let s = 0; s < 350; s++) {
+    WorldSim.tick(w, 0.1, { stateApi: State });
+  }
+  assert.ok(w.notifications.length >= 1, 'Live simulation ticks must emit Tier 1 Phone notifications');
+  assert.ok(w.interceptNpc !== null || Object.keys(w.penalties).length >= 1, 'Unfixed issues must trigger Tier 2 NPC interception & penalty');
+  State.get().errorBudget = 0.05;
+  WorldSim.tick(w, 0.1, { stateApi: State });
+  assert.equal(w.lockdown, true, 'Exhausting error budget to 0 must trigger Tier 3 Red Alert Lockdown');
+
+  // Fix Era 1 criticals ONLY (leave warnings -> tech debt branch allowed, lockdown liftable!)
+  WorldSim.patchFileKey(w, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+  WorldSim.patchFileKey(w, 'Makefile', 'CLOUD_VM', 'full-vm');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'CPU_QUOTA_CORES', '4');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'OMP_NUM_THREADS', '4');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'startupProbe_sec', '300');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'preStop_sleep_sec', '15');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'pdb_min_available', '1');
+  assert.equal(WorldSim.recoverLockdown(w, State), true, 'Lockdown should lift cleanly once critical issues are fixed');
+  assert.equal(w.metrics.eraReadyDebt, true, 'Warnings still present -> Debt ship allowed');
+  assert.equal(w.metrics.eraReadyClean, false, 'Warnings still present -> Clean ship must remain blocked');
+
+  const shipDebt = WorldSim.shipEra(w, 'debt', { stateApi: State });
+  assert.equal(shipDebt.ok, true);
+  assert.equal(w.eraIdx, 1, 'Shipping Era 1 advances to Era 2');
+  assert.ok(w.carryOver.techDebt > 0 && w.timelineNodes.length === 1, 'Debt carry-over & Timeline snapshot must record');
+  assert.ok(w.metrics.issues.some((i) => i.eraIdx === 0), 'Era 1 warnings must persist inside Era 2 stack');
+
+  // Timeline Rewind restores Era 1 and allows clean re-branch
+  WorldSim.rewindToTimeline(w, 0);
+  assert.equal(w.eraIdx, 0);
+  assert.equal(w.timelineNodes.length, 0);
+  assert.equal(w.carryOver.techDebt, 0);
+
+  // Full Clean Run Across All 5 Cumulative Eras -> staff-architect ending!
+  State.resetAll();
+  const cw = State.get().world;
+  cw.started = true;
+  Object.keys(State.get().profile.npcTrust).forEach((id) => State.adjustTrust(id, 20, 'pleased'));
+
+  // Clean Era 1
+  WorldSim.patchFileKey(cw, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+  WorldSim.patchFileKey(cw, 'Makefile', 'CLOUD_VM', 'full-vm');
+  WorldSim.patchFileKey(cw, 'Makefile', 'BILLING_ALERT_EUR', '50');
+  WorldSim.patchFileKey(cw, 'Makefile', 'REPO_FOLDERS', '5-folders-notes');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:9f2a');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'RUN_USER', '10001');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'SSE_KEEPALIVE_SEC', '15');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'CPU_QUOTA_CORES', '4');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'OMP_NUM_THREADS', '4');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'startupProbe_sec', '300');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'preStop_sleep_sec', '15');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'pdb_min_available', '1');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'autoscaler', 'keda-inflight');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'ingress', 'gateway-api');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'network_policy', 'cilium-default-deny');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'gitops_sync', 'argocd');
+  assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
+
+  // Clean Era 2
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'l4_quantization', 'int4');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'kv_cache_dtype', 'fp8');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'gpu_isolation', 'mig');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'driver_pin', 'gfd-cuda-pinned');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'dcgm_alert_metric', 'sm-active');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'xid79_action', 'auto-taint');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'vllm_prefix_cache', 'true');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'vllm_chunked_prefill', 'true');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'routing_pool', 'llmd-kv-aware');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'weight_loader', 'modelcar-daemonset');
+  assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
+
+  // Clean Era 3
+  WorldSim.patchFileKey(cw, 'platform/train/kueue-mlflow.yaml', 'queue_scheduler', 'kueue-gang');
+  WorldSim.patchFileKey(cw, 'platform/train/kueue-mlflow.yaml', 'finetune_method', 'fsdp-qlora');
+  WorldSim.patchFileKey(cw, 'platform/train/kueue-mlflow.yaml', 'checkpoint_interval_min', '54');
+  WorldSim.patchFileKey(cw, 'platform/train/kueue-mlflow.yaml', 'checkpoint_write', 'atomic-last3');
+  WorldSim.patchFileKey(cw, 'platform/train/kueue-mlflow.yaml', 'chat_template_pin', 'mlflow-sha-pin');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'gateway_usage_db', 'async-buffer');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'ci_eval_cases', '690');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'ci_eval_mode', 'paired');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'output_guardrail', 'chunk-400ms');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_max_steps', '8');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'team_budget_cap_eur', '300');
+  assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
+
+  // Clean Era 4
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'min_replicas_night', '2');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'cost_attribution', 'opencost');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-and-6x-6h');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'weight_format', 'safetensors');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'admission_policy', 'kyverno-cosign');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'audit_retention_months', '6');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'art25_provider_check', 'true');
+  assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
+
+  // Clean Era 5: capture tcpdump FIRST (check premature pod delete warning in a fresh temp clone), fix keepalive & 14 H100, run make rebuild-fresh
+  WorldShell.exec(cw, 'tcpdump');
+  assert.ok(cw.evidence.some((e) => e.id === 'ev-tcpdump-rst'));
+  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', '4');
+  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'regression_test_10s', 'true');
+  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'staff_70b_h100_count', '14');
+  const rebuildRes = WorldShell.exec(cw, 'make rebuild-fresh');
+  assert.ok(rebuildRes.output.some((l) => l.includes('fresh_account_rebuilt: true')));
+  const finalShip = WorldSim.shipEra(cw, 'clean', { stateApi: State });
+  assert.equal(finalShip.ok, true);
+  assert.equal(finalShip.endingId, 'staff-architect');
+  assert.equal(State.getCareerTitle(), 'Staff AI Platform Engineer');
+
+  // Verify Era 5 premature pod delete destroys evidence on an uncaptured world
+  const ew = WorldSim.createDefaultWorld();
+  ew.started = true;
+  ew.eraIdx = 4;
+  WorldShell.exec(ew, 'kubectl delete pod proxy');
+  assert.equal(ew.evidenceDestroyed, true);
+
+  // Verify 11-lecture knowledge exists inside world runbooks/defaults/eras
+  const worldBlob = JSON.stringify(WORLD_DATA).toLowerCase();
+  for (const tok of [
+    'wsl2', '65536', '137', 'startupprobe', 'keda', 'gateway api', 'cilium',
+    '128 kib', '320 kib', '2.22', '1,728', 'sm_active', 'xid 79', 'llm-d',
+    'modelcar', 'kueue', '54', '13.6', 'mlflow', '686', '400ms', 'mcp',
+    'opencost', '14.4x', '6x', '3x', 'safetensors', 'art. 26(6)', 'art. 25',
+    'econnreset', '14 h100'
+  ]) {
+    assert.ok(worldBlob.includes(tok), `Playable world data missing curriculum token: ${tok}`);
+  }
+
+  // Verify articulated walking kinematics for NPCs and player + stub 2D canvas frame execution
+  const actors = WorldNpcs.createActors();
+  assert.equal(actors.maya.facing, 'down');
+  assert.equal(actors.maya.walkCycle, 0);
+  assert.equal(actors.maya.isMoving, false);
+  const mayaStartX = actors.maya.x;
+  const moveW = WorldSim.createDefaultWorld();
+  moveW.started = true;
+  moveW.metrics = WorldSim.evaluateWorld(moveW);
+  for (let st = 0; st < 8; st++) {
+    WorldNpcs.updateActors(actors, moveW, 0.05, ['maya', 'priya', 'lukas']);
+  }
+  assert.notEqual(actors.maya.x, mayaStartX, 'NPC patrol must advance x position');
+  assert.ok(actors.maya.walkCycle > 0, 'NPC patrol must advance walkCycle > 0');
+  assert.ok(['left', 'right', 'up', 'down'].includes(actors.maya.facing));
+
+  const stubCtx = {
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', font: '', textAlign: 'left', globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {}, setLineDash() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fillRect() {}, strokeRect() {}, rect() {}, roundRect() {}, fill() {}, stroke() {},
+    measureText(s) { return { width: String(s || '').length * 6 }; },
+    fillText() {}
+  };
+  const stubCanvas = { width: 960, height: 580, getContext() { return stubCtx; } };
+  const startPlayerX = moveW.playerPos.x;
+  WorldCanvas.setKey('KeyD', true);
+  WorldCanvas.frame(stubCanvas, moveW, 0.05);
+  WorldCanvas.frame(stubCanvas, moveW, 0.05);
+  const dbg = WorldCanvas.getDebugState(moveW);
+  WorldCanvas.setKey('KeyD', false);
+  assert.ok(moveW.playerPos.x > startPlayerX, 'Holding KeyD during WorldCanvas.frame must move player right');
+  assert.equal(dbg.playerAnim.facing, 'right');
+  assert.ok(dbg.playerAnim.walkCycle > 0, 'Walking must advance playerAnim.walkCycle > 0');
+  assert.equal(dbg.playerAnim.isMoving, true);
+
+  // Verify WorldView pause toggle + walking auto-closes NPC dialog + prevents page scroll
+  const WorldView = require(path.join(ROOT, 'js/views/world.js'));
+  const stNow = State.get();
+  stNow.world = WorldSim.createDefaultWorld();
+  stNow.world.started = true;
+  stNow.world.simSpeed = 1;
+  assert.equal(WorldView.handleAction('world-toggle-pause'), true);
+  assert.equal(stNow.world.simSpeed, 0, 'Pause toggle must switch simSpeed 1 -> 0');
+  assert.equal(WorldView.handleAction('world-toggle-pause'), true);
+  assert.equal(stNow.world.simSpeed, 1, 'Pause toggle must switch simSpeed 0 -> 1');
+
+  stNow.world.activeStation = 'npc:maya';
+  let prevented = false;
+  const handled = WorldView.handleKeyDown({ code: 'KeyD', key: 'd', preventDefault() { prevented = true; } });
+  WorldView.handleKeyUp({ code: 'KeyD' });
+  assert.equal(handled, true, 'KeyD while NPC dialog open must be handled cleanly');
+  assert.equal(prevented, true, 'KeyD while walking/closing NPC dialog must prevent default browser scroll');
+  assert.equal(stNow.world.activeStation, null, 'Walking with KeyD must auto-close open NPC talking dialog');
+
+  // Verify interactive NPC Q&A engine (quick questions, greeting, tech lookup, sizing math, file inspection, EU AI Act, fallback)
+  stNow.world.metrics = WorldSim.evaluateWorld(stNow.world);
+  assert.ok(WorldNpcs.getSuggestedQuestions(stNow.world, 'maya').length >= 3, 'NPC must provide >= 3 contextual quick questions');
+  const qGreet = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'hi');
+  assert.ok(qGreet.text.includes('Maya Lin'), 'Greeting should introduce teammate in character');
+  const q137 = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'what is exit 137?');
+  assert.ok(q137.text.includes('137') && (q137.text.includes('OOM') || q137.text.includes('SIGKILL')), 'Exit 137 query must explain OOM/SIGKILL');
+  const q70b = WorldNpcs.buildInteractiveReply(stNow.world, 'priya', 'how many H100s for 70B?');
+  assert.ok(q70b.text.includes('14'), '70B sizing question must answer 14 H100s');
+  const qMk = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'what is wrong in Makefile?');
+  assert.ok(qMk.action && qMk.action.file === 'Makefile' && qMk.text.includes('Makefile'), 'File inspection must cite live Makefile state');
+  const qEu = WorldNpcs.buildInteractiveReply(stNow.world, 'lukas', 'what is EU AI Act?');
+  assert.ok(qEu.text.includes('26') && qEu.text.includes('6'), 'EU AI Act question must cite Art. 26(6) / 6 months');
+  const qFb = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'xyzzy banana');
+  assert.equal(qFb.topicKey, null, 'Off-topic input should trigger conversational fallback');
+  assert.notEqual(qFb.text, q137.text);
+
+  // Verify Era missionPurpose & per-issue symptom/why across all 5 Eras + Why-First NPC replies
+  WORLD_DATA.WORLD_ERAS.forEach((era) => {
+    assert.ok(era.missionPurpose && era.missionPurpose.length > 20, `Era ${era.num} missing missionPurpose`);
+  });
+  for (let ei = 0; ei < 5; ei++) {
+    const tmpW = WorldSim.createDefaultWorld();
+    tmpW.eraIdx = ei;
+    const ev = WorldSim.evaluateWorld(tmpW);
+    assert.ok(ev.issues.length > 0);
+    ev.issues.forEach((it) => {
+      assert.ok(it.symptom && it.symptom.length > 10, `Issue ${it.id} missing symptom`);
+      assert.ok(it.why && it.why.length > 15 && it.why !== it.detail, `Issue ${it.id} missing why distinct from detail`);
+    });
+  }
+  const qTask = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'What is this task for?');
+  assert.ok(qTask.text.includes(WORLD_DATA.WORLD_ERAS[0].missionPurpose), 'Mission query must return Era missionPurpose');
+  const qWhyIssue = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'Why does Cluster rebuild not scripted matter?');
+  assert.ok(qWhyIssue.text.includes('Why this matters:') && qWhyIssue.text.includes('reproducible'), 'Issue why query must explain why before fix');
+
+  // Verify logical corridor waypoint graph never intersects any station & NPC pauses facing player when chatting
+  const wps = WorldNpcs.FLOOR_WAYPOINTS;
+  const edges = WorldNpcs.WAYPOINT_EDGES;
+  edges.forEach(([aId, bId]) => {
+    const a = wps[aId];
+    const b = wps[bId];
+    assert.ok(a && b, `Missing waypoint for edge ${aId}<->${bId}`);
+    for (let s = 0; s <= 20; s++) {
+      const t = s / 20;
+      const px = a.x + (b.x - a.x) * t;
+      const py = a.y + (b.y - a.y) * t;
+      WorldCanvas.STATIONS.forEach((stBox) => {
+        const inside = px > stBox.x && px < stBox.x + stBox.w && py > stBox.y && py < stBox.y + stBox.h;
+        assert.equal(inside, false, `Corridor edge ${aId}<->${bId} collided with station ${stBox.id} at (${px}, ${py})`);
+      });
+    }
+  });
+  const wpPath = WorldNpcs.findWaypointPath('maya_south', 'espresso');
+  assert.ok(wpPath.length >= 4 && wpPath[0] === 'maya_south' && wpPath[wpPath.length - 1] === 'espresso', 'BFS path must connect floor corridors end-to-end');
+
+  const talkActors = WorldNpcs.createActors();
+  const talkW = WorldSim.createDefaultWorld();
+  talkW.started = true;
+  talkW.activeStation = 'npc:maya';
+  talkW.playerPos = { x: talkActors.maya.x + 80, y: talkActors.maya.y };
+  const talkBeforeX = talkActors.maya.x;
+  WorldNpcs.updateActors(talkActors, talkW, 0.1, ['maya', 'priya', 'lukas']);
+  assert.equal(talkActors.maya.isMoving, false, 'NPC must hold still while conversing with player');
+  assert.equal(talkActors.maya.x, talkBeforeX, 'NPC must not walk away mid-conversation');
+  assert.equal(talkActors.maya.facing, 'right', 'NPC must turn to face player during conversation');
+});
+
+// 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
+check('PagerLabs covers all 21 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+  const bt = String.fromCharCode(96);
+  for (const inc of INCIDENTS) {
+    const lab = PagerLabs.getLab(inc.id);
+    assert.ok(lab, `Missing PagerLab entry for ${inc.id}`);
+    assert.ok(Array.isArray(lab.causeKeywordGroups) && lab.causeKeywordGroups.length >= 2, `Need >=2 causeKeywordGroups in ${inc.id}`);
+    assert.ok(Array.isArray(lab.controls) && lab.controls.length >= 3, `Need >=3 controls in ${inc.id}`);
+    assert.ok(lab.controls.some((c) => c.isTarget), `Missing target control in ${inc.id}`);
+    assert.ok(lab.controls.some((c) => !c.isTarget), `Missing decoy/unrelated control in ${inc.id}`);
+    assert.ok(Array.isArray(lab.recoveredMetrics) && lab.recoveredMetrics.length === inc.metricsSnapshot.length, `Recovered metrics mismatch in ${inc.id}`);
+    assert.ok(lab.verifyCmd && lab.verifyOutput, `Missing verifyCmd/verifyOutput in ${inc.id}`);
+    assert.equal(lab.verifyOutput.includes(bt), false, `Raw backtick in verifyOutput for ${inc.id}`);
+    assert.ok(Array.isArray(lab.preventionItems) && lab.preventionItems.length === 5, `Need 5 preventionItems in ${inc.id}`);
+    assert.equal(lab.preventionItems.filter((p) => p.good).length, 3, `Need 3 good preventionItems in ${inc.id}`);
+    assert.equal(lab.preventionItems.filter((p) => !p.good).length, 2, `Need 2 bad preventionItems in ${inc.id}`);
+    lab.preventionItems.forEach((p) => {
+      assert.equal(p.text.includes(bt), false, `Raw backtick in prevention item ${p.id}`);
+    });
+  }
+
+  const d1 = INCIDENTS[0];
+  const l1 = PagerLabs.getLab(d1.id);
+  assert.equal(PagerLabs.matchCommand(d1, 'describe pod').kind, 'matched');
+  assert.equal(PagerLabs.evaluateDiagnosis(d1, l1, 'cgroup memory.max 2Gi killed process exit code 137').ok, true);
+  assert.equal(PagerLabs.evaluateDiagnosis(d1, l1, 'something is slow').ok, false);
+  const cleanPatch = PagerLabs.evaluatePatch(l1, { memory_limit: '6Gi', disable_probes: false, base_image: 'python:3.12-slim', reboot_worker: false });
+  assert.equal(cleanPatch.fixed, true);
+  assert.equal(cleanPatch.cleanSingleFix, true);
+  const shotgunPatch = PagerLabs.evaluatePatch(l1, { memory_limit: '6Gi', disable_probes: true, base_image: 'python:3.12-slim', reboot_worker: false });
+  assert.equal(shotgunPatch.fixed, true);
+  assert.equal(shotgunPatch.cleanSingleFix, false);
+  const prevOk = PagerLabs.evaluatePrevention(l1, l1.preventionItems.filter((p) => p.good).map((p) => p.id), 'Run describe pod, check memory.events, raise limit carefully.');
+  assert.equal(prevOk.pts, 2);
+});
+
+// 24. Guided Era 1 Fixes & Live Floor Integration
+check('Guided Fixes resolve all 16 Era-1 issues, and secondary drills reward live Floor', () => {
+  // Verify every Era-1 issue has a valid Guided Fix that resolves it cleanly when patched
+  const freshW = WorldSim.createDefaultWorld();
+  const baseEval = WorldSim.evaluateWorld(freshW);
+  assert.equal(baseEval.issues.length, 16);
+  baseEval.issues.forEach((it) => {
+    const gf = BeginnerGuide.getGuidedFix(it.id);
+    assert.ok(gf, `Missing Guided Fix for Era-1 issue ${it.id}`);
+    WorldSim.patchFileKey(freshW, gf.file, gf.key, gf.value);
+    (gf.extraPatches || []).forEach((ep) => WorldSim.patchFileKey(freshW, gf.file, ep.key, ep.value));
+  });
+  const afterGuided = WorldSim.evaluateWorld(freshW);
+  assert.equal(afterGuided.issues.length, 0, 'Applying all Guided Fixes should resolve all 16 Era-1 issues');
+
+  // Verify all 5 Era integration specs point to real Blueprints, Modules, and Incidents
+  BeginnerGuide.ERA_INTEGRATION.forEach((sp) => {
+    assert.ok(BLUEPRINTS.some((b) => b.id === sp.blueprintId), `Invalid blueprintId ${sp.blueprintId}`);
+    sp.moduleIds.forEach((mId) => assert.ok(MODULES.some((m) => m.id === mId), `Invalid moduleId ${mId}`));
+    sp.incidentIds.forEach((iId) => assert.ok(INCIDENTS.some((inc) => inc.id === iId), `Invalid incidentId ${iId}`));
+  });
+
+  // Verify Beginner Safe Mode prevents errorBudget burn in Era 1
+  State.resetAll();
+  const safeSt = State.get();
+  safeSt.world.started = true;
+  safeSt.world.beginnerSafeMode = true;
+  safeSt.errorBudget = 100;
+  WorldSim.tick(safeSt.world, 0.1, { stateApi: State });
+  assert.equal(safeSt.errorBudget, 100, 'Beginner Safe Mode must protect errorBudget during orientation');
+
+  // Verify live Blueprint (-10% spend) and War Room Pager (+budget, fault clear) integration
+  const wBeforeBurn = WorldSim.evaluateWorld(safeSt.world).monthlyBurnEur;
+  const devonBefore = safeSt.profile.npcTrust.devon;
+  State.recordBlueprintResult('bp-capstone-repo', 92);
+  assert.ok(safeSt.world.metrics.blueprintBonusActive, 'Blueprint completion must activate blueprintBonusActive');
+  assert.equal(safeSt.world.metrics.monthlyBurnEur, Math.round(wBeforeBurn * 0.9), 'Blueprint must reduce monthlyBurnEur by 10%');
+  assert.ok(safeSt.profile.npcTrust.devon > devonBefore, 'Blueprint must boost Devon Trust');
+
+  safeSt.world.activeFaults = [{ id: 'fault-test', title: 'Test Chaos Fault', ownerNpc: 'maya' }];
+  safeSt.errorBudget = 50;
+  State.recordIncidentResult('inc-drill-01', 10, false);
+  assert.equal(safeSt.world.activeFaults.length, 0, 'Mastering Pager Lab (>=8/10) must clear 1 active fault');
+  assert.ok(safeSt.errorBudget >= 65, 'Mastering Pager Lab must restore +15% error budget live');
+});
+
+// 25. Customizable Keybind Settings persistence, collision swap & presets
+check('Keybind Settings persist in prefs, swap colliding keys, apply presets, and format labels', () => {
+  State.resetAll();
+  const defKb = State.getKeybinds();
+  assert.equal(defKb.moveUp, 'KeyW');
+  assert.equal(defKb.interact, 'KeyE');
+  assert.equal(defKb.phone, 'KeyP');
+  assert.equal(defKb.pause, 'Space');
+  assert.equal(defKb.codex, 'Slash');
+
+  // Rebinding interact to KeyP should automatically swap phone to KeyE (no duplicate bindings)
+  State.setKeybind('interact', 'KeyP');
+  const swapped = State.getKeybinds();
+  assert.equal(swapped.interact, 'KeyP');
+  assert.equal(swapped.phone, 'KeyE');
+
+  // AZERTY preset + IJKL preset + Reset
+  State.applyKeybindPreset('zqsd');
+  assert.equal(State.getKeybinds().moveUp, 'KeyZ');
+  assert.equal(State.getKeybinds().moveLeft, 'KeyQ');
+  State.applyKeybindPreset('ijkl');
+  assert.equal(State.getKeybinds().moveUp, 'KeyI');
+  assert.equal(State.getKeybinds().moveRight, 'KeyL');
+
+  // Save export/import must preserve custom keybinds
+  const exported = State.exportSave();
+  State.resetKeybinds();
+  assert.equal(State.getKeybinds().moveUp, 'KeyW');
+  State.importSave(exported);
+  assert.equal(State.getKeybinds().moveUp, 'KeyI');
+  assert.equal(State.formatKeyCode('Space'), 'SPACE');
+  assert.equal(State.formatKeyCode('KeyW'), 'W');
+  assert.equal(State.formatKeyCode('Slash'), '/');
+
+  State.resetKeybinds();
+  assert.equal(State.getKeybinds().interact, 'KeyE');
+});
+
+// 26. Stage 0 Ground Zero: empty walkable loft, build every component from scratch, graduate into Era 1
+check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, tests live failures, and populates the Persistent Stack', () => {
+  const bt = String.fromCharCode(96);
+  const WorldView = require(path.join(ROOT, 'js/views/world.js'));
+  const PhoneView = require(path.join(ROOT, 'js/views/phone.js'));
+  const comps = BeginnerGuide.STAGE0_COMPONENTS;
+  assert.equal(comps.length, 5);
+  assert.equal(comps.reduce((acc, c) => acc + c.steps.length, 0), 26, 'Era 0 must have 26 authentic steps across 5 Foundations');
+  comps.forEach((c, i) => {
+    assert.ok(c.steps.length >= 4 && c.steps.length <= 6, `Foundation ${c.id} needs 4-6 steps`);
+    const prose = JSON.stringify(c);
+    assert.equal(prose.includes(bt), false, `Backtick in Era 0 foundation ${c.id}`);
+    const standInside = comps.some((o) => c.standX > o.x && c.standX < o.x + o.w && c.standY > o.y && c.standY < o.y + o.h);
+    assert.equal(standInside, false, `Stand point of ${c.id} must be outside every foundation`);
+    const mayaInside = 292 > c.x && 292 < c.x + c.w && 470 > c.y && 470 < c.y + c.h;
+    assert.equal(mayaInside, false, `Maya mentor spot must not overlap ${c.id}`);
+    comps.slice(i + 1).forEach((o) => {
+      const overlap = c.x < o.x + o.w && c.x + c.w > o.x && c.y < o.y + o.h && c.y + c.h > o.y;
+      assert.equal(overlap, false, `Foundations ${c.id} and ${o.id} overlap`);
+    });
+  });
+
+  State.resetAll();
+  const st26 = State.get();
+  WorldView.handleAction('world-start-beginner');
+  const w26 = st26.world;
+  assert.equal(w26.started, true);
+  assert.equal(w26.inAcademyStage, true, 'Beginner start must enter Era 0');
+  assert.equal(w26.activeStation, null, 'Era 0 must be a walkable floor, not a panel');
+  assert.equal(WorldCanvas.getActiveStations(w26).length, 0, 'Bare concrete floor must start with 0 chalked foundations before arrival brief');
+  assert.equal(BeginnerGuide.getStage0Progress(w26).builtCount, 0, 'Loft must start empty');
+
+  // Era 0 never burns error budget
+  st26.errorBudget = 100;
+  WorldSim.tick(w26, 0.1, { stateApi: State });
+  assert.equal(st26.errorBudget, 100);
+
+  // Maya answers beginner questions with a walk target
+  assert.equal(WorldNpcs.getSuggestedQuestions(w26, 'maya').length, 4);
+  const dockerReply = WorldNpcs.buildInteractiveReply(w26, 'maya', 'What is Docker and why do we need it?');
+  assert.ok(dockerReply.action && dockerReply.action.station === 's0-docker', 'Maya must point at the Docker foundation');
+  assert.equal(dockerReply.text.includes('sealed box'), true);
+
+  // Live cause-and-effect tests fail realistically before initialization
+  assert.equal(BeginnerGuide.runStage0LiveTest(w26, 's0-git').state, 'fail');
+  assert.equal(BeginnerGuide.runStage0LiveTest(w26, 's0-k8s-cp').state, 'fail');
+  assert.equal(BeginnerGuide.runStage0LiveTest(w26, 's0-gateway').state, 'fail');
+
+  comps.forEach((c) => {
+    for (let i = 0; i < c.steps.length; i++) {
+      assert.equal(BeginnerGuide.initStage0Step(w26, c.id, i).ok, true);
+    }
+  });
+  assert.equal(BeginnerGuide.getStage0Progress(w26).allBuilt, true);
+  assert.equal(w26.k8sInitStage, 4);
+  assert.equal(w26.bootcampLessons.kubernetes, true);
+  assert.equal(BeginnerGuide.runStage0LiveTest(w26, 's0-gateway').ok, true);
+
+  const xpBefore = st26.xp;
+  WorldView.handleAction('world-academy-finish');
+  assert.equal(w26.inAcademyStage, false);
+  assert.equal(w26.bootcampDone, true);
+  assert.ok(st26.xp >= xpBefore + 120, 'Graduation must award 120 XP');
+  assert.equal(WorldCanvas.getActiveStations(w26).length, 5);
+
+  // Persistent Stack continuity: Era 0 choices carry into Era 1, while production hardening remains active
+  const e1AfterEra0 = WorldSim.evaluateWorld(w26);
+  const issueIds = e1AfterEra0.issues.map((i) => i.id);
+  assert.equal(issueIds.includes('e1-make'), false, 'Makefile REBUILD_CMD must carry from Era 0');
+  assert.equal(issueIds.includes('e1-vm'), false, 'CLOUD_VM=full-vm must carry from Era 0');
+  assert.equal(issueIds.includes('e1-gwapi'), false, 'gateway-api must carry from Era 0');
+  assert.equal(issueIds.includes('e1-nonroot'), true, 'Production hardening (non-root) must surface in Era 1');
+  assert.equal(issueIds.includes('e1-startup'), true, 'Production hardening (startupProbe) must surface in Era 1');
+
+  // Revisiting Era 0 from Phone Timeline snapshots current Era without losing progress
+  PhoneView.handleAction('phone-open-era0');
+  assert.equal(w26.inAcademyStage, true);
+  assert.ok(w26.timelineNodes.some((n) => n.eraIdx === 0), 'Revisit Era 0 must snapshot current Era on Timeline');
+
+  BeginnerGuide.resetStage0Build(w26);
+  assert.equal(BeginnerGuide.getStage0Progress(w26).builtCount, 0);
+
+  // Verify Era 0 story beats, arriving teammates, pattern-only type/edit steps & mission/inbox gating
+  const beats = BeginnerGuide.STAGE0_STORY_BEATS;
+  assert.equal(Object.keys(beats).length, 6);
+  assert.equal(beats.arrival.lines[0].text.includes('this is our base'), true);
+  Object.keys(beats).forEach((bk) => {
+    assert.equal(JSON.stringify(beats[bk]).includes(bt), false, `Backtick in beat ${bk}`);
+  });
+  Object.keys(BeginnerGuide.STAGE0_NPC_SPOTS).forEach((nid) => {
+    const sp = BeginnerGuide.STAGE0_NPC_SPOTS[nid];
+    comps.forEach((c) => {
+      const hit = sp.x > c.x && sp.x < c.x + c.w && sp.y > c.y && sp.y < c.y + c.h;
+      assert.equal(hit, false, `Era 0 NPC ${nid} spot overlaps ${c.id}`);
+    });
+  });
+
+  // All 15 steps must be terminal, file, or prompt with pattern, anatomy & hint
+  comps.forEach((c) => {
+    c.steps.forEach((s, idx) => {
+      const sp = s.interactive;
+      assert.ok(sp && ['terminal', 'file', 'prompt'].includes(sp.type), `Step ${c.id}[${idx}] must be terminal, file, or prompt`);
+      assert.ok(sp.pattern && sp.hint && Array.isArray(sp.anatomy), `Step ${c.id}[${idx}] must expose pattern, anatomy, and hint`);
+    });
+  });
+
+  State.resetAll();
+  const stInt = State.get();
+  WorldView.handleAction('world-start-beginner');
+  const wInt = stInt.world;
+  assert.equal(wInt.stage0ActiveBeat, 'arrival');
+  assert.equal(wInt.missions.length, 0, 'Missions must start empty until given by an NPC');
+  assert.deepEqual(BeginnerGuide.getStage0ActiveNpcIds(wInt), ['maya']);
+  assert.deepEqual(BeginnerGuide.getUnlockedStage0Ids(wInt), [], 'No foundations chalked until Maya gives Mission 1');
+
+  // Recording story beat line stores in both npcHistory and dialogInbox (deduplicated)
+  WorldNpcs.recordStoryBeatLine(wInt, beats.arrival, 0, 'Alex');
+  WorldNpcs.recordStoryBeatLine(wInt, beats.arrival, 0, 'Alex');
+  assert.equal(wInt.npcHistory.maya.length, 1);
+  assert.equal(wInt.dialogInbox.length, 1);
+
+  WorldView.handleAction('world-s0-beat-next');
+  assert.equal(wInt.stage0BeatLine, 1);
+  WorldView.handleAction('world-s0-beat-dismiss');
+  assert.equal(wInt.stage0ActiveBeat, null);
+  assert.equal(wInt.missions.length, 1, 'Finishing arrival brief grants ONLY Mission 1');
+  assert.equal(wInt.missions[0].padId, 's0-git');
+  assert.deepEqual(BeginnerGuide.getUnlockedStage0Ids(wInt), ['s0-git'], 'Mission 1 chalks Foundation 1 onto the floor');
+
+  // Free terminal exploration & broken file edits give diagnostic feedback without passing
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-git', 0, { cmd: 'ls' }).infoOnly, true);
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-git', 1, { text: 'REBUILD_CMD=manual' }).ok, false);
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-docker', 0, { text: 'BASE_IMAGE=none' }).ok, false);
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 0, { text: 'cloud_vm: container-only\ngpu_driver_enabled: false' }).ok, false);
+
+  // Flexible order in Foundation 4: kubectl apply before kubeadm join puts pod in Pending, then join promotes it to Running!
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 0, { text: 'cloud_vm: full-vm\ngpu_driver_enabled: true' }).ok, true);
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 2, { cmd: 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml' }).ok, true);
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 3, { cmd: 'kubectl apply -f platform/k8s/vllm-server.yaml' }).ok, true);
+  const pendRes = BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 4, { cmd: 'kubectl apply -f platform/k8s/deployment.yaml' });
+  assert.equal(pendRes.pendingPod, true);
+  const joinRes = BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 1, { cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel' });
+  assert.equal(joinRes.ok, true);
+  assert.equal(joinRes.promotedPending, true);
+  assert.equal(BeginnerGuide.evaluateStage0Interaction(wInt, 's0-k8s-worker', 5, { cmd: 'kubectl logs deploy/llm-proxy' }).ok, true);
+  assert.equal(wInt.academyBuild['s0-k8s-worker'].built, true, 'Completing worker steps must mark Foundation 4 built');
+
+  // Authentic failure modes when skipping real-world prerequisites
+  assert.equal(WorldShell.run(wInt, 's0-docker', 'docker build -t kestrel/proxy:v1 .').ok, false, 'Docker build must fail when Engine is stopped');
+  assert.equal(WorldShell.run(wInt, 's0-k8s-cp', 'kubectl get nodes').ok, false, 'kubectl must fail before kubeadm init');
+
+  // Valid 26-step commands & edited files pass remaining foundations, unlock all 5 teammates, and echo curl -N prompt
+  const validInputs = {
+    's0-git': [
+      { cmd: 'gh repo create kestrel-ai' },
+      { cmd: 'git init' },
+      { text: 'REBUILD_CMD=make-down-up' },
+      { cmd: 'git commit -m "init base"' },
+      { cmd: 'git push -u origin main' }
+    ],
+    's0-docker': [
+      { cmd: 'dockerd' },
+      { text: 'FROM python:3.12-slim\nCMD ["uvicorn","main:app","--port","8000"]' },
+      { cmd: 'docker build -t kestrel/proxy:v1 .' },
+      { cmd: 'docker run -d -p 8000:8000 kestrel/proxy:v1' },
+      { cmd: 'curl http://localhost:8000/health' },
+      { cmd: 'docker push ghcr.io/kestrel/proxy:v1' }
+    ],
+    's0-k8s-cp': [
+      { cmd: 'kubeadm init' },
+      { cmd: 'cp /etc/kubernetes/admin.conf ~/.kube/config' },
+      { cmd: 'kubectl get nodes' },
+      { cmd: 'cilium install' },
+      { cmd: 'kubectl get nodes' }
+    ],
+    's0-gateway': [
+      { text: 'ingress: gateway-api\nroute_target: llm-proxy' },
+      { prompt: 'Hello Kestrel Base!' },
+      { cmd: 'curl http://kestrel-gw/metrics' },
+      { cmd: 'make verify' }
+    ]
+  };
+  // Stage before commit in s0-git
+  wInt.s0ToolState = { gitStaged: true };
+  ['s0-git', 's0-docker', 's0-k8s-cp', 's0-gateway'].forEach((pid) => {
+    validInputs[pid].forEach((inp, idx) => {
+      const r = BeginnerGuide.evaluateStage0Interaction(wInt, pid, idx, inp);
+      assert.equal(r.ok, true, `Expected ${pid} step ${idx} to pass`);
+      if (pid === 's0-gateway' && idx === 1) {
+        assert.ok(r.customOutput && r.customOutput.includes('Hello Kestrel Base!'), 'Prompt test must echo user prompt');
+      }
+    });
+  });
+  assert.equal(BeginnerGuide.getStage0ActiveNpcIds(wInt).length, 5, 'All 5 teammates must arrive by Foundation 5');
+  assert.equal(wInt.stage0ActiveBeat, 'after-s0-gateway');
+
+  // Verify pure terminal WorldShell.run + GUI init (triggerStage0ToolInit) + git add enforcement
+  State.resetAll();
+  const wTerm = State.get().world;
+  WorldView.handleAction('world-start-beginner');
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'test').ok, false);
+  assert.equal(BeginnerGuide.triggerStage0ToolInit(wTerm, 's0-git', 'git-repo').ok, true);
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'git init').ok, true);
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'cat Makefile').infoOnly, true);
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'set Makefile REBUILD_CMD make-down-up').ok, true);
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'git commit -m "base"').ok, false, 'git commit must fail before git add .');
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'git add .').infoOnly, true);
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'git commit -m "base"').ok, true);
+  assert.equal(WorldShell.run(wTerm, 's0-git', 'git push -u origin main').ok, true);
+  assert.equal(wTerm.academyBuild['s0-git'].built, true, 'Pure terminal + GUI flow must build Foundation 1');
+  assert.ok(WorldShell.autocomplete('set D', wTerm, 's0-docker').includes('set Dockerfile'));
+
+  // Verify Era 1-5 Working Tree vs Live Cluster deploy loop in WorldShell
+  const wSh = WorldSim.createDefaultWorld();
+  wSh.started = true;
+  wSh.inAcademyStage = false;
+  assert.ok(WorldShell.autocomplete('set Makefile ', wSh).includes('set Makefile REBUILD_CMD'));
+  const setSh = WorldShell.exec(wSh, 'set Makefile REBUILD_CMD make-down-up');
+  assert.equal(setSh.stateChanged, true);
+  assert.equal(WorldSim.parseKeyValues(wSh.workingFiles['Makefile']).REBUILD_CMD, 'make-down-up');
+  assert.notEqual(WorldSim.parseKeyValues(wSh.files['Makefile']).REBUILD_CMD, 'make-down-up', 'set must edit Working Tree without mutating Live Cluster yet');
+  assert.equal(WorldShell.exec(wSh, 'kubectl apply -f Makefile').stateChanged, true);
+  assert.equal(WorldSim.parseKeyValues(wSh.files['Makefile']).REBUILD_CMD, 'make-down-up', 'kubectl apply must promote Working Tree to Live Cluster');
+
+  // Dockerfile edits require docker build + docker push before kubectl apply (otherwise ImagePullBackOff)
+  WorldShell.exec(wSh, 'echo "RUN_USER=10001" >> apps/proxy/Dockerfile');
+  assert.equal(WorldSim.parseKeyValues(wSh.workingFiles['apps/proxy/Dockerfile']).RUN_USER, '10001');
+  const pullErr = WorldShell.exec(wSh, 'kubectl apply -f .');
+  assert.equal(pullErr.stateChanged, false);
+  assert.ok(pullErr.output.join('\n').includes('ImagePullBackOff'), 'Applying dirty Dockerfile without push must fail with ImagePullBackOff');
+  assert.equal(WorldShell.exec(wSh, 'docker build -t ghcr.io/kestrel/proxy:v2 .').stateChanged, true);
+  assert.equal(WorldShell.exec(wSh, 'docker push ghcr.io/kestrel/proxy:v2').stateChanged, true);
+  assert.equal(WorldShell.exec(wSh, 'kubectl apply -f .').stateChanged, true);
+  assert.equal(WorldSim.parseKeyValues(wSh.files['apps/proxy/Dockerfile']).RUN_USER, '10001');
+
+  // Argo CD GitOps auto-sync via git add -> git commit -> git push
+  WorldSim.patchFileKey(wSh, 'platform/k8s/deployment.yaml', 'gitops_sync', 'argocd');
+  WorldShell.exec(wSh, 'set Makefile BILLING_ALERT_EUR 50');
+  assert.equal(WorldShell.exec(wSh, 'git commit -m "billing"').stateChanged, false, 'git commit before git add must fail');
+  assert.equal(WorldShell.exec(wSh, 'git add .').stateChanged, true);
+  assert.equal(WorldShell.exec(wSh, 'git commit -m "billing"').stateChanged, true);
+  const pushSync = WorldShell.exec(wSh, 'git push');
+  assert.equal(pushSync.stateChanged, true);
+  assert.equal(WorldSim.parseKeyValues(wSh.files['Makefile']).BILLING_ALERT_EUR, '50', 'git push with Argo CD must auto-sync to Live Cluster');
+});
+
+// 27. Proactive NPCs walk up to the player and speak automatically on errors & regressions
+check('Proactive NPCs approach player and trigger automatic dialogue on regressions and unfixed errors', () => {
+  State.resetAll();
+  const st27 = State.get();
+  const w27 = st27.world;
+  w27.started = true;
+  w27.inAcademyStage = false;
+  w27.activeStation = null;
+  w27.playerPos = { x: 210, y: 265 };
+
+  // Resolve all Era-1 issues cleanly, then introduce a regression in Makefile
+  Object.values(BeginnerGuide.GUIDED_FIXES).forEach((gf) => {
+    WorldSim.patchFileKey(w27, gf.file, gf.key, gf.value);
+    (gf.extraPatches || []).forEach((ep) => WorldSim.patchFileKey(w27, gf.file, ep.key, ep.value));
+  });
+  assert.equal(w27.metrics.criticalCount, 0);
+  WorldSim.patchFileKey(w27, 'Makefile', 'REBUILD_CMD', 'manual');
+  assert.ok(w27.interceptNpc && w27.interceptNpc.npcId === 'maya' && w27.interceptNpc.spoken === false, 'Regression must queue proactive NPC approach');
+
+  const actors27 = WorldNpcs.createActors();
+  actors27.maya.x = w27.playerPos.x + 25;
+  actors27.maya.y = w27.playerPos.y;
+  let spokenInc = null;
+  WorldNpcs.updateActors(actors27, w27, 0.05, ['maya', 'priya', 'lukas'], {
+    onNpcProactiveTalk(inc) {
+      spokenInc = inc;
+    }
+  });
+  assert.ok(spokenInc && spokenInc.npcId === 'maya' && w27.interceptNpc.spoken === true, 'Arriving NPC must speak automatically without user click');
+  const msg = WorldNpcs.buildProactiveMessage(w27, spokenInc);
+  assert.ok(msg && msg.text.includes('Makefile') && w27.npcHistory.maya.length >= 1);
+  assert.ok(w27.dialogInbox.length >= 1 && w27.missions.some((m) => m.issueId === 'e1-make'), 'Proactive NPC must store speech in dialogInbox and grant mission');
+});
+
+// 28. Era 0 chalked Foundations are walkable, built hardware is solid, and player is never trapped inside a collider
+check('Chalked Era 0 Foundations are walkable, built hardware is solid, and ensurePlayerUnstuck prevents trapping', () => {
+  State.resetAll();
+  const st28 = State.get();
+  const w28 = st28.world;
+  w28.started = true;
+  w28.inAcademyStage = true;
+  w28.activeStation = null;
+  w28.academyBuild = { 's0-git': { steps: [false, false, false], built: false } };
+  WorldSim.grantMission(w28, BeginnerGuide.STAGE0_MISSIONS['s0-git']);
+  const s0Git = BeginnerGuide.getStage0Component('s0-git');
+  assert.ok(s0Git, 's0-git component must exist');
+
+  // Chalked (unbuilt) pad under player's feet must remain walkable & [E]-interactable
+  w28.playerPos = { x: 160, y: 154 };
+  assert.equal(WorldCanvas.isStationSolid(s0Git, w28), false, 'Unbuilt chalked Foundation must be walkable');
+  const nearChalk = WorldCanvas.findNearestTarget(w28);
+  assert.ok(nearChalk && nearChalk.id === 's0-git', 'Standing on chalked Foundation must still allow [E] interaction');
+  const mockCanvas = { width: 960, height: 540, getContext() { return null; } };
+  WorldCanvas.clearKeys();
+  WorldCanvas.setKey('KeyD', true);
+  WorldCanvas.frame(mockCanvas, w28, 0.05, {});
+  WorldCanvas.clearKeys();
+  assert.ok(w28.playerPos.x > 160, 'Player standing on unbuilt chalked Foundation must walk freely');
+
+  // Once built into solid hardware while player stands inside its footprint, player is pushed out & stays mobile
+  w28.playerPos = { x: 160, y: 154 };
+  w28.academyBuild['s0-git'] = { steps: [true, true, true, true, true], built: true };
+  assert.equal(WorldCanvas.isStationSolid(s0Git, w28), true, 'Built Foundation hardware must be solid');
+  const pushed = WorldCanvas.ensurePlayerUnstuck(w28);
+  assert.equal(pushed, true, 'ensurePlayerUnstuck must detect overlap and push player clear');
+  const stillInside =
+    w28.playerPos.x + 14 > s0Git.x &&
+    w28.playerPos.x - 14 < s0Git.x + s0Git.w &&
+    w28.playerPos.y + 14 > s0Git.y &&
+    w28.playerPos.y - 14 < s0Git.y + s0Git.h;
+  assert.equal(stillInside, false, 'Player must be pushed completely outside solid s0-git bounds');
+  const xAfterPush = w28.playerPos.x;
+  WorldCanvas.setKey('KeyD', true);
+  WorldCanvas.frame(mockCanvas, w28, 0.05, {});
+  WorldCanvas.clearKeys();
+  assert.ok(w28.playerPos.x > xAfterPush, 'Player pushed out of newly built hardware must walk freely afterward');
+});
+
+// 29. Full 26-step pure-terminal playthrough, nvidia-smi preservation, unified codec, && chaining & session tests
+check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chaining, and save migration', () => {
+  State.resetAll();
+  const w29 = State.get().world;
+  w29.started = true;
+  w29.inAcademyStage = true;
+
+  // Exact user-reported repro: nvidia-smi before editing must fail WITHOUT wiping worker-vm.yaml,
+  // and after setting cloud_vm=full-vm, nvidia-smi must succeed AND preserve cloud_vm: full-vm!
+  const nvFail = WorldShell.run(w29, 's0-k8s-worker', 'nvidia-smi');
+  assert.equal(nvFail.ok, false);
+  const catBefore = WorldShell.run(w29, 's0-k8s-worker', 'cat worker-vm.yaml');
+  assert.ok(catBefore.output.join('\n').includes('cloud_vm: container-only'), 'Failed nvidia-smi must NOT wipe worker-vm.yaml');
+
+  assert.equal(WorldShell.run(w29, 's0-k8s-worker', 'set worker-vm.yaml cloud_vm full-vm').infoOnly, true);
+  const nvOk = WorldShell.run(w29, 's0-k8s-worker', 'nvidia-smi');
+  assert.equal(nvOk.ok, true, 'nvidia-smi after cloud_vm=full-vm must complete Step 0');
+  const catAfter = WorldShell.run(w29, 's0-k8s-worker', 'cat worker-vm.yaml');
+  assert.ok(catAfter.output.join('\n').includes('cloud_vm: full-vm'), 'nvidia-smi must preserve cloud_vm: full-vm in worker-vm.yaml');
+  assert.ok(catAfter.output.join('\n').includes('gpu_driver_enabled: true'), 'nvidia-smi must mark gpu_driver_enabled: true');
+
+  // Unified WorldSim.parseKeyValues & setKeyInFile must handle Dockerfile instructions without splitting colons
+  const parsedDf = WorldSim.parseKeyValues('FROM python:3.12-slim\nCMD ["uvicorn","main:app","--port","8000"]');
+  assert.equal(parsedDf.FROM, 'python:3.12-slim');
+  assert.equal(parsedDf.CMD, '["uvicorn","main:app","--port","8000"]');
+  assert.equal(Object.keys(parsedDf).some((k) => k.includes('FROM python')), false);
+  const patchedDf = WorldSim.setKeyInFile('FROM python:3.12-slim\nCMD ["uvicorn","main:app"]', 'BASE_IMAGE', 'python:3.12-alpine');
+  assert.ok(patchedDf.includes('FROM python:3.12-alpine'), 'BASE_IMAGE alias must update FROM instruction');
+
+  // Unified WorldShell.createSession() headless tests across Era 0 & Era 1-5
+  const sess = WorldShell.createSession({ maxLines: 12 });
+  const rGit = sess.submit(w29, 's0-git', 'mkdir demo && git status');
+  assert.ok(rGit.lines.some((l) => l.includes('$ mkdir demo && git status')));
+  assert.equal(w29.lastTerminal.padId, 's0-git');
+  assert.equal(sess.historyPrev('s0-git'), 'mkdir demo && git status');
+  assert.equal(sess.historyNext('s0-git'), '');
+  assert.equal(sess.complete(w29, 's0-git', 'gh repo').value, 'gh repo create kestrel-ai', 'Standalone command completes without trailing space');
+  assert.equal(sess.complete(w29, 'desk', 'set Makefile REB').value, 'set Makefile REBUILD_CMD ', 'Arg-taking command completes with trailing space');
+  for (let li = 0; li < 20; li++) sess.submit(w29, 's0-git', 'pwd');
+  assert.ok(sess.getLines('s0-git').length <= 12, 'Session log buffer must enforce maxLines cap');
+  sess.submit(w29, 's0-git', 'clear');
+  assert.equal(sess.getLines('s0-git').length, 0, 'clear must empty context log');
+
+  // Full 26-step pure-terminal playthrough from fresh Era 0 including compound && commands
+  State.resetAll();
+  const wFull = State.get().world;
+  wFull.started = true;
+  wFull.inAcademyStage = true;
+  const script = [
+    ['s0-git', 'gh repo create kestrel-ai'],
+    ['s0-git', 'mkdir kestrel-ai && git init'],
+    ['s0-git', 'set Makefile REBUILD_CMD make-down-up'],
+    ['s0-git', 'git add . && git commit -m "init base"'],
+    ['s0-git', 'git push -u origin main'],
+    ['s0-docker', 'dockerd'],
+    ['s0-docker', 'set Dockerfile FROM python:3.12-slim'],
+    ['s0-docker', 'set Dockerfile CMD ["uvicorn","main:app","--port","8000"]'],
+    ['s0-docker', 'docker build -t kestrel/proxy:v1 .'],
+    ['s0-docker', 'docker run -d -p 8000:8000 kestrel/proxy:v1'],
+    ['s0-docker', 'curl http://localhost:8000/health'],
+    ['s0-docker', 'docker tag kestrel/proxy:v1 ghcr.io/kestrel/proxy:v1 && docker push ghcr.io/kestrel/proxy:v1'],
+    ['s0-k8s-cp', 'kubeadm init'],
+    ['s0-k8s-cp', 'mkdir -p ~/.kube && cp /etc/kubernetes/admin.conf ~/.kube/config'],
+    ['s0-k8s-cp', 'kubectl get nodes'],
+    ['s0-k8s-cp', 'cilium install'],
+    ['s0-k8s-cp', 'kubectl get nodes'],
+    ['s0-k8s-worker', 'set worker-vm.yaml cloud_vm full-vm && nvidia-smi'],
+    ['s0-k8s-worker', 'kubeadm join 10.0.0.1:6443 --token kestrel'],
+    ['s0-k8s-worker', 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml'],
+    ['s0-k8s-worker', 'kubectl apply -f platform/k8s/vllm-server.yaml'],
+    ['s0-k8s-worker', 'kubectl apply -f platform/k8s/deployment.yaml'],
+    ['s0-k8s-worker', 'kubectl logs deploy/llm-proxy'],
+    ['s0-gateway', 'set gateway.yaml ingress gateway-api'],
+    ['s0-gateway', 'set gateway.yaml route_target llm-proxy'],
+    ['s0-gateway', 'kubectl apply -f platform/k8s/gateway.yaml'],
+    ['s0-gateway', 'curl -N http://kestrel-gw/v1/chat/completions -d \'{"prompt":"Hi Kestrel"}\''],
+    ['s0-gateway', 'curl http://kestrel-gw/metrics'],
+    ['s0-gateway', 'make verify']
+  ];
+  script.forEach(([padId, cmd]) => {
+    const r = WorldShell.run(wFull, padId, cmd);
+    assert.ok(r.ok || r.infoOnly, `Command failed unexpectedly (${padId}): ${cmd} -> ${r.output.join('\n')}`);
+  });
+  assert.equal(BeginnerGuide.getStage0Progress(wFull).allBuilt, true, 'All 5 Foundations (26 steps) must complete cleanly via pure terminal');
+
+  // Era 1-5 WorldShell && chaining + deployment.yaml rollout of pushed Dockerfile
+  const wChain = WorldSim.createDefaultWorld();
+  wChain.started = true;
+  wChain.inAcademyStage = false;
+  const chainRes = WorldShell.exec(
+    wChain,
+    'set apps/proxy/Dockerfile RUN_USER 10001 && docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && kubectl apply -f platform/k8s/deployment.yaml'
+  );
+  assert.equal(chainRes.stateChanged, true);
+  assert.equal(WorldSim.parseKeyValues(wChain.files['apps/proxy/Dockerfile']).RUN_USER, '10001', 'deployment.yaml rollout must promote pushed Dockerfile to Live Cluster');
+
+  // Legacy 3-step save migration normalizes academyBuild & workingFiles
+  const migrated = State.loadFromStorage ? null : null;
+  const legacyWorld = {
+    started: true,
+    inAcademyStage: true,
+    files: Object.assign({}, wChain.files),
+    academyBuild: { 's0-git': { steps: [true, false, false], built: false } }
+  };
+  const savedBefore = State.get().world;
+  State.get().world = legacyWorld;
+  State.save();
+  const loaded = State.load();
+  assert.equal(loaded.world.academyBuild['s0-git'].steps.length, 5, 'Legacy 3-step academyBuild must pad to 5 steps on load');
+  assert.ok(loaded.world.workingFiles && loaded.world.deployState, 'Loaded world must initialize workingFiles & deployState');
+  State.get().world = savedBefore;
+});
+
+// 31. Centralized WorldSim.hydrateWorld & pure-domain Floor transitions
+check('WorldSim.hydrateWorld and domain transitions enforce Era, Hardcore, and Escalation invariants headlessly', () => {
+  const legacyHydrated = WorldSim.hydrateWorld({
+    hardcoreMode: true,
+    simSpeed: 0,
+    academyBuild: { 's0-git': { built: false, steps: [true, true, false] } }
+  });
+  assert.equal(legacyHydrated.simSpeed, 1, 'hydrateWorld must enforce Hardcore non-paused invariant');
+  assert.equal(legacyHydrated.academyBuild['s0-git'].steps.length, 5, 'hydrateWorld must normalize legacy 3-step academyBuild arrays');
+  assert.ok(Array.isArray(legacyHydrated.deployState.gitStaged), 'hydrateWorld must populate deployState');
+
+  State.resetAll();
+  const tw = State.get().world;
+  WorldSim.startFloor(tw, { beginner: true });
+  assert.equal(tw.started, true);
+  assert.equal(tw.inAcademyStage, true);
+  assert.equal(tw.stage0ActiveBeat, 'arrival');
+
+  WorldSim.advanceStage0Beat(tw, 'done');
+  assert.equal(tw.stage0ActiveBeat, null);
+  assert.equal(tw.stage0SeenBeats.arrival, true);
+
+  WorldSim.graduateEra0(tw, { completed: true, stateApi: State });
+  assert.equal(tw.inAcademyStage, false);
+  assert.equal(tw.bootcampDone, true);
+  assert.ok(State.get().profile.unlockedCodex.includes('entry-ch0-bootstrap'), 'Graduating Era 0 must unlock Era 0 Codex');
+
+  tw.lockdown = true;
+  tw.penalties = { maya: { code: 'throttle', label: 'Throttled' } };
+  tw.issueTimers = { 'e1-make': 42 };
+  tw.interceptNpc = { npcId: 'maya', reason: 'test' };
+  tw.proactiveDialog = { npcId: 'maya', text: 'hi' };
+  tw.activeStation = 'desk';
+  WorldSim.jumpToEra(tw, 2);
+  assert.equal(tw.eraIdx, 2);
+  assert.equal(tw.lockdown, false);
+  assert.deepEqual(tw.penalties, {});
+  assert.deepEqual(tw.issueTimers, {});
+  assert.equal(tw.interceptNpc, null);
+  assert.equal(tw.proactiveDialog, null);
+  assert.equal(tw.activeStation, null);
+
+  WorldSim.toggleHardcore(tw);
+  assert.equal(tw.hardcoreMode, true);
+  const pRes = WorldSim.togglePause(tw);
+  assert.equal(pRes.locked, true);
+  assert.equal(tw.simSpeed, 1);
+
+  WorldSim.setActiveStation(tw, 'npc:maya');
+  assert.equal(tw.activeStation, 'npc:maya');
+  tw.unreadCount = 3;
+  tw.dialogInbox = [{ id: 'd1', read: false }];
+  tw.unreadInboxCount = 1;
+  WorldSim.markAlertsRead(tw);
+  WorldSim.markInboxRead(tw);
+  assert.equal(tw.unreadCount, 0);
+  assert.equal(tw.unreadInboxCount, 0);
+  assert.equal(tw.dialogInbox[0].read, true);
+});
+
+// 30. Hybrid Context-Aware NPC Brain: Era 0 specific Q&A, error diagnostics, follow-ups, Working Tree & OptionalLLM
+check('Hybrid NPC Brain answers Era 0 concepts, terminal errors, follow-ups, Working Tree drift & OptionalLLM providers', () => {
+  const OptionalLLM = require(path.join(ROOT, 'js/optional-llm.js'));
+  State.resetAll();
+  const w30 = State.get().world;
+  w30.started = true;
+  w30.inAcademyStage = true;
+  w30.activeStation = 's0-git';
+
+  // Era 0 specific questions must answer accurately without leaking Era 1
+  const rKube = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what is kubeconfig?');
+  assert.ok(rKube.text.includes('~/.kube/config') && rKube.text.includes('6443'), 'Maya must explain kubeconfig in Era 0');
+  const rCni = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what is Cilium CNI?');
+  assert.ok(rCni.text.includes('NotReady') && rCni.text.includes('cilium install'), 'Maya must explain Cilium CNI');
+  const rNv = WorldNpcs.buildInteractiveReply(w30, 'devon', 'what is nvidia-smi?');
+  assert.ok(rNv.text.includes('full-vm'), 'Devon must explain nvidia-smi & full-vm');
+  const rVllm = WorldNpcs.buildInteractiveReply(w30, 'devon', 'what is vLLM?');
+  assert.ok(rVllm.text.includes('vllm-server.yaml'), 'Devon must explain vLLM deployment');
+  const rGhcr = WorldNpcs.buildInteractiveReply(w30, 'lukas', 'what is ghcr.io?');
+  assert.ok(rGhcr.text.includes('docker push'), 'Lukas must explain ghcr.io Container Registry');
+
+  // Two-Gear coaching on active Era 0 step + greeting stays in Era 0
+  const rGreet0 = WorldNpcs.buildInteractiveReply(w30, 'maya', 'hi');
+  assert.ok(rGreet0.text.includes('Foundation 1') && !rGreet0.text.includes('Cluster rebuild not scripted'), 'Era 0 greeting must stay grounded in Era 0');
+  const rCmdNow = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what command do I run right now?');
+  assert.ok(rCmdNow.text.includes('gh repo create kestrel-ai'), 'Two-Gear coaching must give exact command for current active step');
+
+  // Live terminal error diagnostics in Era 0 + Two-Gear follow-up
+  w30.lastTerminal = { cmd: 'git commit -m "base"', output: 'nothing added to commit (working tree has unstaged Makefile). Run git add . first!', ok: false, padId: 's0-git', eraIdx: 0 };
+  const rErr0 = WorldNpcs.buildInteractiveReply(w30, 'maya', 'why did that fail?');
+  assert.ok(rErr0.text.includes('staged'), 'NPC must diagnose last terminal git commit failure');
+  const rErrCmd = WorldNpcs.buildInteractiveReply(w30, 'maya', 'give me the exact command');
+  assert.ok(rErrCmd.text.includes('git add .'), 'Follow-up must supply exact fix command');
+
+  // Era 1-5 Working Tree awareness + follow-up memory ("explain simpler" / "why?")
+  w30.inAcademyStage = false;
+  w30.activeStation = 'npc:maya';
+  WorldShell.exec(w30, 'set Makefile REBUILD_CMD make-down-up');
+  const rWt = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what is unapplied?');
+  assert.ok(rWt.text.includes('Makefile') && rWt.text.includes('kubectl apply'), 'NPC must inspect Working Tree unapplied files');
+
+  const r137b = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what is exit 137?');
+  assert.ok(r137b.text.includes('137'));
+  const rFollow = WorldNpcs.buildInteractiveReply(w30, 'maya', 'explain simpler');
+  assert.ok(rFollow.topicKey && !rFollow.text.includes('did not match'), 'Follow-up must never hit generic unknown fallback');
+
+  // OptionalLLM supports ollama, gemini-2.5-flash, and openai + offline LLM fundamentals
+  const rLlmQ = WorldNpcs.buildInteractiveReply(w30, 'devon', 'what is an LLM and prefill vs decode?');
+  assert.ok(rLlmQ.text.includes('Prefill') && rLlmQ.text.includes('Decode'), 'NPC must explain LLM prefill vs decode offline');
+  const rRagQ = WorldNpcs.buildInteractiveReply(w30, 'elena', 'how does RAG work?');
+  assert.ok(rRagQ.text.includes('RAG') && rRagQ.text.includes('embeddings'), 'NPC must explain RAG offline');
+
+  const savedGem = OptionalLLM.saveConfig({ enabled: true, provider: 'gemini', model: 'models/gemini-2.5-flash', apiKey: 'test-key' });
+  assert.equal(savedGem.provider, 'gemini');
+  assert.equal(savedGem.model, 'gemini-2.5-flash');
+  const savedOai = OptionalLLM.saveConfig({ enabled: true, provider: 'openai', endpoint: 'http://localhost:1234/v1', model: 'llama3.2', apiKey: 'sk-test' });
+  assert.equal(savedOai.provider, 'openai');
+  assert.equal(savedOai.endpoint, 'http://localhost:1234/v1/chat/completions');
+  assert.equal(savedOai.model, 'gpt-4o-mini');
+
+  // Mock XHR end-to-end tests for Ollama, Gemini 2.5, OpenAI-compatible, and CORS/network fallback
+  const origXHR = globalThis.XMLHttpRequest;
+  try {
+    let lastReq = null;
+    class MockXHR {
+      open(m, u) { lastReq = { method: m, url: u, headers: {}, body: null }; }
+      setRequestHeader(k, v) { lastReq.headers[k] = v; }
+      send(b) {
+        lastReq.body = JSON.parse(b);
+        this.readyState = 4;
+        if (lastReq.url.includes('fail-cors')) {
+          this.status = 0;
+          this.responseText = '';
+          this.onreadystatechange && this.onreadystatechange();
+          this.onerror && this.onerror();
+          return;
+        }
+        this.status = 200;
+        if (lastReq.url.includes('generativelanguage.googleapis.com')) {
+          this.responseText = JSON.stringify({ candidates: [{ content: { parts: [{ thought: true, text: 'internal' }, { text: 'Gemini real reply!' }] } }] });
+        } else if (lastReq.url.includes('v1/chat/completions')) {
+          this.responseText = JSON.stringify({ choices: [{ message: { content: 'OpenAI real reply!' } }] });
+        } else {
+          this.responseText = JSON.stringify({ message: { content: 'Ollama real reply!' } });
+        }
+        this.onreadystatechange && this.onreadystatechange();
+      }
+    }
+    globalThis.XMLHttpRequest = MockXHR;
+
+    // 1. Ollama: bare URL normalized, no duplicate consecutive user message, pendingEntry replaced cleanly
+    OptionalLLM.saveConfig({ enabled: true, provider: 'ollama', endpoint: 'http://localhost:11434', model: 'llama3.2', apiKey: '' });
+    assert.equal(OptionalLLM.getConfig().endpoint, 'http://localhost:11434/api/chat');
+    let asyncText = '';
+    WorldNpcs.askNpc(w30, 'maya', 'why is my pod crashing?', State, (txt) => { asyncText = txt; });
+    assert.equal(asyncText, 'Ollama real reply!');
+    const sentMsgs = lastReq.body.messages;
+    assert.equal(sentMsgs.filter((m) => m.role === 'user' && m.content === 'why is my pod crashing?').length, 1, 'Must NOT duplicate user prompt in messages');
+    assert.equal(w30.npcHistory.maya[w30.npcHistory.maya.length - 1].text, 'Ollama real reply!');
+
+    // 2. Gemini 2.5: thought part skipped
+    let gemReply = '';
+    OptionalLLM.testConnection({ provider: 'gemini', model: 'gemini-2.5-flash', apiKey: 'AIzaTest' }, (e, r) => { gemReply = r; });
+    assert.equal(gemReply, 'Gemini real reply!');
+
+    // 3. OpenAI-compatible: Bearer header + /chat/completions
+    let oaiReply = '';
+    OptionalLLM.testConnection({ provider: 'openai', endpoint: 'http://localhost:1234/v1', model: 'gpt-4o-mini', apiKey: 'sk-abc' }, (e, r) => { oaiReply = r; });
+    assert.equal(oaiReply, 'OpenAI real reply!');
+    assert.equal(lastReq.headers.Authorization, 'Bearer sk-abc');
+
+    // 4. Network/CORS status 0 fires callback ONCE with actionable Offline fallback
+    OptionalLLM.saveConfig({ enabled: true, provider: 'ollama', endpoint: 'http://fail-cors:11434/api/chat', model: 'llama3.2', apiKey: '' });
+    let cbCount = 0;
+    WorldNpcs.askNpc(w30, 'maya', 'what is exit 137?', State, () => { cbCount++; });
+    assert.equal(cbCount, 1, 'Double onreadystatechange+onerror must fire callback only once');
+    const lastFb = w30.npcHistory.maya[w30.npcHistory.maya.length - 1].text;
+    assert.ok(lastFb.includes('Offline fallback') && lastFb.includes('137'), 'Fallback must show error reason AND Offline Brain answer');
+  } finally {
+    globalThis.XMLHttpRequest = origXHR;
+    OptionalLLM.saveConfig({ enabled: false, provider: 'ollama', endpoint: 'http://localhost:11434/api/chat', model: 'llama3.2', apiKey: '' });
+  }
+});
+
+// 32. Shared WORLD_STATIONS catalog + WorldTerminalView (injected scheduler) & WorldStationsView seams
+check('WORLD_STATIONS catalog, WorldTerminalView deterministic scheduler, and WorldStationsView station renders work', () => {
+  assert.ok(Array.isArray(WORLD_DATA.WORLD_STATIONS), 'WORLD_STATIONS must be exported');
+  assert.equal(WORLD_DATA.WORLD_STATIONS.length, 5);
+  const expectedIds = ['desk', 'rack', 'whiteboard', 'warroom', 'boardroom'];
+  assert.deepEqual(WORLD_DATA.WORLD_STATIONS.map((s) => s.id), expectedIds);
+  for (const s of WORLD_DATA.WORLD_STATIONS) {
+    assert.ok(s.phoneName && s.overlayTitle, `Station ${s.id} must define phoneName and overlayTitle`);
+    assert.ok(typeof s.x === 'number' && typeof s.y === 'number' && typeof s.w === 'number' && typeof s.h === 'number');
+    assert.ok(typeof s.standX === 'number' && typeof s.standY === 'number');
+  }
+
+  const WorldCanvasMod = require(path.join(ROOT, 'js/world-canvas.js'));
+  assert.deepEqual(WorldCanvasMod.STATIONS.map((s) => s.id), expectedIds);
+
+  const { ctx: sb, els } = createScriptVm({
+    rootDir: ROOT,
+    scripts: ['js/views/world-terminal.js', 'js/views/world-stations.js'],
+    els: { 'term-log': makeEl('term-log') },
+    aipe: {
+      WORLD_STATIONS: WORLD_DATA.WORLD_STATIONS,
+      WORLD_ERAS: WORLD_DATA.WORLD_ERAS,
+      WorldSim,
+      WorldNpcs,
+      Icons,
+      esc,
+      State,
+      WorldShell: require(path.join(ROOT, 'js/world-shell.js')),
+      WorldTopology: require(path.join(ROOT, 'js/world-topology.js')),
+      OptionalLLM
+    }
+  });
+
+  const Term = sb.AIPE.WorldTerminalView;
+  const Stations = sb.AIPE.WorldStationsView;
+  assert.ok(Term && typeof Term.streamLinesToLog === 'function' && typeof Term.stopActiveStream === 'function');
+  assert.ok(Stations && typeof Stations.renderStation === 'function');
+
+  // Deterministic fake scheduler for streamLinesToLog & stopActiveStream(true, scheduler)
+  let nextTimerId = 1;
+  const timers = {};
+  const fakeSched = {
+    setInterval: (fn) => {
+      const id = nextTimerId++;
+      timers[id] = fn;
+      return id;
+    },
+    clearInterval: (id) => {
+      delete timers[id];
+    }
+  };
+  const logLines = ['init'];
+  Term.streamLinesToLog(logLines, ['stream-1', 'stream-2'], ['tail-done'], 'term-log', 50, fakeSched);
+  assert.equal(Object.keys(timers).length, 1, 'streamLinesToLog should register one interval on fake scheduler');
+  Term.stopActiveStream(true, fakeSched);
+  assert.equal(Object.keys(timers).length, 0, 'stopActiveStream should clear interval on fake scheduler');
+  assert.deepEqual(logLines, ['init', 'stream-1', 'stream-2', 'tail-done']);
+  assert.ok(els['term-log'].textContent.includes('tail-done'));
+
+  // WorldStationsView renders all station panels + NPC dialog cleanly
+  State.resetAll();
+  const w = State.get().world;
+  const ctx = {
+    openStation: () => {},
+    walkToTarget: () => {},
+    renderStationOnly: () => {},
+    renderFloorHudPill: () => {},
+    renderMissionRail: () => {},
+    runShellCommand: () => {},
+    getQuestStatus: () => ({
+      spec: { eraIdx: 0, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
+      blueprintDone: false, blueprintPct: 0, mathCount: 0,
+      drillCorrectCount: 0, drillDone: false, pagerSolvedCount: 0, pagerDone: false,
+      interviewDone: false, bootcampCount: 0, bootcampDone: false
+    }),
+    focusNoScroll: () => {},
+    scrollDialogToLatest: () => {}
+  };
+  for (const st of ['rack', 'whiteboard', 'warroom', 'boardroom', 'npc:maya']) {
+    const html = Stations.renderStation(st, w, ctx);
+    assert.ok(typeof html === 'string' && html.length > 40, `Expected non-empty HTML for station ${st}`);
+  }
+});
+
+// 33. Headless WorldNav (collision, A*, NPC steering, shims) & co-located WorldSim.ISSUE_RULES
+check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-location work end-to-end', () => {
+  const WorldNav = require(path.join(ROOT, 'js/world-nav.js'));
+  const WorldCanvasMod = require(path.join(ROOT, 'js/world-canvas.js'));
+
+  const w = WorldSim.createDefaultWorld();
+  w.started = true;
+  w.inAcademyStage = false;
+  w.eraIdx = 0;
+
+  // Solid station collision + unstuck recovery
+  const desk = WORLD_DATA.WORLD_STATIONS.find((s) => s.id === 'desk');
+  assert.ok(WorldNav.isStationSolid(desk, w));
+  assert.equal(WorldNav.collidesWithStation(desk.x + 20, desk.y + 20, 14, w), true);
+  w.playerPos = { x: desk.x + 20, y: desk.y + 20 };
+  assert.equal(WorldNav.ensurePlayerUnstuck(w), true);
+  assert.equal(WorldNav.collidesWithStation(w.playerPos.x, w.playerPos.y, 14, w), false);
+
+  // A* pathfinding produces walkable waypoints around stations
+  const navPath = WorldNav.computeNavPath(120, 320, 760, 220, w);
+  assert.ok(Array.isArray(navPath) && navPath.length >= 1, 'computeNavPath should return waypoints');
+  for (const pt of navPath) {
+    assert.equal(WorldNav.isPointWalkable(pt.x, pt.y, w, 14), true, `Waypoint (${pt.x}, ${pt.y}) must be walkable`);
+  }
+
+  // NPC waypoint routing & Stage 0 steering via STAGE0_NPC_SPOTS
+  const wpPath = WorldNav.findWaypointPath('maya_south', 'espresso');
+  assert.equal(wpPath[0], 'maya_south');
+  assert.equal(wpPath[wpPath.length - 1], 'espresso');
+
+  const actors = WorldNav.createActors();
+  const s0World = WorldSim.createDefaultWorld();
+  s0World.started = true;
+  s0World.inAcademyStage = true;
+  WorldNav.updateStage0Actors(actors, s0World, 0.05, ['maya'], {});
+  assert.equal(actors.maya.x, BeginnerGuide.STAGE0_NPC_SPOTS.maya.x);
+  assert.equal(actors.maya.y, BeginnerGuide.STAGE0_NPC_SPOTS.maya.y);
+
+  // Shims delegate cleanly to WorldNav
+  assert.deepEqual(WorldCanvasMod.getActiveStations(w).map((s) => s.id), WorldNav.getActiveStations(w).map((s) => s.id));
+  assert.deepEqual(WorldNpcs.findWaypointPath('maya_south', 'espresso'), wpPath);
+
+  // Co-located ISSUE_RULES: all 41 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
+  assert.equal(WorldSim.ISSUE_RULES.length, 41);
+  const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 0);
+  assert.equal(era1Rules.length, 16);
+  for (const r of WorldSim.ISSUE_RULES) {
+    assert.ok(r.id && r.file && r.ownerNpc && r.symptom && r.why && typeof r.check === 'function');
+  }
+  for (const r of era1Rules) {
+    const gf = BeginnerGuide.getGuidedFix(r.id);
+    assert.ok(gf, `Missing guidedFix for ${r.id}`);
+    assert.equal(gf.file, r.file, `GuidedFix file mismatch for ${r.id}`);
+    assert.equal(BeginnerGuide.GUIDED_FIXES[r.id].key, gf.key);
+  }
+});
+
+// 34. OptionalLLM provider presets & WorldNpcs.askNpc responder seam + PhoneView preset rendering
+check('OptionalLLM provider presets, WorldNpcs.askNpc fake responder seam, and PhoneView settings rendering work cleanly', () => {
+  assert.equal(OptionalLLM.PROVIDERS.length, 3);
+  assert.deepEqual(OptionalLLM.PROVIDERS.map((p) => p.id), ['ollama', 'gemini', 'openai']);
+  assert.equal(OptionalLLM.getProviderPreset('gemini').defaultModel, 'gemini-2.5-flash');
+
+  const swOpenAi = OptionalLLM.applyProviderPreset({ endpoint: 'http://localhost:11434/api/chat', model: 'llama3.2' }, 'openai');
+  assert.equal(swOpenAi.endpoint, 'https://api.openai.com/v1/chat/completions');
+  assert.equal(swOpenAi.model, 'gpt-4o-mini');
+  const swCustom = OptionalLLM.applyProviderPreset({ endpoint: 'http://my-proxy:8000/v1/chat/completions', model: 'custom-70b' }, 'gemini');
+  assert.equal(swCustom.endpoint, 'http://my-proxy:8000/v1/chat/completions');
+  assert.equal(swCustom.model, 'custom-70b');
+
+  assert.equal(OptionalLLM.isAvailable({ enabled: false }), false);
+  const origXHR = globalThis.XMLHttpRequest;
+  try {
+    delete globalThis.XMLHttpRequest;
+    assert.equal(OptionalLLM.isAvailable({ enabled: true, provider: 'ollama' }), false);
+  } finally {
+    globalThis.XMLHttpRequest = origXHR;
+  }
+
+  const worldNpcsSrc = fs.readFileSync(path.join(ROOT, 'js/world-npcs.js'), 'utf8');
+  assert.equal(/XMLHttpRequest/.test(worldNpcsSrc), false, 'world-npcs.js must not probe XMLHttpRequest directly');
+
+  // Test WorldNpcs.askNpc via injected fake responder (no XMLHttpRequest mock)
+  const wLive = WorldSim.createDefaultWorld();
+  wLive.started = true;
+  wLive.inAcademyStage = false;
+  wLive.metrics = WorldSim.evaluateWorld(wLive);
+  let settledLive = '';
+  let fireLiveReply = null;
+  const fakeOkResponder = {
+    isAvailable: () => true,
+    queryNpc: (meta, q, ctxSum, hist, cb) => {
+      fireLiveReply = () => cb(null, 'Fake LLM says check `apps/proxy/Dockerfile` FD limit.');
+      return true;
+    }
+  };
+  const pendingTxt = WorldNpcs.askNpc(wLive, 'maya', 'what is exit 137?', State, (t) => { settledLive = t; }, fakeOkResponder);
+  assert.ok(pendingTxt.includes('thinking...'));
+  assert.equal(wLive.npcHistory.maya[wLive.npcHistory.maya.length - 1].pending, true);
+  fireLiveReply();
+  assert.ok(settledLive.includes('Fake LLM says check'));
+  const lastHist = wLive.npcHistory.maya[wLive.npcHistory.maya.length - 1];
+  assert.equal(lastHist.pending, false);
+  assert.ok(lastHist.action && lastHist.action.file === 'apps/proxy/Dockerfile');
+  assert.ok(wLive.dialogInbox.some((m) => m.text.includes('Fake LLM says check')));
+
+  // Error fallback path via fake responder
+  let settledErr = '';
+  const fakeErrResponder = {
+    isAvailable: () => true,
+    queryNpc: (meta, q, ctxSum, hist, cb) => {
+      cb(new Error('rate limited'));
+      return true;
+    }
+  };
+  WorldNpcs.askNpc(wLive, 'maya', 'what is exit 137?', State, (t) => { settledErr = t; }, fakeErrResponder);
+  assert.ok(settledErr.includes('Offline fallback') && settledErr.includes('rate limited') && settledErr.includes('137'));
+
+  // PhoneView Settings tab renders provider options from OptionalLLM.PROVIDERS
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  ctx.AIPE.WorldView.handleAction('world-start', makeEl('start'));
+  ctx.AIPE.PhoneView.handleAction('phone-toggle');
+  ctx.AIPE.PhoneView.handleAction('phone-tab', makeEl('tab-settings', { 'data-tab': 'settings' }));
+  for (const p of OptionalLLM.PROVIDERS) {
+    assert.ok(els['phone-root'].innerHTML.includes(p.label), `Phone settings must render ${p.label}`);
+  }
+});
+
+console.log(`PASS: ${checksPassed} verification suites passed.`);
+console.log(
+  `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
+);

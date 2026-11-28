@@ -1,0 +1,129 @@
+# Kestrel AI Platform Ops
+
+Canonical domain vocabulary for the interactive Kestrel AI Platform Engineering career simulation, covering the live workspace, cumulative production stack, teammates, and branching career progression.
+
+## Language
+
+**Era**:
+One of the six cumulative chronological phases of Kestrel AI's platform growth (`Era 0` through `Era 5`), from bare-concrete founding through multi-team production scale. `Era 0` (Ground Zero) is a full Era, not a prologue.
+_Avoid_: chapter, episode, stage, level, prologue
+
+**Foundation**:
+One of the five pieces of core infrastructure chalked onto the bare Era 0 Floor and progressively assembled step-by-step from scratch before Era 1 traffic arrives.
+_Avoid_: pad, academy pad, build bench, bootcamp lesson, layer
+
+**Working Tree**:
+The local repository files currently being edited on the engineer's workstation prior to building, pushing, or applying changes live.
+_Avoid_: draft, temp file
+
+**Live Cluster**:
+The active production configuration currently running across cluster nodes, containers, and gateways.
+_Avoid_: live state, server memory
+
+**Container Registry**:
+The remote container image store (such as `ghcr.io`) from which Kubernetes worker nodes pull built container images.
+_Avoid_: image cache, local build
+
+**Live Tool App**:
+The real-time companion operational view embedded alongside the terminal—such as Git Host, Docker App, Cluster Monitor, GPU Node View, or Gateway Monitor—mirroring tool state and real GUI initialization actions.
+_Avoid_: modal card, form panel
+
+**Floor**:
+The live, top-down 2D walkable Kestrel AI studio and server aisle where the engineer and teammates move, monitor production, and operate Stations in real time.
+_Avoid_: map, room, screen, sandbox
+
+**Station**:
+A physical interactive workstation on the Floor (Desk, Server Rack, Whiteboard, War Room, Boardroom) that opens a hands-on engineering capability. A Foundation is not a Station: a Foundation is built, a Station is operated from.
+_Avoid_: tool drawer, workbench tab, panel, Your Desk
+
+**Phone**:
+The always-accessible handheld interface carrying live alerts, the branching Timeline Tree, captured Evidence, quick Station navigation, Career Codex, Checkpoints, and simulation watch controls.
+_Avoid_: top bar, sidebar, HUD menu
+
+**Persistent Stack**:
+The continuous set of repository configs, wired infrastructure nodes, and platform policies carried across all Eras without resetting between milestones.
+_Avoid_: chapter config, quiz answers
+
+**Topology**:
+The live wired graph of traffic gateways, guardrails, routers, model servers, queues, and audit sinks through which simulated requests flow.
+_Avoid_: static diagram, chart
+
+**Evidence**:
+A concrete diagnostic artifact captured by inspecting logs, packets, metrics, or diffs that can be presented to teammates to establish root cause or unblock deployments.
+_Avoid_: clue, quiz choice
+
+**Recurring Fault**:
+An operational failure that originates in a named Foundation or in an earlier Era's part of the Persistent Stack and can re-emerge while operating higher-Era workloads unless its root cause is hardened.
+_Avoid_: random event, bug, layer fault
+
+**Escalation**:
+The three-tier operational response when production degrades or unsafe changes ship, in order: Buzz, Interception, Red Alert Lockdown.
+_Avoid_: game over, fail screen
+
+**Buzz**:
+The first Escalation tier: a Phone alert that production is degrading or an unsafe change shipped.
+_Avoid_: ping, notification
+
+**Interception**:
+The second Escalation tier: a teammate physically stops the engineer on the Floor and imposes operational limits until the issue is addressed.
+_Avoid_: blocker popup, NPC ambush
+
+**Red Alert Lockdown**:
+The third Escalation tier, triggered when the error budget is exhausted: the Floor locks into incident mode until production is recovered.
+_Avoid_: game over, fail state
+
+**Carry-Over State**:
+Accumulated technical debt, compliance risk, team trust, and shipped shortcuts propagated across Eras into future alerts, teammate stance, and final career endings.
+_Avoid_: score, save flag
+
+**Mission**:
+An active engineering objective assigned by a teammate on the Floor and tracked on the left Mission Panel with its live step checklist, current goal, and command pattern until resolved.
+_Avoid_: quest, todo, checklist item
+
+**Dialog Inbox**:
+The Phone archive storing every teammate story brief, proactive warning, and conversation exchange for later review and reply.
+_Avoid_: chat history, message log
+
+**Pager**:
+The Phone app that carries live production alerts as they fire.
+_Avoid_: alerts tab, Hands-On Labs
+
+**Practice Drill**:
+Optional, off-path practice content (math drills, Incident Labs, interview prompts, concept modules) reached from a Station or the Phone, never required to advance an Era.
+_Avoid_: workbench tool, sandbox, chapter, campaign
+
+**Incident Lab**:
+A Practice Drill that replays a scripted 3 A.M. production incident for hands-on triage outside the live Floor.
+_Avoid_: pager drill, hands-on lab
+
+**Checkpoint**:
+A restorable snapshot of the career at one moment, taken automatically at milestones or manually by the engineer. Restoring one forks a new Timeline Branch, like a rewind at a finer grain.
+_Avoid_: save slot, timeline node
+
+**Timeline Tree**:
+The Phone's branching map of the engineer's career history across Eras, from which any earlier Era can be rewound to or a later Era jumped to.
+_Avoid_: history list, save list
+
+**Timeline Branch**:
+One alternate career history in the Timeline Tree, carrying its own Persistent Stack and Carry-Over State; rewinding starts a new branch and keeps the abandoned one.
+_Avoid_: save slot, checkpoint, rewind
+
+**Jumped Career**:
+A career in which the engineer skipped one or more Eras via the Timeline Tree, so the skipped Eras' Persistent Stack was filled in canonically rather than earned.
+_Avoid_: cheat run, debug skip
+
+**Career Ending**:
+The single final outcome of a Timeline Branch, awarded once Era 5 resolves or after an unrecovered Red Alert Lockdown, determined by Carry-Over State. A Jumped Career can earn any Career Ending except the top one.
+_Avoid_: game over, final score, win screen
+
+**Rank**:
+The engineer's position on the four-step career ladder (Junior, Mid-Level, Senior, Staff), decided only at Era boundaries from Carry-Over State and belonging to a Timeline Branch. A Jumped Career gains at most one step per skipped Era and never above Senior from jumping.
+_Avoid_: level, XP tier, title
+
+**Level**:
+A progress counter that rises with XP from Missions and Practice Drills; it never affects Rank, Carry-Over State, or the Career Ending.
+_Avoid_: rank, seniority
+
+**Canonical Stack**:
+The reference Persistent Stack an Era is assumed to end with: just enough to clear that Era's exit targets, with optional hardening left undone so its Recurring Faults can still re-emerge. Used to fill skipped Eras in a Jumped Career; each Era's Canonical Stack builds cumulatively on the previous Era's.
+_Avoid_: default config, solved stack, golden config

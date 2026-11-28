@@ -1,0 +1,2165 @@
+(function (root) {
+  'use strict';
+  var AIPE = (root.AIPE = root.AIPE || {});
+
+  function getErasData() {
+    if (AIPE.WORLD_ERAS && AIPE.WORLD_REPO_DEFAULTS) {
+      return {
+        ERAS: AIPE.WORLD_ERAS,
+        DEFAULTS: AIPE.WORLD_REPO_DEFAULTS,
+        FAULTS: AIPE.RECURRING_FAULTS || [],
+        ENDINGS: AIPE.CAREER_ENDINGS || {}
+      };
+    }
+    if (typeof require === 'function') {
+      try {
+        var mod = require('../data/world-eras.js');
+        return {
+          ERAS: mod.WORLD_ERAS || [],
+          DEFAULTS: mod.WORLD_REPO_DEFAULTS || {},
+          FAULTS: mod.RECURRING_FAULTS || [],
+          ENDINGS: mod.CAREER_ENDINGS || {}
+        };
+      } catch (e) {
+        // ignore in browser
+      }
+    }
+    return { ERAS: [], DEFAULTS: {}, FAULTS: [], ENDINGS: {} };
+  }
+
+  function clone(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function parseKeyValues(text) {
+    var out = {};
+    String(text || '')
+      .split(/\r?\n/)
+      .forEach(function (raw) {
+        var line = raw.replace(/#.*$/, '').trim();
+        if (!line) return;
+        var dm = line.match(/^(FROM|WORKDIR|COPY|RUN|EXPOSE|CMD|ENTRYPOINT)\s+(.+)$/i);
+        if (dm) {
+          out[dm[1].toUpperCase()] = dm[2].trim().replace(/^["']|["']$/g, '');
+          return;
+        }
+        var eqIdx = line.indexOf('=');
+        var colIdx = line.indexOf(':');
+        var sepIdx = -1;
+        if (eqIdx > 0 && (colIdx === -1 || eqIdx < colIdx)) sepIdx = eqIdx;
+        else if (colIdx > 0) sepIdx = colIdx;
+        if (sepIdx === -1) return;
+        var k = line.slice(0, sepIdx).trim();
+        var v = line.slice(sepIdx + 1).trim().replace(/^["']|["']$/g, '');
+        if (k) out[k] = v;
+      });
+    return out;
+  }
+
+  function parseAllFiles(files) {
+    var parsed = {};
+    var src = files || {};
+    Object.keys(src).forEach(function (path) {
+      parsed[path] = parseKeyValues(src[path]);
+    });
+    return parsed;
+  }
+
+  function setKeyInFile(text, key, newVal) {
+    var rawText = String(text || '');
+    var lines = rawText.split(/\r?\n/);
+    var upper = String(key || '').toUpperCase();
+    if (upper === 'BASE_IMAGE' && /^\s*FROM\s+/im.test(rawText)) upper = 'FROM';
+    if (upper === 'APP_CMD' && /^\s*CMD\s+/im.test(rawText)) upper = 'CMD';
+    if (['FROM', 'CMD', 'WORKDIR', 'COPY', 'RUN', 'EXPOSE', 'ENTRYPOINT'].indexOf(upper) !== -1) {
+      var replacedDocker = false;
+      var reDocker = new RegExp('^\\s*' + upper + '\\s+.*$', 'i');
+      var nextLines = lines.map(function (ln) {
+        if (!replacedDocker && reDocker.test(ln)) {
+          replacedDocker = true;
+          return upper + ' ' + String(newVal);
+        }
+        return ln;
+      });
+      if (!replacedDocker) nextLines.push(upper + ' ' + String(newVal));
+      return nextLines.join('\n');
+    }
+    var found = false;
+    var sepIsEq = rawText.indexOf(key + '=') !== -1;
+    var updated = lines.map(function (line) {
+      if (line.trim().indexOf('#') === 0) return line;
+      var eqRe = new RegExp('^(\\s*' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=\\s*)([^#\\n]*)');
+      var colRe = new RegExp('^(\\s*' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*)([^#\\n]*)');
+      if (eqRe.test(line)) {
+        found = true;
+        return line.replace(eqRe, '$1' + String(newVal));
+      }
+      if (colRe.test(line)) {
+        found = true;
+        return line.replace(colRe, '$1' + String(newVal));
+      }
+      return line;
+    });
+    if (!found) {
+      updated.push(key + (sepIsEq ? '=' : ': ') + String(newVal));
+    }
+    return updated.join('\n');
+  }
+
+  function defaultTopology() {
+    return {
+      burstActiveUntilSec: 0,
+      gpu2Cordoned: false
+    };
+  }
+
+  function defaultDeployState() {
+    return {
+      gitStaged: [],
+      gitCommitted: [],
+      imageBuilt: false,
+      imagePushed: false,
+      lastCommitSha: 'a1b2c3d'
+    };
+  }
+
+  function getBeginnerGuide(hooks) {
+    if (hooks && hooks.beginnerGuide) return hooks.beginnerGuide;
+    if (AIPE.BeginnerGuide) return AIPE.BeginnerGuide;
+    if (typeof require === 'function') {
+      try { return require('./beginner-guide.js'); } catch (e) {}
+    }
+    return null;
+  }
+
+  function createDefaultWorld() {
+    var data = getErasData();
+    var world = {
+      started: false,
+      eraIdx: 0,
+      simSpeed: 1, // 0 | 0.5 | 1 | 2
+      hardcoreMode: false,
+      freeExplore: false,
+      beginnerSafeMode: false,
+      bootcampDone: false,
+      bootcampLessons: {},
+      inAcademyStage: false,
+      academyBuild: {},
+      stage0ActiveBeat: null,
+      stage0BeatLine: 0,
+      stage0SeenBeats: {},
+      stage0ApproachingNpc: null,
+      proactiveDialog: null,
+      proactiveCooldowns: {},
+      proactiveEraCleanNotified: {},
+      missions: [],
+      dialogInbox: [],
+      unreadInboxCount: 0,
+      s0Files: {},
+      s0ToolState: {},
+      lastTerminal: null,
+      npcContext: {},
+      k8sInitStage: 0,
+      completedBlueprints: {},
+      simTimeSec: 0,
+      lastFaultAtSec: 0,
+      faultSeq: 0,
+      files: clone(data.DEFAULTS),
+      workingFiles: clone(data.DEFAULTS),
+      deployState: defaultDeployState(),
+      topology: defaultTopology(),
+      activeFaults: [],
+      penalties: {}, // { [npcId]: { code, label, detail } }
+      interceptNpc: null, // { npcId, reason, sinceSec }
+      evidence: [],
+      notifications: [],
+      unreadCount: 0,
+      issueTimers: {},
+      lastAlertAt: {},
+      lastEscalationAt: {},
+      npcHistory: {},
+      carryOver: {
+        techDebt: 0,
+        auditRisk: 0,
+        shortcuts: [],
+        eraOutcomes: {} // { 'era-1': 'clean' | 'debt' | 'escalation' }
+      },
+      timelineNodes: [],
+      lockdown: false,
+      evidenceDestroyed: false,
+      sessionSpendEur: 0,
+      endingId: null,
+      activeStation: null, // null | 'desk' | 'rack' | 'whiteboard' | 'warroom' | 'boardroom' | 'npc:<id>'
+      playerPos: { x: 210, y: 265 },
+      metrics: {}
+    };
+    world.metrics = evaluateWorld(world);
+    return world;
+  }
+
+  function pushNotification(world, notif) {
+    if (!world.notifications) world.notifications = [];
+    var item = {
+      id: 'n-' + Math.round((world.simTimeSec || 0) * 10) + '-' + (world.notifications.length + 1),
+      timeSec: Math.round(world.simTimeSec || 0),
+      severity: notif.severity || 'info', // 'info' | 'warn' | 'crit' | 'ok'
+      from: notif.from || 'System',
+      npcId: notif.npcId || null,
+      station: notif.station || null,
+      text: notif.text || ''
+    };
+    world.notifications.unshift(item);
+    if (world.notifications.length > 40) world.notifications.length = 40;
+    world.unreadCount = (world.unreadCount || 0) + 1;
+    return item;
+  }
+
+  function addEvidence(world, ev) {
+    if (!world.evidence) world.evidence = [];
+    for (var i = 0; i < world.evidence.length; i++) {
+      if (world.evidence[i].id === ev.id) return false;
+    }
+    world.evidence.push({
+      id: ev.id,
+      title: ev.title,
+      source: ev.source || 'Shell',
+      summary: ev.summary,
+      capturedAtSec: Math.round(world.simTimeSec || 0)
+    });
+    return true;
+  }
+
+  var ISSUE_RULES = [
+    // ---- ERA 1 RULES (Foundations, Linux Proxy, K8s GitOps) ----
+    {
+      id: 'e1-make',
+      eraIdx: 0,
+      file: 'Makefile',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'Cluster rebuild not scripted',
+      detail: 'Set REBUILD_CMD=make-down-up so kind/k3d rebuilds cleanly.',
+      symptom: 'Teammates cannot destroy and recreate the local Kubernetes lab cleanly from a single command.',
+      why: 'Nothing is reproducible unless it is scripted in Git; manual local setups drift across laptops and break onboarding and disaster recovery.',
+      check: function (ctx) { return ctx.mk.REBUILD_CMD !== 'make-down-up'; },
+      impact: function (m) { m.errorRatePct += 0.2; },
+      guidedFix: {
+        conceptTag: 'Reproducible Lab',
+        lessonId: 'git-makefile',
+        plainEnglish: 'Save one rebuild shortcut command (make-down-up) in Makefile so anyone can wipe broken local state and rebuild the cluster cleanly.',
+        key: 'REBUILD_CMD',
+        value: 'make-down-up'
+      }
+    },
+    {
+      id: 'e1-vm',
+      eraIdx: 0,
+      file: 'Makefile',
+      ownerNpc: 'priya',
+      severity: 'crit',
+      title: 'Container-only GPU blocks kernel drivers',
+      detail: 'Set CLOUD_VM=full-vm for host kernel driver & GPU Operator setup.',
+      symptom: 'NVIDIA GPU Operator driver pods fail to install on rented worker nodes.',
+      why: 'Container-only GPU rentals share a locked host kernel, whereas Kubernetes GPU Operator needs a full VM so it can compile and load host kernel drivers.',
+      check: function (ctx) { return ctx.mk.CLOUD_VM !== 'full-vm'; },
+      impact: function (m) { m.securityScore -= 5; },
+      guidedFix: {
+        conceptTag: 'Cloud Virtual Machine vs Container Rental',
+        lessonId: 'ai-serving',
+        plainEnglish: 'GPU drivers live inside the Linux kernel. Renting a Full VM lets Kubernetes install NVIDIA drivers; shared container rentals lock the kernel.',
+        key: 'CLOUD_VM',
+        value: 'full-vm'
+      }
+    },
+    {
+      id: 'e1-bill',
+      eraIdx: 0,
+      file: 'Makefile',
+      ownerNpc: 'priya',
+      severity: 'warn',
+      title: 'No 50 EUR cloud billing circuit breaker',
+      detail: 'Set BILLING_ALERT_EUR=50 in Makefile to prevent idle spend.',
+      symptom: 'Idle sandbox GPUs can silently run all weekend with zero automated spend alerts.',
+      why: 'An unguarded cloud GPU rental wastes your entire monthly sandbox budget overnight; a 50 EUR circuit breaker stops surprise bills early.',
+      check: function (ctx) {
+        var b = parseFloat(ctx.mk.BILLING_ALERT_EUR) || 0;
+        return b <= 0 || b > 100;
+      },
+      impact: function (m) { m.monthlyBurnEur += 450; },
+      guidedFix: {
+        conceptTag: 'Cost Circuit Breaker',
+        lessonId: 'ai-serving',
+        plainEnglish: 'Set an automatic 50 EUR spend warning in Makefile so a forgotten cloud GPU never surprises you with an overnight bill.',
+        key: 'BILLING_ALERT_EUR',
+        value: '50'
+      }
+    },
+    {
+      id: 'e1-folders',
+      eraIdx: 0,
+      file: 'Makefile',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Missing 5-folder structure + notes log',
+      detail: 'Set REPO_FOLDERS=5-folders-notes in Makefile.',
+      symptom: 'Application code, Kubernetes YAML, benchmarks, and post-mortem notes are mixed into flat scripts.',
+      why: 'Separating apps/, platform/, bench/, runbooks/, and notes/ lets GitOps tools deploy cleanly while keeping incident runbooks easy to find.',
+      check: function (ctx) { return ctx.mk.REPO_FOLDERS !== '5-folders-notes'; },
+      guidedFix: {
+        conceptTag: 'Repository Layout',
+        lessonId: 'git-makefile',
+        plainEnglish: 'Organize code into 5 clean folders (apps/, platform/, bench/, runbooks/, notes/) so deployment tools and incident docs stay separate.',
+        key: 'REPO_FOLDERS',
+        value: '5-folders-notes'
+      }
+    },
+    {
+      id: 'e1-digest',
+      eraIdx: 0,
+      file: 'apps/proxy/Dockerfile',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Mutable base image tag without sha256 digest',
+      detail: 'Pin BASE_IMAGE digest (e.g. python:3.12-slim@sha256:9f2a).',
+      symptom: 'Container rebuilds silently pull a different Python base OS when upstream pushes new tags.',
+      why: 'Mutable tags can introduce breaking library changes overnight; pinning a sha256 digest guarantees bit-identical container builds.',
+      check: function (ctx) { return String(ctx.df.BASE_IMAGE || '').indexOf('@sha256:') === -1; },
+      impact: function (m) { m.securityScore -= 8; },
+      guidedFix: {
+        conceptTag: 'Docker Digest Pinning',
+        lessonId: 'docker',
+        plainEnglish: 'Pin an immutable sha256 fingerprint on python:3.12-slim so container builds never silently change dependencies next month.',
+        key: 'BASE_IMAGE',
+        value: 'python:3.12-slim@sha256:9f2a'
+      }
+    },
+    {
+      id: 'e1-nonroot',
+      eraIdx: 0,
+      file: 'apps/proxy/Dockerfile',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Proxy container runs as root UID 0',
+      detail: 'Set RUN_USER=10001 in apps/proxy/Dockerfile.',
+      symptom: 'The FastAPI proxy process runs inside containers with root UID 0 privileges.',
+      why: 'If an SSRF or dependency bug compromises the proxy while running as root, attackers gain full UID 0 container permissions instead of hitting a sandboxed UID 10001 user.',
+      check: function (ctx) { return ctx.df.RUN_USER === 'root' || !ctx.df.RUN_USER; },
+      impact: function (m) { m.securityScore -= 10; },
+      guidedFix: {
+        conceptTag: 'Container Non-Root Security',
+        lessonId: 'docker',
+        plainEnglish: 'Run the proxy container as regular guest UID 10001 instead of admin UID 0 (root) so bugs cannot take over container privileges.',
+        key: 'RUN_USER',
+        value: '10001'
+      }
+    },
+    {
+      id: 'e1-pid1',
+      eraIdx: 0,
+      file: 'apps/proxy/Dockerfile',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'Shell PID 1 ignores SIGTERM during drains',
+      detail: 'Set ENTRYPOINT_FORM=exec so uvicorn receives SIGTERM cleanly.',
+      symptom: 'Active SSE user streams get severed with errors every time a rolling deploy replaces proxy pods.',
+      why: 'Shell-form entrypoints launch /bin/sh -c as PID 1, which drops Linux SIGTERM signals during Kubernetes drains until kubelet hard-kills connections at 30s with SIGKILL.',
+      check: function (ctx) { return ctx.df.ENTRYPOINT_FORM !== 'exec'; },
+      impact: function (m) { m.errorRatePct += 0.8; },
+      guidedFix: {
+        conceptTag: 'Linux PID 1 & Graceful Stop',
+        lessonId: 'docker',
+        plainEnglish: 'Use exec form instead of a shell wrapper so Kubernetes shutdown signals reach Python/uvicorn cleanly without cutting user chats.',
+        key: 'ENTRYPOINT_FORM',
+        value: 'exec'
+      }
+    },
+    {
+      id: 'e1-fd',
+      eraIdx: 0,
+      file: 'apps/proxy/Dockerfile',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'FD limit stuck at 1024 causing EMFILE crashes',
+      detail: 'Raise ULIMIT_NOFILE=65536 in apps/proxy/Dockerfile.',
+      symptom: 'Concurrent streaming connections start crashing with EMFILE Too many open files under ~500 users.',
+      why: 'Each SSE request holds two file descriptors (inbound client + upstream backend socket), exhausting Linux default ulimit -n 1024 long before memory runs out.',
+      check: function (ctx) { return (parseInt(ctx.df.ULIMIT_NOFILE, 10) || 0) < 65536; },
+      impact: function (m) { m.errorRatePct += 1.4; m.ttftMs += 190; },
+      guidedFix: {
+        conceptTag: 'Open Socket Limits (EMFILE)',
+        lessonId: 'docker',
+        plainEnglish: 'Every streaming chat uses 2 Linux file descriptors (sockets). Raise ULIMIT_NOFILE from 1024 to 65536 so 500+ users never hit Too many open files.',
+        key: 'ULIMIT_NOFILE',
+        value: '65536'
+      }
+    },
+    {
+      id: 'e1-sse',
+      eraIdx: 0,
+      file: 'apps/proxy/Dockerfile',
+      ownerNpc: 'elena',
+      severity: 'warn',
+      title: 'SSE streams drop on idle 60s reverse proxies',
+      detail: 'Set SSE_KEEPALIVE_SEC=15 so clients stay alive.',
+      symptom: 'Long model thinking pauses cause load balancers to drop streaming responses at 60 seconds.',
+      why: 'Reverse proxies close idle TCP streams with zero bytes flowing; emitting lightweight SSE comment heartbeats every 15s resets the idle timer.',
+      check: function (ctx) {
+        var s = parseInt(ctx.df.SSE_KEEPALIVE_SEC, 10) || 0;
+        return s <= 0 || s > 25;
+      },
+      impact: function (m) { m.errorRatePct += 0.4; },
+      guidedFix: {
+        conceptTag: 'SSE Streaming Heartbeat',
+        lessonId: 'ai-serving',
+        plainEnglish: 'Send a silent keep-alive pulse every 15 seconds while the AI thinks so load balancers do not hang up idle connections at 60s.',
+        key: 'SSE_KEEPALIVE_SEC',
+        value: '15'
+      }
+    },
+    {
+      id: 'e1-cgroup',
+      eraIdx: 0,
+      file: 'apps/proxy/Dockerfile',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'CPU cgroup throttling (OMP_NUM_THREADS > CPU quota)',
+      detail: 'Raise CPU_QUOTA_CORES>=4 and keep OMP_NUM_THREADS <= CPU_QUOTA_CORES.',
+      symptom: 'Token proxy responses stall even though total host CPU looks underutilized.',
+      why: 'When OMP_NUM_THREADS (8) exceeds the container cgroup cpu.max quota (1 core), threads compete and get throttled by the kernel CFS bandwidth limiter every period.',
+      check: function (ctx) { return ctx.quotaCores < 2 || ctx.ompThreads > ctx.quotaCores; },
+      impact: function (m) { m.ttftMs += 310; },
+      guidedFix: {
+        conceptTag: 'CPU Cgroup Quota vs Threads',
+        lessonId: 'docker',
+        plainEnglish: 'Match Python worker threads (2) below your container CPU quota (4 cores) so threads stop fighting each other and pausing mid-request.',
+        key: 'CPU_QUOTA_CORES',
+        value: '4',
+        extraPatches: [{ key: 'OMP_NUM_THREADS', value: '2' }]
+      }
+    },
+    {
+      id: 'e1-startup',
+      eraIdx: 0,
+      file: 'platform/k8s/deployment.yaml',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'Startup probe kills slow-loading model containers',
+      detail: 'Set startupProbe_sec >= 180 (e.g. 300) in platform/k8s/deployment.yaml.',
+      symptom: 'Slow-loading model pods get trapped in CrashLoopBackOff before weights finish loading.',
+      why: 'Short liveness probes kill healthy containers during 60-200s model initialization; a long startupProbe gives weights time to load before liveness begins.',
+      check: function (ctx) { return (parseInt(ctx.k8s.startupProbe_sec, 10) || 0) < 180; },
+      impact: function (m) { m.errorRatePct += 1.1; },
+      guidedFix: {
+        conceptTag: 'Kubernetes Startup Probe',
+        lessonId: 'kubernetes',
+        plainEnglish: 'Give Kubernetes 300s (startupProbe_sec: 300) to finish loading heavy AI weights into GPU memory before restarting the pod.',
+        key: 'startupProbe_sec',
+        value: '300'
+      }
+    },
+    {
+      id: 'e1-drain',
+      eraIdx: 0,
+      file: 'platform/k8s/deployment.yaml',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'Zero-downtime drain missing preStop + PDB',
+      detail: 'Set preStop_sleep_sec >= 10 (15) and pdb_min_available >= 1.',
+      symptom: 'Rolling updates return brief 502 Bad Gateway spikes while kube-proxy still routes to terminating pods.',
+      why: 'Endpoints removal propagates asynchronously across nodes; a preStop sleep (10-15s) plus PodDisruptionBudget (minAvailable >= 1) keeps old pods serving until traffic shifts.',
+      check: function (ctx) {
+        return (parseInt(ctx.k8s.preStop_sleep_sec, 10) || 0) < 10 || (parseInt(ctx.k8s.pdb_min_available, 10) || 0) < 1;
+      },
+      impact: function (m) { m.errorRatePct += 0.7; },
+      guidedFix: {
+        conceptTag: 'Zero-Downtime Rolling Drain',
+        lessonId: 'kubernetes',
+        plainEnglish: 'Add a 15s preStop wait plus PodDisruptionBudget (min 1 ready pod) so upgrades finish old requests before pulling the plug.',
+        key: 'preStop_sleep_sec',
+        value: '15',
+        extraPatches: [{ key: 'pdb_min_available', value: '1' }]
+      }
+    },
+    {
+      id: 'e1-keda',
+      eraIdx: 0,
+      file: 'platform/k8s/deployment.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'CPU HPA ignores GPU queue & KV saturation',
+      detail: 'Switch autoscaler: keda-inflight in platform/k8s/deployment.yaml.',
+      symptom: 'Requests queue behind saturated inference servers while CPU-based autoscaling refuses to scale out.',
+      why: 'IO-bound LLM proxies sit around ~14% CPU while GPU KV caches fill up; scaling via KEDA on inflight_requests reacts immediately to real queue pressure.',
+      check: function (ctx) { return ctx.k8s.autoscaler !== 'keda-inflight'; },
+      impact: function (m) { m.ttftMs += 110; },
+      guidedFix: {
+        conceptTag: 'Queue-Aware KEDA Autoscaling',
+        lessonId: 'kubernetes',
+        plainEnglish: 'Scale replicas by real waiting requests (keda-inflight) rather than slow CPU percentages.',
+        key: 'autoscaler',
+        value: 'keda-inflight'
+      }
+    },
+    {
+      id: 'e1-gwapi',
+      eraIdx: 0,
+      file: 'platform/k8s/deployment.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Retiring Ingress NGINX still wired at edge',
+      detail: 'Set ingress: gateway-api in platform/k8s/deployment.yaml.',
+      symptom: 'Edge traffic still relies on retiring Ingress NGINX annotations with fragile timeout support.',
+      why: 'Kubernetes Gateway API gives vendor-neutral HTTRoute streaming timeouts, traffic splitting, and explicit policy attachments needed for AI inference routes.',
+      check: function (ctx) { return ctx.k8s.ingress !== 'gateway-api'; },
+      guidedFix: {
+        conceptTag: 'Kubernetes Gateway API',
+        lessonId: 'kubernetes',
+        plainEnglish: 'Upgrade from legacy Ingress NGINX to modern Kubernetes Gateway API for safe traffic routing.',
+        key: 'ingress',
+        value: 'gateway-api'
+      }
+    },
+    {
+      id: 'e1-cilium',
+      eraIdx: 0,
+      file: 'platform/k8s/deployment.yaml',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Namespace wide open without Cilium NetworkPolicy',
+      detail: 'Enforce network_policy: cilium-default-deny.',
+      symptom: 'Any compromised pod in the cluster can talk directly to internal admin APIs and metadata endpoints.',
+      why: 'Kubernetes allows all pod-to-pod traffic by default; Cilium default-deny NetworkPolicies block lateral movement and unauthorized egress.',
+      check: function (ctx) { return ctx.k8s.network_policy !== 'cilium-default-deny'; },
+      impact: function (m) { m.securityScore -= 15; },
+      guidedFix: {
+        conceptTag: 'Network Policy Firewall',
+        lessonId: 'kubernetes',
+        plainEnglish: 'Turn on cilium-default-deny so only approved services can talk to your internal pods and GPU nodes.',
+        key: 'network_policy',
+        value: 'cilium-default-deny'
+      }
+    },
+    {
+      id: 'e1-argocd',
+      eraIdx: 0,
+      file: 'platform/k8s/deployment.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Cluster drift risk from manual kubectl applies',
+      detail: 'Set gitops_sync: argocd in platform/k8s/deployment.yaml.',
+      symptom: 'Hotfixes applied via manual kubectl apply leave cluster state out of sync with Git.',
+      why: 'Manual cluster changes vanish on rebuild or block teammates; Argo CD continuously reconciles cluster state directly from your Git repository.',
+      check: function (ctx) { return ctx.k8s.gitops_sync !== 'argocd'; },
+      guidedFix: {
+        conceptTag: 'GitOps Continuous Sync (Argo CD)',
+        lessonId: 'git-makefile',
+        plainEnglish: 'Let Argo CD watch your Git repo and sync Kubernetes automatically so nobody makes undocumented manual changes.',
+        key: 'gitops_sync',
+        value: 'argocd'
+      }
+    },
+
+    // ---- ERA 2 RULES (Capacity Math, GPU Isolation, vLLM + llm-d + ModelCar) ----
+    {
+      id: 'e2-quant',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'devon',
+      severity: 'crit',
+      title: '8B BF16 overflows 24 GB L4 concurrency budget',
+      detail: 'Quantize 8B L4 deployment to int4 (~30 users) + fp8 KV cache (~60 users).',
+      symptom: 'Llama-3 BF16 weights leave almost zero VRAM for KV cache, bottlenecking an L4 card to a handful of concurrent users.',
+      why: 'A 24 GB L4 (22.35 GiB) loses ~16 GB to unquantized BF16 weights; INT4 quantization shrinks weights to ~4.5 GB, unlocking enough headroom for ~60 concurrent 8k users.',
+      check: function (ctx) { return ctx.gpu.l4_quantization !== 'int4' && ctx.gpu.l4_quantization !== 'fp8'; },
+      impact: function (m) { m.kvCachePct += 42; m.ttftMs += 420; }
+    },
+    {
+      id: 'e2-kvfp8',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'FP16 KV cache halves L4 concurrent context capacity',
+      detail: 'Set kv_cache_dtype: fp8 to double concurrency on 24 GB L4.',
+      symptom: 'Concurrent 8k context sessions exhaust GPU VRAM at half the L4 target capacity.',
+      why: 'KV cache memory scales linearly with token count and dtype precision; switching kv_cache_dtype from FP16 to FP8 halves bytes per token and doubles user concurrency.',
+      check: function (ctx) { return ctx.gpu.kv_cache_dtype !== 'fp8'; },
+      impact: function (m) { m.kvCachePct += 18; }
+    },
+    {
+      id: 'e2-mig',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Time-sliced GPUs propagate single-tenant OOM faults',
+      detail: 'Isolate production workloads via mig or whole in platform/gpu/fleet.yaml.',
+      symptom: 'A memory spike in one research pod crashes co-located tenant inference workloads on the same GPU.',
+      why: 'Time-slicing and basic MPS share one GPU fault domain; hardware MIG partitions SM compute and HBM memory per slice so one tenant cannot starve or crash another.',
+      check: function (ctx) { return ctx.gpu.gpu_isolation !== 'mig' && ctx.gpu.gpu_isolation !== 'whole'; },
+      impact: function (m) { m.securityScore -= 12; m.errorRatePct += 0.6; }
+    },
+    {
+      id: 'e2-gfd',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Unpinned CUDA/driver images drift on node upgrades',
+      detail: 'Set driver_pin: gfd-cuda-pinned.',
+      symptom: 'Mixed CUDA and driver minor versions across worker nodes cause sporadic kernel mismatch failures.',
+      why: 'Auto-updating host drivers breaks running inference containers; pinning GFD and CUDA images ensures deterministic GPU runtime compatibility across nodes.',
+      check: function (ctx) { return ctx.gpu.driver_pin !== 'gfd-cuda-pinned'; }
+    },
+    {
+      id: 'e2-sm',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'priya',
+      severity: 'warn',
+      title: 'GPU-Util hides 1,728 EUR idle weekend nodes',
+      detail: 'Monitor sm-active (DCGM_FI_DEV_SM_ACTIVE) + power instead of gpu-util.',
+      symptom: 'Weekend monitoring reports 98% gpu-util while Finance pays 1,728 EUR for completely idle GPUs.',
+      why: 'gpu-util only measures whether any single kernel touched the GPU, not how busy SMs are; DCGM SM_ACTIVE plus board power exposes idle wasted reservations.',
+      check: function (ctx) { return ctx.gpu.dcgm_alert_metric !== 'sm-active'; },
+      impact: function (m) { m.smActivePct = 28; m.monthlyBurnEur += 1728; }
+    },
+    {
+      id: 'e2-xid79',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'XID 79 bus faults are ignored by scheduler',
+      detail: 'Set xid79_action: auto-taint in platform/gpu/fleet.yaml.',
+      symptom: 'Kubernetes keeps scheduling fresh pods onto broken GPU-2, failing every request immediately.',
+      why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware.',
+      check: function (ctx) { return ctx.gpu.xid79_action !== 'auto-taint'; },
+      impact: function (m) { m.errorRatePct += 0.9; }
+    },
+    {
+      id: 'e2-vllm',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'elena',
+      severity: 'crit',
+      title: 'Missing vLLM prefix cache or chunked prefill stalls ITL',
+      detail: 'Set vllm_prefix_cache: true and vllm_chunked_prefill: true.',
+      symptom: 'First-token latency spikes over 300ms and streaming pauses intermittently behind large prompts.',
+      why: 'Prefix caching reuses already-computed KV blocks across shared system prompts, while chunked prefill interleaves decode steps so short chats never stall behind long prompts.',
+      check: function (ctx) { return ctx.gpu.vllm_prefix_cache !== 'true' || ctx.gpu.vllm_chunked_prefill !== 'true'; },
+      impact: function (m) { m.ttftMs += 300; m.itlMs += 26; }
+    },
+    {
+      id: 'e2-llmd',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: 'Round-robin router misses warm KV blocks',
+      detail: 'Switch routing_pool: llmd-kv-aware (llm-d InferencePool).',
+      symptom: 'Round-robin routing sends repeated system prompts to cold pods, throwing away cached KV state.',
+      why: 'llm-d KV-aware InferencePool routing steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
+      check: function (ctx) { return ctx.gpu.routing_pool !== 'llmd-kv-aware'; },
+      impact: function (m) { m.ttftMs += 240; }
+    },
+    {
+      id: 'e2-modelcar',
+      eraIdx: 1,
+      file: 'platform/gpu/fleet.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Uncached Hub weight downloads take 210-360s cold starts',
+      detail: 'Set weight_loader: modelcar-daemonset for <40s OCI pre-pull.',
+      symptom: 'Autoscaling new GPU pods takes 3 to 6 minutes downloading multi-gigabyte weights over the network.',
+      why: 'Cold hub pulls bottleneck on internet bandwidth during traffic spikes; ModelCar DaemonSets pre-stage OCI weight images on host NVMe so pods boot in under 40s.',
+      check: function (ctx) { return ctx.gpu.weight_loader !== 'modelcar-daemonset'; },
+      impact: function (m) { m.ttftMs += 130; }
+    },
+
+    // ---- ERA 3 RULES (Training Kueue/QLoRA/Young/MLflow & 30-Team AI Gateway) ----
+    {
+      id: 'e3-kueue',
+      eraIdx: 2,
+      file: 'platform/train/kueue-mlflow.yaml',
+      ownerNpc: 'devon',
+      severity: 'crit',
+      title: 'Partial BestEffort workers deadlock NCCL over GPUs',
+      detail: 'Set queue_scheduler: kueue-gang with cohort preemption.',
+      symptom: 'Multi-GPU training jobs reserve partial GPUs and hang indefinitely waiting for missing peer workers.',
+      why: 'All-or-nothing NCCL collectives deadlock unless every gang worker starts together; Kueue gang scheduling admits full jobs atomically and preempts cleanly by cohort.',
+      check: function (ctx) { return ctx.trn.queue_scheduler !== 'kueue-gang'; },
+      impact: function (m) { m.smActivePct = Math.min(m.smActivePct, 32); m.monthlyBurnEur += 2400; }
+    },
+    {
+      id: 'e3-qlora',
+      eraIdx: 2,
+      file: 'platform/train/kueue-mlflow.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Full-weight tuning wastes 128 GB Adam state vs 13.6M LoRA',
+      detail: 'Use finetune_method: fsdp-qlora for multi-adapter serving.',
+      symptom: 'Full-parameter fine-tuning burns 128 GB of optimizer VRAM state for a tiny domain adaptation.',
+      why: 'FSDP QLoRA freezes quantized base weights and trains only ~13.6M LoRA adapter parameters, cutting optimizer memory sharply while letting serving pods hot-swap adapters.',
+      check: function (ctx) { return ctx.trn.finetune_method !== 'fsdp-qlora'; },
+      impact: function (m) { m.monthlyBurnEur += 1900; }
+    },
+    {
+      id: 'e3-young',
+      eraIdx: 2,
+      file: 'platform/train/kueue-mlflow.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Non-Young / unsafe checkpoints lose hours on spot reclaim',
+      detail: 'Set checkpoint_interval_min near Young 54m (45-65) and checkpoint_write: atomic-last3.',
+      symptom: 'Preemptible spot reclaims wipe out 4 to 6 hours of training progress or leave corrupt checkpoints.',
+      why: 'Young optimal checkpoint interval (~54m from sqrt(2*t*M)) balances save overhead against lost work, while atomic writes prevent half-written files on sudden termination.',
+      check: function (ctx) {
+        var ckInt = parseInt(ctx.trn.checkpoint_interval_min, 10) || 360;
+        return ckInt < 40 || ckInt > 70 || ctx.trn.checkpoint_write !== 'atomic-last3';
+      },
+      impact: function (m) { m.monthlyBurnEur += 1200; }
+    },
+    {
+      id: 'e3-template',
+      eraIdx: 2,
+      file: 'platform/train/kueue-mlflow.yaml',
+      ownerNpc: 'devon',
+      severity: 'crit',
+      title: 'Training/serving chat_template mismatch corrupts outputs',
+      detail: 'Pin chat_template_pin: mlflow-sha-pin before PR promotion.',
+      symptom: 'Fine-tuned models output raw role tokens or ignore stop markers in production chat.',
+      why: 'Training and serving with mismatched tokenizer chat templates breaks prompt framing; pinning the exact MLflow artifact SHA keeps tokenization identical end to end.',
+      check: function (ctx) { return ctx.trn.chat_template_pin !== 'mlflow-sha-pin'; },
+      impact: function (m) { m.errorRatePct += 1.2; }
+    },
+    {
+      id: 'e3-dbbuf',
+      eraIdx: 2,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'elena',
+      severity: 'crit',
+      title: 'Synchronous usage DB locks stall streaming chat paths',
+      detail: 'Set gateway_usage_db: async-buffer in platform/llmops/gateway.yaml.',
+      symptom: 'Token billing writes lock database connections, adding 260ms of jitter to live streaming replies.',
+      why: 'Synchronous SQL inserts put Postgres contention on the critical response path; async-buffered telemetry decouples usage metering from user-facing latency.',
+      check: function (ctx) { return ctx.gw.gateway_usage_db !== 'async-buffer'; },
+      impact: function (m) { m.ttftMs += 260; m.errorRatePct += 0.7; }
+    },
+    {
+      id: 'e3-evals',
+      eraIdx: 2,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Low-power unpaired CI evals miss -3% prompt regressions',
+      detail: 'Require >= 686 (690) paired CI eval cases in platform/llmops/gateway.yaml.',
+      symptom: 'Unpaired 200-sample CI eval runs hide real -3% model regressions inside +/-4.2% statistical noise.',
+      why: 'Statistical power math shows you need at least ~686 paired before-vs-after comparisons on identical prompts to detect a 3% quality drop reliably.',
+      check: function (ctx) {
+        var evalCases = parseInt(ctx.gw.ci_eval_cases, 10) || 0;
+        return evalCases < 686 || ctx.gw.ci_eval_mode !== 'paired';
+      },
+      impact: function (m) { m.auditScore -= 10; }
+    },
+    {
+      id: 'e3-rail',
+      eraIdx: 2,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'elena',
+      severity: 'crit',
+      title: 'Full-response safety buffering destroys <1s streaming TTFT',
+      detail: 'Switch output_guardrail: chunk-400ms (inline rails <= 60ms + async judge).',
+      symptom: 'Full-response safety moderation holds every token hostage for ~3 seconds before the user sees a word.',
+      why: 'Checking safety incrementally in ~400ms streaming chunks (with fast inline classifiers <= 60ms) preserves sub-second TTFT without giving up content moderation.',
+      check: function (ctx) { return ctx.gw.output_guardrail !== 'chunk-400ms'; },
+      impact: function (m) { m.ttftMs += 3100; }
+    },
+    {
+      id: 'e3-mcp',
+      eraIdx: 2,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'priya',
+      severity: 'crit',
+      title: 'Unbounded MCP agent loops triple daily token spend',
+      detail: 'Cap mcp_max_steps (4-12) and team_budget_cap_eur (250-400 EUR/mo).',
+      symptom: 'Runaway MCP tool-calling loops retry 40 times per prompt, tripling daily token spend.',
+      why: 'Agentic workflows can enter infinite retry cycles; hard mcp_max_steps limits plus per-team EUR monthly budget caps contain blast radius per team.',
+      check: function (ctx) {
+        var mcpSteps = parseInt(ctx.gw.mcp_max_steps, 10) || 0;
+        var budgetCap = parseInt(ctx.gw.team_budget_cap_eur, 10) || 0;
+        return mcpSteps < 1 || mcpSteps > 12 || budgetCap < 100 || budgetCap > 500;
+      },
+      impact: function (m) { m.monthlyBurnEur += 4800; }
+    },
+
+    // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
+    {
+      id: 'e4-finops',
+      eraIdx: 3,
+      file: 'platform/ops/governance.yaml',
+      ownerNpc: 'priya',
+      severity: function (ctx) { return ctx.minRep > 3 ? 'crit' : 'warn'; },
+      title: '34,560 EUR/mo GPU bill inflated by static night replicas & blind billing',
+      detail: 'Schedule min_replicas_night <= 3 (2) and enable cost_attribution: opencost.',
+      symptom: 'Keeping 8 peak GPUs hot 24/7 with no team chargeback pushes monthly spend to 34,560 EUR.',
+      why: 'Off-peak night traffic needs far fewer replicas, and OpenCost attribution ties every GPU-hour back to product teams so unused capacity gets right-sized.',
+      check: function (ctx) { return ctx.minRep > 3 || ctx.gov.cost_attribution !== 'opencost'; },
+      impact: function (m, ctx) {
+        m.monthlyBurnEur += (ctx.minRep - 2) * 2800 + (ctx.gov.cost_attribution !== 'opencost' ? 3200 : 0);
+      }
+    },
+    {
+      id: 'e4-burn',
+      eraIdx: 3,
+      file: 'platform/ops/governance.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Broken burn alerts page on 1m noise or downgrade 6x to ticket',
+      detail: 'Set page_burn_rule: 14.4x-1h-and-6x-6h and ticket_burn_rule: 3x-24h.',
+      symptom: 'Engineers get paged at 3 AM for harmless 1-minute spikes while real slow SLO burns go unnoticed.',
+      why: 'Google SRE multi-window burn alerts pair short and long windows (14.4x 1h & 6x 6h to page; 3x 24h for tickets), firing fast on real outages without pager fatigue.',
+      check: function (ctx) {
+        return ctx.gov.page_burn_rule !== '14.4x-1h-and-6x-6h' || ctx.gov.ticket_burn_rule !== '3x-24h';
+      }
+    },
+    {
+      id: 'e4-supply',
+      eraIdx: 3,
+      file: 'platform/ops/governance.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Unsigned pickle (.bin) weights expose cluster to deserialization RCE',
+      detail: 'Enforce weight_format: safetensors and admission_policy: kyverno-cosign.',
+      symptom: 'Unverified pickle (.bin) model files can execute arbitrary Python malware when loaded onto GPU nodes.',
+      why: 'PyTorch pickle deserialization runs code during torch.load(); requiring safetensors weights plus Kyverno + Cosign signature checks blocks unsigned tampered artifacts.',
+      check: function (ctx) {
+        return ctx.gov.weight_format !== 'safetensors' || ctx.gov.admission_policy !== 'kyverno-cosign';
+      },
+      impact: function (m) { m.securityScore -= 25; }
+    },
+    {
+      id: 'e4-euai',
+      eraIdx: 3,
+      file: 'platform/ops/governance.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'EU AI Act Art. 26(6) (>=6m logs) or Art. 25 provider check missing',
+      detail: 'Set audit_retention_months >= 6 and art25_provider_check: true.',
+      symptom: 'External compliance auditors flag missing automatic log history and unreviewed custom fine-tune lineage.',
+      why: 'EU AI Act Art. 26(6) mandates >= 6 months of audit logs for deployers, and Art. 25 transfers full provider obligations when substantially modifying a GPAI system.',
+      check: function (ctx) {
+        var retMonths = parseInt(ctx.gov.audit_retention_months, 10) || 0;
+        return retMonths < 6 || ctx.gov.art25_provider_check !== 'true';
+      },
+      impact: function (m) { m.auditScore -= 40; }
+    },
+
+    // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 14 H100s, Fresh Rebuild) ----
+    {
+      id: 'e5-econnreset',
+      eraIdx: 4,
+      file: 'platform/gateway/timeouts.yaml',
+      ownerNpc: 'maya',
+      severity: 'crit',
+      title: '0.9% ECONNRESET: gateway idle timeout >= server keepalive (FIN/RST race)',
+      detail: 'Keep gateway_idle_timeout_sec strictly < uvicorn_keepalive_sec (set 4 < 5s).',
+      symptom: 'At 03:14 UTC, 0.9% of gateway traffic fails intermittently with ECONNRESET right during high throughput.',
+      why: 'The gateway pools connections for 30s while Uvicorn closes idle sockets at 5s; reusing an about-to-close socket collides with Uvicorn FIN frames and triggers TCP RST. Setting gateway idle timeout to 4s (< 5s) stops the race.',
+      check: function (ctx) {
+        var gwTo = parseFloat(ctx.tm.gateway_idle_timeout_sec) || 30;
+        var srvKa = parseFloat(ctx.tm.uvicorn_keepalive_sec) || 5;
+        return gwTo >= srvKa || gwTo <= 0;
+      },
+      impact: function (m) { m.errorRatePct += 0.9; m.rps = Math.round(m.rps * 0.85); }
+    },
+    {
+      id: 'e5-regtest',
+      eraIdx: 4,
+      file: 'platform/gateway/timeouts.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Missing automated 10s regression test for keepalive skew',
+      detail: 'Set regression_test_10s: true in platform/gateway/timeouts.yaml.',
+      symptom: 'A future Helm upgrade could silently reintroduce the Gateway-vs-Uvicorn keepalive mismatch.',
+      why: 'Running an automated 10s soak test across idle pool boundaries in CI guarantees keepalive configuration drift fails tests before reaching production.',
+      check: function (ctx) { return ctx.tm.regression_test_10s !== 'true'; }
+    },
+    {
+      id: 'e5-14h100',
+      eraIdx: 4,
+      file: 'platform/gateway/timeouts.yaml',
+      ownerNpc: 'priya',
+      severity: 'warn',
+      title: '70B @ 500 whiteboard sizing off (expected 7x2 = 14 H100 GPUs)',
+      detail: 'Size staff_70b_h100_count: 14 (5 base + 25% headroom + 1 spare).',
+      symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent 8k users has not been validated.',
+      why: '70B weights + 500 * 320 KiB/tok * 8k KV needs >1 TB VRAM (5 base pairs + 25% headroom + 1 N+1 spare pair = 7 TP=2 replicas = 14 80GB H100 GPUs).',
+      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 14; }
+    },
+    {
+      id: 'e5-fresh',
+      eraIdx: 4,
+      file: 'platform/gateway/timeouts.yaml',
+      ownerNpc: 'priya',
+      severity: 'warn',
+      title: 'Fresh-account portfolio rebuild not yet executed',
+      detail: 'Run `make rebuild-fresh` in Desk shell once your stack is green.',
+      symptom: 'Your GitOps repository has not been proven to bootstrap cleanly on a brand-new empty cloud account.',
+      why: 'Running `make rebuild-fresh` proves zero hidden manual state or snowflake secrets exist outside Git before Staff capstone sign-off.',
+      check: function (ctx) { return ctx.tm.fresh_account_rebuilt !== 'true'; }
+    }
+  ];
+
+  var ISSUE_RULE_BY_ID = {};
+  ISSUE_RULES.forEach(function (rule) {
+    ISSUE_RULE_BY_ID[rule.id] = rule;
+  });
+
+  function getIssueRule(id) {
+    return ISSUE_RULE_BY_ID[id] || null;
+  }
+
+  function getGuidedFix(id) {
+    var rule = ISSUE_RULE_BY_ID[id];
+    if (!rule || !rule.guidedFix) return null;
+    return Object.assign({ file: rule.file }, rule.guidedFix);
+  }
+
+  function getGuidedFixesMap() {
+    var out = {};
+    ISSUE_RULES.forEach(function (rule) {
+      if (rule.guidedFix) {
+        out[rule.id] = Object.assign({ file: rule.file }, rule.guidedFix);
+      }
+    });
+    return out;
+  }
+
+  function evaluateWorld(world) {
+    var data = getErasData();
+    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 5) - 1, world.eraIdx || 0));
+    var parsed = parseAllFiles(world.files);
+    var mk = parsed['Makefile'] || {};
+    var df = parsed['apps/proxy/Dockerfile'] || {};
+    var k8s = parsed['platform/k8s/deployment.yaml'] || {};
+    var gpu = parsed['platform/gpu/fleet.yaml'] || {};
+    var trn = parsed['platform/train/kueue-mlflow.yaml'] || {};
+    var gw = parsed['platform/llmops/gateway.yaml'] || {};
+    var gov = parsed['platform/ops/governance.yaml'] || {};
+    var tm = parsed['platform/gateway/timeouts.yaml'] || {};
+
+    var ctx = {
+      eraIdx: eraIdx,
+      world: world,
+      parsed: parsed,
+      mk: mk,
+      df: df,
+      k8s: k8s,
+      gpu: gpu,
+      trn: trn,
+      gw: gw,
+      gov: gov,
+      tm: tm,
+      quotaCores: parseFloat(df.CPU_QUOTA_CORES) || 1,
+      ompThreads: parseFloat(df.OMP_NUM_THREADS) || 8,
+      minRep: parseInt(gov.min_replicas_night, 10) || 8
+    };
+
+    var m = {
+      ttftMs: 170,
+      itlMs: 24,
+      rps: 18 + eraIdx * 28,
+      errorRatePct: 0.0,
+      kvCachePct: 38,
+      smActivePct: 76,
+      gpuUtilPct: 78,
+      monthlyBurnEur: eraIdx === 0 ? 380 : eraIdx === 1 ? 6400 : eraIdx === 2 ? 12800 : 14400,
+      securityScore: 100,
+      auditScore: 100
+    };
+
+    if (world.topology && (world.topology.burstActiveUntilSec || 0) > (world.simTimeSec || 0)) {
+      m.rps = Math.round(m.rps * 1.9);
+      m.ttftMs += 85;
+      m.kvCachePct += 14;
+    }
+
+    var issues = [];
+    for (var ri = 0; ri < ISSUE_RULES.length; ri++) {
+      var rule = ISSUE_RULES[ri];
+      if (rule.eraIdx > eraIdx) continue;
+      if (!rule.check(ctx)) continue;
+      issues.push({
+        id: rule.id,
+        eraIdx: rule.eraIdx,
+        file: rule.file,
+        ownerNpc: rule.ownerNpc,
+        severity: typeof rule.severity === 'function' ? rule.severity(ctx) : rule.severity,
+        title: rule.title,
+        symptom: rule.symptom,
+        why: rule.why,
+        detail: rule.detail
+      });
+      if (rule.impact) rule.impact(m, ctx);
+    }
+
+    // Active recurring fault impacts
+    var activeFaults = world.activeFaults || [];
+    for (var fi = 0; fi < activeFaults.length; fi++) {
+      var fid = activeFaults[fi].id;
+      m.ttftMs += 260;
+      m.errorRatePct += 1.4;
+      if (fid === 'fault-xid79') m.itlMs += 22;
+      if (fid === 'fault-mcp-loop') m.monthlyBurnEur += 3500;
+      if (fid === 'fault-pickle-deploy') m.securityScore -= 20;
+    }
+
+    // Penalty impacts from physical NPC interceptions
+    var penCount = Object.keys(world.penalties || {}).length;
+    if (penCount > 0) {
+      m.ttftMs += penCount * 90;
+    }
+
+    var kvCachePct = Math.max(12, Math.min(98, Math.round(m.kvCachePct)));
+    var securityScore = Math.max(0, Math.min(100, m.securityScore));
+    var auditScore = Math.max(0, Math.min(100, m.auditScore));
+    var errorRatePct = Number(m.errorRatePct.toFixed(2));
+    var burnRate = Number(Math.max(0.2, errorRatePct * 4.8 + (m.ttftMs > 1000 ? (m.ttftMs - 1000) / 350 : 0) + activeFaults.length * 4.5).toFixed(1));
+
+    var criticalCount = issues.filter(function (x) { return x.severity === 'crit'; }).length;
+    var warningCount = issues.filter(function (x) { return x.severity === 'warn'; }).length;
+
+    var bg = AIPE.BeginnerGuide;
+    var peekSt = (AIPE.State && typeof AIPE.State.peek === 'function') ? AIPE.State.peek() : null;
+    var blueprintBonusActive = false;
+    var monthlyBurnEur = m.monthlyBurnEur;
+    if (bg && typeof bg.getIntegrationForEra === 'function') {
+      var intSpec = bg.getIntegrationForEra(eraIdx);
+      var cb = world.completedBlueprints || {};
+      var bpRec = peekSt && peekSt.blueprintScores && peekSt.blueprintScores[intSpec.blueprintId];
+      if (cb[intSpec.blueprintId] || (bpRec && (bpRec.completed || bpRec.bestPct >= 80))) {
+        blueprintBonusActive = true;
+        monthlyBurnEur = Math.round(monthlyBurnEur * 0.9);
+      }
+    }
+
+    var eraReadyClean = issues.length === 0 && activeFaults.length === 0 && !world.lockdown;
+    var eraReadyDebt = criticalCount === 0 && activeFaults.length === 0 && !world.lockdown;
+
+    return {
+      parsed: parsed,
+      issues: issues,
+      criticalCount: criticalCount,
+      warningCount: warningCount,
+      blueprintBonusActive: blueprintBonusActive,
+      ttftMs: Math.round(m.ttftMs),
+      itlMs: Math.round(m.itlMs),
+      rps: m.rps,
+      errorRatePct: errorRatePct,
+      kvCachePct: kvCachePct,
+      smActivePct: m.smActivePct,
+      gpuUtilPct: Math.min(99, m.gpuUtilPct),
+      monthlyBurnEur: Math.round(monthlyBurnEur),
+      securityScore: securityScore,
+      auditScore: auditScore,
+      burnRate: burnRate,
+      eraReadyClean: eraReadyClean,
+      eraReadyDebt: eraReadyDebt
+    };
+  }
+
+  function grantMission(world, mission) {
+    if (!world || !mission || !mission.id) return false;
+    if (!Array.isArray(world.missions)) world.missions = [];
+    if (world.missions.some(function (m) { return m.id === mission.id; })) return false;
+    world.missions.push({
+      id: mission.id,
+      scope: mission.scope || 'live',
+      kind: mission.kind || 'task',
+      padId: mission.padId || '',
+      issueId: mission.issueId || '',
+      eraIdx: typeof mission.eraIdx === 'number' ? mission.eraIdx : (world.eraIdx || 0),
+      targetStation: mission.targetStation || 'desk',
+      file: mission.file || '',
+      givenBy: mission.givenBy || 'maya',
+      title: mission.title || 'Platform Task',
+      summary: mission.summary || '',
+      givenAtSec: Math.round(world.simTimeSec || 0),
+      isNew: true,
+      done: false
+    });
+    return true;
+  }
+
+  function recordDialogInbox(world, entry) {
+    if (!world || !entry || !entry.text) return false;
+    if (!Array.isArray(world.dialogInbox)) world.dialogInbox = [];
+    var eid = entry.id || ('dlg-' + Math.round((world.simTimeSec || 0) * 10) + '-' + (world.dialogInbox.length + 1));
+    if (world.dialogInbox.some(function (d) { return d.id === eid; })) return false;
+    world.dialogInbox.unshift({
+      id: eid,
+      npcId: entry.npcId || 'maya',
+      from: entry.from || 'Maya Lin',
+      role: entry.role || '',
+      kind: entry.kind || 'chat',
+      title: entry.title || 'Message',
+      text: entry.text,
+      station: entry.station || '',
+      file: entry.file || '',
+      timeSec: Math.round(world.simTimeSec || 0),
+      read: false
+    });
+    if (world.dialogInbox.length > 60) world.dialogInbox.length = 60;
+    world.unreadInboxCount = (world.unreadInboxCount || 0) + 1;
+    return true;
+  }
+
+  function syncMissionStatuses(world) {
+    if (!world || !Array.isArray(world.missions)) return;
+    var ab = world.academyBuild || {};
+    var m = world.metrics || {};
+    var openIssues = {};
+    (m.issues || []).forEach(function (i) { openIssues[i.id] = true; });
+    (world.activeFaults || []).forEach(function (f) { openIssues[f.id] = true; });
+    world.missions.forEach(function (ms) {
+      if (ms.scope === 'stage0' && ms.padId) {
+        ms.done = !!(ab[ms.padId] && ab[ms.padId].built);
+      } else if (ms.scope === 'live') {
+        if (ms.kind === 'era-lead') {
+          ms.done = !!m.eraReadyClean || (world.eraIdx || 0) > (ms.eraIdx || 0);
+        } else if (ms.kind === 'celebrate') {
+          ms.done = (world.eraIdx || 0) > (ms.eraIdx || 0) || !!world.endingId;
+        } else if (ms.issueId) {
+          ms.done = !openIssues[ms.issueId];
+        }
+      }
+    });
+  }
+
+  function queueProactiveApproach(world, req, hooks) {
+    if (!world || !req || !req.npcId || world.inAcademyStage) return false;
+    if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
+    var nowSec = world.simTimeSec || 0;
+    var lastT = world.proactiveCooldowns[req.key] || -999;
+    if (!req.force && nowSec - lastT < 55) return false;
+    world.proactiveCooldowns[req.key] = nowSec;
+    world.interceptNpc = {
+      npcId: req.npcId,
+      kind: req.kind || 'error',
+      issueId: req.issueId || '',
+      file: req.file || '',
+      station: req.station || 'desk',
+      reason: req.reason || '',
+      detail: req.detail || '',
+      spoken: false,
+      sinceSec: nowSec
+    };
+    if (hooks && hooks.onIntercept) hooks.onIntercept(world.interceptNpc);
+    return true;
+  }
+
+  function applyPenalty(world, npcId, issue) {
+    if (!world.penalties) world.penalties = {};
+    if (world.penalties[npcId]) return;
+    var labelMap = {
+      maya: 'Deploy Freeze Alert',
+      priya: 'GPU Quota Throttled (-25%)',
+      lukas: 'Security Admission Blocked',
+      devon: 'Model Promotion On Hold',
+      elena: 'Feature Launch Escalated'
+    };
+    world.penalties[npcId] = {
+      code: issue.id,
+      label: labelMap[npcId] || 'Operational Escalation',
+      detail: issue.title
+    };
+  }
+
+  function clearResolvedPenalties(world, evalRes) {
+    if (!world.penalties) return;
+    var issueNpcSet = {};
+    evalRes.issues.forEach(function (i) {
+      if (i.severity === 'crit') issueNpcSet[i.ownerNpc] = true;
+    });
+    (world.activeFaults || []).forEach(function (f) {
+      issueNpcSet[f.ownerNpc] = true;
+    });
+    Object.keys(world.penalties).forEach(function (nid) {
+      if (!issueNpcSet[nid]) {
+        delete world.penalties[nid];
+        if (world.interceptNpc && world.interceptNpc.npcId === nid) {
+          world.interceptNpc = null;
+        }
+      }
+    });
+  }
+
+  function tick(world, dtSec, hooks) {
+    if (!world || !world.started) return { changed: false };
+    var data = getErasData();
+    var simScale = world.hardcoreMode ? Math.max(1, world.simSpeed || 1) : (typeof world.simSpeed === 'number' ? world.simSpeed : 1);
+    var rawDt = Math.min(0.1, Math.max(0, dtSec || 0));
+    var dt = rawDt * simScale;
+
+    var res = evaluateWorld(world);
+    world.metrics = res;
+    if (dt <= 0) return { changed: false, metrics: res };
+
+    world.simTimeSec = (world.simTimeSec || 0) + dt;
+    world.sessionSpendEur = Number(((world.sessionSpendEur || 0) + (res.monthlyBurnEur / (730 * 3600)) * dt * 20).toFixed(2));
+
+    var changed = false;
+    var stateApi = hooks && hooks.stateApi ? hooks.stateApi : AIPE.State;
+
+    // Auto-clear resolved recurring faults
+    if (Array.isArray(world.activeFaults) && world.activeFaults.length) {
+      for (var i = world.activeFaults.length - 1; i >= 0; i--) {
+        var f = world.activeFaults[i];
+        var fDef = data.FAULTS.find(function (x) { return x.id === f.id; });
+        if (fDef && typeof fDef.isResolved === 'function' && fDef.isResolved(res.parsed, world)) {
+          world.activeFaults.splice(i, 1);
+          pushNotification(world, {
+            severity: 'ok',
+            from: 'Platform Guard',
+            npcId: f.ownerNpc,
+            text: 'Resolved recurring fault: ' + f.title
+          });
+          if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(f.ownerNpc, 3, 'pleased');
+          if (stateApi && typeof stateApi.addXp === 'function') stateApi.addXp(35);
+          if (hooks && hooks.onResolveFault) hooks.onResolveFault(f);
+          changed = true;
+        }
+      }
+      if (changed) {
+        res = evaluateWorld(world);
+        world.metrics = res;
+      }
+    }
+
+    clearResolvedPenalties(world, res);
+
+    // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
+    if (world.inAcademyStage || (world.beginnerSafeMode && (world.eraIdx || 0) === 0 && !world.bootcampDone)) {
+      if (stateApi && typeof stateApi.get === 'function') {
+        var safeSt = stateApi.get();
+        if (safeSt && safeSt.errorBudget < 100) {
+          safeSt.errorBudget = Math.min(100, safeSt.errorBudget + 0.5 * dt);
+          safeSt.burnAlert = 'NOMINAL';
+        }
+      }
+      return { changed: changed, metrics: res };
+    }
+
+    // Trigger paced recurring faults in Era 2+
+    var debtBoost = Math.min(18, ((world.carryOver && world.carryOver.techDebt) || 0) * 0.4);
+    var faultInterval = Math.max(25, 45 - debtBoost);
+    if (
+      (world.eraIdx || 0) >= 1 &&
+      !world.lockdown &&
+      (!world.activeFaults || world.activeFaults.length === 0) &&
+      (world.simTimeSec - (world.lastFaultAtSec || 0)) >= faultInterval
+    ) {
+      var candidates = data.FAULTS.filter(function (f) {
+        return f.minEra <= (world.eraIdx || 0) && !(f.isResolved && f.isResolved(res.parsed, world));
+      });
+      if (candidates.length > 0) {
+        var picked = candidates[(world.faultSeq || 0) % candidates.length];
+        world.faultSeq = (world.faultSeq || 0) + 1;
+        world.lastFaultAtSec = world.simTimeSec;
+        world.activeFaults.push({
+          id: picked.id,
+          title: picked.title,
+          ownerNpc: picked.ownerNpc,
+          fileHint: picked.fileHint,
+          shellSymptom: picked.shellSymptom,
+          fixHint: picked.fixHint,
+          startedAtSec: world.simTimeSec
+        });
+        pushNotification(world, {
+          severity: 'crit',
+          from: picked.ownerNpc.toUpperCase(),
+          npcId: picked.ownerNpc,
+          station: picked.id === 'fault-xid79' ? 'rack' : 'desk',
+          text: picked.phoneAlert
+        });
+        queueProactiveApproach(world, {
+          key: 'fault-' + picked.id,
+          force: true,
+          npcId: picked.ownerNpc,
+          kind: 'fault',
+          issueId: picked.id,
+          file: picked.fileHint,
+          station: picked.id === 'fault-xid79' ? 'rack' : 'desk',
+          reason: picked.title,
+          detail: picked.fixHint
+        }, hooks);
+        if (hooks && hooks.onAlert) hooks.onAlert('crit', picked);
+        changed = true;
+      }
+    }
+
+    // Track unfixed timers & 3-tier Escalation
+    if (!world.issueTimers) world.issueTimers = {};
+    if (!world.lastAlertAt) world.lastAlertAt = {};
+    if (!world.lastEscalationAt) world.lastEscalationAt = {};
+    var activeKeys = {};
+    var tierItems = res.issues.filter(function (it) { return it.severity === 'crit'; }).map(function (it) {
+      return { id: it.id, ownerNpc: it.ownerNpc, title: it.title, detail: it.why || it.detail, file: it.file, station: 'desk' };
+    });
+    (world.activeFaults || []).forEach(function (f) {
+      tierItems.push({ id: f.id, ownerNpc: f.ownerNpc, title: f.title, detail: f.fixHint, file: f.fileHint || '', station: 'warroom' });
+    });
+
+    for (var ti = 0; ti < tierItems.length; ti++) {
+      var item = tierItems[ti];
+      activeKeys[item.id] = true;
+      world.issueTimers[item.id] = (world.issueTimers[item.id] || 0) + dt;
+      var elapsed = world.issueTimers[item.id];
+      var lastBuzz = world.lastAlertAt[item.id] || -999;
+      if (elapsed >= 14 && world.simTimeSec - lastBuzz >= 42) {
+        world.lastAlertAt[item.id] = world.simTimeSec;
+        pushNotification(world, {
+          severity: 'warn',
+          from: item.ownerNpc.toUpperCase(),
+          npcId: item.ownerNpc,
+          station: item.station,
+          text: item.title + ' — ' + item.detail
+        });
+        if (hooks && hooks.onAlert) hooks.onAlert('warn', item);
+        changed = true;
+      }
+      var lastEsc = world.lastEscalationAt[item.id] || -999;
+      if (elapsed >= 16 && !world.interceptNpc && world.simTimeSec - lastEsc >= 55) {
+        world.lastEscalationAt[item.id] = world.simTimeSec;
+        applyPenalty(world, item.ownerNpc, item);
+        if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(item.ownerNpc, -3, 'urgent');
+        pushNotification(world, {
+          severity: 'crit',
+          from: 'INTERCEPT · ' + item.ownerNpc.toUpperCase(),
+          npcId: item.ownerNpc,
+          station: 'npc:' + item.ownerNpc,
+          text: item.ownerNpc.toUpperCase() + ' is walking over to confront you about: ' + item.title
+        });
+        queueProactiveApproach(world, {
+          key: item.id,
+          force: true,
+          npcId: item.ownerNpc,
+          kind: 'error',
+          issueId: item.id,
+          file: item.file || '',
+          station: item.station || 'desk',
+          reason: item.title,
+          detail: item.detail
+        }, hooks);
+        changed = true;
+      }
+    }
+    Object.keys(world.issueTimers).forEach(function (k) {
+      if (!activeKeys[k]) delete world.issueTimers[k];
+    });
+
+    if (res.eraReadyClean && !world.inAcademyStage && !world.interceptNpc) {
+      if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
+      if (!world.proactiveEraCleanNotified[world.eraIdx]) {
+        var curEraObj = data.ERAS[world.eraIdx || 0] || { num: 1, leadNpc: 'maya' };
+        world.proactiveEraCleanNotified[world.eraIdx] = true;
+        queueProactiveApproach(world, {
+          key: 'ready-' + world.eraIdx,
+          force: true,
+          npcId: curEraObj.leadNpc || 'maya',
+          kind: 'celebrate',
+          station: 'boardroom',
+          reason: 'Era ' + curEraObj.num + ' is green and ready to ship!',
+          detail: 'Every check passed with zero critical debt. Walk to the Boardroom to sign off.'
+        }, hooks);
+        changed = true;
+      }
+    }
+
+    // Error budget continuous drift
+    if (stateApi && typeof stateApi.get === 'function') {
+      var st = stateApi.get();
+      if (res.burnRate > 1.5 && res.criticalCount + (world.activeFaults ? world.activeFaults.length : 0) > 0) {
+        var drain = Math.min(0.55, res.burnRate * 0.036) * dt;
+        var nextBudget = Math.max(0, st.errorBudget - drain);
+        st.errorBudget = nextBudget;
+        st.burnAlert = res.burnRate >= 14.4 ? 'FAST_BURN' : res.burnRate >= 6 ? 'SLOW_BURN' : 'NOMINAL';
+        if (nextBudget <= 0 && !world.lockdown) {
+          world.lockdown = true;
+          pushNotification(world, {
+            severity: 'crit',
+            from: 'SRE LOCKDOWN',
+            station: 'warroom',
+            text: 'Error budget exhausted (0.0%)! Red Alert Lockdown active — stabilize critical configs or roll back.'
+          });
+          if (hooks && hooks.onLockdown) hooks.onLockdown();
+          changed = true;
+        }
+      } else if (!world.lockdown && st.errorBudget < 100) {
+        st.errorBudget = Math.min(100, st.errorBudget + 0.35 * dt);
+        if (st.errorBudget >= 50) st.burnAlert = 'NOMINAL';
+      }
+    }
+
+    return { changed: changed, metrics: res };
+  }
+
+  function applyConfigEdit(world, filePath, newText, hooks) {
+    if (!world || !filePath) return null;
+    if (!world.files) world.files = {};
+    if (!world.workingFiles) world.workingFiles = clone(world.files);
+    var prevCrit = (world.metrics && world.metrics.criticalCount) || 0;
+    world.files[filePath] = String(newText || '');
+    world.workingFiles[filePath] = String(newText || '');
+    var nextMetrics = evaluateWorld(world);
+    world.metrics = nextMetrics;
+    syncMissionStatuses(world);
+    clearResolvedPenalties(world, nextMetrics);
+
+    if (nextMetrics.criticalCount > prevCrit) {
+      var worst = nextMetrics.issues.find(function (i) { return i.severity === 'crit' && i.file === filePath; }) || nextMetrics.issues[0];
+      if (worst) {
+        pushNotification(world, {
+          severity: 'crit',
+          from: worst.ownerNpc.toUpperCase(),
+          npcId: worst.ownerNpc,
+          station: 'desk',
+          text: 'Regression in ' + filePath + ': ' + worst.title
+        });
+        queueProactiveApproach(world, {
+          key: 'reg-' + worst.id,
+          force: true,
+          npcId: worst.ownerNpc,
+          kind: 'regression',
+          issueId: worst.id,
+          file: filePath,
+          station: 'desk',
+          reason: worst.title,
+          detail: worst.why || worst.detail
+        }, hooks);
+        if (hooks && hooks.onAlert) hooks.onAlert('crit', worst);
+      }
+    } else if (nextMetrics.criticalCount < prevCrit) {
+      pushNotification(world, {
+        severity: 'ok',
+        from: 'GitOps Sync',
+        text: 'Applied ' + filePath + ' — resolved critical issue! Critical remaining: ' + nextMetrics.criticalCount
+      });
+    }
+    return nextMetrics;
+  }
+
+  function patchFileKey(world, filePath, key, val, hooks) {
+    var cur = (world.files && world.files[filePath]) || '';
+    var updated = setKeyInFile(cur, key, val);
+    return applyConfigEdit(world, filePath, updated, hooks);
+  }
+
+  function ensureWorkingTree(world) {
+    if (!world) return;
+    if (!world.files) world.files = {};
+    if (!world.workingFiles) world.workingFiles = clone(world.files);
+    Object.keys(world.files).forEach(function (f) {
+      if (typeof world.workingFiles[f] !== 'string') world.workingFiles[f] = world.files[f];
+    });
+    if (!world.deployState || typeof world.deployState !== 'object') {
+      world.deployState = defaultDeployState();
+    }
+    if (!Array.isArray(world.deployState.gitStaged)) world.deployState.gitStaged = [];
+    if (!Array.isArray(world.deployState.gitCommitted)) world.deployState.gitCommitted = [];
+  }
+
+  function getUnappliedFiles(world) {
+    ensureWorkingTree(world);
+    return Object.keys(world.workingFiles).filter(function (f) {
+      return world.workingFiles[f] !== world.files[f];
+    });
+  }
+
+  function isImageDirty(world) {
+    ensureWorkingTree(world);
+    return world.workingFiles['apps/proxy/Dockerfile'] !== world.files['apps/proxy/Dockerfile'];
+  }
+
+  function editWorkingFileKey(world, filePath, key, val) {
+    ensureWorkingTree(world);
+    var cur = world.workingFiles[filePath] || world.files[filePath] || '';
+    var updated = setKeyInFile(cur, key, val);
+    world.workingFiles[filePath] = updated;
+    world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
+    world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
+    if (filePath === 'apps/proxy/Dockerfile') {
+      world.deployState.imageBuilt = false;
+      world.deployState.imagePushed = false;
+    }
+    return {
+      ok: true,
+      filePath: filePath,
+      dirty: updated !== world.files[filePath],
+      unapplied: getUnappliedFiles(world)
+    };
+  }
+
+  function stageWorkingFiles(world, target) {
+    ensureWorkingTree(world);
+    var unapplied = getUnappliedFiles(world);
+    if (!unapplied.length) {
+      return { ok: false, reason: 'Working tree clean — nothing modified to stage.' };
+    }
+    var t = String(target || '.').trim();
+    var matched = (t === '.' || t === '-A' || t === 'all')
+      ? unapplied
+      : unapplied.filter(function (f) { return f === t || f.split('/').pop() === t || f.indexOf(t) === 0; });
+    if (!matched.length) {
+      return { ok: false, reason: 'No modified file matching "' + t + '" in working tree.' };
+    }
+    matched.forEach(function (f) {
+      if (world.deployState.gitStaged.indexOf(f) === -1) world.deployState.gitStaged.push(f);
+    });
+    return { ok: true, staged: world.deployState.gitStaged.slice() };
+  }
+
+  function commitStagedFiles(world, message) {
+    ensureWorkingTree(world);
+    if (!world.deployState.gitStaged.length) {
+      return { ok: false, reason: 'nothing added to commit (run git add . first)' };
+    }
+    var files = world.deployState.gitStaged.slice();
+    files.forEach(function (f) {
+      if (world.deployState.gitCommitted.indexOf(f) === -1) world.deployState.gitCommitted.push(f);
+    });
+    world.deployState.gitStaged = [];
+    var sha = Math.random().toString(16).slice(2, 9).padEnd(7, '0');
+    world.deployState.lastCommitSha = sha;
+    return { ok: true, sha: sha, message: message || 'platform update', files: files };
+  }
+
+  function buildWorkingImage(world) {
+    ensureWorkingTree(world);
+    world.deployState.imageBuilt = true;
+    world.deployState.imagePushed = false;
+    return { ok: true, tag: 'ghcr.io/kestrel/proxy:v2', dirty: isImageDirty(world) };
+  }
+
+  function pushWorkingImage(world) {
+    ensureWorkingTree(world);
+    if (isImageDirty(world) && !world.deployState.imageBuilt) {
+      return { ok: false, reason: 'Dockerfile edits are not built yet! Run docker build -t ghcr.io/kestrel/proxy:v2 . first.' };
+    }
+    world.deployState.imagePushed = true;
+    return { ok: true, tag: 'ghcr.io/kestrel/proxy:v2' };
+  }
+
+  function applyWorkingFiles(world, targetSpec, hooks) {
+    ensureWorkingTree(world);
+    var unapplied = getUnappliedFiles(world);
+    if (!unapplied.length) {
+      return { ok: true, applied: [], note: 'Live Cluster already matches Working Tree.' };
+    }
+    var spec = String(targetSpec || '.').trim();
+    var targets = (spec === '.' || spec === 'all' || spec === 'rollout' || !spec)
+      ? unapplied
+      : unapplied.filter(function (f) { return f === spec || f.split('/').pop() === spec || f.indexOf(spec) === 0; });
+    if ((spec.indexOf('deployment.yaml') !== -1 || spec === 'rollout') && isImageDirty(world) && targets.indexOf('apps/proxy/Dockerfile') === -1) {
+      targets = targets.concat(['apps/proxy/Dockerfile']);
+    }
+    if (!targets.length) {
+      return { ok: true, applied: [], note: 'No unapplied changes match "' + spec + '".' };
+    }
+    var includesContainer = targets.indexOf('apps/proxy/Dockerfile') !== -1 || targets.indexOf('platform/k8s/deployment.yaml') !== -1 || spec === '.' || spec === 'all' || spec === 'rollout';
+    if (includesContainer && isImageDirty(world) && !world.deployState.imagePushed) {
+      return {
+        ok: false,
+        errCode: 'ImagePullBackOff',
+        reason: 'ImagePullBackOff: apps/proxy/Dockerfile has unpushed edits! Run docker build and docker push before kubectl apply.'
+      };
+    }
+    targets.forEach(function (f) {
+      applyConfigEdit(world, f, world.workingFiles[f], hooks);
+      world.deployState.gitStaged = world.deployState.gitStaged.filter(function (x) { return x !== f; });
+      world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (x) { return x !== f; });
+      if (f === 'apps/proxy/Dockerfile') {
+        world.deployState.imageBuilt = false;
+        world.deployState.imagePushed = false;
+      }
+    });
+    return { ok: true, applied: targets, metrics: world.metrics };
+  }
+
+  function pushGitOps(world, hooks) {
+    ensureWorkingTree(world);
+    if (!world.deployState.gitCommitted.length) {
+      if (world.deployState.gitStaged.length) {
+        return { ok: false, reason: 'Changes are staged but not committed. Run git commit -m "..." before git push.' };
+      }
+      return { ok: false, reason: 'Everything up-to-date (no local commits to push).' };
+    }
+    var k8sWorking = parseKeyValues(world.workingFiles['platform/k8s/deployment.yaml'] || '');
+    var k8sLive = parseKeyValues(world.files['platform/k8s/deployment.yaml'] || '');
+    var argoOn = k8sWorking.gitops_sync === 'argocd' || k8sLive.gitops_sync === 'argocd';
+    if (!argoOn) {
+      return {
+        ok: true,
+        synced: false,
+        pushed: world.deployState.gitCommitted.slice(),
+        note: 'Pushed to origin/main. Run kubectl apply -f <file> to roll out (or enable gitops_sync: argocd for auto-sync).'
+      };
+    }
+    if (isImageDirty(world) && !world.deployState.imagePushed) {
+      return {
+        ok: false,
+        errCode: 'ImagePullBackOff',
+        reason: 'Argo CD Sync failed (ImagePullBackOff): apps/proxy/Dockerfile changed — run docker build and docker push before git push!'
+      };
+    }
+    var toSync = world.deployState.gitCommitted.slice();
+    toSync.forEach(function (f) {
+      applyConfigEdit(world, f, world.workingFiles[f], hooks);
+      if (f === 'apps/proxy/Dockerfile') {
+        world.deployState.imageBuilt = false;
+        world.deployState.imagePushed = false;
+      }
+    });
+    world.deployState.gitCommitted = [];
+    return { ok: true, synced: true, applied: toSync, metrics: world.metrics };
+  }
+
+  function revertWorkingFile(world, filePath, hooks) {
+    ensureWorkingTree(world);
+    var data = getErasData();
+    if (!filePath || !world.files || typeof world.files[filePath] !== 'string') {
+      return { ok: false, reason: 'Unknown file ' + filePath };
+    }
+    var hadLocal = world.workingFiles[filePath] !== world.files[filePath];
+    if (hadLocal) {
+      world.workingFiles[filePath] = world.files[filePath];
+    } else if (data.DEFAULTS[filePath]) {
+      applyConfigEdit(world, filePath, data.DEFAULTS[filePath], hooks);
+    }
+    world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
+    world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
+    if (filePath === 'apps/proxy/Dockerfile') {
+      world.deployState.imageBuilt = false;
+      world.deployState.imagePushed = false;
+    }
+    return { ok: true, hadLocal: hadLocal, filePath: filePath };
+  }
+
+  function updateTopology(world, action, payload, hooks) {
+    if (!world) return null;
+    if (!world.topology) world.topology = defaultTopology();
+    if (action === 'cordon-gpu2') {
+      world.topology.gpu2Cordoned = !world.topology.gpu2Cordoned;
+      if (world.topology.gpu2Cordoned) {
+        addEvidence(world, {
+          id: 'ev-xid79',
+          title: 'GPU-2 XID 79 Tainted',
+          source: 'Rack Topology',
+          summary: 'Isolated wedged GPU-2 (XID 79 bus fault) via node cordon/taint.'
+        });
+      }
+      world.metrics = evaluateWorld(world);
+      return world.metrics;
+    }
+    if (action === 'load-burst') {
+      world.topology.burstActiveUntilSec = (world.simTimeSec || 0) + 12;
+      pushNotification(world, {
+        severity: 'info',
+        from: 'Rack Loadgen',
+        station: 'rack',
+        text: 'Injected 12s live traffic burst onto Platform Topology!'
+      });
+      world.metrics = evaluateWorld(world);
+      return world.metrics;
+    }
+    if (action === 'patch-key' && payload && payload.file && payload.key) {
+      return patchFileKey(world, payload.file, payload.key, payload.val, hooks);
+    }
+    return evaluateWorld(world);
+  }
+
+  function recoverLockdown(world, stateApi) {
+    if (!world) return false;
+    var m = evaluateWorld(world);
+    if (m.criticalCount > 0 || (world.activeFaults && world.activeFaults.length > 0)) {
+      world.metrics = m;
+      return false;
+    }
+    world.lockdown = false;
+    world.metrics = evaluateWorld(world);
+    var api = stateApi || AIPE.State;
+    if (api && typeof api.get === 'function') {
+      var st = api.get();
+      st.errorBudget = Math.max(35, st.errorBudget || 0);
+      st.burnAlert = 'NOMINAL';
+    }
+    pushNotification(world, {
+      severity: 'ok',
+      from: 'War Room',
+      text: 'Production stabilized! Red Alert Lockdown lifted with 35% recovery error budget.'
+    });
+    return true;
+  }
+
+  function computeEnding(world, trustAvg) {
+    var debt = (world.carryOver && world.carryOver.techDebt) || 0;
+    var risk = (world.carryOver && world.carryOver.auditRisk) || 0;
+    if (risk >= 30 || world.evidenceDestroyed || trustAvg < 52 || debt >= 40) {
+      return 'audit-restructuring';
+    }
+    if (debt === 0 && risk === 0 && trustAvg >= 72) {
+      return 'staff-architect';
+    }
+    return 'firefighter-survivor';
+  }
+
+  function shipEra(world, mode, hooks) {
+    var data = getErasData();
+    var m = evaluateWorld(world);
+    world.metrics = m;
+    var curEra = data.ERAS[world.eraIdx || 0];
+    if (!curEra) return { ok: false, reason: 'Invalid Era' };
+
+    var wantClean = mode === 'clean';
+    if (wantClean && !m.eraReadyClean) {
+      return { ok: false, reason: 'Resolve remaining critical and warning issues first to ship cleanly.' };
+    }
+    if (!wantClean && !m.eraReadyDebt) {
+      return { ok: false, reason: 'Resolve critical reliability blockers & active faults before shipping with tech debt.' };
+    }
+
+    if (!world.carryOver) world.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
+    if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
+    var snapCopy = clone({
+      eraIdx: world.eraIdx,
+      files: world.files,
+      topology: world.topology,
+      carryOver: world.carryOver,
+      evidence: world.evidence
+    });
+
+    var outcome = wantClean ? 'clean' : 'debt';
+    world.carryOver.eraOutcomes[curEra.id] = outcome;
+
+    if (!wantClean) {
+      m.issues.filter(function (i) { return i.eraIdx === world.eraIdx; }).forEach(function (i) {
+        world.carryOver.techDebt += 10;
+        if (i.ownerNpc === 'lukas') world.carryOver.auditRisk += 10;
+        if (world.carryOver.shortcuts.indexOf(i.id) === -1) world.carryOver.shortcuts.push(i.id);
+      });
+    }
+
+    var existingIdx = world.timelineNodes.findIndex(function (n) { return n.eraId === curEra.id; });
+    var nodeObj = {
+      eraIdx: world.eraIdx,
+      eraId: curEra.id,
+      name: curEra.name,
+      outcome: outcome,
+      warningCount: m.warningCount,
+      snapshot: snapCopy
+    };
+    if (existingIdx >= 0) world.timelineNodes[existingIdx] = nodeObj;
+    else world.timelineNodes.push(nodeObj);
+
+    var stateApi = hooks && hooks.stateApi ? hooks.stateApi : AIPE.State;
+    if (stateApi && typeof stateApi.addXp === 'function') {
+      stateApi.addXp(wantClean ? 180 : 110);
+    }
+    if (stateApi && typeof stateApi.syncEraCodexUnlocks === 'function') {
+      stateApi.syncEraCodexUnlocks();
+    }
+
+    if (world.eraIdx < data.ERAS.length - 1) {
+      world.eraIdx += 1;
+      var nextEra = data.ERAS[world.eraIdx];
+      world.activeFaults = [];
+      world.issueTimers = {};
+      world.lastFaultAtSec = world.simTimeSec || 0;
+      world.metrics = evaluateWorld(world);
+      grantMission(world, {
+        id: 'm-era-' + nextEra.num + '-lead',
+        scope: 'live',
+        kind: 'era-lead',
+        eraIdx: world.eraIdx,
+        targetStation: 'desk',
+        givenBy: nextEra.leadNpc,
+        title: 'Era ' + nextEra.num + ': ' + nextEra.name,
+        summary: nextEra.missionPurpose
+      });
+      syncMissionStatuses(world);
+      pushNotification(world, {
+        severity: 'info',
+        from: nextEra.leadNpc.toUpperCase(),
+        npcId: nextEra.leadNpc,
+        station: 'desk',
+        text: 'Welcome to Era ' + nextEra.num + ' (' + nextEra.name + '): ' + nextEra.phoneBrief[0]
+      });
+      return { ok: true, outcome: outcome, nextEra: nextEra, endingId: null };
+    }
+
+    var trustAvg = stateApi && typeof stateApi.getTeamTrust === 'function' ? stateApi.getTeamTrust() : 65;
+    world.endingId = computeEnding(world, trustAvg);
+    return { ok: true, outcome: outcome, nextEra: null, endingId: world.endingId };
+  }
+
+  function saveEraSnapshot(world) {
+    if (!world) return;
+    var data = getErasData();
+    var idx = Math.max(0, Math.min((data.ERAS.length || 5) - 1, world.eraIdx || 0));
+    var era = data.ERAS[idx] || { id: 'era-1', name: 'Day 1 Loft' };
+    if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
+    var snap = {
+      eraIdx: idx,
+      eraId: era.id,
+      name: era.name,
+      outcome: (world.carryOver && world.carryOver.eraOutcomes && world.carryOver.eraOutcomes[era.id]) || 'active',
+      snapshot: {
+        files: clone(world.files),
+        workingFiles: clone(world.workingFiles || world.files),
+        deployState: clone(world.deployState || {}),
+        topology: clone(world.topology || defaultTopology()),
+        carryOver: clone(world.carryOver)
+      }
+    };
+    var existing = world.timelineNodes.findIndex(function (n) { return n.eraIdx === idx; });
+    if (existing !== -1) world.timelineNodes[existing] = snap;
+    else world.timelineNodes.push(snap);
+  }
+
+  function hydrateWorld(rawWorld, hooks) {
+    var def = createDefaultWorld();
+    if (!rawWorld || typeof rawWorld !== 'object') return def;
+    var out = Object.assign({}, def, clone(rawWorld));
+    out.started = !!out.started;
+    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 5) - 1, parseInt(out.eraIdx, 10) || 0));
+    out.simSpeed = (typeof out.simSpeed === 'number' && isFinite(out.simSpeed)) ? out.simSpeed : 1;
+    out.hardcoreMode = !!out.hardcoreMode;
+    if (out.hardcoreMode && out.simSpeed === 0) out.simSpeed = 1;
+    out.freeExplore = !!out.freeExplore;
+    out.beginnerSafeMode = !!out.beginnerSafeMode;
+    out.bootcampDone = !!out.bootcampDone;
+    out.inAcademyStage = !!out.inAcademyStage;
+    out.lockdown = !!out.lockdown;
+    out.evidenceDestroyed = !!out.evidenceDestroyed;
+    out.k8sInitStage = typeof out.k8sInitStage === 'number' ? out.k8sInitStage : 0;
+
+    out.files = Object.assign({}, def.files || {}, rawWorld.files || {});
+    out.workingFiles = Object.assign({}, out.files, rawWorld.workingFiles || {});
+    out.deployState = Object.assign(defaultDeployState(), (rawWorld.deployState && typeof rawWorld.deployState === 'object') ? clone(rawWorld.deployState) : {});
+    if (!Array.isArray(out.deployState.gitStaged)) out.deployState.gitStaged = [];
+    if (!Array.isArray(out.deployState.gitCommitted)) out.deployState.gitCommitted = [];
+
+    out.topology = Object.assign(defaultTopology(), (rawWorld.topology && typeof rawWorld.topology === 'object') ? rawWorld.topology : {});
+    out.carryOver = Object.assign({}, def.carryOver || {}, (rawWorld.carryOver && typeof rawWorld.carryOver === 'object') ? clone(rawWorld.carryOver) : {});
+    if (!Array.isArray(out.carryOver.shortcuts)) out.carryOver.shortcuts = [];
+    if (!out.carryOver.eraOutcomes || typeof out.carryOver.eraOutcomes !== 'object') out.carryOver.eraOutcomes = {};
+
+    out.bootcampLessons = Object.assign({}, def.bootcampLessons || {}, rawWorld.bootcampLessons || {});
+    out.completedBlueprints = Object.assign({}, def.completedBlueprints || {}, rawWorld.completedBlueprints || {});
+    out.stage0ActiveBeat = typeof out.stage0ActiveBeat === 'string' ? out.stage0ActiveBeat : null;
+    out.stage0BeatLine = typeof out.stage0BeatLine === 'number' ? out.stage0BeatLine : 0;
+    out.stage0SeenBeats = Object.assign({}, def.stage0SeenBeats || {}, rawWorld.stage0SeenBeats || {});
+    out.stage0ApproachingNpc = typeof out.stage0ApproachingNpc === 'string' ? out.stage0ApproachingNpc : null;
+    out.proactiveDialog = out.proactiveDialog && typeof out.proactiveDialog === 'object' ? clone(out.proactiveDialog) : null;
+    out.proactiveCooldowns = Object.assign({}, def.proactiveCooldowns || {}, rawWorld.proactiveCooldowns || {});
+    out.proactiveEraCleanNotified = Object.assign({}, def.proactiveEraCleanNotified || {}, rawWorld.proactiveEraCleanNotified || {});
+    out.lastTerminal = out.lastTerminal && typeof out.lastTerminal === 'object' ? clone(out.lastTerminal) : null;
+    out.npcContext = (rawWorld.npcContext && typeof rawWorld.npcContext === 'object') ? clone(rawWorld.npcContext) : {};
+    out.npcHistory = (rawWorld.npcHistory && typeof rawWorld.npcHistory === 'object') ? clone(rawWorld.npcHistory) : {};
+    out.penalties = (rawWorld.penalties && typeof rawWorld.penalties === 'object') ? clone(rawWorld.penalties) : {};
+    out.issueTimers = (rawWorld.issueTimers && typeof rawWorld.issueTimers === 'object') ? clone(rawWorld.issueTimers) : {};
+    out.lastAlertAt = (rawWorld.lastAlertAt && typeof rawWorld.lastAlertAt === 'object') ? clone(rawWorld.lastAlertAt) : {};
+    out.lastEscalationAt = (rawWorld.lastEscalationAt && typeof rawWorld.lastEscalationAt === 'object') ? clone(rawWorld.lastEscalationAt) : {};
+    out.interceptNpc = out.interceptNpc && typeof out.interceptNpc === 'object' ? clone(out.interceptNpc) : null;
+    out.activeStation = typeof out.activeStation === 'string' ? out.activeStation : null;
+
+    out.missions = Array.isArray(rawWorld.missions) ? clone(rawWorld.missions) : [];
+    out.dialogInbox = Array.isArray(rawWorld.dialogInbox) ? clone(rawWorld.dialogInbox) : [];
+    out.unreadInboxCount = typeof out.unreadInboxCount === 'number' ? out.unreadInboxCount : 0;
+    out.unreadCount = typeof out.unreadCount === 'number' ? out.unreadCount : 0;
+    out.activeFaults = Array.isArray(rawWorld.activeFaults) ? clone(rawWorld.activeFaults) : [];
+    out.evidence = Array.isArray(rawWorld.evidence) ? clone(rawWorld.evidence) : [];
+    out.notifications = Array.isArray(rawWorld.notifications) ? clone(rawWorld.notifications) : [];
+    out.timelineNodes = Array.isArray(rawWorld.timelineNodes) ? clone(rawWorld.timelineNodes) : [];
+    out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
+    out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
+    out.academyBuild = Object.assign({}, def.academyBuild || {}, (rawWorld.academyBuild && typeof rawWorld.academyBuild === 'object') ? clone(rawWorld.academyBuild) : {});
+    if (!out.playerPos || typeof out.playerPos.x !== 'number' || typeof out.playerPos.y !== 'number') {
+      out.playerPos = { x: 210, y: 265 };
+    }
+
+    var bg = getBeginnerGuide(hooks);
+    if (bg && Array.isArray(bg.STAGE0_COMPONENTS)) {
+      bg.STAGE0_COMPONENTS.forEach(function (comp) {
+        var ent = out.academyBuild[comp.id];
+        if (ent && Array.isArray(ent.steps) && ent.steps.length !== comp.steps.length) {
+          ent.steps = comp.steps.map(function (_, si) {
+            return ent.built ? true : !!ent.steps[si];
+          });
+        }
+      });
+    }
+    out.metrics = evaluateWorld(out);
+    return out;
+  }
+
+  function startFloor(world, opts) {
+    if (!world) return null;
+    var beginner = !!(opts && opts.beginner);
+    var bg = getBeginnerGuide(opts);
+    world.started = true;
+    world.activeStation = null;
+    world.proactiveDialog = null;
+    if (beginner) {
+      world.inAcademyStage = true;
+      world.beginnerSafeMode = true;
+      world.simSpeed = 1;
+      world.playerPos = { x: 196, y: 470 };
+      var bCount = bg && bg.getStage0Progress ? bg.getStage0Progress(world).builtCount : 0;
+      if (bCount === 0) {
+        world.stage0ActiveBeat = 'arrival';
+        world.stage0BeatLine = 0;
+        world.stage0ApproachingNpc = 'maya';
+      }
+    } else {
+      world.inAcademyStage = false;
+      world.playerPos = { x: 210, y: 265 };
+      if (bg && bg.applyMinimalEra0Base) bg.applyMinimalEra0Base(world);
+    }
+    world.metrics = evaluateWorld(world);
+    return { beginner: beginner, metrics: world.metrics };
+  }
+
+  function enterEra0(world, opts) {
+    if (!world) return null;
+    if (opts && opts.snapshotCurrent && !world.inAcademyStage && world.started) {
+      saveEraSnapshot(world);
+    }
+    var bg = getBeginnerGuide(opts);
+    world.started = true;
+    world.inAcademyStage = true;
+    world.activeStation = null;
+    world.proactiveDialog = null;
+    world.playerPos = { x: 196, y: 470 };
+    var bCount = bg && bg.getStage0Progress ? bg.getStage0Progress(world).builtCount : 0;
+    if (bCount === 0 && !(world.stage0SeenBeats && world.stage0SeenBeats.arrival)) {
+      world.stage0ActiveBeat = 'arrival';
+      world.stage0BeatLine = 0;
+      world.stage0ApproachingNpc = 'maya';
+    }
+    world.metrics = evaluateWorld(world);
+    return world.metrics;
+  }
+
+  function graduateEra0(world, opts) {
+    if (!world) return null;
+    var completed = !!(opts && opts.completed);
+    var bg = getBeginnerGuide(opts);
+    var stateApi = (opts && opts.stateApi) || AIPE.State;
+    if (completed) {
+      if (!world.bootcampDone && stateApi && typeof stateApi.addXp === 'function') {
+        stateApi.addXp(120);
+      }
+      world.bootcampDone = true;
+      if (stateApi && typeof stateApi.syncEraCodexUnlocks === 'function') {
+        stateApi.syncEraCodexUnlocks();
+      }
+    } else if (bg && bg.applyMinimalEra0Base) {
+      bg.applyMinimalEra0Base(world);
+    }
+    world.beginnerSafeMode = false;
+    world.inAcademyStage = false;
+    if ((world.simSpeed || 0) === 0) world.simSpeed = 1;
+    world.activeStation = null;
+    world.proactiveDialog = null;
+    world.playerPos = { x: 210, y: 265 };
+    world.metrics = evaluateWorld(world);
+    return { completed: completed, metrics: world.metrics };
+  }
+
+  function jumpToEra(world, eraIdx) {
+    if (!world) return null;
+    var data = getErasData();
+    var target = Math.max(0, Math.min((data.ERAS.length || 5) - 1, parseInt(eraIdx, 10) || 0));
+    world.started = true;
+    world.inAcademyStage = false;
+    world.eraIdx = target;
+    world.endingId = null;
+    world.lockdown = false;
+    world.activeFaults = [];
+    world.issueTimers = {};
+    world.penalties = {};
+    world.interceptNpc = null;
+    world.proactiveDialog = null;
+    world.activeStation = null;
+    world.metrics = evaluateWorld(world);
+    return world.metrics;
+  }
+
+  function setSimSpeed(world, speed) {
+    if (!world) return 1;
+    var sp = parseFloat(speed);
+    if (isNaN(sp)) return world.simSpeed || 1;
+    if (world.hardcoreMode && sp === 0) sp = 1;
+    world.simSpeed = sp;
+    return world.simSpeed;
+  }
+
+  function togglePause(world) {
+    if (!world) return { ok: false, locked: false, simSpeed: 1 };
+    if (world.hardcoreMode) {
+      return { ok: false, locked: true, simSpeed: world.simSpeed || 1 };
+    }
+    world.simSpeed = (world.simSpeed || 0) === 0 ? 1 : 0;
+    return { ok: true, locked: false, simSpeed: world.simSpeed };
+  }
+
+  function toggleHardcore(world) {
+    if (!world) return false;
+    world.hardcoreMode = !world.hardcoreMode;
+    if (world.hardcoreMode && (world.simSpeed || 0) === 0) {
+      world.simSpeed = 1;
+    }
+    return world.hardcoreMode;
+  }
+
+  function toggleFreeExplore(world) {
+    if (!world) return false;
+    world.freeExplore = !world.freeExplore;
+    return world.freeExplore;
+  }
+
+  function setActiveStation(world, stationId) {
+    if (!world) return null;
+    world.activeStation = stationId || null;
+    if (stationId && world.interceptNpc && 'npc:' + world.interceptNpc.npcId === stationId) {
+      world.interceptNpc = null;
+    }
+    return world.activeStation;
+  }
+
+  function advanceStage0Beat(world, mode, hooks) {
+    if (!world) return { beatId: null, beatObj: null };
+    var bg = getBeginnerGuide(hooks);
+    var beatId = world.stage0ActiveBeat;
+    var beatObj = bg && bg.getStage0Beat ? bg.getStage0Beat(beatId) : null;
+    if (mode === 'next') {
+      if (beatObj && Array.isArray(beatObj.lines) && beatObj.lines.length) {
+        world.stage0BeatLine = Math.min(beatObj.lines.length - 1, (world.stage0BeatLine || 0) + 1);
+      }
+      return { beatId: beatId, beatObj: beatObj };
+    }
+    if (!world.stage0SeenBeats) world.stage0SeenBeats = {};
+    if (beatId) world.stage0SeenBeats[beatId] = true;
+    world.stage0ActiveBeat = null;
+    world.stage0BeatLine = 0;
+    world.stage0ApproachingNpc = null;
+    return { beatId: beatId, beatObj: beatObj };
+  }
+
+  function dismissProactiveDialog(world) {
+    if (!world) return null;
+    var pd = world.proactiveDialog || null;
+    world.proactiveDialog = null;
+    world.interceptNpc = null;
+    return pd;
+  }
+
+  function markAlertsRead(world) {
+    if (world) world.unreadCount = 0;
+  }
+
+  function markInboxRead(world) {
+    if (!world) return;
+    world.unreadInboxCount = 0;
+    (world.dialogInbox || []).forEach(function (d) { d.read = true; });
+  }
+
+  function rewindToTimeline(world, eraIdx) {
+    var data = getErasData();
+    var target = Math.max(0, Math.min((data.ERAS.length || 5) - 1, parseInt(eraIdx, 10) || 0));
+    var node = (world.timelineNodes || []).find(function (n) { return n.eraIdx === target; });
+    world.started = true;
+    world.inAcademyStage = false;
+    world.eraIdx = target;
+    world.endingId = null;
+    world.lockdown = false;
+    world.activeFaults = [];
+    world.issueTimers = {};
+    world.penalties = {};
+    world.interceptNpc = null;
+    world.proactiveDialog = null;
+    world.activeStation = null;
+    if (node && node.snapshot) {
+      world.files = clone(node.snapshot.files);
+      world.workingFiles = clone(node.snapshot.workingFiles || node.snapshot.files);
+      world.deployState = clone(node.snapshot.deployState || defaultDeployState());
+      world.topology = clone(node.snapshot.topology || defaultTopology());
+      world.carryOver = clone(node.snapshot.carryOver);
+    }
+    world.timelineNodes = (world.timelineNodes || []).filter(function (n) { return n.eraIdx < target; });
+    world.metrics = evaluateWorld(world);
+    pushNotification(world, {
+      severity: 'info',
+      from: 'Timeline Rewind',
+      text: 'Rewound to Era ' + (target + 1) + ' (' + data.ERAS[target].name + '). Re-engineer cleanly to branch history!'
+    });
+    return world.metrics;
+  }
+
+  AIPE.WorldSim = {
+    ISSUE_RULES: ISSUE_RULES,
+    getIssueRule: getIssueRule,
+    getGuidedFix: getGuidedFix,
+    getGuidedFixesMap: getGuidedFixesMap,
+    parseKeyValues: parseKeyValues,
+    parseAllFiles: parseAllFiles,
+    setKeyInFile: setKeyInFile,
+    createDefaultWorld: createDefaultWorld,
+    hydrateWorld: hydrateWorld,
+    startFloor: startFloor,
+    enterEra0: enterEra0,
+    graduateEra0: graduateEra0,
+    jumpToEra: jumpToEra,
+    setSimSpeed: setSimSpeed,
+    togglePause: togglePause,
+    toggleHardcore: toggleHardcore,
+    toggleFreeExplore: toggleFreeExplore,
+    setActiveStation: setActiveStation,
+    advanceStage0Beat: advanceStage0Beat,
+    dismissProactiveDialog: dismissProactiveDialog,
+    markAlertsRead: markAlertsRead,
+    markInboxRead: markInboxRead,
+    evaluateWorld: evaluateWorld,
+    tick: tick,
+    pushNotification: pushNotification,
+    grantMission: grantMission,
+    recordDialogInbox: recordDialogInbox,
+    syncMissionStatuses: syncMissionStatuses,
+    addEvidence: addEvidence,
+    applyConfigEdit: applyConfigEdit,
+    patchFileKey: patchFileKey,
+    ensureWorkingTree: ensureWorkingTree,
+    getUnappliedFiles: getUnappliedFiles,
+    isImageDirty: isImageDirty,
+    editWorkingFileKey: editWorkingFileKey,
+    stageWorkingFiles: stageWorkingFiles,
+    commitStagedFiles: commitStagedFiles,
+    buildWorkingImage: buildWorkingImage,
+    pushWorkingImage: pushWorkingImage,
+    applyWorkingFiles: applyWorkingFiles,
+    pushGitOps: pushGitOps,
+    revertWorkingFile: revertWorkingFile,
+    updateTopology: updateTopology,
+    recoverLockdown: recoverLockdown,
+    computeEnding: computeEnding,
+    shipEra: shipEra,
+    saveEraSnapshot: saveEraSnapshot,
+    rewindToTimeline: rewindToTimeline
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AIPE.WorldSim;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);
