@@ -1,7 +1,7 @@
 {
   "project": "Kestrel AI Platform Ops",
-  "updated": "2026-11-26",
-  "note": "Features from the 2026-11-26 domain-model grilling. Terms follow GLOSSARY.md. Set \"passes\": true only after every step is verified and `node tests/verify.mjs` passes.",
+  "updated": "2026-11-30",
+  "note": "F01-F07 come from the 2026-11-26 domain-model grilling. F08-F22 come from the 2026-11-30 knowledge audit (fix wrong or outdated facts, add content missing compared with 2026 AI-platform job postings). Terms follow GLOSSARY.md. Set \"passes\": true only after every step is verified and `node tests/verify.mjs` passes.",
   "features": [
     {
       "id": "F01",
@@ -108,6 +108,246 @@
         "The README describes six Eras (Era 0 through Era 5) on the Floor",
         "It uses only glossary terms (no Chapter, Sandbox or Workbench)",
         "How to Play and Verification still work as written"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F08",
+      "title": "Fix capacity and sizing math",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Make every capacity number agree with the game's own formulas. Today the 70B-for-500-users answer (7 replicas / 14 H100) contradicts `ceil(peak/goodput) + 25% + 1` (which gives 8 replicas / 16 H100), the 8B INT4 + FP8 KV '~60 users' is quoted for 8k context when it only holds at 4k, and users-per-replica figures disagree between files.",
+      "steps": [
+        "70B@500 uses one rounding rule everywhere and states its users-per-replica assumption (curriculum.js:365/370, math-drills.js drill 23/24, questions-m7-m10.js:588, architectures.js:217, career-codex.js:265, world-eras.js:321/349, world-sim.js staff_70b_h100_count check, world-npcs.js:115)",
+        "The stray '7? Wait:' text is removed from questions-m7-m10.js:588",
+        "The 8B INT4 + FP8 KV figure says ~60 users at 4k and ~32 at 8k (world-sim.js:572, world-npcs.js:106)",
+        "L4 usable memory is consistent (22.35 GiB total, 0.9 utilisation applied once) in curriculum, codex and runbook",
+        "INT4 decode ceilings use INT4 weight size (curriculum.js:127)",
+        "calcCapacity in math-drills.js uses one unit (GiB) for weights and KV, and its 8B/L4 preset matches the text",
+        "A test recomputes each worked example from its formula and asserts the stated answer"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F09",
+      "title": "Update vLLM content to the V1 engine",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "vLLM V1 (default since 2025) has prefix caching on by default and chunked prefill always on, logs 'GPU KV cache size: N tokens' instead of GPU/CPU blocks, and renamed gpu_cache_usage_perc to kv_cache_usage_perc. Teach the knobs that matter today.",
+      "steps": [
+        "Incident drill 4 and its lab are fixed by tuning --max-num-batched-tokens / --long-prefill-token-threshold / --max-num-partial-prefills (incidents.js:395/422, pager-labs.js:199)",
+        "Metric names use vllm:kv_cache_usage_perc and vllm:request_prompt_tokens (incidents.js:387-389, 496)",
+        "m3-q11 shows the V1 startup log line (questions-m0-m3.js:634)",
+        "M5 key flags and m5-q4 no longer treat prefix caching or chunked prefill as off by default (curriculum.js:195, 217)",
+        "fleet.yaml keys for prefix cache and chunked prefill are replaced by a realistic fault (e.g. prefix broken by a timestamp at token 0, or a too-small batched-tokens budget) and the e2/fault-prefix-drop rules are updated",
+        "Drill 3 (CUDA OOM) is made consistent with vLLM pre-allocating gpu_memory_utilization at startup (incidents.js:282/294)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F10",
+      "title": "Fix SLO burn alerts and eval statistics",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Google SRE multi-window alerting pages on (14.4x over 1h AND 5m) OR (6x over 6h AND 30m), and burn rate is error rate / (1 - SLO). Eval sample sizes must say whether they are paired or unpaired.",
+      "steps": [
+        "page_burn_rule models two OR'd page conditions, each with a long and short window (world-eras.js:209, world-sim.js:819/823, world-npcs.js:214)",
+        "The simulation's burnRate is computed as observed error rate / (1 - SLO target), not err%*4.8 + extras (world-sim.js:1028)",
+        "The ~690 figure is labelled as the unpaired two-proportion estimate; a paired (McNemar) explanation states its dependence on the discordant-pair rate (curriculum M7, math-drills 17, gateway.yaml ci_eval_mode)",
+        "The n=120 CI half-width is corrected to about +/-6 points (incidents.js:1037)",
+        "Mathlab's eval simulator and the text no longer contradict each other on whether ~690 detects a 3-point drop"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F11",
+      "title": "Fix GPU and Kubernetes facts",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Correct outdated or wrong infrastructure facts found in the audit.",
+      "steps": [
+        "A fleet that contains L4 GPUs cannot clear isolation with gpu_isolation: mig (world-sim.js:599)",
+        "The CUDA driver incident and M4 text explain minor-version compatibility (fails mainly on PTX JIT / newer features) (incidents.js:2037, curriculum.js:161)",
+        "The FSDP hang incident accounts for the PyTorch NCCL watchdog (default 10 min timeout) (incidents.js:786)",
+        "kindnet is no longer described as ignoring NetworkPolicy (interviews.js:534, curriculum M2)",
+        "MIG profile list includes 4g.40gb and notes Blackwell profiles differ; Blackwell is mentioned as a MIG-capable generation",
+        "XID 79 auto-taint is attributed to DCGM health checks / node-problem-detector, not GPU Operator (world-eras.js:165)",
+        "The GPU taint value is the same in incidents.js:710 and pager-labs.js:287",
+        "kubeadm join includes --discovery-token-ca-cert-hash (beginner-guide.js:225)",
+        "InferencePool is credited to the Gateway API Inference Extension, with llm-d building on it (career-codex.js:196/285)",
+        "Pickle content mentions torch.load weights_only=True default since PyTorch 2.6 (incidents.js:1917)",
+        "Era 0 tool versions are current (Kubernetes, Cilium, driver/CUDA) or presented as fictional"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F12",
+      "title": "Scope EU AI Act content correctly",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Art. 26(6) six-month log retention applies to deployers of high-risk systems; GPAI provider duties sit in Chapter V (Art. 53ff), not Art. 25. Add dates.",
+      "steps": [
+        "Codex, runbook and sim state that audit_retention_months >= 6 is required because the Kestrel use case is classified high-risk, or the requirement is reframed as internal policy (career-codex.js:239, world-eras.js:313, world-sim.js:850, world-npcs.js:232)",
+        "art25_provider_check is replaced or explained with the correct article for fine-tuned GPAI models",
+        "Timeline is stated: GPAI obligations from 2 Aug 2025, high-risk obligations from 2 Aug 2026 (with the proposed Digital Omnibus delay noted)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F13",
+      "title": "Make the Persistent Stack deploy loop realistic",
+      "category": "fix",
+      "adr": ["0007"],
+      "dependsOn": [],
+      "description": "Settings live where they live in real life, images are deployed by bumping a digest in the Deployment, and Argo CD self-heal reverts manual changes.",
+      "steps": [
+        "ULIMIT_NOFILE and CPU_QUOTA_CORES move from the Dockerfile to deployment.yaml (securityContext / resources); OMP_NUM_THREADS is removed or tied to a CPU-bound workload",
+        "Digest pinning requires a full 64-hex sha256 (world-sim.js:326)",
+        "deployment.yaml carries an image key; after docker push the player must bump it, and kubectl apply on a Dockerfile is no longer suggested (world-shell.js:495/527)",
+        "With gitops_sync: argocd, a manual kubectl apply of uncommitted changes is reverted on the next sync and the NPC explains drift",
+        "Rack inspector edits go to the Working Tree, not straight to the Live Cluster (world-stations.js:329)"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F14",
+      "title": "Consistency and integrity cleanup",
+      "category": "fix",
+      "adr": ["0008"],
+      "dependsOn": [],
+      "description": "Remove internal contradictions and game-able content.",
+      "steps": [
+        "Issue rules and recurring-fault resolvers share one threshold per key (Young 40-70 vs 45-65, MCP cap 100-500 vs 150-400 vs 250-400, CPU quota >=2 vs >=4, preStop 5 vs 10-15)",
+        "Every 'exact command' an NPC gives is accepted by WorldShell, and every runbook it names exists (world-npcs.js:123,131,140,149,167,212,221,231)",
+        "Lightning cards shuffle options so the answer is not always index 0",
+        "A debt ship counts unresolved issues from earlier Eras too (world-sim.js:1746)",
+        "Fictional CLIs (gateway-cli, langfuse-cli, mlflow eval compare, lm-eval-serving) are marked as simulated",
+        "Stack matrix OSS/cloud columns are correct (career-codex.js:53-56); interviews.js header count says 39",
+        "A test asserts every NPC command parses in WorldShell and every fault threshold equals its issue threshold"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F15",
+      "title": "LLM gateway and multi-provider routing content",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Most German AI-platform postings (Nov 2026) ask for an OpenAI-compatible LLM gateway in front of several providers. Teach it end to end, including managed model APIs.",
+      "steps": [
+        "A curriculum module or M7 expansion covers OpenAI-compatible API surface, provider routing, fallbacks, rate limits, response/semantic caching, quotas and cost controls",
+        "Managed APIs are covered: AWS Bedrock, Azure AI Foundry, Vertex AI, with self-hosted vs managed trade-offs",
+        "Tenant separation, key issuance/revocation within one working day, and key rotation appear as gateway.yaml keys with issue rules",
+        "At least 3 new incidents (provider outage fallback, cache key leak across tenants, rate-limit storm) with labs",
+        "At least 10 new questions and 3 interview prompts; verify.mjs inventory counts updated"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F16",
+      "title": "Agents, MCP and tool security content",
+      "category": "content",
+      "adr": [],
+      "dependsOn": ["F15"],
+      "description": "The game only teaches MCP step caps. Add agent runtimes and their security.",
+      "steps": [
+        "Content covers MCP gateways, OAuth for MCP servers, tool allow-lists and scoped credentials",
+        "Prompt-injection (direct and indirect via tool output/RAG) and defenses: input/output classifiers such as Llama Guard / Prompt Guard / NeMo Guardrails, least-privilege tools, human approval for risky actions",
+        "Agent runtime concerns: durable execution, timeouts, tracing tool calls",
+        "At least 2 incidents (indirect prompt injection exfiltrating data via a tool, over-privileged MCP token) with labs",
+        "Lukas's NPC topics cover the new material"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F17",
+      "title": "Deeper evals and LLM observability",
+      "category": "content",
+      "adr": [],
+      "dependsOn": ["F10"],
+      "description": "Go beyond sample-size math: build and gate an eval suite and trace LLM calls properly.",
+      "steps": [
+        "OTel GenAI semantic conventions are taught with real attribute names, plus W3C traceparent through the gateway",
+        "An eval CI gate exercise: dataset versioning, paired comparison with CI, judge calibration against human labels",
+        "Agent/tool-use evals (task success, tool-call correctness) are covered",
+        "Online signals: user feedback, drift, cost per successful task"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F18",
+      "title": "RAG and vector store operations",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Devon's priority is RAG citation quality, but the game never teaches RAG operations.",
+      "steps": [
+        "Content covers chunking, embedding models, hybrid search (BM25 + vector), reranking, and vector stores (pgvector, Qdrant, Milvus)",
+        "Operational topics: index freshness via CDC, re-embedding on model change, per-tenant ACL filtering, recall measurement",
+        "At least 2 incidents (stale index, embedding model mismatch after upgrade) with labs",
+        "A Persistent Stack file or keys for the retrieval tier with issue rules"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F19",
+      "title": "Cloud, Terraform and GPU node autoscaling",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Terraform and cloud are named but never practised; node-level GPU autoscaling is missing.",
+      "steps": [
+        "Terminal supports a simulated terraform init/plan/apply loop with state and drift",
+        "Content covers Karpenter / cluster-autoscaler for GPU node pools, node cold start, and spot interruption handling",
+        "One incident: GPU node pool cannot scale (quota or capacity) with a lab"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F20",
+      "title": "Modern serving techniques and hardware",
+      "category": "content",
+      "adr": [],
+      "dependsOn": ["F09"],
+      "description": "Cover the serving topics that 2026 inference roles ask about.",
+      "steps": [
+        "MoE serving with expert parallelism, speculative decoding (EAGLE-3 / MTP), KV-cache offload and sharing (LMCache, NVIDIA Dynamo), and P/D disaggregation taught beyond a mention",
+        "Long-context (128k+) KV sizing example",
+        "Blackwell (B200/GB200) and FP4/NVFP4, plus AMD MI300-series and ROCm basics",
+        "Math drills added for spec-decode speedup and MoE memory"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F21",
+      "title": "Write-the-code labs for the proxy",
+      "category": "content",
+      "adr": ["0006"],
+      "dependsOn": [],
+      "description": "Postings expect engineers to write the service code. Today the proxy exists only as config keys.",
+      "steps": [
+        "At least 3 small Python code labs (shared httpx.AsyncClient, retry only before first byte with jitter, SSE streaming with keep-alive and graceful drain)",
+        "Each lab is checked offline by deterministic tests the game runs (no network)",
+        "Labs are reachable as Practice Drills from the Desk"
+      ],
+      "passes": false
+    },
+    {
+      "id": "F22",
+      "title": "Refresh the Career Codex for the 2026 market",
+      "category": "content",
+      "adr": [],
+      "dependsOn": ["F15", "F16"],
+      "description": "Align the codex with what current postings ask for.",
+      "steps": [
+        "Core skills list includes gateway, MCP/agents, evals, managed APIs, Terraform and coding",
+        "Typical German salary ranges are added with source and date (e.g. a Hamburg Senior AI Platform Engineer posting at 65-95k EUR, Nov 2026)",
+        "Hiring tips name real channels and role titles (AI Platform, LLM Platform, AI Inference Engineer)"
       ],
       "passes": false
     }
