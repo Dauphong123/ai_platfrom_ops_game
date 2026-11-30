@@ -40,7 +40,7 @@
 
   function renderWhiteboard(world, ctx) {
     var qst = ctx.getQuestStatus(world);
-    var notes = (AIPE.WHITEBOARD_NOTES || [])[world.eraIdx || 0] || (AIPE.WHITEBOARD_NOTES || [])[0] || [];
+    var notes = (AIPE.WHITEBOARD_NOTES || [])[Math.max(0, (world.eraIdx || 0) - 1)] || (AIPE.WHITEBOARD_NOTES || [])[0] || []; // notes start at Era 1
     return (
       '<div class="station-quest-grid mb-12">' +
       '<div class="station-quest-card">' +

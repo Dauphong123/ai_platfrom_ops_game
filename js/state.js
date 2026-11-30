@@ -110,7 +110,7 @@
     }
     return wSim && typeof wSim.createDefaultWorld === 'function'
       ? wSim.createDefaultWorld()
-      : { started: false, eraIdx: 0, simSpeed: 1, files: {}, carryOver: { techDebt: 0, auditRisk: 0, eraOutcomes: {} } };
+      : { started: false, eraIdx: 1, simSpeed: 1, files: {}, carryOver: { techDebt: 0, auditRisk: 0, eraOutcomes: {} } };
   }
 
   function mergeWorldDefaults(rawWorld) {
@@ -367,7 +367,7 @@
       });
     }
 
-    if (w.bootcampDone || (w.eraIdx || 0) >= 1 || eraOutcomes['era-1']) {
+    if (w.bootcampDone || (w.eraIdx || 0) >= 2 || eraOutcomes['era-1']) {
       unlockPair(ERA_CODEX_UNLOCKS.era0);
     }
     ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].forEach(function (eraId) {
@@ -475,7 +475,7 @@
     if (!Array.isArray(s.checkpoints)) s.checkpoints = [];
     var eras = AIPE.WORLD_ERAS || [];
     var eraObj = eras[s.world.eraIdx || 0];
-    var eraTitle = s.world.inAcademyStage
+    var eraTitle = (s.world.eraIdx === 0)
       ? 'Era 0: Ground Zero'
       : ('Era ' + ((s.world.eraIdx || 0) + 1) + (eraObj && eraObj.name ? ' · ' + eraObj.name : ''));
     var cpLabel = String(label || '').trim().slice(0, 64) || (eraTitle + ' Snapshot');
@@ -483,9 +483,9 @@
       id: 'cp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       label: cpLabel,
       kind: kind === 'manual' ? 'manual' : 'auto',
-      eraIdx: s.world.inAcademyStage ? -1 : (s.world.eraIdx || 0),
+      eraIdx: (s.world.eraIdx === 0) ? -1 : (s.world.eraIdx || 0),
       eraTitle: eraTitle,
-      step: s.world.inAcademyStage ? 'era-0' : 'live-floor',
+      step: (s.world.eraIdx === 0) ? 'era-0' : 'live-floor',
       timestamp: new Date().toISOString(),
       xp: s.xp,
       careerTitle: getCareerTitle(s),

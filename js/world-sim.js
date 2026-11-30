@@ -132,18 +132,22 @@
     return null;
   }
 
+  // Era 0 (Ground Zero) is simply eraIdx 0; there is no separate stored flag.
+  function isEra0(world) {
+    return !!world && world.eraIdx === 0;
+  }
+
   function createDefaultWorld() {
     var data = getErasData();
     var world = {
       started: false,
-      eraIdx: 0,
+      eraIdx: 1, // Era number; 0 = Era 0 (Ground Zero). A fresh non-beginner world starts in Era 1.
       simSpeed: 1, // 0 | 0.5 | 1 | 2
       hardcoreMode: false,
       freeExplore: false,
       beginnerSafeMode: false,
       bootcampDone: false,
       bootcampLessons: {},
-      inAcademyStage: false,
       academyBuild: {},
       stage0ActiveBeat: null,
       stage0BeatLine: 0,
@@ -233,7 +237,7 @@
     // ---- ERA 1 RULES (Foundations, Linux Proxy, K8s GitOps) ----
     {
       id: 'e1-make',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -253,7 +257,7 @@
     },
     {
       id: 'e1-vm',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'priya',
       severity: 'crit',
@@ -273,7 +277,7 @@
     },
     {
       id: 'e1-bill',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -296,7 +300,7 @@
     },
     {
       id: 'e1-folders',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -315,7 +319,7 @@
     },
     {
       id: 'e1-digest',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -335,7 +339,7 @@
     },
     {
       id: 'e1-nonroot',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -355,7 +359,7 @@
     },
     {
       id: 'e1-pid1',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -375,7 +379,7 @@
     },
     {
       id: 'e1-fd',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -395,7 +399,7 @@
     },
     {
       id: 'e1-sse',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'elena',
       severity: 'warn',
@@ -418,7 +422,7 @@
     },
     {
       id: 'e1-cgroup',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -439,7 +443,7 @@
     },
     {
       id: 'e1-startup',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -459,7 +463,7 @@
     },
     {
       id: 'e1-drain',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -482,7 +486,7 @@
     },
     {
       id: 'e1-keda',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -502,7 +506,7 @@
     },
     {
       id: 'e1-gwapi',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -521,7 +525,7 @@
     },
     {
       id: 'e1-cilium',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -541,7 +545,7 @@
     },
     {
       id: 'e1-argocd',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -562,7 +566,7 @@
     // ---- ERA 2 RULES (Capacity Math, GPU Isolation, vLLM + llm-d + ModelCar) ----
     {
       id: 'e2-quant',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -575,7 +579,7 @@
     },
     {
       id: 'e2-kvfp8',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -588,7 +592,7 @@
     },
     {
       id: 'e2-mig',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -601,7 +605,7 @@
     },
     {
       id: 'e2-gfd',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -613,7 +617,7 @@
     },
     {
       id: 'e2-sm',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -626,7 +630,7 @@
     },
     {
       id: 'e2-xid79',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -639,7 +643,7 @@
     },
     {
       id: 'e2-vllm',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -652,7 +656,7 @@
     },
     {
       id: 'e2-llmd',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -665,7 +669,7 @@
     },
     {
       id: 'e2-modelcar',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -680,7 +684,7 @@
     // ---- ERA 3 RULES (Training Kueue/QLoRA/Young/MLflow & 30-Team AI Gateway) ----
     {
       id: 'e3-kueue',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -693,7 +697,7 @@
     },
     {
       id: 'e3-qlora',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -706,7 +710,7 @@
     },
     {
       id: 'e3-young',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -722,7 +726,7 @@
     },
     {
       id: 'e3-template',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -735,7 +739,7 @@
     },
     {
       id: 'e3-dbbuf',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -748,7 +752,7 @@
     },
     {
       id: 'e3-evals',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -764,7 +768,7 @@
     },
     {
       id: 'e3-rail',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -777,7 +781,7 @@
     },
     {
       id: 'e3-mcp',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'priya',
       severity: 'crit',
@@ -796,7 +800,7 @@
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {
       id: 'e4-finops',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'priya',
       severity: function (ctx) { return ctx.minRep > 3 ? 'crit' : 'warn'; },
@@ -811,7 +815,7 @@
     },
     {
       id: 'e4-burn',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -825,7 +829,7 @@
     },
     {
       id: 'e4-supply',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -840,7 +844,7 @@
     },
     {
       id: 'e4-euai',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -858,7 +862,7 @@
     // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 14 H100s, Fresh Rebuild) ----
     {
       id: 'e5-econnreset',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -875,7 +879,7 @@
     },
     {
       id: 'e5-regtest',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -887,7 +891,7 @@
     },
     {
       id: 'e5-14h100',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -899,7 +903,7 @@
     },
     {
       id: 'e5-fresh',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -938,7 +942,7 @@
 
   function evaluateWorld(world) {
     var data = getErasData();
-    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 5) - 1, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
     var parsed = parseAllFiles(world.files);
     var mk = parsed['Makefile'] || {};
     var df = parsed['apps/proxy/Dockerfile'] || {};
@@ -969,12 +973,12 @@
     var m = {
       ttftMs: 170,
       itlMs: 24,
-      rps: 18 + eraIdx * 28,
+      rps: 18 + Math.max(0, eraIdx - 1) * 28,
       errorRatePct: 0.0,
       kvCachePct: 38,
       smActivePct: 76,
       gpuUtilPct: 78,
-      monthlyBurnEur: eraIdx === 0 ? 380 : eraIdx === 1 ? 6400 : eraIdx === 2 ? 12800 : 14400,
+      monthlyBurnEur: eraIdx <= 1 ? 380 : eraIdx === 2 ? 6400 : eraIdx === 3 ? 12800 : 14400,
       securityScore: 100,
       auditScore: 100
     };
@@ -1138,7 +1142,7 @@
   }
 
   function queueProactiveApproach(world, req, hooks) {
-    if (!world || !req || !req.npcId || world.inAcademyStage) return false;
+    if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
     var nowSec = world.simTimeSec || 0;
     var lastT = world.proactiveCooldowns[req.key] || -999;
@@ -1240,7 +1244,7 @@
     clearResolvedPenalties(world, res);
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
-    if (world.inAcademyStage || (world.beginnerSafeMode && (world.eraIdx || 0) === 0 && !world.bootcampDone)) {
+    if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
       if (stateApi && typeof stateApi.get === 'function') {
         var safeSt = stateApi.get();
         if (safeSt && safeSt.errorBudget < 100) {
@@ -1255,7 +1259,7 @@
     var debtBoost = Math.min(18, ((world.carryOver && world.carryOver.techDebt) || 0) * 0.4);
     var faultInterval = Math.max(25, 45 - debtBoost);
     if (
-      (world.eraIdx || 0) >= 1 &&
+      (world.eraIdx || 0) >= 2 &&
       !world.lockdown &&
       (!world.activeFaults || world.activeFaults.length === 0) &&
       (world.simTimeSec - (world.lastFaultAtSec || 0)) >= faultInterval
@@ -1359,10 +1363,10 @@
       if (!activeKeys[k]) delete world.issueTimers[k];
     });
 
-    if (res.eraReadyClean && !world.inAcademyStage && !world.interceptNpc) {
+    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc) {
       if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
       if (!world.proactiveEraCleanNotified[world.eraIdx]) {
-        var curEraObj = data.ERAS[world.eraIdx || 0] || { num: 1, leadNpc: 'maya' };
+        var curEraObj = data.ERAS[world.eraIdx] || { num: world.eraIdx, leadNpc: 'maya' };
         world.proactiveEraCleanNotified[world.eraIdx] = true;
         queueProactiveApproach(world, {
           key: 'ready-' + world.eraIdx,
@@ -1806,8 +1810,8 @@
   function saveEraSnapshot(world) {
     if (!world) return;
     var data = getErasData();
-    var idx = Math.max(0, Math.min((data.ERAS.length || 5) - 1, world.eraIdx || 0));
-    var era = data.ERAS[idx] || { id: 'era-1', name: 'Day 1 Loft' };
+    var idx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
+    var era = data.ERAS[idx] || { id: 'era-' + idx, name: 'Era ' + idx };
     if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
     var snap = {
       eraIdx: idx,
@@ -1827,19 +1831,23 @@
     else world.timelineNodes.push(snap);
   }
 
+  // Keys older saves stored that are now derived (inAcademyStage is eraIdx === 0).
+  var LEGACY_WORLD_KEYS = ['inAcademyStage'];
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
     var out = Object.assign({}, def, clone(rawWorld));
     out.started = !!out.started;
-    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 5) - 1, parseInt(out.eraIdx, 10) || 0));
+    var rawEraIdx = parseInt(out.eraIdx, 10);
+    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 6) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
     out.simSpeed = (typeof out.simSpeed === 'number' && isFinite(out.simSpeed)) ? out.simSpeed : 1;
     out.hardcoreMode = !!out.hardcoreMode;
     if (out.hardcoreMode && out.simSpeed === 0) out.simSpeed = 1;
     out.freeExplore = !!out.freeExplore;
     out.beginnerSafeMode = !!out.beginnerSafeMode;
     out.bootcampDone = !!out.bootcampDone;
-    out.inAcademyStage = !!out.inAcademyStage;
+    LEGACY_WORLD_KEYS.forEach(function (k) { delete out[k]; });
     out.lockdown = !!out.lockdown;
     out.evidenceDestroyed = !!out.evidenceDestroyed;
     out.k8sInitStage = typeof out.k8sInitStage === 'number' ? out.k8sInitStage : 0;
@@ -1912,7 +1920,7 @@
     world.activeStation = null;
     world.proactiveDialog = null;
     if (beginner) {
-      world.inAcademyStage = true;
+      world.eraIdx = 0;
       world.beginnerSafeMode = true;
       world.simSpeed = 1;
       world.playerPos = { x: 196, y: 470 };
@@ -1923,7 +1931,7 @@
         world.stage0ApproachingNpc = 'maya';
       }
     } else {
-      world.inAcademyStage = false;
+      world.eraIdx = Math.max(1, world.eraIdx || 0);
       world.playerPos = { x: 210, y: 265 };
       if (bg && bg.applyMinimalEra0Base) bg.applyMinimalEra0Base(world);
     }
@@ -1933,12 +1941,13 @@
 
   function enterEra0(world, opts) {
     if (!world) return null;
-    if (opts && opts.snapshotCurrent && !world.inAcademyStage && world.started) {
-      saveEraSnapshot(world);
+    if (!isEra0(world) && world.started && (world.eraIdx || 0) > 0) {
+      if (opts && opts.snapshotCurrent) saveEraSnapshot(world);
+      world.era0ReturnIdx = world.eraIdx;
     }
     var bg = getBeginnerGuide(opts);
     world.started = true;
-    world.inAcademyStage = true;
+    world.eraIdx = 0;
     world.activeStation = null;
     world.proactiveDialog = null;
     world.playerPos = { x: 196, y: 470 };
@@ -1968,8 +1977,10 @@
     } else if (bg && bg.applyMinimalEra0Base) {
       bg.applyMinimalEra0Base(world);
     }
+    if (isEra0(world)) saveEraSnapshot(world);
     world.beginnerSafeMode = false;
-    world.inAcademyStage = false;
+    world.eraIdx = Math.max(1, parseInt(world.era0ReturnIdx, 10) || 1);
+    delete world.era0ReturnIdx;
     if ((world.simSpeed || 0) === 0) world.simSpeed = 1;
     world.activeStation = null;
     world.proactiveDialog = null;
@@ -1981,9 +1992,9 @@
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 5) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    if (target === 0) return enterEra0(world, { snapshotCurrent: true });
     world.started = true;
-    world.inAcademyStage = false;
     world.eraIdx = target;
     world.endingId = null;
     world.lockdown = false;
@@ -2078,10 +2089,10 @@
 
   function rewindToTimeline(world, eraIdx) {
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 5) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    if (target === 0) return enterEra0(world, { snapshotCurrent: true });
     var node = (world.timelineNodes || []).find(function (n) { return n.eraIdx === target; });
     world.started = true;
-    world.inAcademyStage = false;
     world.eraIdx = target;
     world.endingId = null;
     world.lockdown = false;
@@ -2103,12 +2114,13 @@
     pushNotification(world, {
       severity: 'info',
       from: 'Timeline Rewind',
-      text: 'Rewound to Era ' + (target + 1) + ' (' + data.ERAS[target].name + '). Re-engineer cleanly to branch history!'
+      text: 'Rewound to Era ' + data.ERAS[target].num + ' (' + data.ERAS[target].name + '). Re-engineer cleanly to branch history!'
     });
     return world.metrics;
   }
 
   AIPE.WorldSim = {
+    isEra0: isEra0,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,

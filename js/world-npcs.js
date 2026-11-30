@@ -719,12 +719,12 @@
       if (sc > 0 && kt.ownerNpc === npcId) sc += 1.5;
       if (sc > bestScore) {
         bestScore = sc;
-        var matchedIssue = !world.inAcademyStage && (issues.find(function (it) { return it.file === kt.file && it.ownerNpc === kt.ownerNpc; }) ||
+        var matchedIssue = world.eraIdx !== 0 && (issues.find(function (it) { return it.file === kt.file && it.ownerNpc === kt.ownerNpc; }) ||
           issues.find(function (it) { return it.file === kt.file; }));
         var suffix = matchedIssue
           ? ' On your live cluster (`' + matchedIssue.file + '`), `' + matchedIssue.title + '` is open: ' + (matchedIssue.why || matchedIssue.detail)
-          : (!world.inAcademyStage && kt.file && world.files && world.files[kt.file] ? ' That check in `' + kt.file + '` currently looks clean on your cluster.' : '');
-        var act = world.inAcademyStage && kt.station && kt.station.indexOf('s0-') === 0
+          : (world.eraIdx !== 0 && kt.file && world.files && world.files[kt.file] ? ' That check in `' + kt.file + '` currently looks clean on your cluster.' : '');
+        var act = world.eraIdx === 0 && kt.station && kt.station.indexOf('s0-') === 0
           ? { label: 'Walk to Foundation ->', station: kt.station }
           : (kt.file
               ? { label: 'Open ' + kt.file.split('/').pop() + ' ->', file: kt.file, station: 'desk' }
@@ -743,7 +743,7 @@
     });
 
     // 3. Direct open-issue text match (Era 1-5)
-    if (!world.inAcademyStage) {
+    if (world.eraIdx !== 0) {
       issues.forEach(function (it) {
         var titleLow = it.title.toLowerCase();
         var hay = (titleLow + ' ' + (it.symptom || '') + ' ' + (it.why || '') + ' ' + it.file).toLowerCase();
@@ -909,7 +909,7 @@
     var wantCmd = wantsExactCommand(qLower);
     var wantSimple = wantsSimpler(qLower);
 
-    if (world.inAcademyStage && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
       var s0r = stage0Reply(world, qLower, firstName, npcId, tokens, rawQ, wantCmd, wantSimple);
       rememberNpcTopic(world, npcId, s0r);
       return s0r;
@@ -1295,7 +1295,7 @@
   }
 
   function getSuggestedQuestions(world, npcId) {
-    if (world && world.inAcademyStage) {
+    if (world && world.eraIdx === 0) {
       return [
         'What should I build next?',
         'Why does this room start empty?',
@@ -1349,7 +1349,7 @@
   }
 
   function buildNpcLlmContext(world, npcId) {
-    if (world.inAcademyStage && AIPE.BeginnerGuide) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide) {
       var pr = AIPE.BeginnerGuide.getStage0Progress(world);
       var pad = (world.activeStation && world.activeStation.indexOf('s0-') === 0)
         ? AIPE.BeginnerGuide.getStage0Component(world.activeStation)

@@ -13,7 +13,7 @@
   // Maps all 5 playable Eras to specific Blueprints, Math Sims, Modules, Pager Labs, and Interview tracks
   var ERA_INTEGRATION = [
     {
-      eraIdx: 0,
+      eraIdx: 1,
       blueprintId: 'bp-capstone-repo',
       blueprintTitle: 'Capstone Repo Layout & Foundations',
       mathSim: { simId: 'scaling', label: 'Async Drain & Worker Scaling Sim' },
@@ -22,7 +22,7 @@
       interviewFilter: 'Concept'
     },
     {
-      eraIdx: 1,
+      eraIdx: 2,
       blueprintId: 'bp-70b-500',
       blueprintTitle: '70B & GPU Aisle Capacity Design',
       mathSim: { simId: 'capacity', label: 'VRAM & KV Capacity Calculator' },
@@ -31,7 +31,7 @@
       interviewFilter: 'Math'
     },
     {
-      eraIdx: 2,
+      eraIdx: 3,
       blueprintId: 'bp-gateway-30',
       blueprintTitle: '30-Team AI Gateway Blueprint',
       mathSim: { simId: 'eval', label: 'Statistical CI Eval Gate Simulator' },
@@ -40,7 +40,7 @@
       interviewFilter: 'Design'
     },
     {
-      eraIdx: 3,
+      eraIdx: 4,
       blueprintId: 'bp-multitenant-10',
       blueprintTitle: '10-Team Multi-Tenant & EU AI Act',
       mathSim: { simId: 'slo', label: 'SRE Multi-Window Burn Alert Sim' },
@@ -49,7 +49,7 @@
       interviewFilter: 'Behavioral'
     },
     {
-      eraIdx: 4,
+      eraIdx: 5,
       blueprintId: 'bp-70b-500',
       blueprintTitle: 'Flagship 70B @ 500 Users Architecture',
       mathSim: { simId: 'guardrail', label: 'Streaming Guardrail & TTFT Budget Sim' },
@@ -60,14 +60,15 @@
   ];
 
   function getIntegrationForEra(eraIdx) {
-    var idx = Math.max(0, Math.min(ERA_INTEGRATION.length - 1, parseInt(eraIdx, 10) || 0));
-    return ERA_INTEGRATION[idx] || ERA_INTEGRATION[0];
+    // Indexed by Era number; Era 0 shares Era 1's integration track.
+    var idx = Math.max(1, Math.min(ERA_INTEGRATION.length, parseInt(eraIdx, 10) || 0));
+    return ERA_INTEGRATION[idx - 1] || ERA_INTEGRATION[0];
   }
 
   function getEraQuestStatus(world, st) {
     var w = world || {};
     var s = st || {};
-    var eraIdx = Math.max(0, Math.min(4, w.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min(5, w.eraIdx || 0));
     var spec = getIntegrationForEra(eraIdx);
 
     var bpScores = s.blueprintScores || {};
