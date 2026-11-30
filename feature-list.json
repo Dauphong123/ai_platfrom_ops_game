@@ -17,17 +17,19 @@
         "Rewind and jump from the Timeline Tree can target Era 0",
         "Era names and numbers in the HUD, Phone and toasts match the new indexing (no off-by-one)"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
+      "completed": "2026-11-30",
       "branch": "feature/F01-era0-index0",
+      "commit": "370261c",
       "stepStatus": [
         { "n": 1, "title": "Era 0 in the list + isEra0 helper", "status": "done", "tests": ["F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"], "date": "2026-11-30", "commit": "769ba02" },
         { "n": 2, "title": "Shift per-Era data and comparisons +1", "status": "done", "tests": ["F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"], "date": "2026-11-30", "commit": "769ba02" },
         { "n": 3, "title": "Derive inAcademyStage", "status": "done", "tests": ["F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"], "date": "2026-11-30", "commit": "769ba02" },
         { "n": 4, "title": "Save migration (schemaVersion 2)", "status": "done", "tests": ["F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack"], "date": "2026-11-30", "commit": "4e6525e" },
-        { "n": 5, "title": "Display numbering", "status": "done", "tests": ["F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one"], "date": "2026-11-30", "commit": null }
+        { "n": 5, "title": "Display numbering", "status": "done", "tests": ["F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one"], "date": "2026-11-30", "commit": "370261c" }
       ],
-      "notes": "Grilling 2026-11-30: Era 0 entry id era-0 num 0 'Ground Zero', lead Maya, stations = Stage-0 pads; inAcademyStage derived via WorldSim.isEra0 (eraIdx === 0); world.schemaVersion = 2 migration shifts eraIdx and timelineNodes +1 (old inAcademyStage:true -> 0); graduating or skipping Era 0 -> eraIdx 1 (skip keeps applyMinimalEra0Base); rewind/jump to 0 re-enters the Stage-0 floor; UI uses era.num."
+      "notes": "Grilling 2026-11-30: Era 0 entry id era-0 num 0 'Ground Zero', lead Maya, stations = Stage-0 pads; inAcademyStage derived via WorldSim.isEra0 (eraIdx === 0); world.schemaVersion = 2 migration shifts eraIdx and timelineNodes +1 (old inAcademyStage:true -> 0); graduating or skipping Era 0 -> eraIdx 1 (skip keeps applyMinimalEra0Base); rewind/jump to 0 re-enters the Stage-0 floor; UI uses era.num. Implementation refinement: revisiting Era 0 from a later Era stores era0ReturnIdx and graduating returns there (keeps the old revisit behaviour); rewind/jump to Era 0 go through enterEra0 and do not restore an Era 0 file snapshot, since Era 0 builds live in s0Files/academyBuild. Steps 1-3 landed in one commit because adding Era 0 at index 0 shifts every lookup at once."
     },
     {
       "id": "F02",
