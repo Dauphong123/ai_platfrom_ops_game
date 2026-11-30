@@ -1725,6 +1725,38 @@ check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their sta
   assert.equal(again.timelineNodes[0].eraIdx, 1);
 });
 
+// F01 step 5. Era numbers shown to the player come from era.num (== eraIdx), no +1 offsets
+check('F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one', () => {
+  for (const rel of ['js/state.js', 'js/world-npcs.js', 'js/world-shell.js', 'js/world-sim.js', 'js/views/world-stations.js', 'js/views/phone.js', 'js/views/checkpoints.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(/eraIdx(\s*\|\|\s*0\))?\s*\+\s*1\)/.test(src), false, `${rel} still shows eraIdx + 1 as an Era number`);
+  }
+
+  State.resetAll();
+  const sw = State.get().world;
+  sw.started = true;
+  sw.eraIdx = 2;
+  State.saveCheckpoint('', 'manual');
+  let cp = State.get().checkpoints[0];
+  assert.ok(cp.eraTitle.startsWith('Era 2 · The GPU Aisle'), `Era 2 checkpoint title, got ${cp.eraTitle}`);
+  assert.equal(cp.eraIdx, 2);
+  sw.eraIdx = 0;
+  State.saveCheckpoint('', 'manual');
+  cp = State.get().checkpoints[0];
+  assert.ok(cp.eraTitle.startsWith('Era 0'), `Era 0 checkpoint title, got ${cp.eraTitle}`);
+  assert.equal(cp.eraIdx, 0, 'Era 0 checkpoints store eraIdx 0, not -1');
+
+  const nw = WorldSim.createDefaultWorld();
+  nw.started = true;
+  nw.eraIdx = 3;
+  nw.metrics = WorldSim.evaluateWorld(nw);
+  const qs = WorldNpcs.getSuggestedQuestions(nw, 'maya');
+  assert.ok(qs.some((q) => q.includes('mission in Era 3')), 'Suggested mission question names Era 3');
+
+  WorldSim.rewindToTimeline(nw, 2);
+  assert.ok(nw.notifications.some((n) => n.text.includes('Rewound to Era 2 (The GPU Aisle)')));
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

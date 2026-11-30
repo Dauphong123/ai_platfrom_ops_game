@@ -981,7 +981,7 @@
     if (hasWholeWord(qLower, ['hi', 'hello', 'hey', 'yo', 'greetings', 'morning']) && tokens.length <= 1 && !matchedFile && !kbMatch) {
       var topOpen = ownIssues[0] || issues[0];
       return {
-        text: preNote + 'Hey! I am ' + meta.name + ' (' + meta.role + '). In Era ' + ((world.eraIdx || 0) + 1) + ', our mission is: ' + (eraObj.missionPurpose || eraObj.subtitle || '') + ' ' +
+        text: preNote + 'Hey! I am ' + meta.name + ' (' + meta.role + '). In Era ' + (world.eraIdx || 0) + ', our mission is: ' + (eraObj.missionPurpose || eraObj.subtitle || '') + ' ' +
           (topOpen ? 'Right now my biggest worry is `' + topOpen.title + '`: ' + topOpen.symptom + ' Ask why any check matters or click Quick Questions!' : 'My queue looks green (`TTFT ' + m.ttftMs + 'ms`, `' + m.monthlyBurnEur + ' EUR/mo`).'),
         action: topOpen ? { label: 'Open ' + topOpen.file.split('/').pop() + ' ->', file: topOpen.file, station: 'desk' } : { label: 'Walk to Desk ->', station: 'desk' },
         topicKey: 'greet:' + npcId
@@ -991,7 +991,7 @@
     // 2. Era Mission / "What is this task for?" Intent
     if (hasAnyPhrase(qLower, ['what is this task', 'what is the task', 'what is our task', 'what is this era', 'task for', 'mission', 'goal', 'purpose', 'why am i', 'what are we doing', 'what are we building', 'what are we trying'])) {
       var topRisk = ownIssues[0] || issues[0];
-      var missionTxt = 'Our mission in Era ' + ((world.eraIdx || 0) + 1) + ' (' + (eraObj.name || 'Platform') + '): ' + (eraObj.missionPurpose || eraObj.subtitle || '');
+      var missionTxt = 'Our mission in Era ' + (world.eraIdx || 0) + ' (' + (eraObj.name || 'Platform') + '): ' + (eraObj.missionPurpose || eraObj.subtitle || '');
       if (topRisk) {
         missionTxt += ' Biggest risk open now — `' + topRisk.title + '`: ' + topRisk.symptom + ' (' + topRisk.why + ')';
       } else {
@@ -1307,7 +1307,7 @@
     var issues = m.issues || [];
     var ownIssues = issues.filter(function (i) { return i.ownerNpc === npcId; });
     var topOwn = ownIssues.find(function (i) { return i.severity === 'crit'; }) || ownIssues[0] || issues[0];
-    var prompts = ['What is our mission in Era ' + ((world.eraIdx || 0) + 1) + '?'];
+    var prompts = ['What is our mission in Era ' + (world.eraIdx || 0) + '?'];
 
     if (topOwn) {
       prompts.push('Why does ' + topOwn.title.toLowerCase() + ' matter?');
@@ -1363,7 +1363,7 @@
     var cfgFiles = world.files ? Object.keys(world.files).join(', ') : '';
     var unapp = (AIPE.WorldSim && AIPE.WorldSim.getUnappliedFiles) ? AIPE.WorldSim.getUnappliedFiles(world) : [];
     var lt1 = world.lastTerminal;
-    return 'Era ' + ((world.eraIdx || 0) + 1) + ', TTFT ' + m.ttftMs + 'ms, Err ' + m.errorRatePct + '%, Monthly ' + m.monthlyBurnEur + ' EUR, Sec ' + m.securityScore +
+    return 'Era ' + (world.eraIdx || 0) + ', TTFT ' + m.ttftMs + 'ms, Err ' + m.errorRatePct + '%, Monthly ' + m.monthlyBurnEur + ' EUR, Sec ' + m.securityScore +
       '/100, Files: ' + cfgFiles +
       ', Unapplied Working Tree: ' + (unapp.length ? unapp.join(', ') : 'none') +
       ', Open Issues: ' + (m.issues || []).slice(0, 5).map(function (i) { return i.title + ' (' + i.file + ')'; }).join('; ') +

@@ -477,13 +477,13 @@
     var eraObj = eras[s.world.eraIdx || 0];
     var eraTitle = (s.world.eraIdx === 0)
       ? 'Era 0: Ground Zero'
-      : ('Era ' + ((s.world.eraIdx || 0) + 1) + (eraObj && eraObj.name ? ' · ' + eraObj.name : ''));
+      : ('Era ' + (eraObj ? eraObj.num : (s.world.eraIdx || 0)) + (eraObj && eraObj.name ? ' · ' + eraObj.name : ''));
     var cpLabel = String(label || '').trim().slice(0, 64) || (eraTitle + ' Snapshot');
     var cp = {
       id: 'cp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       label: cpLabel,
       kind: kind === 'manual' ? 'manual' : 'auto',
-      eraIdx: (s.world.eraIdx === 0) ? -1 : (s.world.eraIdx || 0),
+      eraIdx: s.world.eraIdx || 0,
       eraTitle: eraTitle,
       step: (s.world.eraIdx === 0) ? 'era-0' : 'live-floor',
       timestamp: new Date().toISOString(),
