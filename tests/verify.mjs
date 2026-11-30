@@ -1686,6 +1686,45 @@ check('F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted
   assert.equal(wr.eraIdx, 5, 'Jump can target Era 5');
 });
 
+// F01 step 4. Saves from before Era 0 was index 0 migrate once (schemaVersion 2)
+check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack', () => {
+  assert.equal(WorldSim.createDefaultWorld().schemaVersion, 2);
+
+  const oldFiles = Object.assign({}, WorldSim.createDefaultWorld().files);
+  oldFiles['Makefile'] = oldFiles['Makefile'] + '\n# player-edit';
+  const oldEra1 = {
+    started: true,
+    eraIdx: 0,
+    files: oldFiles,
+    topology: { gpu2Cordoned: true },
+    carryOver: { techDebt: 20, auditRisk: 10, shortcuts: ['e1-fd'], eraOutcomes: { 'era-1': 'debt' } },
+    academyBuild: { 's0-git': { steps: [true, true, true, true, true], built: true } },
+    timelineNodes: [{ eraIdx: 0, eraId: 'era-1', name: 'Day 1 Loft', outcome: 'debt', snapshot: { files: oldFiles } }]
+  };
+  const m = WorldSim.hydrateWorld(oldEra1);
+  assert.equal(m.eraIdx, 1, 'Old Era 1 at eraIdx 0 migrates to eraIdx 1');
+  assert.equal(m.schemaVersion, 2);
+  assert.ok(m.files['Makefile'].includes('# player-edit'), 'Files kept');
+  assert.equal(m.topology.gpu2Cordoned, true, 'Topology kept');
+  assert.equal(m.carryOver.techDebt, 20, 'Carry-Over State kept');
+  assert.deepEqual(m.carryOver.eraOutcomes, { 'era-1': 'debt' });
+  assert.equal(m.academyBuild['s0-git'].built, true, 'Era 0 build kept');
+  assert.equal(m.timelineNodes[0].eraIdx, 1, 'Timeline nodes shift +1');
+
+  const oldEra0 = { started: true, eraIdx: 2, inAcademyStage: true };
+  const m0 = WorldSim.hydrateWorld(oldEra0);
+  assert.equal(m0.eraIdx, 0, 'Old inAcademyStage: true migrates to Era 0');
+  assert.equal('inAcademyStage' in m0, false, 'Legacy flag dropped');
+  assert.equal(m0.era0ReturnIdx, 3, 'Old Era it was revisited from is the return Era');
+
+  const oldEra5 = { started: true, eraIdx: 4 };
+  assert.equal(WorldSim.hydrateWorld(oldEra5).eraIdx, 5, 'Old Era 5 at eraIdx 4 migrates to 5');
+
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
+  assert.equal(again.eraIdx, 1, 'A v2 save is not shifted again');
+  assert.equal(again.timelineNodes[0].eraIdx, 1);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

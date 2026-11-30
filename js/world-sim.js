@@ -132,6 +132,9 @@
     return null;
   }
 
+  // 2 = Era 0 is index 0 of the Era list (saves before it stored Era 1 at eraIdx 0).
+  var WORLD_SCHEMA_VERSION = 2;
+
   // Era 0 (Ground Zero) is simply eraIdx 0; there is no separate stored flag.
   function isEra0(world) {
     return !!world && world.eraIdx === 0;
@@ -140,6 +143,7 @@
   function createDefaultWorld() {
     var data = getErasData();
     var world = {
+      schemaVersion: WORLD_SCHEMA_VERSION,
       started: false,
       eraIdx: 1, // Era number; 0 = Era 0 (Ground Zero). A fresh non-beginner world starts in Era 1.
       simSpeed: 1, // 0 | 0.5 | 1 | 2
@@ -1840,6 +1844,17 @@
     var out = Object.assign({}, def, clone(rawWorld));
     out.started = !!out.started;
     var rawEraIdx = parseInt(out.eraIdx, 10);
+    var legacyIndexing = !(parseInt(rawWorld.schemaVersion, 10) >= 2);
+    if (legacyIndexing) {
+      var oldIdx = isFinite(rawEraIdx) ? rawEraIdx : 0;
+      if (rawWorld.inAcademyStage) {
+        rawEraIdx = 0;
+        if (out.started && oldIdx + 1 > 1) out.era0ReturnIdx = oldIdx + 1;
+      } else {
+        rawEraIdx = oldIdx + 1;
+      }
+    }
+    out.schemaVersion = WORLD_SCHEMA_VERSION;
     out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 6) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
     out.simSpeed = (typeof out.simSpeed === 'number' && isFinite(out.simSpeed)) ? out.simSpeed : 1;
     out.hardcoreMode = !!out.hardcoreMode;
@@ -1890,6 +1905,16 @@
     out.evidence = Array.isArray(rawWorld.evidence) ? clone(rawWorld.evidence) : [];
     out.notifications = Array.isArray(rawWorld.notifications) ? clone(rawWorld.notifications) : [];
     out.timelineNodes = Array.isArray(rawWorld.timelineNodes) ? clone(rawWorld.timelineNodes) : [];
+    if (legacyIndexing) {
+      out.timelineNodes.forEach(function (n) { if (typeof n.eraIdx === 'number') n.eraIdx += 1; });
+      out.missions.forEach(function (ms) { if (typeof ms.eraIdx === 'number' && ms.scope !== 'stage0') ms.eraIdx += 1; });
+      var shiftedClean = {};
+      Object.keys(out.proactiveEraCleanNotified).forEach(function (k) {
+        var ki = parseInt(k, 10);
+        shiftedClean[isFinite(ki) ? ki + 1 : k] = out.proactiveEraCleanNotified[k];
+      });
+      out.proactiveEraCleanNotified = shiftedClean;
+    }
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
     out.academyBuild = Object.assign({}, def.academyBuild || {}, (rawWorld.academyBuild && typeof rawWorld.academyBuild === 'object') ? clone(rawWorld.academyBuild) : {});
