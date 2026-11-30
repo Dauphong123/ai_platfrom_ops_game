@@ -122,7 +122,7 @@
     var m = world.metrics || {};
     var issues = m.issues || [];
     var faults = world.activeFaults || [];
-    if (stId === 'warroom') return !!(world.lockdown || faults.length > 0 || (world.eraIdx || 0) >= 4);
+    if (stId === 'warroom') return !!(world.lockdown || faults.length > 0 || (world.eraIdx || 0) >= 5);
     if (stId === 'desk') return issues.some(function (i) { return i.file === 'Makefile' || i.file === 'apps/proxy/Dockerfile' || i.file === 'platform/k8s/deployment.yaml' || i.file === 'platform/gateway/timeouts.yaml'; });
     if (stId === 'rack') return issues.some(function (i) { return i.file && (i.file.indexOf('gpu') !== -1 || i.file.indexOf('train') !== -1 || i.file.indexOf('llmops') !== -1); }) || faults.some(function (f) { return f.id === 'fault-xid79' || f.id === 'fault-prefix-drop'; });
     if (stId === 'boardroom') return !!world.endingId || !!m.eraReadyClean || !!m.eraReadyDebt;
@@ -487,13 +487,13 @@
       ctx.lineTo(s.x + 149, s.y + 50 - steamY);
       ctx.stroke();
     } else if (s.id === 'rack') {
-      var rackCount = Math.min(4, eraIdx + 1);
+      var rackCount = Math.max(1, Math.min(4, eraIdx));
       for (var rk = 0; rk < 4; rk++) {
         var rx = s.x + 15 + rk * 62;
         var ry = s.y + 44;
         var activeRk = rk < rackCount;
-        var gpu2Fault = rk === 1 && eraIdx >= 1 && !(world.topology && world.topology.gpu2Cordoned);
-        var gpu2Cordoned = rk === 1 && eraIdx >= 1 && !!(world.topology && world.topology.gpu2Cordoned);
+        var gpu2Fault = rk === 1 && eraIdx >= 2 && !(world.topology && world.topology.gpu2Cordoned);
+        var gpu2Cordoned = rk === 1 && eraIdx >= 2 && !!(world.topology && world.topology.gpu2Cordoned);
 
         if (activeRk) {
           // 3D cast shadow + rack top bevel + chassis body
@@ -1415,7 +1415,7 @@
     var nav = getNav();
     if (!nav) return;
 
-    var inS0 = !!world.inAcademyStage;
+    var inS0 = (world.eraIdx === 0);
     nav.stepFrame(world, dtSec, Object.assign({}, hooks || {}, { onFootstep: spawnFootstep }));
     updateFootsteps(Math.min(0.1, Math.max(0, dtSec || 0.016)));
 
@@ -1437,7 +1437,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     var m = world.metrics || {};
-    var isIncident = !inS0 && !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 4);
+    var isIncident = !inS0 && !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 5);
     var pal = getPalette(isLightTheme());
 
     // 1. Building Shell, Flooring, Glass Walls & Fiber Channels (Stage 0 = empty blueprint loft)

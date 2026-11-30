@@ -40,7 +40,7 @@
 
   function renderWhiteboard(world, ctx) {
     var qst = ctx.getQuestStatus(world);
-    var notes = (AIPE.WHITEBOARD_NOTES || [])[world.eraIdx || 0] || (AIPE.WHITEBOARD_NOTES || [])[0] || [];
+    var notes = (AIPE.WHITEBOARD_NOTES || [])[Math.max(0, (world.eraIdx || 0) - 1)] || (AIPE.WHITEBOARD_NOTES || [])[0] || []; // notes start at Era 1
     return (
       '<div class="station-quest-grid mb-12">' +
       '<div class="station-quest-card">' +
@@ -60,7 +60,7 @@
       '<button type="button" class="btn btn-ghost btn-sm" data-action="world-open-tool" data-tool="mathlab">All 32 Math Drills</button>' +
       '</div></div>' +
       '</div>' +
-      '<p class="muted">Formula sticky notes pinned for Era ' + ((world.eraIdx || 0) + 1) + '.</p>' +
+      '<p class="muted">Formula sticky notes pinned for Era ' + (world.eraIdx || 0) + '.</p>' +
       '<div class="building-blocks-grid mt-8">' +
       notes.map(function (n) {
         return '<div class="bb-chip"><strong class="mono">' + esc(n.title) + '</strong><p class="muted">' + rich(n.body) + '</p></div>';
@@ -406,7 +406,7 @@
     if (action === 'world-ship-clean' || action === 'world-ship-debt') {
       var shipRes = AIPE.WorldSim.shipEra(world, action === 'world-ship-clean' ? 'clean' : 'debt', { stateApi: AIPE.State });
       if (shipRes.ok) {
-        AIPE.State.saveCheckpoint('Era ' + (world.eraIdx + 1) + (shipRes.endingId ? ' Finale' : ' Transition'), 'auto');
+        AIPE.State.saveCheckpoint('Era ' + world.eraIdx + (shipRes.endingId ? ' Finale' : ' Transition'), 'auto');
         AIPE.Sound && AIPE.Sound.rankUp();
         AIPE.WorldSim.setActiveStation(world, shipRes.endingId ? 'boardroom' : null);
         if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ save: false });

@@ -332,7 +332,7 @@ check('Browser VM boot loads all 40 scripts, boots Interactive Floor & Phone HUD
   ctx.AIPE.App.openCheckpoints();
   assert.ok(els['checkpoint-drawer-body'].innerHTML.includes('cp-rewind-era'), 'CheckpointsView must render Era rewind strip');
   ctx.AIPE.CheckpointsView.handleAction('cp-rewind-era', makeEl('rw0', { 'data-era': '0' }));
-  assert.equal(ctx.AIPE.State.get().world.inAcademyStage, true, 'Rewinding to Era 0 must enter Ground Zero');
+  assert.equal(ctx.AIPE.State.get().world.eraIdx, 0, 'Rewinding to Era 0 must enter Ground Zero');
   assert.ok(ctx.AIPE.State.get().profile.unlockedBadges.includes('gitops-architect'), 'Era rewind must preserve unlocked badges');
 });
 
@@ -364,7 +364,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
     assert.ok(fs.existsSync(path.join(ROOT, adr)) && fs.readFileSync(path.join(ROOT, adr), 'utf8').length > 100, `Missing/empty ADR: ${adr}`);
   }
 
-  assert.equal(WORLD_DATA.WORLD_ERAS.length, 5);
+  assert.equal(WORLD_DATA.WORLD_ERAS.length, 6);
   assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 8);
   assert.equal(Object.keys(WORLD_DATA.WORLD_RUNBOOKS).length, 10);
   assert.equal(WORLD_DATA.RECURRING_FAULTS.length, 6);
@@ -420,13 +420,13 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 
   const shipDebt = WorldSim.shipEra(w, 'debt', { stateApi: State });
   assert.equal(shipDebt.ok, true);
-  assert.equal(w.eraIdx, 1, 'Shipping Era 1 advances to Era 2');
+  assert.equal(w.eraIdx, 2, 'Shipping Era 1 advances to Era 2');
   assert.ok(w.carryOver.techDebt > 0 && w.timelineNodes.length === 1, 'Debt carry-over & Timeline snapshot must record');
-  assert.ok(w.metrics.issues.some((i) => i.eraIdx === 0), 'Era 1 warnings must persist inside Era 2 stack');
+  assert.ok(w.metrics.issues.some((i) => i.eraIdx === 1), 'Era 1 warnings must persist inside Era 2 stack');
 
   // Timeline Rewind restores Era 1 and allows clean re-branch
-  WorldSim.rewindToTimeline(w, 0);
-  assert.equal(w.eraIdx, 0);
+  WorldSim.rewindToTimeline(w, 1);
+  assert.equal(w.eraIdx, 1);
   assert.equal(w.timelineNodes.length, 0);
   assert.equal(w.carryOver.techDebt, 0);
 
@@ -511,7 +511,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   // Verify Era 5 premature pod delete destroys evidence on an uncaptured world
   const ew = WorldSim.createDefaultWorld();
   ew.started = true;
-  ew.eraIdx = 4;
+  ew.eraIdx = 5;
   WorldShell.exec(ew, 'kubectl delete pod proxy');
   assert.equal(ew.evidenceDestroyed, true);
 
@@ -603,7 +603,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WORLD_DATA.WORLD_ERAS.forEach((era) => {
     assert.ok(era.missionPurpose && era.missionPurpose.length > 20, `Era ${era.num} missing missionPurpose`);
   });
-  for (let ei = 0; ei < 5; ei++) {
+  for (let ei = 1; ei <= 5; ei++) {
     const tmpW = WorldSim.createDefaultWorld();
     tmpW.eraIdx = ei;
     const ev = WorldSim.evaluateWorld(tmpW);
@@ -614,7 +614,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
     });
   }
   const qTask = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'What is this task for?');
-  assert.ok(qTask.text.includes(WORLD_DATA.WORLD_ERAS[0].missionPurpose), 'Mission query must return Era missionPurpose');
+  assert.ok(qTask.text.includes(WORLD_DATA.WORLD_ERAS[1].missionPurpose), 'Mission query must return Era missionPurpose');
   const qWhyIssue = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'Why does Cluster rebuild not scripted matter?');
   assert.ok(qWhyIssue.text.includes('Why this matters:') && qWhyIssue.text.includes('reproducible'), 'Issue why query must explain why before fix');
 
@@ -797,7 +797,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   WorldView.handleAction('world-start-beginner');
   const w26 = st26.world;
   assert.equal(w26.started, true);
-  assert.equal(w26.inAcademyStage, true, 'Beginner start must enter Era 0');
+  assert.equal(w26.eraIdx, 0, 'Beginner start must enter Era 0');
   assert.equal(w26.activeStation, null, 'Era 0 must be a walkable floor, not a panel');
   assert.equal(WorldCanvas.getActiveStations(w26).length, 0, 'Bare concrete floor must start with 0 chalked foundations before arrival brief');
   assert.equal(BeginnerGuide.getStage0Progress(w26).builtCount, 0, 'Loft must start empty');
@@ -830,7 +830,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
 
   const xpBefore = st26.xp;
   WorldView.handleAction('world-academy-finish');
-  assert.equal(w26.inAcademyStage, false);
+  assert.equal(w26.eraIdx, 1);
   assert.equal(w26.bootcampDone, true);
   assert.ok(st26.xp >= xpBefore + 120, 'Graduation must award 120 XP');
   assert.equal(WorldCanvas.getActiveStations(w26).length, 5);
@@ -846,8 +846,8 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
 
   // Revisiting Era 0 from Phone Timeline snapshots current Era without losing progress
   PhoneView.handleAction('phone-open-era0');
-  assert.equal(w26.inAcademyStage, true);
-  assert.ok(w26.timelineNodes.some((n) => n.eraIdx === 0), 'Revisit Era 0 must snapshot current Era on Timeline');
+  assert.equal(w26.eraIdx, 0);
+  assert.ok(w26.timelineNodes.some((n) => n.eraIdx === 1), 'Revisit Era 0 must snapshot current Era on Timeline');
 
   BeginnerGuide.resetStage0Build(w26);
   assert.equal(BeginnerGuide.getStage0Progress(w26).builtCount, 0);
@@ -985,7 +985,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   // Verify Era 1-5 Working Tree vs Live Cluster deploy loop in WorldShell
   const wSh = WorldSim.createDefaultWorld();
   wSh.started = true;
-  wSh.inAcademyStage = false;
+  wSh.eraIdx = 1;
   assert.ok(WorldShell.autocomplete('set Makefile ', wSh).includes('set Makefile REBUILD_CMD'));
   const setSh = WorldShell.exec(wSh, 'set Makefile REBUILD_CMD make-down-up');
   assert.equal(setSh.stateChanged, true);
@@ -1022,7 +1022,7 @@ check('Proactive NPCs approach player and trigger automatic dialogue on regressi
   const st27 = State.get();
   const w27 = st27.world;
   w27.started = true;
-  w27.inAcademyStage = false;
+  w27.eraIdx = 1;
   w27.activeStation = null;
   w27.playerPos = { x: 210, y: 265 };
 
@@ -1056,7 +1056,7 @@ check('Chalked Era 0 Foundations are walkable, built hardware is solid, and ensu
   const st28 = State.get();
   const w28 = st28.world;
   w28.started = true;
-  w28.inAcademyStage = true;
+  w28.eraIdx = 0;
   w28.activeStation = null;
   w28.academyBuild = { 's0-git': { steps: [false, false, false], built: false } };
   WorldSim.grantMission(w28, BeginnerGuide.STAGE0_MISSIONS['s0-git']);
@@ -1099,7 +1099,7 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   State.resetAll();
   const w29 = State.get().world;
   w29.started = true;
-  w29.inAcademyStage = true;
+  w29.eraIdx = 0;
 
   // Exact user-reported repro: nvidia-smi before editing must fail WITHOUT wiping worker-vm.yaml,
   // and after setting cloud_vm=full-vm, nvidia-smi must succeed AND preserve cloud_vm: full-vm!
@@ -1141,7 +1141,7 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   State.resetAll();
   const wFull = State.get().world;
   wFull.started = true;
-  wFull.inAcademyStage = true;
+  wFull.eraIdx = 0;
   const script = [
     ['s0-git', 'gh repo create kestrel-ai'],
     ['s0-git', 'mkdir kestrel-ai && git init'],
@@ -1182,7 +1182,7 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   // Era 1-5 WorldShell && chaining + deployment.yaml rollout of pushed Dockerfile
   const wChain = WorldSim.createDefaultWorld();
   wChain.started = true;
-  wChain.inAcademyStage = false;
+  wChain.eraIdx = 1;
   const chainRes = WorldShell.exec(
     wChain,
     'set apps/proxy/Dockerfile RUN_USER 10001 && docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && kubectl apply -f platform/k8s/deployment.yaml'
@@ -1222,7 +1222,7 @@ check('WorldSim.hydrateWorld and domain transitions enforce Era, Hardcore, and E
   const tw = State.get().world;
   WorldSim.startFloor(tw, { beginner: true });
   assert.equal(tw.started, true);
-  assert.equal(tw.inAcademyStage, true);
+  assert.equal(tw.eraIdx, 0);
   assert.equal(tw.stage0ActiveBeat, 'arrival');
 
   WorldSim.advanceStage0Beat(tw, 'done');
@@ -1230,7 +1230,7 @@ check('WorldSim.hydrateWorld and domain transitions enforce Era, Hardcore, and E
   assert.equal(tw.stage0SeenBeats.arrival, true);
 
   WorldSim.graduateEra0(tw, { completed: true, stateApi: State });
-  assert.equal(tw.inAcademyStage, false);
+  assert.equal(tw.eraIdx, 1);
   assert.equal(tw.bootcampDone, true);
   assert.ok(State.get().profile.unlockedCodex.includes('entry-ch0-bootstrap'), 'Graduating Era 0 must unlock Era 0 Codex');
 
@@ -1273,7 +1273,7 @@ check('Hybrid NPC Brain answers Era 0 concepts, terminal errors, follow-ups, Wor
   State.resetAll();
   const w30 = State.get().world;
   w30.started = true;
-  w30.inAcademyStage = true;
+  w30.eraIdx = 0;
   w30.activeStation = 's0-git';
 
   // Era 0 specific questions must answer accurately without leaking Era 1
@@ -1302,7 +1302,7 @@ check('Hybrid NPC Brain answers Era 0 concepts, terminal errors, follow-ups, Wor
   assert.ok(rErrCmd.text.includes('git add .'), 'Follow-up must supply exact fix command');
 
   // Era 1-5 Working Tree awareness + follow-up memory ("explain simpler" / "why?")
-  w30.inAcademyStage = false;
+  w30.eraIdx = 1;
   w30.activeStation = 'npc:maya';
   WorldShell.exec(w30, 'set Makefile REBUILD_CMD make-down-up');
   const rWt = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what is unapplied?');
@@ -1461,7 +1461,7 @@ check('WORLD_STATIONS catalog, WorldTerminalView deterministic scheduler, and Wo
     renderMissionRail: () => {},
     runShellCommand: () => {},
     getQuestStatus: () => ({
-      spec: { eraIdx: 0, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
+      spec: { eraIdx: 1, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
       blueprintDone: false, blueprintPct: 0, mathCount: 0,
       drillCorrectCount: 0, drillDone: false, pagerSolvedCount: 0, pagerDone: false,
       interviewDone: false, bootcampCount: 0, bootcampDone: false
@@ -1482,8 +1482,7 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
 
   const w = WorldSim.createDefaultWorld();
   w.started = true;
-  w.inAcademyStage = false;
-  w.eraIdx = 0;
+  w.eraIdx = 1;
 
   // Solid station collision + unstuck recovery
   const desk = WORLD_DATA.WORLD_STATIONS.find((s) => s.id === 'desk');
@@ -1508,7 +1507,7 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   const actors = WorldNav.createActors();
   const s0World = WorldSim.createDefaultWorld();
   s0World.started = true;
-  s0World.inAcademyStage = true;
+  s0World.eraIdx = 0;
   WorldNav.updateStage0Actors(actors, s0World, 0.05, ['maya'], {});
   assert.equal(actors.maya.x, BeginnerGuide.STAGE0_NPC_SPOTS.maya.x);
   assert.equal(actors.maya.y, BeginnerGuide.STAGE0_NPC_SPOTS.maya.y);
@@ -1519,7 +1518,7 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
 
   // Co-located ISSUE_RULES: all 41 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
   assert.equal(WorldSim.ISSUE_RULES.length, 41);
-  const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 0);
+  const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 1);
   assert.equal(era1Rules.length, 16);
   for (const r of WorldSim.ISSUE_RULES) {
     assert.ok(r.id && r.file && r.ownerNpc && r.symptom && r.why && typeof r.check === 'function');
@@ -1560,7 +1559,7 @@ check('OptionalLLM provider presets, WorldNpcs.askNpc fake responder seam, and P
   // Test WorldNpcs.askNpc via injected fake responder (no XMLHttpRequest mock)
   const wLive = WorldSim.createDefaultWorld();
   wLive.started = true;
-  wLive.inAcademyStage = false;
+  wLive.eraIdx = 1;
   wLive.metrics = WorldSim.evaluateWorld(wLive);
   let settledLive = '';
   let fireLiveReply = null;
@@ -1601,6 +1600,161 @@ check('OptionalLLM provider presets, WorldNpcs.askNpc fake responder seam, and P
   for (const p of OptionalLLM.PROVIDERS) {
     assert.ok(els['phone-root'].innerHTML.includes(p.label), `Phone settings must render ${p.label}`);
   }
+});
+
+// F01 steps 1-3. Era 0 is index 0 of the Era list; inAcademyStage is derived from eraIdx === 0
+check('F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  assert.equal(eras.length, 6, 'Era list must hold Era 0 through Era 5');
+  eras.forEach((e, i) => assert.equal(e.num, i, `Era at index ${i} must have num ${i}`));
+  assert.equal(eras[0].id, 'era-0');
+  assert.equal(eras[0].name, 'Ground Zero');
+  assert.equal(eras[0].leadNpc, 'maya');
+  assert.equal(eras[1].id, 'era-1');
+
+  assert.equal(typeof WorldSim.isEra0, 'function');
+  assert.equal(WorldSim.isEra0({ eraIdx: 0 }), true);
+  assert.equal(WorldSim.isEra0({ eraIdx: 1 }), false);
+  assert.equal(WorldSim.isEra0(null), false);
+
+  // No stored flag: no js/ file reads or writes .inAcademyStage (save migration reads rawWorld only)
+  const jsFiles = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((ent) => {
+    const p = path.join(d, ent.name);
+    if (ent.isDirectory()) walk(p); else if (p.endsWith('.js')) jsFiles.push(p);
+  });
+  walk(path.join(ROOT, 'js'));
+  for (const f of jsFiles) {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((line, li) => {
+      if (/\.inAcademyStage\b/.test(line) && !/rawWorld\.inAcademyStage/.test(line)) {
+        assert.fail(`${path.relative(ROOT, f)}:${li + 1} still uses .inAcademyStage`);
+      }
+    });
+  }
+  assert.equal('inAcademyStage' in WorldSim.createDefaultWorld(), false, 'Default world must not store inAcademyStage');
+
+  // Per-Era data uses the Era number as index
+  assert.ok(WorldSim.ISSUE_RULES.filter((r) => /^e1-/.test(r.id)).every((r) => r.eraIdx === 1), 'Era 1 rules at eraIdx 1');
+  assert.ok(WorldSim.ISSUE_RULES.filter((r) => /^e5-/.test(r.id)).every((r) => r.eraIdx === 5), 'Era 5 rules at eraIdx 5');
+  assert.ok(WORLD_DATA.RECURRING_FAULTS.every((f) => f.minEra >= 2), 'Recurring Faults start in Era 2');
+  assert.deepEqual(WorldTopology.getVisibleNodes(1).map((n) => n.id), ['users', 'gateway', 'proxy']);
+  assert.ok(WorldTopology.getVisibleNodes(2).some((n) => n.id === 'vllm'));
+  assert.equal(BeginnerGuide.getIntegrationForEra(1).blueprintId, 'bp-capstone-repo');
+  assert.equal(BeginnerGuide.getIntegrationForEra(5).interviewFilter, 'Debugging');
+
+  const dw = WorldSim.createDefaultWorld();
+  assert.equal(dw.eraIdx, 1, 'A default (non-beginner) world is Era 1');
+  dw.started = true;
+  const m1 = WorldSim.evaluateWorld(dw);
+  assert.ok(m1.issues.some((i) => /^e1-/.test(i.id)), 'Era 1 issues show at eraIdx 1');
+  assert.equal(m1.issues.some((i) => /^e2-/.test(i.id)), false, 'Era 2 issues hidden in Era 1');
+  assert.equal(m1.rps, 18, 'Era 1 traffic base unchanged');
+  dw.eraIdx = 2;
+  assert.equal(WorldSim.evaluateWorld(dw).rps, 46, 'Era 2 traffic base unchanged');
+  dw.eraIdx = 0;
+  assert.equal(WorldSim.evaluateWorld(dw).issues.length, 0, 'Era 0 has no live-Era issues');
+
+  // Start, graduate, revisit, rewind and jump
+  const wb = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(wb, { beginner: true });
+  assert.equal(wb.eraIdx, 0, 'Beginner start enters Era 0');
+  assert.equal(WorldSim.isEra0(wb), true);
+  WorldSim.graduateEra0(wb, { completed: false });
+  assert.equal(wb.eraIdx, 1, 'Leaving Era 0 lands in Era 1');
+  assert.ok(wb.timelineNodes.some((n) => n.eraIdx === 0), 'Leaving Era 0 snapshots an Era 0 node');
+
+  const wn = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(wn, { beginner: false });
+  assert.equal(wn.eraIdx, 1, 'Non-beginner start lands in Era 1');
+
+  const wr = WorldSim.createDefaultWorld();
+  wr.started = true;
+  wr.eraIdx = 3;
+  WorldSim.enterEra0(wr, { snapshotCurrent: true });
+  assert.equal(wr.eraIdx, 0);
+  WorldSim.graduateEra0(wr, { completed: true });
+  assert.equal(wr.eraIdx, 3, 'Graduating a revisited Era 0 returns to the Era the player left');
+
+  wr.eraIdx = 2;
+  WorldSim.rewindToTimeline(wr, 0);
+  assert.equal(wr.eraIdx, 0, 'Rewind can target Era 0');
+  assert.ok(wr.timelineNodes.some((n) => n.eraIdx === 2), 'Rewinding to Era 0 keeps the left Era on the Timeline');
+  wr.eraIdx = 4;
+  WorldSim.jumpToEra(wr, 0);
+  assert.equal(wr.eraIdx, 0, 'Jump can target Era 0');
+  WorldSim.jumpToEra(wr, 5);
+  assert.equal(wr.eraIdx, 5, 'Jump can target Era 5');
+});
+
+// F01 step 4. Saves from before Era 0 was index 0 migrate once (schemaVersion 2)
+check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack', () => {
+  assert.equal(WorldSim.createDefaultWorld().schemaVersion, 2);
+
+  const oldFiles = Object.assign({}, WorldSim.createDefaultWorld().files);
+  oldFiles['Makefile'] = oldFiles['Makefile'] + '\n# player-edit';
+  const oldEra1 = {
+    started: true,
+    eraIdx: 0,
+    files: oldFiles,
+    topology: { gpu2Cordoned: true },
+    carryOver: { techDebt: 20, auditRisk: 10, shortcuts: ['e1-fd'], eraOutcomes: { 'era-1': 'debt' } },
+    academyBuild: { 's0-git': { steps: [true, true, true, true, true], built: true } },
+    timelineNodes: [{ eraIdx: 0, eraId: 'era-1', name: 'Day 1 Loft', outcome: 'debt', snapshot: { files: oldFiles } }]
+  };
+  const m = WorldSim.hydrateWorld(oldEra1);
+  assert.equal(m.eraIdx, 1, 'Old Era 1 at eraIdx 0 migrates to eraIdx 1');
+  assert.equal(m.schemaVersion, 2);
+  assert.ok(m.files['Makefile'].includes('# player-edit'), 'Files kept');
+  assert.equal(m.topology.gpu2Cordoned, true, 'Topology kept');
+  assert.equal(m.carryOver.techDebt, 20, 'Carry-Over State kept');
+  assert.deepEqual(m.carryOver.eraOutcomes, { 'era-1': 'debt' });
+  assert.equal(m.academyBuild['s0-git'].built, true, 'Era 0 build kept');
+  assert.equal(m.timelineNodes[0].eraIdx, 1, 'Timeline nodes shift +1');
+
+  const oldEra0 = { started: true, eraIdx: 2, inAcademyStage: true };
+  const m0 = WorldSim.hydrateWorld(oldEra0);
+  assert.equal(m0.eraIdx, 0, 'Old inAcademyStage: true migrates to Era 0');
+  assert.equal('inAcademyStage' in m0, false, 'Legacy flag dropped');
+  assert.equal(m0.era0ReturnIdx, 3, 'Old Era it was revisited from is the return Era');
+
+  const oldEra5 = { started: true, eraIdx: 4 };
+  assert.equal(WorldSim.hydrateWorld(oldEra5).eraIdx, 5, 'Old Era 5 at eraIdx 4 migrates to 5');
+
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
+  assert.equal(again.eraIdx, 1, 'A v2 save is not shifted again');
+  assert.equal(again.timelineNodes[0].eraIdx, 1);
+});
+
+// F01 step 5. Era numbers shown to the player come from era.num (== eraIdx), no +1 offsets
+check('F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one', () => {
+  for (const rel of ['js/state.js', 'js/world-npcs.js', 'js/world-shell.js', 'js/world-sim.js', 'js/views/world-stations.js', 'js/views/phone.js', 'js/views/checkpoints.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(/eraIdx(\s*\|\|\s*0\))?\s*\+\s*1\)/.test(src), false, `${rel} still shows eraIdx + 1 as an Era number`);
+  }
+
+  State.resetAll();
+  const sw = State.get().world;
+  sw.started = true;
+  sw.eraIdx = 2;
+  State.saveCheckpoint('', 'manual');
+  let cp = State.get().checkpoints[0];
+  assert.ok(cp.eraTitle.startsWith('Era 2 · The GPU Aisle'), `Era 2 checkpoint title, got ${cp.eraTitle}`);
+  assert.equal(cp.eraIdx, 2);
+  sw.eraIdx = 0;
+  State.saveCheckpoint('', 'manual');
+  cp = State.get().checkpoints[0];
+  assert.ok(cp.eraTitle.startsWith('Era 0'), `Era 0 checkpoint title, got ${cp.eraTitle}`);
+  assert.equal(cp.eraIdx, 0, 'Era 0 checkpoints store eraIdx 0, not -1');
+
+  const nw = WorldSim.createDefaultWorld();
+  nw.started = true;
+  nw.eraIdx = 3;
+  nw.metrics = WorldSim.evaluateWorld(nw);
+  const qs = WorldNpcs.getSuggestedQuestions(nw, 'maya');
+  assert.ok(qs.some((q) => q.includes('mission in Era 3')), 'Suggested mission question names Era 3');
+
+  WorldSim.rewindToTimeline(nw, 2);
+  assert.ok(nw.notifications.some((n) => n.text.includes('Rewound to Era 2 (The GPU Aisle)')));
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

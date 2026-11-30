@@ -719,12 +719,12 @@
       if (sc > 0 && kt.ownerNpc === npcId) sc += 1.5;
       if (sc > bestScore) {
         bestScore = sc;
-        var matchedIssue = !world.inAcademyStage && (issues.find(function (it) { return it.file === kt.file && it.ownerNpc === kt.ownerNpc; }) ||
+        var matchedIssue = world.eraIdx !== 0 && (issues.find(function (it) { return it.file === kt.file && it.ownerNpc === kt.ownerNpc; }) ||
           issues.find(function (it) { return it.file === kt.file; }));
         var suffix = matchedIssue
           ? ' On your live cluster (`' + matchedIssue.file + '`), `' + matchedIssue.title + '` is open: ' + (matchedIssue.why || matchedIssue.detail)
-          : (!world.inAcademyStage && kt.file && world.files && world.files[kt.file] ? ' That check in `' + kt.file + '` currently looks clean on your cluster.' : '');
-        var act = world.inAcademyStage && kt.station && kt.station.indexOf('s0-') === 0
+          : (world.eraIdx !== 0 && kt.file && world.files && world.files[kt.file] ? ' That check in `' + kt.file + '` currently looks clean on your cluster.' : '');
+        var act = world.eraIdx === 0 && kt.station && kt.station.indexOf('s0-') === 0
           ? { label: 'Walk to Foundation ->', station: kt.station }
           : (kt.file
               ? { label: 'Open ' + kt.file.split('/').pop() + ' ->', file: kt.file, station: 'desk' }
@@ -743,7 +743,7 @@
     });
 
     // 3. Direct open-issue text match (Era 1-5)
-    if (!world.inAcademyStage) {
+    if (world.eraIdx !== 0) {
       issues.forEach(function (it) {
         var titleLow = it.title.toLowerCase();
         var hay = (titleLow + ' ' + (it.symptom || '') + ' ' + (it.why || '') + ' ' + it.file).toLowerCase();
@@ -909,7 +909,7 @@
     var wantCmd = wantsExactCommand(qLower);
     var wantSimple = wantsSimpler(qLower);
 
-    if (world.inAcademyStage && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
       var s0r = stage0Reply(world, qLower, firstName, npcId, tokens, rawQ, wantCmd, wantSimple);
       rememberNpcTopic(world, npcId, s0r);
       return s0r;
@@ -981,7 +981,7 @@
     if (hasWholeWord(qLower, ['hi', 'hello', 'hey', 'yo', 'greetings', 'morning']) && tokens.length <= 1 && !matchedFile && !kbMatch) {
       var topOpen = ownIssues[0] || issues[0];
       return {
-        text: preNote + 'Hey! I am ' + meta.name + ' (' + meta.role + '). In Era ' + ((world.eraIdx || 0) + 1) + ', our mission is: ' + (eraObj.missionPurpose || eraObj.subtitle || '') + ' ' +
+        text: preNote + 'Hey! I am ' + meta.name + ' (' + meta.role + '). In Era ' + (world.eraIdx || 0) + ', our mission is: ' + (eraObj.missionPurpose || eraObj.subtitle || '') + ' ' +
           (topOpen ? 'Right now my biggest worry is `' + topOpen.title + '`: ' + topOpen.symptom + ' Ask why any check matters or click Quick Questions!' : 'My queue looks green (`TTFT ' + m.ttftMs + 'ms`, `' + m.monthlyBurnEur + ' EUR/mo`).'),
         action: topOpen ? { label: 'Open ' + topOpen.file.split('/').pop() + ' ->', file: topOpen.file, station: 'desk' } : { label: 'Walk to Desk ->', station: 'desk' },
         topicKey: 'greet:' + npcId
@@ -991,7 +991,7 @@
     // 2. Era Mission / "What is this task for?" Intent
     if (hasAnyPhrase(qLower, ['what is this task', 'what is the task', 'what is our task', 'what is this era', 'task for', 'mission', 'goal', 'purpose', 'why am i', 'what are we doing', 'what are we building', 'what are we trying'])) {
       var topRisk = ownIssues[0] || issues[0];
-      var missionTxt = 'Our mission in Era ' + ((world.eraIdx || 0) + 1) + ' (' + (eraObj.name || 'Platform') + '): ' + (eraObj.missionPurpose || eraObj.subtitle || '');
+      var missionTxt = 'Our mission in Era ' + (world.eraIdx || 0) + ' (' + (eraObj.name || 'Platform') + '): ' + (eraObj.missionPurpose || eraObj.subtitle || '');
       if (topRisk) {
         missionTxt += ' Biggest risk open now — `' + topRisk.title + '`: ' + topRisk.symptom + ' (' + topRisk.why + ')';
       } else {
@@ -1295,7 +1295,7 @@
   }
 
   function getSuggestedQuestions(world, npcId) {
-    if (world && world.inAcademyStage) {
+    if (world && world.eraIdx === 0) {
       return [
         'What should I build next?',
         'Why does this room start empty?',
@@ -1307,7 +1307,7 @@
     var issues = m.issues || [];
     var ownIssues = issues.filter(function (i) { return i.ownerNpc === npcId; });
     var topOwn = ownIssues.find(function (i) { return i.severity === 'crit'; }) || ownIssues[0] || issues[0];
-    var prompts = ['What is our mission in Era ' + ((world.eraIdx || 0) + 1) + '?'];
+    var prompts = ['What is our mission in Era ' + (world.eraIdx || 0) + '?'];
 
     if (topOwn) {
       prompts.push('Why does ' + topOwn.title.toLowerCase() + ' matter?');
@@ -1349,7 +1349,7 @@
   }
 
   function buildNpcLlmContext(world, npcId) {
-    if (world.inAcademyStage && AIPE.BeginnerGuide) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide) {
       var pr = AIPE.BeginnerGuide.getStage0Progress(world);
       var pad = (world.activeStation && world.activeStation.indexOf('s0-') === 0)
         ? AIPE.BeginnerGuide.getStage0Component(world.activeStation)
@@ -1363,7 +1363,7 @@
     var cfgFiles = world.files ? Object.keys(world.files).join(', ') : '';
     var unapp = (AIPE.WorldSim && AIPE.WorldSim.getUnappliedFiles) ? AIPE.WorldSim.getUnappliedFiles(world) : [];
     var lt1 = world.lastTerminal;
-    return 'Era ' + ((world.eraIdx || 0) + 1) + ', TTFT ' + m.ttftMs + 'ms, Err ' + m.errorRatePct + '%, Monthly ' + m.monthlyBurnEur + ' EUR, Sec ' + m.securityScore +
+    return 'Era ' + (world.eraIdx || 0) + ', TTFT ' + m.ttftMs + 'ms, Err ' + m.errorRatePct + '%, Monthly ' + m.monthlyBurnEur + ' EUR, Sec ' + m.securityScore +
       '/100, Files: ' + cfgFiles +
       ', Unapplied Working Tree: ' + (unapp.length ? unapp.join(', ') : 'none') +
       ', Open Issues: ' + (m.issues || []).slice(0, 5).map(function (i) { return i.title + ' (' + i.file + ')'; }).join('; ') +

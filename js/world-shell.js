@@ -83,13 +83,13 @@
 
   function getEraCommandHints(eraIdx) {
     var map = {
-      0: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
-      1: ['nvidia-smi', 'dcgm dmon', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      2: ['kueue list', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
-      3: ['opencost report', 'cosign verify', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
-      4: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
+      1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
+      2: ['nvidia-smi', 'dcgm dmon', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
+      3: ['kueue list', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      4: ['opencost report', 'cosign verify', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
+      5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
-    return map[eraIdx] || map[0];
+    return map[eraIdx] || map[1];
   }
 
   function resolveRepoFile(name, files) {
@@ -292,7 +292,7 @@
         output: summarySrc.join('\n').slice(0, 420),
         ok: !!(finalRes.ok || finalRes.infoOnly),
         padId: ctx,
-        eraIdx: isS0 ? 0 : ((world.eraIdx || 0) + 1)
+        eraIdx: isS0 ? 0 : (world.eraIdx || 0)
       };
     }
     return finalRes;
@@ -792,12 +792,12 @@
       var crash = (parseInt(k8s.startupProbe_sec, 10) || 0) < 180;
       out.push('NAME                        READY   STATUS             RESTARTS   AGE');
       out.push('llm-proxy-7d9c4b-x2k9m      ' + (crash ? '0/1     CrashLoopBackOff   4' : '1/1     Running            0') + '          14m');
-      if ((world.eraIdx || 0) >= 1) {
+      if ((world.eraIdx || 0) >= 2) {
         var g2 = world.topology && world.topology.gpu2Cordoned ? 'Terminating/Cordoned' : ((gpu.xid79_action !== 'auto-taint') ? 'Error (XID 79)' : 'Running');
         out.push('vllm-worker-gpu1-8b         1/1     Running            0          42m');
         out.push('vllm-worker-gpu2            0/1     ' + g2 + '   2          19m');
       }
-      if ((world.eraIdx || 0) >= 2) {
+      if ((world.eraIdx || 0) >= 3) {
         out.push('litellm-gateway-6f8b        1/1     Running            0          1h');
         out.push('kueue-qlora-8b-job-0        ' + (trn.queue_scheduler === 'kueue-gang' ? '1/1     Running' : '0/1     Pending/Deadlock') + '            0          22m');
       }
@@ -831,7 +831,7 @@
           summary: 'Proxy ignored SIGTERM under shell entrypoint.'
         }, captured);
       }
-      if ((world.eraIdx || 0) >= 4) {
+      if ((world.eraIdx || 0) >= 5) {
         var gwTo = parseFloat(tm.gateway_idle_timeout_sec) || 30;
         var srvKa = parseFloat(tm.uvicorn_keepalive_sec) || 5;
         if (gwTo >= srvKa) {
@@ -864,7 +864,7 @@
 
     if (low.indexOf('kubectl delete pod') === 0) {
       var hasTcp = (world.evidence || []).some(function (e) { return e.id === 'ev-tcpdump-rst'; });
-      if ((world.eraIdx || 0) >= 4 && !hasTcp) {
+      if ((world.eraIdx || 0) >= 5 && !hasTcp) {
         world.evidenceDestroyed = true;
         out.push('WARNING: pod deleted before tcpdump/OTel evidence capture! Ephemeral socket traces lost!');
         if (d.Sim) {
@@ -912,7 +912,7 @@
           source: cmd,
           summary: 'SSE_KEEPALIVE_SEC=0 caused upstream reverse proxy idle timeout mid-stream.'
         }, captured);
-      } else if ((world.eraIdx || 0) >= 4 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
+      } else if ((world.eraIdx || 0) >= 5 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
         out.push('curl -> gateway path: 991/1000 HTTP 200, 9/1000 HTTP 502 (0.9% ECONNRESET: connection reset by peer)');
       } else {
         out.push('curl timing (-w): namelookup=2ms connect=4ms pretransfer=7ms starttransfer(TTFT)=' + m.ttftMs + 'ms total=1420ms HTTP=200 (direct_bypass=' + isDirect + ')');
@@ -942,7 +942,7 @@
     if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'nccl-test') {
       var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
       out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=' + (gpu.gpu_isolation || 'time-slicing'));
-      if (hasXid && (world.eraIdx || 0) >= 1) {
+      if (hasXid && (world.eraIdx || 0) >= 2) {
         out.push('GPU 2 ALERT: NVRM Xid 79 (GPU has fallen off the bus)! NCCL allreduce stalled on time-sliced/un-tainted node.');
         recordEv(world, d, {
           id: 'ev-xid79',

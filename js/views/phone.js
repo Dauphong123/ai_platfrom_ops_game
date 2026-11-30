@@ -42,8 +42,9 @@
   }
 
   function formatShiftClock(world) {
-    var eraIdx = Math.max(0, Math.min(4, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min(5, world.eraIdx || 0));
     var bases = [
+      { h: 8, m: 0 },
       { h: 9, m: 0 },
       { h: 11, m: 15 },
       { h: 14, m: 30 },
@@ -323,7 +324,7 @@
         : '<div class="phone-widget-card muted">Zero alerts right now. Walk around and inspect Station monitors or check back during incidents.</div>';
     } else if (phoneUi.tab === 'timeline') {
       var s0Prog = AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress ? AIPE.BeginnerGuide.getStage0Progress(world) : { builtCount: 0, totalCount: 5, allBuilt: false };
-      var isInEra0 = !!world.inAcademyStage;
+      var isInEra0 = (world.eraIdx === 0);
       var era0Node =
         '<div class="timeline-node' + (isInEra0 ? ' is-current' : '') + '">' +
         '<div class="summary-top"><strong>Era 0: Ground Zero</strong>' +
@@ -336,6 +337,7 @@
         '</div>';
 
       var nodes = era0Node + eras.map(function (e, idx) {
+        if (idx === 0) return ''; // Era 0 has its own node above
         var out = carry.eraOutcomes && carry.eraOutcomes[e.id];
         var isCur = !isInEra0 && idx === (world.eraIdx || 0);
         var hasSaved = (world.timelineNodes || []).some(function (n) { return n.eraIdx === idx; });
@@ -386,7 +388,7 @@
       var stDefs = (AIPE.WORLD_STATIONS || []).map(function (s) {
         return { id: s.id, ico: s.icon, name: s.phoneName };
       });
-      if (world.inAcademyStage && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
+      if (world.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
         var s0prog = AIPE.BeginnerGuide.getStage0Progress(world);
         var unlockedS0 = AIPE.BeginnerGuide.getUnlockedStage0Ids ? AIPE.BeginnerGuide.getUnlockedStage0Ids(world) : [];
         stDefs = AIPE.BeginnerGuide.STAGE0_COMPONENTS.map(function (c, i) {
@@ -404,12 +406,12 @@
           icon(s.ico, 17) + '<span>' + esc(s.name) + '</span></button>'
         );
       }).join('');
-      var stageBtn = world.inAcademyStage
+      var stageBtn = world.eraIdx === 0
         ? '<button type="button" class="btn btn-accent btn-sm phone-app-btn" data-action="world-academy-skip">' + icon('arrowRight', 17) + '<span>Skip to Era 1 Live Floor</span></button>'
         : '<button type="button" class="btn btn-accent btn-sm phone-app-btn" data-action="phone-open-era0">' + icon('book', 17) + '<span>Revisit Era 0: Ground Zero</span></button>';
 
       bodyHtml =
-        '<h3>' + (world.inAcademyStage ? 'Era 0 Foundations' : 'Quick Walk To Station') + '</h3>' +
+        '<h3>' + (world.eraIdx === 0 ? 'Era 0 Foundations' : 'Quick Walk To Station') + '</h3>' +
         '<div class="phone-stack mt-8">' + stBtns + stageBtn + '</div>' +
         '<h3 class="mt-16">Reference &amp; Saves</h3>' +
         '<div class="phone-stack mt-8">' +

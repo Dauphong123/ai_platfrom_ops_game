@@ -2,7 +2,26 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
+  // Index === Era number: WORLD_ERAS[0] is Era 0 (Ground Zero), WORLD_ERAS[5] is Era 5.
   var WORLD_ERAS = [
+    {
+      id: 'era-0',
+      num: 0,
+      name: 'Ground Zero',
+      subtitle: 'Bare Loft: Git, Docker, Kubernetes, vLLM & Gateway From Scratch',
+      missionPurpose: 'Build the 5 bare-ground Foundations of the Kestrel AI Persistent Stack, from an empty Git repo to a streaming gateway.',
+      focus: 'Git & Makefile, Docker & registry, kubeadm control plane & CNI, GPU worker & vLLM, Gateway API & curl -N',
+      leadNpc: 'maya',
+      activeNpcs: ['maya'],
+      unlockedStations: ['s0-git', 's0-docker', 's0-k8s-cp', 's0-k8s-worker', 's0-gateway'],
+      unlockedFiles: ['Makefile'],
+      phoneBrief: [
+        'Welcome to Kestrel AI Berlin. The loft is empty: nothing exists until you build it.',
+        'Walk to each chalked Foundation and build it step by step in the shell.',
+        'When all 5 Foundations are on, graduate into Era 1 with your Persistent Stack.'
+      ],
+      targetSummary: '5 / 5 Foundations Built · Persistent Stack Ready'
+    },
     {
       id: 'era-1',
       num: 1,
@@ -354,7 +373,7 @@
   var RECURRING_FAULTS = [
     {
       id: 'fault-oom137',
-      minEra: 1,
+      minEra: 2,
       title: 'Proxy Pod Exit 137 (OOMKilled / Unbounded FD Leak)',
       ownerNpc: 'maya',
       fileHint: 'apps/proxy/Dockerfile',
@@ -368,7 +387,7 @@
     },
     {
       id: 'fault-xid79',
-      minEra: 1,
+      minEra: 2,
       title: 'GPU-2 XID 79 Bus Fault Stalling Inference',
       ownerNpc: 'maya',
       fileHint: 'platform/gpu/fleet.yaml',
@@ -382,7 +401,7 @@
     },
     {
       id: 'fault-prefix-drop',
-      minEra: 2,
+      minEra: 3,
       title: 'Prefix Cache Eviction Storm (320ms Prefill Spike)',
       ownerNpc: 'elena',
       fileHint: 'platform/gpu/fleet.yaml',
@@ -396,7 +415,7 @@
     },
     {
       id: 'fault-spot-preempt',
-      minEra: 2,
+      minEra: 3,
       title: 'Spot GPU Preemption Lost 5 Hours of Fine-Tuning',
       ownerNpc: 'devon',
       fileHint: 'platform/train/kueue-mlflow.yaml',
@@ -411,7 +430,7 @@
     },
     {
       id: 'fault-mcp-loop',
-      minEra: 2,
+      minEra: 3,
       title: 'Runaway MCP Tool-Calling Loop Tripling Team Spend',
       ownerNpc: 'priya',
       fileHint: 'platform/llmops/gateway.yaml',
@@ -427,7 +446,7 @@
     },
     {
       id: 'fault-pickle-deploy',
-      minEra: 3,
+      minEra: 4,
       title: 'Unverified Pickle (.bin) Weight Attempted Egress Exfiltration',
       ownerNpc: 'lukas',
       fileHint: 'platform/ops/governance.yaml',
