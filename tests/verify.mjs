@@ -2016,6 +2016,53 @@ check('F03: every Era carries a Canonical Stack delta and buildCanonicalStack fo
   assert.deepEqual(Object.keys(real.files).sort(), Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).sort(), 'Real data builds every repo file');
 });
 
+// F03 step 2. Each cumulative Canonical Stack clears its Era's exit targets but stays brittle
+function canonicalWorld(eraIdx) {
+  const s = WorldSim.buildCanonicalStack(eraIdx);
+  const w = WorldSim.createDefaultWorld();
+  Object.assign(w, { files: s.files, workingFiles: s.workingFiles, topology: s.topology, deployState: s.deployState });
+  w.eraIdx = eraIdx;
+  w.activeFaults = [];
+  w.lockdown = false;
+  w.penalties = {};
+  return w;
+}
+
+check("F03: each cumulative Canonical Stack clears that Era's exit targets", () => {
+  const w0 = canonicalWorld(0);
+  w0.eraIdx = 1;
+  const e1Ids = WorldSim.evaluateWorld(w0).issues.map((i) => i.id);
+  ['e1-make', 'e1-vm', 'e1-folders', 'e1-gwapi'].forEach((id) => {
+    assert.ok(!e1Ids.includes(id), `Era 0 base clears ${id}`);
+  });
+
+  for (let n = 1; n < WORLD_DATA.WORLD_ERAS.length; n++) {
+    const m = WorldSim.evaluateWorld(canonicalWorld(n));
+    const crit = m.issues.filter((i) => i.severity === 'crit').map((i) => i.id);
+    assert.deepEqual(crit, [], `Era ${n} Canonical Stack has no crit issues`);
+    assert.equal(m.eraReadyDebt, true, `Era ${n} Canonical Stack can ship`);
+    assert.equal(m.eraReadyClean, false, `Era ${n} Canonical Stack is passing but brittle, not clean`);
+    assert.deepEqual(WorldSim.getUnappliedFiles(canonicalWorld(n)), [], `Era ${n} arrives fully applied`);
+  }
+});
+
+check('F03: each Era owning Recurring Faults leaves at least one unresolved', () => {
+  const faults = WORLD_DATA.RECURRING_FAULTS;
+  const owning = [...new Set(faults.map((f) => f.minEra))].sort();
+  assert.deepEqual(owning, [2, 3, 4], 'Eras 2-4 own Recurring Faults');
+  owning.forEach((n) => {
+    const w = canonicalWorld(n);
+    const parsed = WorldSim.parseAllFiles(w.files);
+    const open = faults.filter((f) => f.minEra === n && !f.isResolved(parsed, w)).map((f) => f.id);
+    assert.ok(open.length >= 1, `Era ${n} Canonical Stack leaves a Recurring Fault unresolved`);
+  });
+  const w2 = canonicalWorld(2);
+  const p2 = WorldSim.parseAllFiles(w2.files);
+  const byId = Object.fromEntries(faults.map((f) => [f.id, f]));
+  assert.equal(byId['fault-oom137'].isResolved(p2, w2), false, 'Era 2: CPU quota 2 keeps oom137 open');
+  assert.equal(byId['fault-xid79'].isResolved(p2, w2), false, 'Era 2: GPU-2 never cordoned keeps xid79 open');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

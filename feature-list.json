@@ -122,8 +122,8 @@
       "created": "2026-12-01",
       "branch": "feature/F03-canonical-stack",
       "stepStatus": [
-        { "n": 1, "title": "buildCanonicalStack and delta shape", "status": "done", "tests": ["F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively"], "date": "2026-12-01", "commit": null },
-        { "n": 2, "title": "Real per-Era deltas (exit targets + brittle faults)", "status": "todo", "tests": [], "commit": null },
+        { "n": 1, "title": "buildCanonicalStack and delta shape", "status": "done", "tests": ["F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively"], "date": "2026-12-01", "commit": "b163706" },
+        { "n": 2, "title": "Real per-Era deltas (exit targets + brittle faults)", "status": "done", "tests": ["F03: each cumulative Canonical Stack clears that Era's exit targets", "F03: each Era owning Recurring Faults leaves at least one unresolved"], "date": "2026-12-01", "commit": null },
         { "n": 3, "title": "Era 0 base from one definition", "status": "todo", "tests": [], "commit": null },
         { "n": 4, "title": "Finish", "status": "todo", "tests": [], "commit": null }
       ],

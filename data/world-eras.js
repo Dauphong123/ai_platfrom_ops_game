@@ -22,7 +22,15 @@
       ],
       targetSummary: '5 / 5 Foundations Built · Persistent Stack Ready',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
-      canonicalStack: { files: {}, topology: {}, deploy: {} }
+      canonicalStack: {
+        // ADR-0005 minimal working base: the single definition the Era 0 skip path uses.
+        files: {
+          'Makefile': { REPO_FOLDERS: '5-folders-notes', REBUILD_CMD: 'make-down-up', CLOUD_VM: 'full-vm' },
+          'platform/k8s/deployment.yaml': { ingress: 'gateway-api' }
+        },
+        topology: {},
+        deploy: {}
+      }
     },
     {
       id: 'era-1',
@@ -42,7 +50,15 @@
       ],
       targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Billing Guarded',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
-      canonicalStack: { files: {}, topology: {}, deploy: {} }
+      canonicalStack: {
+        // Crit fixes only. CPU quota 2 clears e1-cgroup but keeps the Era 2 exit-137 fault able to return.
+        files: {
+          'apps/proxy/Dockerfile': { ENTRYPOINT_FORM: 'exec', ULIMIT_NOFILE: '65536', CPU_QUOTA_CORES: '2', OMP_NUM_THREADS: '2' },
+          'platform/k8s/deployment.yaml': { startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
+        },
+        topology: {},
+        deploy: {}
+      }
     },
     {
       id: 'era-2',
@@ -67,7 +83,21 @@
       ],
       targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
-      canonicalStack: { files: {}, topology: {}, deploy: {} }
+      canonicalStack: {
+        // GPU-2 is never cordoned, so the XID 79 fault can still return.
+        files: {
+          'platform/gpu/fleet.yaml': {
+            l4_quantization: 'int4',
+            gpu_isolation: 'mig',
+            xid79_action: 'auto-taint',
+            vllm_prefix_cache: 'true',
+            vllm_chunked_prefill: 'true',
+            routing_pool: 'llmd-kv-aware'
+          }
+        },
+        topology: {},
+        deploy: {}
+      }
     },
     {
       id: 'era-3',
@@ -94,7 +124,20 @@
       ],
       targetSummary: 'TTFT <= 900ms (inc. rails) · 0 Training Deadlocks · >= 686 Paired Eval · MCP Capped',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
-      canonicalStack: { files: {}, topology: {}, deploy: {} }
+      canonicalStack: {
+        // Young checkpointing left at defaults, so the spot-preemption fault can still return.
+        files: {
+          'platform/train/kueue-mlflow.yaml': { queue_scheduler: 'kueue-gang', chat_template_pin: 'mlflow-sha-pin' },
+          'platform/llmops/gateway.yaml': {
+            gateway_usage_db: 'async-buffer',
+            output_guardrail: 'chunk-400ms',
+            mcp_max_steps: '8',
+            team_budget_cap_eur: '300'
+          }
+        },
+        topology: {},
+        deploy: {}
+      }
     },
     {
       id: 'era-4',
@@ -122,7 +165,20 @@
       ],
       targetSummary: 'Monthly <= 18,000 EUR · Security 100 · EU AI Act >= 6m Logs · Correct Burn Rules',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
-      canonicalStack: { files: {}, topology: {}, deploy: {} }
+      canonicalStack: {
+        // Cilium default-deny left undone, so the pickle-weight fault can still return.
+        files: {
+          'platform/ops/governance.yaml': {
+            min_replicas_night: '2',
+            weight_format: 'safetensors',
+            admission_policy: 'kyverno-cosign',
+            audit_retention_months: '6',
+            art25_provider_check: 'true'
+          }
+        },
+        topology: {},
+        deploy: {}
+      }
     },
     {
       id: 'era-5',
@@ -151,7 +207,13 @@
       ],
       targetSummary: '0% ECONNRESET · Evidence Intact · 14 H100 Sizing · Fresh Rebuild Verified',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
-      canonicalStack: { files: {}, topology: {}, deploy: {} }
+      canonicalStack: {
+        files: {
+          'platform/gateway/timeouts.yaml': { gateway_idle_timeout_sec: '4' }
+        },
+        topology: {},
+        deploy: {}
+      }
     }
   ];
 
