@@ -2153,6 +2153,49 @@ check('F04: a delta overwrites only keys still at the repo default', () => {
   assert.deepEqual(w.deployState.gitCommitted.slice().sort(), ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml'], 'gitCommitted is a union');
 });
 
+// F04 step 2. A forward jump fills the skipped span, keeps Carry-Over neutral, and marks a Jumped Career
+check('F04: a forward jump marks a Jumped Career with neutral Carry-Over', () => {
+  const fresh = WorldSim.createDefaultWorld();
+  assert.deepEqual(fresh.jumpedEras, [], 'A fresh world has no skipped Eras');
+  assert.equal(WorldSim.isJumpedCareer(fresh), false);
+
+  const w = WorldSim.createDefaultWorld();
+  const base = WorldSim.buildCanonicalStack(0);
+  Object.assign(w, { files: base.files, workingFiles: base.workingFiles, topology: base.topology, deployState: base.deployState });
+  w.started = true;
+  w.eraIdx = 1;
+  w.carryOver.techDebt = 10;
+  w.carryOver.auditRisk = 5;
+  w.carryOver.eraOutcomes = { 'era-0': 'clean' };
+  w.workingFiles['apps/proxy/Dockerfile'] = w.files['apps/proxy/Dockerfile'] + '\n# pre-jump draft';
+  const preJumpMakefile = w.files.Makefile;
+
+  WorldSim.jumpToEra(w, 4);
+  assert.equal(w.eraIdx, 4, 'Lands in Era 4');
+  const crit = WorldSim.evaluateWorld(w).issues.filter((i) => i.severity === 'crit' && i.eraIdx < 4).map((i) => i.id);
+  assert.deepEqual(crit, [], 'Skipped Eras 1-3 arrive at their Canonical Stack: no crit issues from them');
+  assert.equal(w.carryOver.techDebt, 10, 'Played-Era debt is kept, skipped Eras add none');
+  assert.equal(w.carryOver.auditRisk, 5);
+  assert.deepEqual(w.carryOver.eraOutcomes, { 'era-0': 'clean', 'era-1': 'skipped', 'era-2': 'skipped', 'era-3': 'skipped' });
+  assert.deepEqual(w.jumpedEras, [1, 2, 3], 'The skipped Eras are recorded');
+  assert.equal(WorldSim.isJumpedCareer(w), true);
+  assert.deepEqual(w.jumpUnapplied, ['apps/proxy/Dockerfile'], 'Pre-jump unapplied files are recorded');
+  assert.deepEqual(WorldSim.getUnappliedFiles(w), ['apps/proxy/Dockerfile'], 'and stay unapplied');
+  const node1 = w.timelineNodes.find((n) => n.eraIdx === 1);
+  assert.ok(node1, 'The Era left behind is snapshotted to the Timeline');
+  assert.equal(node1.snapshot.files.Makefile, preJumpMakefile, 'with its pre-jump stack');
+
+  const filesAfter = JSON.stringify(w.files);
+  WorldSim.jumpToEra(w, 2);
+  assert.equal(w.eraIdx, 2);
+  assert.equal(JSON.stringify(w.files), filesAfter, 'A backward jump does not fill the stack');
+  assert.deepEqual(w.jumpedEras, [1, 2, 3], 'or change the skipped list');
+
+  const h = WorldSim.hydrateWorld({ started: true, schemaVersion: 3, eraIdx: 2 });
+  assert.deepEqual(h.jumpedEras, [], 'Old saves load with no skipped Eras');
+  assert.deepEqual(h.jumpUnapplied, []);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -368,6 +368,8 @@
       },
       timelineNodes: [],
       timeline: null,
+      jumpedEras: [], // Era indexes skipped by a jump (Jumped Career, ADR-0009)
+      jumpUnapplied: [], // Working Tree files left unapplied when the last jump happened
       lockdown: false,
       evidenceDestroyed: false,
       sessionSpendEur: 0,
@@ -2091,6 +2093,8 @@
       });
       out.proactiveEraCleanNotified = shiftedClean;
     }
+    out.jumpedEras = Array.isArray(rawWorld.jumpedEras) ? rawWorld.jumpedEras.filter(function (n) { return typeof n === 'number'; }) : [];
+    out.jumpUnapplied = Array.isArray(rawWorld.jumpUnapplied) ? rawWorld.jumpUnapplied.filter(function (f) { return typeof f === 'string'; }) : [];
     out.timeline = (rawWorld.timeline && typeof rawWorld.timeline === 'object') ? clone(rawWorld.timeline) : null;
     ensureTimeline(out);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
@@ -2192,11 +2196,38 @@
     return { completed: completed, metrics: world.metrics };
   }
 
+  // Skipped Eras (no outcome yet) get the neutral 'skipped' outcome and join world.jumpedEras;
+  // Eras the engineer already shipped keep their outcome. No debt or risk is added.
+  function markSkippedSpan(world, fromIdx, toIdx) {
+    var data = getErasData();
+    if (!world.carryOver) world.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
+    if (!world.carryOver.eraOutcomes) world.carryOver.eraOutcomes = {};
+    if (!Array.isArray(world.jumpedEras)) world.jumpedEras = [];
+    for (var i = fromIdx; i < toIdx; i++) {
+      var era = data.ERAS[i];
+      if (!era || world.carryOver.eraOutcomes[era.id]) continue;
+      world.carryOver.eraOutcomes[era.id] = 'skipped';
+      if (world.jumpedEras.indexOf(i) === -1) world.jumpedEras.push(i);
+    }
+    world.jumpedEras.sort(function (a, b) { return a - b; });
+  }
+
+  function isJumpedCareer(world) {
+    return !!world && Array.isArray(world.jumpedEras) && world.jumpedEras.length > 0;
+  }
+
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
     var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
     if (target === 0) return enterEra0(world, { snapshotCurrent: true });
+    var from = Math.max(0, parseInt(world.eraIdx, 10) || 0);
+    if (target > from) {
+      saveEraSnapshot(world);
+      fillCanonicalSpan(world, from, target);
+      markSkippedSpan(world, from, target);
+      world.jumpUnapplied = getUnappliedFiles(world);
+    }
     world.started = true;
     world.eraIdx = target;
     world.endingId = null;
@@ -2326,6 +2357,7 @@
     isEra0: isEra0,
     buildCanonicalStack: buildCanonicalStack,
     fillCanonicalSpan: fillCanonicalSpan,
+    isJumpedCareer: isJumpedCareer,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,

@@ -158,8 +158,8 @@
       "branch": "feature/F04-jump-canonical-stack",
       "stepStatus": [
         { "n": 1, "title": "fillCanonicalSpan core (deltas a..b-1, default-key rule)", "status": "done", "tests": ["F04: a jump fills deltas a..b-1 only", "F04: a delta overwrites only keys still at the repo default"], "date": "2026-12-01", "commit": null, "verification": "Single-file suite (tests/verify.mjs, <1 s, no filter) is the affected set: 38/38 passed. New pure function, no existing caller changed." },
-        { "n": 2, "title": "jumpToEra fills the span and marks a Jumped Career", "status": "in_progress", "tests": [], "date": null, "commit": null },
-        { "n": 3, "title": "Mission Panel flags pre-jump unapplied changes", "status": "todo", "tests": [], "date": null, "commit": null },
+        { "n": 2, "title": "jumpToEra fills the span and marks a Jumped Career", "status": "done", "tests": ["F04: a forward jump marks a Jumped Career with neutral Carry-Over"], "date": "2026-12-01", "commit": null, "verification": "Single-file suite is the affected set (jumpToEra/hydrateWorld/createDefaultWorld callers are all exercised there, incl. F01 jump-to-Era-0/5 and F02 branch tests): 39/39 passed." },
+        { "n": 3, "title": "Mission Panel flags pre-jump unapplied changes", "status": "in_progress", "tests": [], "date": null, "commit": null },
         { "n": 4, "title": "Codex and Phone show skipped Eras", "status": "todo", "tests": [], "date": null, "commit": null },
         { "n": 5, "title": "Era 0 skip runs the 0->1 jump path", "status": "todo", "tests": [], "date": null, "commit": null },
         { "n": 6, "title": "Finish", "status": "todo", "tests": [], "date": null, "commit": null }
