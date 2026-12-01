@@ -45,11 +45,14 @@
         "Each branch keeps its own Persistent Stack, Carry-Over State, Rank and Career Ending",
         "An existing linear `timelineNodes` save migrates to a single-branch tree"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
+      "completed": "2026-12-01",
       "created": "2026-12-01",
       "branch": "feature/F02-branching-timeline",
-      "commit": null,
+      "commit": "1ded3ea",
+      "files": ["js/world-sim.js", "js/state.js", "js/views/phone.js", "js/views/checkpoints.js", "styles.css", "tests/verify.mjs"],
+      "tests": ["F02: default world and old linear saves become a single Main branch", "F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future", "F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust", "F02: restoring a Checkpoint forks a branch and never overwrites the tree", "F02: Phone Timeline lists branches and switches on click"],
       "notes": "Grilled 2026-12-01: tree in world.timeline {activeId, branches[{id,label,parentId,forkEraIdx,createdAt,nodes,head}]}; world.timelineNodes stays the active branch nodes. Branch head = whole world + npcTrust/npcMood; XP, badges, Codex, checkpoint list, prefs are global. Switch saves current head first. Rewind to N forks (copies nodes < N). Checkpoints stamped branchId, snapshots strip world.timeline, restore forks (parent = cp.branchId or active). Revisit Era 0, Free Jump and ship do not fork (jumps are F04). No branch cap, Phone warns past ~3 MB. Phone lists branches with Switch. Linear saves migrate to single Main branch, schemaVersion 3. Branched from feature/F01-era0-index0 (stacked).",
       "stepStatus": [
         {
@@ -58,7 +61,7 @@
           "status": "done",
           "tests": ["F02: default world and old linear saves become a single Main branch"],
           "date": "2026-12-01",
-          "commit": null
+          "commit": "0e3c03d"
         },
         {
           "n": 2,
@@ -66,7 +69,7 @@
           "status": "done",
           "tests": ["F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future"],
           "date": "2026-12-01",
-          "commit": null
+          "commit": "66c2ce5"
         },
         {
           "n": 3,
@@ -74,7 +77,7 @@
           "status": "done",
           "tests": ["F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust"],
           "date": "2026-12-01",
-          "commit": null
+          "commit": "d9a1236"
         },
         {
           "n": 4,
@@ -82,7 +85,7 @@
           "status": "done",
           "tests": ["F02: restoring a Checkpoint forks a branch and never overwrites the tree"],
           "date": "2026-12-01",
-          "commit": null
+          "commit": "38bb698"
         },
         {
           "n": 5,
@@ -90,12 +93,12 @@
           "status": "done",
           "tests": ["F02: Phone Timeline lists branches and switches on click"],
           "date": "2026-12-01",
-          "commit": null
+          "commit": "1ded3ea"
         },
         {
           "n": 6,
           "title": "Finish",
-          "status": "todo",
+          "status": "done",
           "tests": [],
           "commit": null
         }
