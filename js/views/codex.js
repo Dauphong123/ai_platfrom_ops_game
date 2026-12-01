@@ -62,6 +62,14 @@
     var curCareerTitle = AIPE.State ? AIPE.State.getCareerTitle(st) : 'Junior AI Platform Engineer';
     var eraOutcomes = (st.world && st.world.carryOver && st.world.carryOver.eraOutcomes) || {};
     var completedEras = Object.keys(eraOutcomes).length;
+    var jumpedEras = (st.world && Array.isArray(st.world.jumpedEras)) ? st.world.jumpedEras : [];
+    var jumpedHtml = jumpedEras.length
+      ? '<section class="panel mt-12 jumped-career-note">' +
+        '<h3>Jumped Career</h3>' +
+        '<p class="muted mt-8">Skipped Era ' + jumpedEras.map(function (n) { return AIPE.esc(String(n)); }).join(', ') +
+        '. Their Persistent Stack was filled in canonically rather than earned.</p>' +
+        '</section>'
+      : '';
 
     var timeBarHtml =
       '<div class="time-split-bar mt-12">' +
@@ -163,6 +171,7 @@
       '<h3>Career Progression Ladder</h3>' +
       '<div class="ladder-grid mt-12">' + ladderHtml + '</div>' +
       '</section>' +
+      jumpedHtml +
       '<section class="panel mt-12">' +
       '<h3>Team Collaboration Topology</h3>' +
       '<div class="org-list mt-12">' + orgHtml + '</div>' +

@@ -4537,6 +4537,7 @@ html[data-theme='light'] .timeline-node {
 .phone-item.is-warn { border-color: #f59e0b; }
 .phone-item.is-ok { border-color: var(--ok); }
 .timeline-node.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.timeline-node.is-skipped { border-style: dashed; opacity: 0.75; }
 
 .timeline-branches { display: grid; gap: 8px; }
 .timeline-branch {

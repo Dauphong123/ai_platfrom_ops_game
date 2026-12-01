@@ -325,11 +325,12 @@
     } else if (phoneUi.tab === 'timeline') {
       var s0Prog = AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress ? AIPE.BeginnerGuide.getStage0Progress(world) : { builtCount: 0, totalCount: 5, allBuilt: false };
       var isInEra0 = (world.eraIdx === 0);
+      var era0Skipped = !isInEra0 && Array.isArray(world.jumpedEras) && world.jumpedEras.indexOf(0) !== -1;
       var era0Node =
-        '<div class="timeline-node' + (isInEra0 ? ' is-current' : '') + '">' +
+        '<div class="timeline-node' + (isInEra0 ? ' is-current' : era0Skipped ? ' is-skipped' : '') + '">' +
         '<div class="summary-top"><strong>Era 0: Ground Zero</strong>' +
         '<span class="pill ' + (isInEra0 ? 'pill-accent' : (s0Prog.allBuilt ? 'pill-ok' : 'pill-muted')) + ' mono">' +
-        (isInEra0 ? 'ACTIVE' : (s0Prog.builtCount + '/' + s0Prog.totalCount + ' BUILT')) + '</span></div>' +
+        (isInEra0 ? 'ACTIVE' : era0Skipped ? 'SKIPPED' : (s0Prog.builtCount + '/' + s0Prog.totalCount + ' BUILT')) + '</span></div>' +
         '<div class="muted mt-4">Build the 5 bare-ground Foundations into your Persistent Stack.</div>' +
         (!isInEra0
           ? '<div class="pane-actions mt-8"><button type="button" class="btn btn-secondary btn-sm" data-action="phone-open-era0">' + icon('book', 15) + '<span>Revisit Era 0</span></button></div>'
@@ -342,9 +343,9 @@
         var isCur = !isInEra0 && idx === (world.eraIdx || 0);
         var hasSaved = (world.timelineNodes || []).some(function (n) { return n.eraIdx === idx; });
         return (
-          '<div class="timeline-node' + (isCur ? ' is-current' : '') + '">' +
+          '<div class="timeline-node' + (isCur ? ' is-current' : out === 'skipped' ? ' is-skipped' : '') + '">' +
           '<div class="summary-top"><strong>Era ' + e.num + ': ' + esc(e.name) + '</strong>' +
-          '<span class="pill ' + (out === 'clean' ? 'pill-ok' : out === 'debt' ? 'pill-warn' : isCur ? 'pill-accent' : '') + ' mono">' +
+          '<span class="pill ' + (out === 'clean' ? 'pill-ok' : out === 'debt' ? 'pill-warn' : out === 'skipped' ? 'pill-muted' : isCur ? 'pill-accent' : '') + ' mono">' +
           (isCur ? 'ACTIVE' : out ? out.toUpperCase() : 'UPCOMING') + '</span></div>' +
           '<div class="muted mt-4">' + esc(e.subtitle) + '</div>' +
           ((hasSaved || world.freeExplore) && !isCur

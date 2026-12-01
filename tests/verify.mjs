@@ -2219,6 +2219,35 @@ check('F04: the Mission Panel flags pre-jump unapplied changes', () => {
   A.State.resetAll();
 });
 
+// F04 step 4. The Codex and the Phone Timeline show which Eras a Jumped Career skipped
+check('F04: Codex and Phone show the skipped Eras', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+
+  A.App.openTool('codex');
+  assert.ok(!els['view-codex'].innerHTML.includes('jumped-career-note'), 'An earned career shows no Jumped Career note');
+  A.App.closeTool();
+
+  A.WorldSim.jumpToEra(w, 4);
+  w.jumpedEras = [0].concat(w.jumpedEras);
+  A.App.openTool('codex');
+  const codex = els['view-codex'].innerHTML;
+  assert.ok(codex.includes('jumped-career-note'), 'Codex shows a Jumped Career note');
+  assert.ok(codex.includes('Jumped Career'));
+  assert.ok(codex.includes('Skipped Era 0, 1, 2, 3'), 'Codex lists the skipped Eras');
+  A.App.closeTool();
+
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  const phone = els['phone-root'].innerHTML;
+  const skippedNodes = phone.match(/class="timeline-node is-skipped"/g) || [];
+  assert.equal(skippedNodes.length, 4, 'Era 0-3 nodes are marked skipped');
+  assert.equal((phone.match(/>SKIPPED</g) || []).length, 4, 'with a SKIPPED pill each');
+  A.State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
