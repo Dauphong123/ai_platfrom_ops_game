@@ -885,12 +885,24 @@
     }
   }
 
+  function getEra0CanonicalFiles() {
+    var eras = AIPE.WORLD_ERAS;
+    if (!eras && typeof require === 'function') {
+      try { eras = require('../data/world-eras.js').WORLD_ERAS; } catch (e) { eras = null; }
+    }
+    var cs = eras && eras[0] && eras[0].canonicalStack;
+    return (cs && cs.files) || {};
+  }
+
+  // ADR-0005 minimal base = Era 0's Canonical Stack delta (single definition in data/world-eras.js).
   function applyMinimalEra0Base(world) {
     if (!world || !world.files) return;
-    patchRealStackKey(world, 'Makefile', 'REPO_FOLDERS', '5-folders-notes');
-    patchRealStackKey(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
-    patchRealStackKey(world, 'Makefile', 'CLOUD_VM', 'full-vm');
-    patchRealStackKey(world, 'platform/k8s/deployment.yaml', 'ingress', 'gateway-api');
+    var files = getEra0CanonicalFiles();
+    Object.keys(files).forEach(function (path) {
+      Object.keys(files[path] || {}).forEach(function (key) {
+        patchRealStackKey(world, path, key, files[path][key]);
+      });
+    });
   }
 
   function runStage0LiveTest(world, compId) {

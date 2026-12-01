@@ -2063,6 +2063,36 @@ check('F03: each Era owning Recurring Faults leaves at least one unresolved', ()
   assert.equal(byId['fault-xid79'].isResolved(p2, w2), false, 'Era 2: GPU-2 never cordoned keeps xid79 open');
 });
 
+// F03 step 3. The Era 0 skip path applies exactly the Era 0 Canonical Stack delta (one definition)
+check('F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta', () => {
+  const era0 = WORLD_DATA.WORLD_ERAS[0];
+  const real = era0.canonicalStack;
+  const kv = (w, f) => WorldSim.parseKeyValues(w.files[f]);
+
+  const w = WorldSim.createDefaultWorld();
+  BeginnerGuide.applyMinimalEra0Base(w);
+  const expected = WorldSim.buildCanonicalStack(0);
+  Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).forEach((f) => {
+    assert.deepEqual(kv(w, f), WorldSim.parseKeyValues(expected.files[f]), `${f} matches the Era 0 Canonical Stack`);
+  });
+
+  era0.canonicalStack = {
+    files: { Makefile: { REBUILD_CMD: 'probe-x' }, 'platform/gpu/fleet.yaml': { xid79_action: 'probe-y' } },
+    topology: {},
+    deploy: {}
+  };
+  try {
+    const p = WorldSim.createDefaultWorld();
+    BeginnerGuide.applyMinimalEra0Base(p);
+    assert.equal(kv(p, 'Makefile').REBUILD_CMD, 'probe-x', 'Skip path follows the Era 0 delta data');
+    assert.equal(kv(p, 'platform/gpu/fleet.yaml').xid79_action, 'probe-y');
+    assert.equal(kv(p, 'Makefile').CLOUD_VM, 'container-only', 'Keys outside the delta are not hardcoded');
+    assert.equal(kv(p, 'platform/k8s/deployment.yaml').ingress, 'ingress-nginx');
+  } finally {
+    era0.canonicalStack = real;
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
