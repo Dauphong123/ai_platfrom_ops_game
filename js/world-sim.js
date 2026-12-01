@@ -152,6 +152,71 @@
     return { files: files, workingFiles: clone(files), topology: topology, deployState: deployState };
   }
 
+  // Jump fill (ADR-0009): apply the Canonical Stack deltas of Eras from..to-1 (the Eras skipped
+  // past) onto a live world. A key is written only while its PRE-JUMP value still equals the repo
+  // default, checked separately on the Live Cluster (files) and the Working Tree (workingFiles),
+  // so player work and pre-jump unapplied edits are kept. Later Eras in the span win.
+  function fillCanonicalSpan(world, fromIdx, toIdx, opts) {
+    if (!world) return world;
+    var data = getErasData();
+    var eras = (opts && opts.eras) || data.ERAS;
+    var defaults = (opts && opts.defaults) || data.DEFAULTS;
+    var from = Math.max(0, parseInt(fromIdx, 10) || 0);
+    var to = Math.min(eras.length, parseInt(toIdx, 10) || 0);
+    if (!world.files) world.files = {};
+    if (!world.workingFiles) world.workingFiles = clone(world.files);
+    if (!world.topology) world.topology = defaultTopology();
+    if (!world.deployState) world.deployState = defaultDeployState();
+    if (!Array.isArray(world.deployState.gitCommitted)) world.deployState.gitCommitted = [];
+
+    var preLive = {};
+    var preWork = {};
+    var defKv = {};
+    function kvOf(cache, src, path) {
+      if (!cache[path]) cache[path] = parseKeyValues(src[path] || '');
+      return cache[path];
+    }
+    var preTopo = clone(world.topology);
+    var defTopo = defaultTopology();
+    var preDeploy = clone(world.deployState);
+    var defDeploy = defaultDeployState();
+
+    for (var i = from; i < to; i++) {
+      var cs = (eras[i] && eras[i].canonicalStack) || {};
+      var deltaFiles = cs.files || {};
+      Object.keys(deltaFiles).forEach(function (path) {
+        var keys = deltaFiles[path] || {};
+        var live = kvOf(preLive, world.files, path);
+        var work = kvOf(preWork, world.workingFiles, path);
+        var def = kvOf(defKv, defaults, path);
+        var wroteLive = false;
+        Object.keys(keys).forEach(function (key) {
+          if (live[key] === def[key]) {
+            world.files[path] = setKeyInFile(world.files[path] || '', key, keys[key]);
+            wroteLive = true;
+          }
+          if (work[key] === def[key]) {
+            world.workingFiles[path] = setKeyInFile(world.workingFiles[path] || '', key, keys[key]);
+          }
+        });
+        if (wroteLive) {
+          if (world.deployState.gitCommitted.indexOf(path) === -1) world.deployState.gitCommitted.push(path);
+          if (path === 'apps/proxy/Dockerfile') {
+            world.deployState.imageBuilt = true;
+            world.deployState.imagePushed = true;
+          }
+        }
+      });
+      Object.keys(cs.topology || {}).forEach(function (k) {
+        if (preTopo[k] === defTopo[k]) world.topology[k] = cs.topology[k];
+      });
+      Object.keys(cs.deploy || {}).forEach(function (k) {
+        if (JSON.stringify(preDeploy[k]) === JSON.stringify(defDeploy[k])) world.deployState[k] = clone(cs.deploy[k]);
+      });
+    }
+    return world;
+  }
+
   function getBeginnerGuide(hooks) {
     if (hooks && hooks.beginnerGuide) return hooks.beginnerGuide;
     if (AIPE.BeginnerGuide) return AIPE.BeginnerGuide;
@@ -2260,6 +2325,7 @@
   AIPE.WorldSim = {
     isEra0: isEra0,
     buildCanonicalStack: buildCanonicalStack,
+    fillCanonicalSpan: fillCanonicalSpan,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,

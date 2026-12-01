@@ -2093,6 +2093,66 @@ check('F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta
   }
 });
 
+// F04 step 1. A jump from Era a to b fills only the deltas of the Eras skipped past (a..b-1)
+const F04_DEFAULTS = { Makefile: 'A=0\nB=0\nC=0', 'apps/proxy/Dockerfile': 'X=0', 'platform/k8s/deployment.yaml': 'k: v' };
+const F04_FAKE = [
+  { id: 'e0', canonicalStack: { files: { Makefile: { A: 'zero' } }, topology: {}, deploy: {} } },
+  { id: 'e1', canonicalStack: { files: { Makefile: { A: '1' } }, topology: {}, deploy: {} } },
+  { id: 'e2', canonicalStack: { files: { Makefile: { B: '2' } }, topology: { gpu2Cordoned: true }, deploy: {} } },
+  { id: 'e3', canonicalStack: { files: { 'apps/proxy/Dockerfile': { X: '3' }, Makefile: { A: '3' } }, topology: {}, deploy: { lastCommitSha: 'canon03' } } },
+  { id: 'e4', canonicalStack: { files: { Makefile: { C: '4' } }, topology: { burstActiveUntilSec: 99 }, deploy: {} } }
+];
+function f04World() {
+  const w = WorldSim.createDefaultWorld();
+  w.files = Object.assign({}, F04_DEFAULTS);
+  w.workingFiles = Object.assign({}, F04_DEFAULTS);
+  return w;
+}
+
+check('F04: a jump fills deltas a..b-1 only', () => {
+  const w = f04World();
+  WorldSim.fillCanonicalSpan(w, 1, 4, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+  const mk = WorldSim.parseKeyValues(w.files.Makefile);
+  assert.equal(mk.A, '3', 'Era 1 then Era 3 deltas apply in order (later Era wins within the span)');
+  assert.equal(mk.B, '2', 'Era 2 delta applies');
+  assert.equal(mk.C, '0', 'Era 4 (the target) delta is NOT applied: you land at its start');
+  assert.equal(WorldSim.parseKeyValues(w.files['apps/proxy/Dockerfile']).X, '3');
+  assert.equal(w.topology.gpu2Cordoned, true, 'Topology delta of a skipped Era applies');
+  assert.equal(w.topology.burstActiveUntilSec, 0, 'Target Era topology delta not applied');
+  assert.equal(w.deployState.lastCommitSha, 'canon03', 'Deploy delta of a skipped Era applies');
+  assert.equal(w.deployState.imageBuilt, true, 'Dockerfile delta means the image was built');
+  assert.equal(w.deployState.imagePushed, true);
+  assert.deepEqual(w.workingFiles, w.files, 'Arrives fully applied when nothing was unapplied');
+
+  const z = f04World();
+  WorldSim.fillCanonicalSpan(z, 0, 1, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+  assert.equal(WorldSim.parseKeyValues(z.files.Makefile).A, 'zero', 'A jump 0->1 applies the Era 0 delta only');
+
+  const n = f04World();
+  WorldSim.fillCanonicalSpan(n, 3, 3, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+  assert.deepEqual(n.files, F04_DEFAULTS, 'An empty span changes nothing');
+});
+
+check('F04: a delta overwrites only keys still at the repo default', () => {
+  const w = f04World();
+  w.files.Makefile = 'A=mine\nB=0\nC=0';
+  w.workingFiles.Makefile = 'A=mine\nB=0\nC=0';
+  w.workingFiles['apps/proxy/Dockerfile'] = 'X=draft';
+  w.topology.gpu2Cordoned = 'player';
+  w.deployState.gitCommitted = ['platform/k8s/deployment.yaml'];
+  WorldSim.fillCanonicalSpan(w, 1, 4, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+
+  const live = WorldSim.parseKeyValues(w.files.Makefile);
+  assert.equal(live.A, 'mine', 'A key the player touched is kept on the Live Cluster');
+  assert.equal(live.B, '2', 'Untouched keys in the same file are filled');
+  assert.equal(WorldSim.parseKeyValues(w.workingFiles.Makefile).A, 'mine', 'and kept in the Working Tree');
+  assert.equal(WorldSim.parseKeyValues(w.files['apps/proxy/Dockerfile']).X, '3', 'Live Cluster key at default is filled');
+  assert.equal(WorldSim.parseKeyValues(w.workingFiles['apps/proxy/Dockerfile']).X, 'draft', 'Unapplied Working Tree edit is kept');
+  assert.deepEqual(WorldSim.getUnappliedFiles(w), ['apps/proxy/Dockerfile'], 'The pre-jump edit stays unapplied');
+  assert.equal(w.topology.gpu2Cordoned, 'player', 'Topology the player changed is kept');
+  assert.deepEqual(w.deployState.gitCommitted.slice().sort(), ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml'], 'gitCommitted is a union');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

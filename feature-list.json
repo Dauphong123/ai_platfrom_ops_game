@@ -146,13 +146,25 @@
       "dependsOn": ["F02", "F03"],
       "description": "`jumpToEra` applies the skipped Eras' Canonical Stack deltas, resets Carry-Over State to neutral for the skipped span, and flags the branch as a Jumped Career.",
       "steps": [
-        "Jumping from Era 1 to Era 4 applies only the Era 2, 3 and 4 deltas; Era 1 work is untouched",
+        "Jumping from Era 1 to Era 4 applies only the Era 1, 2 and 3 deltas (the Eras skipped past) and lands at the start of Era 4; Era 1 keys the player touched are untouched",
         "A delta overwrites a key only while it still equals the repo default; keys the player touched are kept",
         "After a jump the config is applied to the Live Cluster; pre-jump unapplied Working Tree changes stay unapplied and are flagged on the Mission Panel",
         "The branch is marked as a Jumped Career and the Codex shows which Eras were skipped",
         "Skipping Era 0 runs through the same path as a jump from Era 0 to Era 1"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-01",
+      "branch": "feature/F04-jump-canonical-stack",
+      "stepStatus": [
+        { "n": 1, "title": "fillCanonicalSpan core (deltas a..b-1, default-key rule)", "status": "done", "tests": ["F04: a jump fills deltas a..b-1 only", "F04: a delta overwrites only keys still at the repo default"], "date": "2026-12-01", "commit": null, "verification": "Single-file suite (tests/verify.mjs, <1 s, no filter) is the affected set: 38/38 passed. New pure function, no existing caller changed." },
+        { "n": 2, "title": "jumpToEra fills the span and marks a Jumped Career", "status": "in_progress", "tests": [], "date": null, "commit": null },
+        { "n": 3, "title": "Mission Panel flags pre-jump unapplied changes", "status": "todo", "tests": [], "date": null, "commit": null },
+        { "n": 4, "title": "Codex and Phone show skipped Eras", "status": "todo", "tests": [], "date": null, "commit": null },
+        { "n": 5, "title": "Era 0 skip runs the 0->1 jump path", "status": "todo", "tests": [], "date": null, "commit": null },
+        { "n": 6, "title": "Finish", "status": "todo", "tests": [], "date": null, "commit": null }
+      ],
+      "notes": "Grilled 2026-12-01 (all recommendations accepted). Q1 stacked on feature/F03-canonical-stack. Q2 a jump from Era a to b applies deltas a..b-1 and lands at the start of b (matches 'skip Era 0 = jump 0->1'; original step 1 text said 2,3,4 and was corrected). Q3 per key: overwrite only when the key's current value equals its DEFAULTS value, checked separately for files (Live Cluster) and workingFiles (Working Tree) so pre-jump unapplied edits stay as diffs; topology same rule vs defaultTopology(); deploy: union gitCommitted, imageBuilt/imagePushed true when the delta covers the Dockerfile. Q4 each skipped Era gets eraOutcomes[id]='skipped'; no techDebt/auditRisk/shortcuts added; played-Era debt kept. Q5 world.jumpedEras=[eraIdx...] (branch-owned via head snapshot), derived WorldSim.isJumpedCareer(world), hydrate defaults [] (no schema bump); Codex Role tab shows 'Jumped Career - skipped Era x, y'; Phone timeline shows SKIPPED pill. Q6 only forward jumps (b > current) fill the stack and mark the career; backward jump unchanged; snapshot current Era before leaving; no fork, no Timeline nodes for skipped Eras. Q7 world.jumpUnapplied = unapplied files at jump time; Era Mission Panel shows 'PRE-JUMP CHANGES NOT APPLIED' banner while any are still unapplied. Q8 Era 0 skip (startFloor non-beginner, graduateEra0 not completed) runs the 0->1 jump path and records Era 0 in jumpedEras."
     },
     {
       "id": "F05",
