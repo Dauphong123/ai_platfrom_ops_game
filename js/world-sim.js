@@ -181,7 +181,8 @@
     var forkEraIdx = typeof opts.forkEraIdx === 'number' ? opts.forkEraIdx : (world.eraIdx || 0);
     var n = tl.branches.length + 1;
     var label = opts.label || ('B' + n + ' · from Era ' + forkEraIdx);
-    var b = makeBranch('b' + n + '-' + Date.now().toString(36), label, parent.id, forkEraIdx);
+    var parentId = tl.branches.some(function (x) { return x.id === opts.parentId; }) ? opts.parentId : parent.id;
+    var b = makeBranch('b' + n + '-' + Date.now().toString(36), label, parentId, forkEraIdx);
     tl.branches.push(b);
     tl.activeId = b.id;
     world.timelineNodes = clone(parent.nodes.filter(function (nd) { return nd.eraIdx < forkEraIdx; }));
@@ -2216,7 +2217,7 @@
       world.workingFiles = clone(node.snapshot.workingFiles || node.snapshot.files);
       world.deployState = clone(node.snapshot.deployState || defaultDeployState());
       world.topology = clone(node.snapshot.topology || defaultTopology());
-      world.carryOver = clone(node.snapshot.carryOver);
+      if (node.snapshot.carryOver) world.carryOver = clone(node.snapshot.carryOver);
     }
     world.metrics = evaluateWorld(world);
     pushNotification(world, {

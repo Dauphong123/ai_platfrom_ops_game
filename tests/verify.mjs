@@ -1887,6 +1887,51 @@ check('F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust'
   assert.equal(w.files['Makefile'], 'fork-stack');
 });
 
+// F02 step 4. Restoring a Checkpoint forks a new Timeline Branch and never overwrites the tree
+check('F02: restoring a Checkpoint forks a branch and never overwrites the tree', () => {
+  State.resetAll();
+  const s = State.get();
+  s.world.started = true;
+  s.world.eraIdx = 2;
+  s.world.files['Makefile'] = 'at-checkpoint';
+  s.world.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: {} } }];
+  const cp = State.saveCheckpoint('mid-era-2', 'manual');
+  assert.equal(cp.branchId, 'main', 'Checkpoints are stamped with their branch');
+  assert.equal('timeline' in cp.snapshot.world, false, 'Checkpoint snapshots never hold the tree');
+
+  // Keep playing on Main, then rewind to make a second branch
+  State.get().world.files['Makefile'] = 'later-main';
+  State.get().world.eraIdx = 3;
+  WorldSim.rewindToTimeline(State.get().world, 1, { profile: State.get().profile });
+  const branchesBefore = State.get().world.timeline.branches.map((b) => b.id);
+  assert.equal(branchesBefore.length, 2);
+
+  const restored = State.restoreCheckpoint(cp.id);
+  assert.ok(restored, 'Restore succeeds');
+  const w = State.get().world;
+  assert.equal(w.timeline.branches.length, 3, 'Restoring a Checkpoint adds a branch');
+  branchesBefore.forEach((id) => assert.ok(w.timeline.branches.some((b) => b.id === id), 'Earlier branches are kept'));
+  const nb = w.timeline.branches[2];
+  assert.equal(w.timeline.activeId, nb.id, 'The restored branch is active');
+  assert.equal(nb.parentId, 'main', "Parent is the Checkpoint's branch, not the branch the engineer was on");
+  assert.equal(nb.forkEraIdx, 2);
+  assert.equal(w.eraIdx, 2);
+  assert.equal(w.files['Makefile'], 'at-checkpoint', 'Live world is the Checkpoint state');
+  assert.deepEqual(w.timelineNodes.map((n) => n.eraIdx), [1], 'Nodes come from the Checkpoint moment');
+  const mainB = w.timeline.branches.find((b) => b.id === 'main');
+  assert.equal(mainB.head.world.files['Makefile'], 'later-main', 'Main keeps its later future');
+
+  // A Checkpoint saved before F02 (no branchId) forks from the active branch
+  const legacy = State.saveCheckpoint('legacy', 'manual');
+  delete legacy.branchId;
+  const activeBefore = State.get().world.timeline.activeId;
+  State.restoreCheckpoint(legacy.id);
+  const tl = State.get().world.timeline;
+  assert.equal(tl.branches.length, 4);
+  assert.equal(tl.branches[3].parentId, activeBefore, 'Legacy Checkpoint forks from the active branch');
+  State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

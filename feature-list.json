@@ -79,8 +79,9 @@
         {
           "n": 4,
           "title": "Checkpoint restore forks",
-          "status": "todo",
-          "tests": [],
+          "status": "done",
+          "tests": ["F02: restoring a Checkpoint forks a branch and never overwrites the tree"],
+          "date": "2026-12-01",
           "commit": null
         },
         {
