@@ -361,6 +361,32 @@
         );
       }).join('');
 
+      // Timeline Branches: the active one is the live world, inactive ones are read from their head.
+      var tl = world.timeline || { activeId: 'main', branches: [] };
+      var branchRows = (tl.branches || []).map(function (b) {
+        var isActive = b.id === tl.activeId;
+        var bw = isActive ? world : (b.head && b.head.world) || {};
+        var bEra = eras[bw.eraIdx || 0] || { num: bw.eraIdx || 0, name: '' };
+        var bRank = AIPE.State && AIPE.State.getCareerTitle ? AIPE.State.getCareerTitle({ world: bw }) : '';
+        var bEnding = bw.endingId && AIPE.CAREER_ENDINGS && AIPE.CAREER_ENDINGS[bw.endingId];
+        return (
+          '<div class="timeline-branch' + (isActive ? ' is-active' : '') + '" data-branch="' + esc(b.id) + '">' +
+          '<div class="summary-top"><strong>' + esc(b.label) + '</strong>' +
+          '<span class="pill ' + (isActive ? 'pill-accent' : '') + ' mono">' + (isActive ? 'ACTIVE' : 'Era ' + bEra.num) + '</span></div>' +
+          '<div class="muted mt-4">Era ' + bEra.num + (bEra.name ? ': ' + esc(bEra.name) : '') + ' · ' + esc(bRank) +
+          (bEnding ? ' · Ending: ' + esc(bEnding.rank) : '') + '</div>' +
+          (!isActive && b.head
+            ? '<div class="pane-actions mt-8"><button type="button" class="btn btn-secondary btn-sm" data-action="phone-switch-branch" data-branch="' + esc(b.id) + '">' + icon('refresh', 15) + '<span>Switch</span></button></div>'
+            : '') +
+          '</div>'
+        );
+      }).join('');
+      var saveBytes = 0;
+      try { saveBytes = JSON.stringify(AIPE.State.get()).length; } catch (e) { saveBytes = 0; }
+      var sizeWarn = saveBytes > 3 * 1024 * 1024
+        ? '<div class="phone-widget-card timeline-size-warn mt-8">Your save is ' + (saveBytes / 1048576).toFixed(1) + ' MB, close to the browser storage limit. Every Timeline Branch keeps its own snapshot.</div>'
+        : '';
+
       bodyHtml =
         '<div class="summary-top">' +
         '<span class="pill mono">Tech Debt: ' + (carry.techDebt || 0) + '</span>' +
@@ -370,6 +396,8 @@
         '<button type="button" class="btn btn-sm phone-app-btn ' + (world.freeExplore ? 'btn-primary' : 'btn-secondary') + '" data-action="phone-toggle-free">' +
         icon('sliders', 16) + '<span>All-Access Free Explore: ' + (world.freeExplore ? 'ON' : 'OFF') + '</span></button>' +
         '</div>' +
+        '<h4 class="mt-12">Timeline Branches</h4>' +
+        '<div class="timeline-branches mt-8">' + branchRows + '</div>' + sizeWarn +
         '<div class="timeline-tree mt-12">' + nodes + '</div>';
     } else if (phoneUi.tab === 'evidence') {
       bodyHtml = evs.length
@@ -645,11 +673,22 @@
     }
     if (action === 'phone-rewind') {
       var rIdx = parseInt(el.getAttribute('data-era'), 10) || 0;
-      AIPE.WorldSim.rewindToTimeline(world, rIdx);
+      AIPE.WorldSim.rewindToTimeline(world, rIdx, { profile: AIPE.State.get().profile });
       if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) AIPE.WorldNav.ensurePlayerUnstuck(world);
       phoneUi.open = false;
       if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ fullFloor: true });
       else { AIPE.State.save(); AIPE.WorldView && AIPE.WorldView.renderStationOnly(); render(); }
+      return true;
+    }
+    if (action === 'phone-switch-branch') {
+      var bId = el.getAttribute('data-branch');
+      var sw = AIPE.WorldSim.switchBranch(world, bId, { profile: AIPE.State.get().profile });
+      if (!sw.ok) return true;
+      if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) AIPE.WorldNav.ensurePlayerUnstuck(world);
+      phoneUi.open = false;
+      if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ fullFloor: true });
+      else { AIPE.State.save(); AIPE.WorldView && AIPE.WorldView.renderStationOnly(); render(); }
+      AIPE.toast && AIPE.toast('Switched to Timeline Branch ' + sw.branch.label + '.', 'info');
       return true;
     }
     if (action === 'phone-jump-era') {

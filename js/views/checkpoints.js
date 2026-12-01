@@ -143,7 +143,7 @@
       var st = AIPE.State.get();
       var world = st.world;
       if (AIPE.WorldSim && AIPE.WorldSim.rewindToTimeline) {
-        AIPE.WorldSim.rewindToTimeline(world, eraNum);
+        AIPE.WorldSim.rewindToTimeline(world, eraNum, { profile: st.profile });
       }
       if (AIPE.toast) AIPE.toast(eraNum <= 0 ? 'Returned to Era 0: Ground Zero.' : 'Jumped to Era ' + eraNum + '.', 'info');
       if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) {
