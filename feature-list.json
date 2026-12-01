@@ -87,8 +87,9 @@
         {
           "n": 5,
           "title": "Phone branch list and size warning",
-          "status": "todo",
-          "tests": [],
+          "status": "done",
+          "tests": ["F02: Phone Timeline lists branches and switches on click"],
+          "date": "2026-12-01",
           "commit": null
         },
         {

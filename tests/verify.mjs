@@ -1932,6 +1932,43 @@ check('F02: restoring a Checkpoint forks a branch and never overwrites the tree'
   State.resetAll();
 });
 
+// F02 step 5. The Phone Timeline Tree lists branches and switches to an abandoned one
+check('F02: Phone Timeline lists branches and switches on click', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  w.eraIdx = 3;
+  w.files['Makefile'] = 'main-at-era3';
+  w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: Object.assign({}, w.files, { Makefile: 'era1' }) } }];
+  A.WorldSim.rewindToTimeline(w, 1, { profile: A.State.get().profile });
+
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  let html = els['phone-root'].innerHTML;
+  const rows = html.match(/class="timeline-branch[ "]/g) || [];
+  assert.equal(rows.length, 2, 'Two branch rows render');
+  assert.ok(html.includes('Main') && html.includes('B2 · from Era 1'), 'Branch labels render');
+  assert.ok(/timeline-branch is-active[^>]*data-branch="b2-/.test(html), 'Active branch row is highlighted');
+  assert.ok(html.includes('data-action="phone-switch-branch" data-branch="main"'), 'Abandoned branch has a Switch button');
+  assert.equal((html.match(/data-action="phone-switch-branch"/g) || []).length, 1, 'Active branch has no Switch button');
+  assert.ok(html.includes('Era 3'), 'Abandoned branch shows the Era it was left in');
+  assert.equal(html.includes('timeline-size-warn'), false, 'No size warning for a small save');
+
+  A.PhoneView.handleAction('phone-switch-branch', makeEl('sw', { 'data-branch': 'main' }));
+  const w2 = A.State.get().world;
+  assert.equal(w2.timeline.activeId, 'main', 'Clicking Switch makes Main active');
+  assert.equal(w2.eraIdx, 3);
+  assert.equal(w2.files['Makefile'], 'main-at-era3');
+
+  w2.files['big.txt'] = 'x'.repeat(3.2 * 1024 * 1024);
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  html = els['phone-root'].innerHTML;
+  assert.ok(html.includes('timeline-size-warn'), 'Phone warns once the save passes ~3 MB');
+  delete w2.files['big.txt'];
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
