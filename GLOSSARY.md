@@ -109,7 +109,7 @@ One alternate career history in the Timeline Tree, carrying its own Persistent S
 _Avoid_: save slot, checkpoint, rewind
 
 **Jumped Career**:
-A career in which the engineer skipped one or more Eras via the Timeline Tree, so the skipped Eras' Persistent Stack was filled in canonically rather than earned.
+A career in which the engineer skipped one or more Eras via the Timeline Tree, so the skipped Eras' Persistent Stack was filled in canonically rather than earned. Starting at Era 1 without finishing Era 0 also skips Era 0.
 _Avoid_: cheat run, debug skip
 
 **Career Ending**:
