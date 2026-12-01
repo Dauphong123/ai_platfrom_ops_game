@@ -63,8 +63,9 @@
         {
           "n": 2,
           "title": "Rewind forks a branch",
-          "status": "todo",
-          "tests": [],
+          "status": "done",
+          "tests": ["F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future"],
+          "date": "2026-12-01",
           "commit": null
         },
         {

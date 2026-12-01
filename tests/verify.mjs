@@ -1796,6 +1796,46 @@ check('F02: default world and old linear saves become a single Main branch', () 
   assert.equal(broken.timeline.branches.length, 1);
 });
 
+// F02 step 2. Rewinding forks a new Timeline Branch and keeps the abandoned future as a sibling
+check('F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future', () => {
+  const w = WorldSim.createDefaultWorld();
+  w.started = true;
+  w.eraIdx = 3;
+  w.files['Makefile'] = w.files['Makefile'] + '\n# era3-work';
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt', 'era-3': 'clean' };
+  const snapAt = (idx) => ({ files: Object.assign({}, w.files, { Makefile: 'era' + idx }), topology: {}, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } });
+  w.timelineNodes = [1, 2, 3].map((i) => ({ eraIdx: i, eraId: 'era-' + i, name: 'E' + i, outcome: 'clean', snapshot: snapAt(i) }));
+
+  WorldSim.rewindToTimeline(w, 1);
+
+  assert.equal(w.timeline.branches.length, 2, 'Rewind adds a branch');
+  const oldB = w.timeline.branches.find((b) => b.id === 'main');
+  const newB = w.timeline.branches.find((b) => b.id !== 'main');
+  assert.equal(w.timeline.activeId, newB.id, 'The new branch is active');
+  assert.equal(newB.parentId, 'main');
+  assert.equal(newB.forkEraIdx, 1);
+  assert.equal(newB.label, 'B2 · from Era 1');
+  assert.equal(newB.head, null);
+  assert.deepEqual(oldB.nodes.map((n) => n.eraIdx), [1, 2, 3], 'Old branch keeps its Era 2 and Era 3 nodes');
+  assert.ok(oldB.head && oldB.head.world, 'Old branch keeps a head snapshot');
+  assert.equal(oldB.head.world.eraIdx, 3, 'Old head is where the engineer left it');
+  assert.ok(oldB.head.world.files['Makefile'].includes('# era3-work'), 'Old head keeps its stack');
+  assert.equal('timeline' in oldB.head.world, false, 'Heads never nest the tree');
+  assert.equal(w.eraIdx, 1);
+  assert.equal(w.files['Makefile'], 'era1', 'Live world restored from the Era 1 node');
+  assert.deepEqual(w.timelineNodes, [], 'New branch only has nodes before the fork Era');
+
+  WorldSim.rewindToTimeline(w, 1);
+  assert.equal(w.timeline.branches.length, 3, 'Rewinding again forks again');
+  const third = w.timeline.branches[2];
+  assert.equal(third.parentId, newB.id, 'Parent is the branch the engineer was on');
+  assert.equal(third.label, 'B3 · from Era 1');
+
+  WorldSim.rewindToTimeline(w, 0);
+  assert.equal(w.eraIdx, 0);
+  assert.equal(w.timeline.branches.length, 3, 'Revisiting Era 0 is a side trip, not a fork');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

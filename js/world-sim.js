@@ -150,6 +150,44 @@
     return world.timeline;
   }
 
+  function getActiveBranch(world) {
+    var tl = ensureTimeline(world);
+    return tl.branches.find(function (b) { return b.id === tl.activeId; });
+  }
+
+  // Park the live world into the active branch: its nodes plus a head snapshot (world minus the
+  // tree, plus the team trust that belongs to the branch when a profile is given).
+  function parkActiveBranch(world, profile) {
+    var cur = getActiveBranch(world);
+    var headWorld = {};
+    Object.keys(world).forEach(function (k) {
+      if (k !== 'timeline' && k !== 'timelineNodes') headWorld[k] = world[k];
+    });
+    cur.nodes = clone(world.timelineNodes || []);
+    cur.head = {
+      world: clone(headWorld),
+      profile: profile ? { npcTrust: clone(profile.npcTrust || {}), npcMood: clone(profile.npcMood || {}) } : null
+    };
+    return cur;
+  }
+
+  // Fork a new Timeline Branch off the active one at forkEraIdx and make it active. The new branch
+  // starts with copies of the parent's nodes before the fork Era; the live world is left for the
+  // caller to restore.
+  function forkBranch(world, opts) {
+    opts = opts || {};
+    var tl = ensureTimeline(world);
+    var parent = parkActiveBranch(world, opts.profile);
+    var forkEraIdx = typeof opts.forkEraIdx === 'number' ? opts.forkEraIdx : (world.eraIdx || 0);
+    var n = tl.branches.length + 1;
+    var label = opts.label || ('B' + n + ' · from Era ' + forkEraIdx);
+    var b = makeBranch('b' + n + '-' + Date.now().toString(36), label, parent.id, forkEraIdx);
+    tl.branches.push(b);
+    tl.activeId = b.id;
+    world.timelineNodes = clone(parent.nodes.filter(function (nd) { return nd.eraIdx < forkEraIdx; }));
+    return b;
+  }
+
   // Era 0 (Ground Zero) is simply eraIdx 0; there is no separate stored flag.
   function isEra0(world) {
     return !!world && world.eraIdx === 0;
@@ -2131,11 +2169,12 @@
     (world.dialogInbox || []).forEach(function (d) { d.read = true; });
   }
 
-  function rewindToTimeline(world, eraIdx) {
+  function rewindToTimeline(world, eraIdx, opts) {
     var data = getErasData();
     var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
     if (target === 0) return enterEra0(world, { snapshotCurrent: true });
-    var node = (world.timelineNodes || []).find(function (n) { return n.eraIdx === target; });
+    var node = clone((world.timelineNodes || []).find(function (n) { return n.eraIdx === target; }) || null);
+    forkBranch(world, { forkEraIdx: target, profile: opts && opts.profile });
     world.started = true;
     world.eraIdx = target;
     world.endingId = null;
@@ -2153,7 +2192,6 @@
       world.topology = clone(node.snapshot.topology || defaultTopology());
       world.carryOver = clone(node.snapshot.carryOver);
     }
-    world.timelineNodes = (world.timelineNodes || []).filter(function (n) { return n.eraIdx < target; });
     world.metrics = evaluateWorld(world);
     pushNotification(world, {
       severity: 'info',
@@ -2212,7 +2250,10 @@
     computeEnding: computeEnding,
     shipEra: shipEra,
     saveEraSnapshot: saveEraSnapshot,
-    rewindToTimeline: rewindToTimeline
+    rewindToTimeline: rewindToTimeline,
+    ensureTimeline: ensureTimeline,
+    getActiveBranch: getActiveBranch,
+    forkBranch: forkBranch
   };
 
   if (typeof module !== 'undefined' && module.exports) {
