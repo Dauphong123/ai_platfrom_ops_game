@@ -448,6 +448,17 @@
         '</div></div></div>';
     }
 
+    // ADR-0009: Working Tree edits left unapplied when a jump filled the Canonical Stack.
+    var nowUnapplied = (AIPE.WorldSim && AIPE.WorldSim.getUnappliedFiles) ? AIPE.WorldSim.getUnappliedFiles(world) : [];
+    var jumpLeft = (world.jumpUnapplied || []).filter(function (f) { return nowUnapplied.indexOf(f) !== -1; });
+    var jumpBanner = jumpLeft.length
+      ? '<div class="deploy-banner jump-unapplied-banner">' +
+        '<strong>PRE-JUMP CHANGES NOT APPLIED (' + jumpLeft.length + ')</strong>' +
+        '<div class="muted">Your Working Tree edits from before the jump are not on the Live Cluster: ' +
+        jumpLeft.map(function (f) { return '<code>' + esc(f) + '</code>'; }).join(', ') +
+        '. Apply with <code>kubectl apply -f .</code> or discard with a reset.</div></div>'
+      : '';
+
     var restIssues = issues.filter(function (it) { return !focusIssue || it.id !== focusIssue.id; });
     var issueListHtml = restIssues.length
       ? '<div class="mission-list mt-8">' + restIssues.slice(0, 8).map(function (it) {
@@ -466,7 +477,7 @@
       '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
       AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
       '</button></div>' +
-      '<div class="mt-8">' + focusHtml + issueListHtml +
+      '<div class="mt-8">' + jumpBanner + focusHtml + issueListHtml +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="world-open-era-module" data-mod="' + esc(qst.spec.moduleIds[0]) + '">Era Concept Drills</button>' +
       '</div></div>';

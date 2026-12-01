@@ -2196,6 +2196,29 @@ check('F04: a forward jump marks a Jumped Career with neutral Carry-Over', () =>
   assert.deepEqual(h.jumpUnapplied, []);
 });
 
+// F04 step 3. The Era Mission Panel flags pre-jump unapplied Working Tree changes until they are applied
+check('F04: the Mission Panel flags pre-jump unapplied changes', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  els['world-mission-rail'] = makeEl('world-mission-rail');
+  const w = A.State.get().world;
+  const draft = w.files['apps/proxy/Dockerfile'] + '\n# pre-jump draft';
+  w.workingFiles['apps/proxy/Dockerfile'] = draft;
+  A.WorldSim.jumpToEra(w, 3);
+  A.WorldView.renderMissionRail();
+  let html = els['world-mission-rail'].innerHTML;
+  assert.ok(html.includes('jump-unapplied-banner'), 'Banner shows after a jump with unapplied files');
+  assert.ok(html.includes('PRE-JUMP CHANGES NOT APPLIED'));
+  assert.ok(html.includes('apps/proxy/Dockerfile'), 'Banner names the unapplied file');
+
+  A.WorldSim.applyConfigEdit(w, 'apps/proxy/Dockerfile', draft);
+  A.WorldView.renderMissionRail();
+  html = els['world-mission-rail'].innerHTML;
+  assert.ok(!html.includes('jump-unapplied-banner'), 'Banner clears once the file is applied');
+  A.State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
