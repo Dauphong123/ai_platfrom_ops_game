@@ -188,6 +188,32 @@
     return b;
   }
 
+  // Leave the active branch (parking it) and resume another branch exactly where it was left.
+  // Team trust belongs to the branch, so it is written back into the given profile.
+  function switchBranch(world, branchId, opts) {
+    var tl = ensureTimeline(world);
+    var target = tl.branches.find(function (b) { return b.id === branchId; });
+    if (!target || branchId === tl.activeId || !target.head || !target.head.world) return { ok: false };
+    var profile = opts && opts.profile;
+    parkActiveBranch(world, profile);
+    var head = target.head;
+    Object.keys(world).forEach(function (k) { if (k !== 'timeline') delete world[k]; });
+    Object.assign(world, clone(head.world));
+    world.timelineNodes = clone(target.nodes || []);
+    if (profile && head.profile) {
+      profile.npcTrust = clone(head.profile.npcTrust);
+      profile.npcMood = clone(head.profile.npcMood);
+    }
+    target.head = null;
+    target.nodes = [];
+    tl.activeId = target.id;
+    world.activeStation = null;
+    world.proactiveDialog = null;
+    world.interceptNpc = null;
+    world.metrics = evaluateWorld(world);
+    return { ok: true, branch: target };
+  }
+
   // Era 0 (Ground Zero) is simply eraIdx 0; there is no separate stored flag.
   function isEra0(world) {
     return !!world && world.eraIdx === 0;
@@ -2253,7 +2279,8 @@
     rewindToTimeline: rewindToTimeline,
     ensureTimeline: ensureTimeline,
     getActiveBranch: getActiveBranch,
-    forkBranch: forkBranch
+    forkBranch: forkBranch,
+    switchBranch: switchBranch
   };
 
   if (typeof module !== 'undefined' && module.exports) {

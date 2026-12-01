@@ -1836,6 +1836,57 @@ check('F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future', (
   assert.equal(w.timeline.branches.length, 3, 'Revisiting Era 0 is a side trip, not a fork');
 });
 
+// F02 step 3. Each Timeline Branch keeps its own Persistent Stack, Carry-Over State, Rank, Career Ending and team trust
+check('F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust', () => {
+  const w = WorldSim.createDefaultWorld();
+  const profile = { npcTrust: { maya: 90 }, npcMood: { maya: 'happy' } };
+  w.started = true;
+  w.eraIdx = 5;
+  w.files['Makefile'] = 'main-stack';
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'clean', 'era-3': 'clean', 'era-4': 'clean' };
+  w.carryOver.techDebt = 0;
+  w.endingId = 'staff-architect';
+  w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: { Makefile: 'era1' }, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } } }];
+
+  WorldSim.rewindToTimeline(w, 1, { profile });
+  const mainId = 'main';
+  const forkId = w.timeline.activeId;
+  // Play the fork differently
+  w.files['Makefile'] = 'fork-stack';
+  w.carryOver.eraOutcomes = { 'era-1': 'debt' };
+  w.carryOver.techDebt = 30;
+  w.endingId = null;
+  profile.npcTrust.maya = 40;
+  profile.npcMood.maya = 'annoyed';
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
+
+  const res = WorldSim.switchBranch(w, mainId, { profile });
+  assert.equal(res.ok, true);
+  assert.equal(w.timeline.activeId, mainId);
+  assert.equal(w.eraIdx, 5);
+  assert.equal(w.files['Makefile'], 'main-stack', 'Main stack restored');
+  assert.equal(w.carryOver.techDebt, 0, 'Main Carry-Over restored');
+  assert.equal(w.endingId, 'staff-architect', 'Main Career Ending restored');
+  assert.equal(State.getCareerTitle({ world: w }), 'Staff AI Platform Engineer', 'Main Rank restored');
+  assert.equal(profile.npcTrust.maya, 90, 'Main team trust restored');
+  assert.equal(profile.npcMood.maya, 'happy');
+  assert.deepEqual(w.timelineNodes.map((n) => n.eraIdx), [1], 'Main nodes restored');
+  assert.equal(w.timeline.branches.find((b) => b.id === mainId).head, null, 'Active branch has no head');
+
+  WorldSim.switchBranch(w, forkId, { profile });
+  assert.equal(w.files['Makefile'], 'fork-stack', 'Fork stack restored');
+  assert.equal(w.carryOver.techDebt, 30);
+  assert.equal(w.endingId, null);
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
+  assert.equal(profile.npcTrust.maya, 40, 'Fork team trust restored');
+  assert.deepEqual(w.timelineNodes, []);
+  assert.equal(w.timeline.branches.length, 2, 'Switching never forks');
+
+  assert.equal(WorldSim.switchBranch(w, forkId, { profile }).ok, false, 'Switching to the active branch is a no-op');
+  assert.equal(WorldSim.switchBranch(w, 'missing', { profile }).ok, false, 'Unknown branch is refused');
+  assert.equal(w.files['Makefile'], 'fork-stack');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

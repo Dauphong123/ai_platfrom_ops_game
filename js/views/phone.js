@@ -645,7 +645,7 @@
     }
     if (action === 'phone-rewind') {
       var rIdx = parseInt(el.getAttribute('data-era'), 10) || 0;
-      AIPE.WorldSim.rewindToTimeline(world, rIdx);
+      AIPE.WorldSim.rewindToTimeline(world, rIdx, { profile: AIPE.State.get().profile });
       if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) AIPE.WorldNav.ensurePlayerUnstuck(world);
       phoneUi.open = false;
       if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ fullFloor: true });

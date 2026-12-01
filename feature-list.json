@@ -71,8 +71,9 @@
         {
           "n": 3,
           "title": "Switching keeps per-branch state",
-          "status": "todo",
-          "tests": [],
+          "status": "done",
+          "tests": ["F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust"],
+          "date": "2026-12-01",
           "commit": null
         },
         {
