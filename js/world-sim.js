@@ -133,7 +133,22 @@
   }
 
   // 2 = Era 0 is index 0 of the Era list (saves before it stored Era 1 at eraIdx 0).
-  var WORLD_SCHEMA_VERSION = 2;
+  var WORLD_SCHEMA_VERSION = 3;
+
+  // The Timeline Tree: world.timeline = { activeId, branches: [...] }. The active branch's live
+  // state IS the world (its nodes are world.timelineNodes, head null); an inactive branch keeps
+  // its own node list and a head snapshot of the world as it was when the engineer left it.
+  function makeBranch(id, label, parentId, forkEraIdx) {
+    return { id: id, label: label, parentId: parentId, forkEraIdx: forkEraIdx, createdAt: new Date().toISOString(), nodes: [], head: null };
+  }
+
+  function ensureTimeline(world) {
+    var tl = world.timeline;
+    var ok = tl && typeof tl === 'object' && Array.isArray(tl.branches) && tl.branches.length &&
+      tl.branches.some(function (b) { return b && b.id === tl.activeId; });
+    if (!ok) world.timeline = { activeId: 'main', branches: [makeBranch('main', 'Main', null, null)] };
+    return world.timeline;
+  }
 
   // Era 0 (Ground Zero) is simply eraIdx 0; there is no separate stored flag.
   function isEra0(world) {
@@ -193,6 +208,7 @@
         eraOutcomes: {} // { 'era-1': 'clean' | 'debt' | 'escalation' }
       },
       timelineNodes: [],
+      timeline: null,
       lockdown: false,
       evidenceDestroyed: false,
       sessionSpendEur: 0,
@@ -201,6 +217,7 @@
       playerPos: { x: 210, y: 265 },
       metrics: {}
     };
+    ensureTimeline(world);
     world.metrics = evaluateWorld(world);
     return world;
   }
@@ -1915,6 +1932,8 @@
       });
       out.proactiveEraCleanNotified = shiftedClean;
     }
+    out.timeline = (rawWorld.timeline && typeof rawWorld.timeline === 'object') ? clone(rawWorld.timeline) : null;
+    ensureTimeline(out);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
     out.academyBuild = Object.assign({}, def.academyBuild || {}, (rawWorld.academyBuild && typeof rawWorld.academyBuild === 'object') ? clone(rawWorld.academyBuild) : {});

@@ -45,7 +45,57 @@
         "Each branch keeps its own Persistent Stack, Carry-Over State, Rank and Career Ending",
         "An existing linear `timelineNodes` save migrates to a single-branch tree"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-01",
+      "branch": "feature/F02-branching-timeline",
+      "commit": null,
+      "notes": "Grilled 2026-12-01: tree in world.timeline {activeId, branches[{id,label,parentId,forkEraIdx,createdAt,nodes,head}]}; world.timelineNodes stays the active branch nodes. Branch head = whole world + npcTrust/npcMood; XP, badges, Codex, checkpoint list, prefs are global. Switch saves current head first. Rewind to N forks (copies nodes < N). Checkpoints stamped branchId, snapshots strip world.timeline, restore forks (parent = cp.branchId or active). Revisit Era 0, Free Jump and ship do not fork (jumps are F04). No branch cap, Phone warns past ~3 MB. Phone lists branches with Switch. Linear saves migrate to single Main branch, schemaVersion 3. Branched from feature/F01-era0-index0 (stacked).",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Tree model and migration",
+          "status": "done",
+          "tests": ["F02: default world and old linear saves become a single Main branch"],
+          "date": "2026-12-01",
+          "commit": null
+        },
+        {
+          "n": 2,
+          "title": "Rewind forks a branch",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Switching keeps per-branch state",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Checkpoint restore forks",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "Phone branch list and size warning",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F03",

@@ -1688,7 +1688,7 @@ check('F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted
 
 // F01 step 4. Saves from before Era 0 was index 0 migrate once (schemaVersion 2)
 check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack', () => {
-  assert.equal(WorldSim.createDefaultWorld().schemaVersion, 2);
+  assert.ok(WorldSim.createDefaultWorld().schemaVersion >= 2);
 
   const oldFiles = Object.assign({}, WorldSim.createDefaultWorld().files);
   oldFiles['Makefile'] = oldFiles['Makefile'] + '\n# player-edit';
@@ -1703,7 +1703,7 @@ check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their sta
   };
   const m = WorldSim.hydrateWorld(oldEra1);
   assert.equal(m.eraIdx, 1, 'Old Era 1 at eraIdx 0 migrates to eraIdx 1');
-  assert.equal(m.schemaVersion, 2);
+  assert.ok(m.schemaVersion >= 2);
   assert.ok(m.files['Makefile'].includes('# player-edit'), 'Files kept');
   assert.equal(m.topology.gpu2Cordoned, true, 'Topology kept');
   assert.equal(m.carryOver.techDebt, 20, 'Carry-Over State kept');
@@ -1755,6 +1755,45 @@ check('F01: HUD, checkpoints, NPC text and toasts show the Era number without of
 
   WorldSim.rewindToTimeline(nw, 2);
   assert.ok(nw.notifications.some((n) => n.text.includes('Rewound to Era 2 (The GPU Aisle)')));
+});
+
+// F02 step 1. The Timeline is a tree of Timeline Branches; old linear saves become one Main branch (schemaVersion 3)
+check('F02: default world and old linear saves become a single Main branch', () => {
+  const d = WorldSim.createDefaultWorld();
+  assert.equal(d.schemaVersion, 3);
+  assert.ok(d.timeline && d.timeline.activeId === 'main', 'New world has an active Main branch');
+  assert.equal(d.timeline.branches.length, 1);
+  const main = d.timeline.branches[0];
+  assert.equal(main.id, 'main');
+  assert.equal(main.label, 'Main');
+  assert.equal(main.parentId, null);
+  assert.equal(main.head, null, 'Active branch lives in the live world, no head');
+  assert.deepEqual(d.timelineNodes, [], 'timelineNodes stays the active branch node list');
+
+  const v2 = {
+    schemaVersion: 2,
+    started: true,
+    eraIdx: 3,
+    carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: { 'era-1': 'clean', 'era-2': 'debt' } },
+    timelineNodes: [
+      { eraIdx: 1, eraId: 'era-1', name: 'A', outcome: 'clean', snapshot: { files: {} } },
+      { eraIdx: 2, eraId: 'era-2', name: 'B', outcome: 'debt', snapshot: { files: {} } }
+    ]
+  };
+  const m = WorldSim.hydrateWorld(v2);
+  assert.equal(m.schemaVersion, 3);
+  assert.equal(m.eraIdx, 3, 'A v2 save is not shifted again');
+  assert.equal(m.timeline.activeId, 'main');
+  assert.equal(m.timeline.branches.length, 1, 'Linear save becomes a single branch');
+  assert.deepEqual(m.timelineNodes.map((n) => n.eraIdx), [1, 2], 'Linear nodes stay on Main');
+
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(again.timeline, m.timeline, 'Hydrating a v3 save changes nothing');
+  assert.deepEqual(again.timelineNodes, m.timelineNodes);
+
+  const broken = WorldSim.hydrateWorld({ schemaVersion: 3, started: true, eraIdx: 1, timeline: { activeId: 'nope', branches: 'x' } });
+  assert.equal(broken.timeline.activeId, 'main', 'A malformed tree is repaired to a single Main branch');
+  assert.equal(broken.timeline.branches.length, 1);
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
