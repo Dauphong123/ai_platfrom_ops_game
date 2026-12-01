@@ -123,6 +123,35 @@
     };
   }
 
+  // Canonical Stack (ADR-0009): fold the Era 0..N deltas over the repo defaults.
+  // Pure: returns a fully applied stack (Working Tree === Live Cluster), never touches a world.
+  function buildCanonicalStack(eraIdx, opts) {
+    var data = getErasData();
+    var eras = (opts && opts.eras) || data.ERAS;
+    var files = clone((opts && opts.defaults) || data.DEFAULTS);
+    var topology = defaultTopology();
+    var deployState = defaultDeployState();
+    var last = Math.max(0, Math.min(eras.length - 1, parseInt(eraIdx, 10) || 0));
+    for (var i = 0; i <= last; i++) {
+      var cs = (eras[i] && eras[i].canonicalStack) || {};
+      var deltaFiles = cs.files || {};
+      Object.keys(deltaFiles).forEach(function (path) {
+        var keys = deltaFiles[path] || {};
+        Object.keys(keys).forEach(function (key) {
+          files[path] = setKeyInFile(files[path] || '', key, keys[key]);
+        });
+        if (deployState.gitCommitted.indexOf(path) === -1) deployState.gitCommitted.push(path);
+        if (path === 'apps/proxy/Dockerfile') {
+          deployState.imageBuilt = true;
+          deployState.imagePushed = true;
+        }
+      });
+      Object.keys(cs.topology || {}).forEach(function (k) { topology[k] = cs.topology[k]; });
+      Object.keys(cs.deploy || {}).forEach(function (k) { deployState[k] = clone(cs.deploy[k]); });
+    }
+    return { files: files, workingFiles: clone(files), topology: topology, deployState: deployState };
+  }
+
   function getBeginnerGuide(hooks) {
     if (hooks && hooks.beginnerGuide) return hooks.beginnerGuide;
     if (AIPE.BeginnerGuide) return AIPE.BeginnerGuide;
@@ -2230,6 +2259,7 @@
 
   AIPE.WorldSim = {
     isEra0: isEra0,
+    buildCanonicalStack: buildCanonicalStack,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,

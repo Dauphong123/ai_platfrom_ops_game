@@ -117,7 +117,17 @@
         "A test applies the deltas cumulatively and asserts each result clears that Era's exit targets",
         "A test asserts at least one of each Era's Recurring Faults is still unresolved on the Canonical Stack"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-01",
+      "branch": "feature/F03-canonical-stack",
+      "stepStatus": [
+        { "n": 1, "title": "buildCanonicalStack and delta shape", "status": "done", "tests": ["F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively"], "date": "2026-12-01", "commit": null },
+        { "n": 2, "title": "Real per-Era deltas (exit targets + brittle faults)", "status": "todo", "tests": [], "commit": null },
+        { "n": 3, "title": "Era 0 base from one definition", "status": "todo", "tests": [], "commit": null },
+        { "n": 4, "title": "Finish", "status": "todo", "tests": [], "commit": null }
+      ],
+      "notes": "Grilled 2026-12-01: exit target = evaluateWorld at eraIdx N with no active faults gives eraReadyDebt true AND eraReadyClean false (Eras 1-5); targetSummary numbers are not enforced. Era 0 check = its base clears e1-make, e1-vm, e1-folders, e1-gwapi. Deltas set only keys that clear that Era's crit rules (warns stay default); Era 0 stays the 4-key base. Brittle picks: Era 2 oom137 (CPU_QUOTA_CORES=2) + xid79 (gpu2 never cordoned), Era 3 spot-preempt, Era 4 pickle (cilium left default). Shape WORLD_ERAS[n].canonicalStack {files:{path:{key:val}}, topology:{}, deploy:{}}. F03 adds only data + pure WorldSim.buildCanonicalStack(eraIdx) -> {files, workingFiles, topology, deployState}; merging into a live world/jump is F04. applyMinimalEra0Base reads WORLD_ERAS[0].canonicalStack. Fault test only for Eras owning faults (minEra === N: 2-4). Stacked on feature/F02-branching-timeline."
     },
     {
       "id": "F04",

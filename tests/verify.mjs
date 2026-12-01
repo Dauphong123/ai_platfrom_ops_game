@@ -1969,6 +1969,53 @@ check('F02: Phone Timeline lists branches and switches on click', () => {
   delete w2.files['big.txt'];
 });
 
+// F03 step 1. Each Era carries a Canonical Stack delta; buildCanonicalStack folds Eras 0..N over the repo defaults
+check('F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  eras.forEach((era) => {
+    const cs = era.canonicalStack;
+    assert.ok(cs && typeof cs === 'object', `${era.id} has a canonicalStack`);
+    assert.ok(cs.files && typeof cs.files === 'object', `${era.id} canonicalStack.files`);
+    assert.ok(cs.topology && typeof cs.topology === 'object', `${era.id} canonicalStack.topology`);
+    assert.ok(cs.deploy && typeof cs.deploy === 'object', `${era.id} canonicalStack.deploy`);
+  });
+
+  const defaults = { Makefile: 'A=0\nB=0', 'apps/proxy/Dockerfile': 'X=0', 'platform/k8s/deployment.yaml': 'k: v' };
+  const fake = [
+    { id: 'e0', canonicalStack: { files: { Makefile: { A: '1' } }, topology: {}, deploy: {} } },
+    { id: 'e1', canonicalStack: { files: { Makefile: { B: '2' }, 'apps/proxy/Dockerfile': { X: '3' } }, topology: { gpu2Cordoned: true }, deploy: { lastCommitSha: 'canon01' } } },
+    { id: 'e2', canonicalStack: { files: { Makefile: { A: '9' } }, topology: {}, deploy: {} } }
+  ];
+  const before = JSON.stringify({ defaults, fake });
+  const kv = (s, f) => WorldSim.parseKeyValues(s.files[f]);
+
+  const s0 = WorldSim.buildCanonicalStack(0, { eras: fake, defaults });
+  assert.deepEqual(kv(s0, 'Makefile'), { A: '1', B: '0' }, 'Era 0 applies only its own delta');
+  assert.equal(s0.files['apps/proxy/Dockerfile'], 'X=0', 'Untouched files stay at the repo default');
+  assert.deepEqual(s0.workingFiles, s0.files, 'Working Tree equals Live Cluster: nothing unapplied');
+  assert.deepEqual(s0.deployState.gitCommitted, ['Makefile'], 'Touched files count as committed');
+  assert.deepEqual(s0.deployState.gitStaged, []);
+  assert.equal(s0.deployState.imageBuilt, false, 'No image build until the Dockerfile changes');
+  assert.equal(s0.topology.gpu2Cordoned, false, 'Topology starts from the default');
+
+  const s1 = WorldSim.buildCanonicalStack(1, { eras: fake, defaults });
+  assert.deepEqual(kv(s1, 'Makefile'), { A: '1', B: '2' }, 'Deltas apply cumulatively');
+  assert.deepEqual(kv(s1, 'apps/proxy/Dockerfile'), { X: '3' });
+  assert.equal(s1.topology.gpu2Cordoned, true, 'Topology delta applies');
+  assert.equal(s1.deployState.imageBuilt, true, 'Dockerfile change means the image was built');
+  assert.equal(s1.deployState.imagePushed, true, 'and pushed');
+  assert.equal(s1.deployState.lastCommitSha, 'canon01', 'Deploy delta applies');
+  assert.deepEqual(s1.deployState.gitCommitted.slice().sort(), ['Makefile', 'apps/proxy/Dockerfile']);
+
+  const s2 = WorldSim.buildCanonicalStack(2, { eras: fake, defaults });
+  assert.deepEqual(kv(s2, 'Makefile'), { A: '9', B: '2' }, 'A later Era overrides an earlier key');
+  assert.equal(s2.topology.gpu2Cordoned, true, 'Earlier topology carries forward');
+  assert.equal(JSON.stringify({ defaults, fake }), before, 'Inputs are not mutated');
+
+  const real = WorldSim.buildCanonicalStack(eras.length - 1);
+  assert.deepEqual(Object.keys(real.files).sort(), Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).sort(), 'Real data builds every repo file');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

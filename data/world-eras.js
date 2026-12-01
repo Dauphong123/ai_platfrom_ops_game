@@ -20,7 +20,9 @@
         'Walk to each chalked Foundation and build it step by step in the shell.',
         'When all 5 Foundations are on, graduate into Era 1 with your Persistent Stack.'
       ],
-      targetSummary: '5 / 5 Foundations Built · Persistent Stack Ready'
+      targetSummary: '5 / 5 Foundations Built · Persistent Stack Ready',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: { files: {}, topology: {}, deploy: {} }
     },
     {
       id: 'era-1',
@@ -38,7 +40,9 @@
         'Check the Desk shell & config files: the local lab Makefile, FastAPI proxy Dockerfile, and K8s manifest all have day-1 bugs.',
         'Fix them directly in the repo or Rack Topology before Error Budget burns, then visit Maya or Boardroom to ship Era 1.'
       ],
-      targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Billing Guarded'
+      targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Billing Guarded',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: { files: {}, topology: {}, deploy: {} }
     },
     {
       id: 'era-2',
@@ -61,7 +65,9 @@
         'Your old Era 1 configs are still running underneath! Now platform/gpu/fleet.yaml needs INT4+FP8 KV math, MIG, GFD pins, SM_ACTIVE alerts, XID 79 handling, and llm-d + ModelCar.',
         'Watch for recurring Era 1/GPU faults—check nvidia-smi, dcgm dmon, and the Whiteboard sticky notes.'
       ],
-      targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated'
+      targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: { files: {}, topology: {}, deploy: {} }
     },
     {
       id: 'era-3',
@@ -86,7 +92,9 @@
         'Check platform/train/kueue-mlflow.yaml and platform/llmops/gateway.yaml: fix NCCL queues, Young 54m atomic checkpoints, chat_template skew, ~690 paired CI gates, <400ms chunk rails, and MCP loop caps.',
         'All earlier Era 1–2 layers stay live and can fail if stressed!'
       ],
-      targetSummary: 'TTFT <= 900ms (inc. rails) · 0 Training Deadlocks · >= 686 Paired Eval · MCP Capped'
+      targetSummary: 'TTFT <= 900ms (inc. rails) · 0 Training Deadlocks · >= 686 Paired Eval · MCP Capped',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: { files: {}, topology: {}, deploy: {} }
     },
     {
       id: 'era-4',
@@ -112,7 +120,9 @@
         'Patch platform/ops/governance.yaml: OpenCost night scaling, multi-window SRE burn alerts (14.4x/6x PAGE, 3x/24h TICKET), Kyverno + Cosign + safetensors, and 6-month Art. 26(6)/Art. 25 audit logs.',
         'Watch your Phone closely—any unfixed earlier tech debt compounds Spend and Audit Risk fast.'
       ],
-      targetSummary: 'Monthly <= 18,000 EUR · Security 100 · EU AI Act >= 6m Logs · Correct Burn Rules'
+      targetSummary: 'Monthly <= 18,000 EUR · Security 100 · EU AI Act >= 6m Logs · Correct Burn Rules',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: { files: {}, topology: {}, deploy: {} }
     },
     {
       id: 'era-5',
@@ -139,7 +149,9 @@
         'DO NOT delete pods before capturing tcpdump & OTel evidence in the shell! Diagnose the Gateway-vs-Uvicorn keepalive race in platform/gateway/timeouts.yaml.',
         'Then verify 70B @ 500 concurrent users (14 H100s) and run make rebuild-fresh before meeting the Board.'
       ],
-      targetSummary: '0% ECONNRESET · Evidence Intact · 14 H100 Sizing · Fresh Rebuild Verified'
+      targetSummary: '0% ECONNRESET · Evidence Intact · 14 H100 Sizing · Fresh Rebuild Verified',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: { files: {}, topology: {}, deploy: {} }
     }
   ];
 
