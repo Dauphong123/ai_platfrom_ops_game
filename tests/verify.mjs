@@ -2225,6 +2225,9 @@ check('F04: Codex and Phone show the skipped Eras', () => {
   const A = ctx.AIPE;
   A.WorldView.handleAction('world-start', makeEl('start'));
   const w = A.State.get().world;
+  // The experienced start skips Era 0 (F04 step 5); model an earned career here.
+  w.jumpedEras = [];
+  delete w.carryOver.eraOutcomes['era-0'];
 
   A.App.openTool('codex');
   assert.ok(!els['view-codex'].innerHTML.includes('jumped-career-note'), 'An earned career shows no Jumped Career note');
@@ -2246,6 +2249,49 @@ check('F04: Codex and Phone show the skipped Eras', () => {
   assert.equal(skippedNodes.length, 4, 'Era 0-3 nodes are marked skipped');
   assert.equal((phone.match(/>SKIPPED</g) || []).length, 4, 'with a SKIPPED pill each');
   A.State.resetAll();
+});
+
+// F04 step 5. Skipping Era 0 (experienced start, or leaving Era 0 unfinished) is the 0->1 jump
+check('F04: skipping Era 0 runs the 0->1 jump path', () => {
+  const viaJump = WorldSim.createDefaultWorld();
+  viaJump.eraIdx = 0;
+  WorldSim.jumpToEra(viaJump, 1);
+
+  const s = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(s, { beginner: false, beginnerGuide: BeginnerGuide });
+  assert.equal(s.eraIdx, 1);
+  assert.deepEqual(s.files, viaJump.files, 'Experienced start fills the same stack as a 0->1 jump');
+  assert.deepEqual(s.jumpedEras, [0], 'Era 0 is recorded as skipped');
+  assert.equal(s.carryOver.eraOutcomes['era-0'], 'skipped');
+  assert.equal(WorldSim.isJumpedCareer(s), true);
+
+  const g = WorldSim.createDefaultWorld();
+  g.eraIdx = 0;
+  g.files.Makefile = WorldSim.setKeyInFile(g.files.Makefile, 'REBUILD_CMD', 'mine');
+  g.workingFiles.Makefile = g.files.Makefile;
+  WorldSim.graduateEra0(g, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
+  assert.equal(g.eraIdx, 1);
+  assert.equal(WorldSim.parseKeyValues(g.files.Makefile).REBUILD_CMD, 'mine', 'An Era 0 key the player set is kept');
+  assert.equal(WorldSim.parseKeyValues(g.files.Makefile).CLOUD_VM, WorldSim.parseKeyValues(viaJump.files.Makefile).CLOUD_VM, 'Untouched Era 0 keys are filled');
+  assert.deepEqual(g.jumpedEras, [0]);
+
+  const r = WorldSim.createDefaultWorld();
+  r.started = true;
+  r.eraIdx = 3;
+  r.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt' };
+  WorldSim.enterEra0(r, { beginnerGuide: BeginnerGuide });
+  WorldSim.graduateEra0(r, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
+  assert.equal(r.eraIdx, 3, 'Leaving a revisited Era 0 returns to the Era the player left');
+  assert.deepEqual(r.jumpedEras, [0], 'Only Era 0 is skipped, not the Eras already played');
+  assert.deepEqual(r.carryOver.eraOutcomes, { 'era-1': 'clean', 'era-2': 'debt', 'era-0': 'skipped' });
+
+  const done = WorldSim.createDefaultWorld();
+  done.bootcampDone = true;
+  done.started = true;
+  done.eraIdx = 2;
+  WorldSim.enterEra0(done, { beginnerGuide: BeginnerGuide });
+  WorldSim.graduateEra0(done, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
+  assert.deepEqual(done.jumpedEras, [], 'An Era 0 already completed is never marked skipped');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

@@ -2140,7 +2140,7 @@
     } else {
       world.eraIdx = Math.max(1, world.eraIdx || 0);
       world.playerPos = { x: 210, y: 265 };
-      if (bg && bg.applyMinimalEra0Base) bg.applyMinimalEra0Base(world);
+      skipEra0(world);
     }
     world.metrics = evaluateWorld(world);
     return { beginner: beginner, metrics: world.metrics };
@@ -2181,8 +2181,8 @@
       if (stateApi && typeof stateApi.syncEraCodexUnlocks === 'function') {
         stateApi.syncEraCodexUnlocks();
       }
-    } else if (bg && bg.applyMinimalEra0Base) {
-      bg.applyMinimalEra0Base(world);
+    } else {
+      skipEra0(world);
     }
     if (isEra0(world)) saveEraSnapshot(world);
     world.beginnerSafeMode = false;
@@ -2210,6 +2210,14 @@
       if (world.jumpedEras.indexOf(i) === -1) world.jumpedEras.push(i);
     }
     world.jumpedEras.sort(function (a, b) { return a - b; });
+  }
+
+  // ADR-0009: skipping Era 0 is the 0->1 jump (fills Era 0's Canonical Stack delta, marks Era 0
+  // skipped). An Era 0 already completed is never skipped; Eras already played are not touched.
+  function skipEra0(world) {
+    if (!world || world.bootcampDone) return;
+    fillCanonicalSpan(world, 0, 1);
+    markSkippedSpan(world, 0, 1);
   }
 
   function isJumpedCareer(world) {
