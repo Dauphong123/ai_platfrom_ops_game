@@ -673,8 +673,8 @@
         "calcCapacity in math-drills.js uses one unit (GiB) for weights and KV, and its 8B/L4 preset matches the text",
         "A test recomputes each worked example from its formula and asserts the stated answer"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F07-readme-floor (main lacks F02-F07). Q2 70B@500 plans at 100 users/replica (memory allows ~105; benchmark must confirm) -> 8 replicas / 16 H100s. Q3 one rule everywhere: replicas = ceil(peak / users_per_replica * 1.25) + 1; warm min = ceil(peak / users_per_replica) = 5. Q4 70B@500 uses 2,000 tok/user everywhere; drop the '8k users' / 1.3 TB KV claims (world-npcs k-70b-h100, world-sim e5-14h100). Q5 one memory convention: GB->GiB first, x0.9 once, minus weights GiB and working GiB, params 8.03B/70.6B. L4 usable 20.12 GiB; 8B INT4 KV 14.9 GiB (~30 BF16-KV / ~60 FP8-KV users @4k). 2xH100 usable 134.1 GiB; 70B FP8 KV 64.4 GiB -> ~210.9k tok -> ~52 users @4k (was ~60), ~105 @2k. Q6 8B INT4+FP8 KV = ~60 @4k, ~30 @8k (audit's ~32 corrected to ~30: 243.8k tok / 8192 = 29.8). Q7 INT4 decode ceilings: L4 ~75 tok/s, H100 ~830 tok/s; BF16 19 / ~210 stays on BF16 lines. Q8 calcCapacity computes in GiB, keeps return keys (weightsGb/kvRoomGb) for Math Lab; Math Lab labels GB->GiB; presets 8.03B/70.6B; old asserts verify.mjs:166-173 updated. Q9 e5-14h100 accepts staff_70b_h100_count: 16; player-facing text/labels say 16 H100s; internal ids e5-14h100 and '14-h100-full-design' unchanged (save compatibility). Q10 one F08 check per step with an independent formula in the test; final check bans leftovers (7 replicas, 14 H100, '7? Wait', 143.3 GiB, 20.25 GiB, ~60 concurrent 8k). Cost line 16 x 730 x 3 = 35,040 EUR. Q11 out of scope: questions-m4-m6.js:501 '14 H100s minimum for static state' (1,120 GB / 80, correct).",
       "branch": "feature/F08-capacity-math",
@@ -743,10 +743,39 @@
           "tests": [
             "F08: every capacity worked example recomputes from its formula"
           ],
-          "verification": "Single-file suite is the affected set (text only): 65/65 passed. Seen red first: curriculum Little's law fleet is 37 / 10 / 6 (was 38 / 9 / 5, three different rounding rules). Fixed: Little's law fleet (curriculum + codex), 8B fleet 6x L4 = 4,380 EUR, 40 req/s drill + campaign question now state ceil(40 / 6 * 1.25) + 1. A second red was a test bug (leftover ban hit the agreed out-of-scope questions-m4-m6:501 line); ban scoped with a lookahead. Math Lab rendered via the VM harness for all 3 presets: 7 / 60 / 105 users, 20.1 / 134.1 GiB usable, matching the text."
+          "verification": "Single-file suite is the affected set (text only): 65/65 passed. Seen red first: curriculum Little's law fleet is 37 / 10 / 6 (was 38 / 9 / 5, three different rounding rules). Fixed: Little's law fleet (curriculum + codex), 8B fleet 6x L4 = 4,380 EUR, 40 req/s drill + campaign question now state ceil(40 / 6 * 1.25) + 1. A second red was a test bug (leftover ban hit the agreed out-of-scope questions-m4-m6:501 line); ban scoped with a lookahead. Math Lab rendered via the VM harness for all 3 presets: 7 / 60 / 105 users, 20.1 / 134.1 GiB usable, matching the text.",
+          "commit": "597c6ec"
         }
       ],
-      "commit": "2dd2c77"
+      "commit": "597c6ec",
+      "completed": "2026-12-02",
+      "files": [
+        "data/architectures.js",
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/interviews.js",
+        "data/math-drills.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "data/questions-m7-m10.js",
+        "data/world-eras.js",
+        "js/views/mathlab.js",
+        "js/visuals.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)",
+        "F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k",
+        "F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)",
+        "F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)",
+        "F08: calcCapacity uses GiB and matches the text",
+        "F08: every capacity worked example recomputes from its formula"
+      ],
+      "verification": "Branch diff vs feature/F07-readme-floor = 15 content/code files + feature-list.json; tests/verify.mjs is the whole suite: 65/65 passed. Math Lab rendered via tests/vm-harness for all 3 presets (7 / 60 / 105 users, 20.1 / 134.1 GiB usable). Review: calcCapacity diff read; NPC keyword '14' -> '16' checked not to hijack '16 bytes/param' or '16 GB' questions. README/GLOSSARY quote none of the changed figures.",
+      "implementationNotes": "Player-visible: Era 5 sizing issue e5-14h100 now expects staff_70b_h100_count 16 (saves holding 14 will see the issue reopen; intended). Internal ids e5-14h100 and '14-h100-full-design' kept for save compatibility. calcCapacity returns GiB under the old *Gb keys; decode ceiling still decimal GB vs GB/s. math-26 answer 60 -> 52. Beyond the audit list, also fixed: Little's law fleet 38/9/5 -> 37/10/6, 8B fleet 5x L4 3,650 -> 6x L4 4,380 EUR, career-codex 30,660 EUR line, 40 req/s drill wording, BF16 8B KV ~4 -> ~3.7 GiB and ~4 -> ~3 users @ 8k. Environment: host-mounted .git shows new objects late; commits used a verify + guarded update-ref fallback (see memory git-commit-mount-lag)."
     },
     {
       "id": "F09",
