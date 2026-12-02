@@ -792,8 +792,8 @@
         "fleet.yaml keys for prefix cache and chunked prefill are replaced by a realistic fault (e.g. prefix broken by a timestamp at token 0, or a too-small batched-tokens budget) and the e2/fault-prefix-drop rules are updated",
         "Drill 3 (CUDA OOM) is made consistent with vLLM pre-allocating gpu_memory_utilization at startup (incidents.js:282/294)"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F08-capacity-math. Q2 Drill 4: V1 chunked prefill always on; cause = 14.8k RAG prompts with default --max-num-partial-prefills 1 hog the per-step prefill budget so short prompts queue (TTFT up, ITL 32ms flat); fix --max-num-partial-prefills 4 + --long-prefill-token-threshold 2048 then re-bench; decoys raise --max-num-batched-tokens 32768 (hurts ITL), disable prefix caching; d4-c2 shows V1 log \"Chunked prefill is enabled with max_num_batched_tokens=2048\" + max_num_partial_prefills=1. Q3 vllm:kv_cache_usage_perc (drills 4,5); prompt length via histogram_quantile(0.99, vllm:request_prompt_tokens_bucket). Q4 m3-q11 log: \"GPU KV cache size: 29,600 tokens\" + \"Maximum concurrency for 4,096 tokens per request: 7.23x\"; GPU-blocks distractor replaced. Q5 M5 key flags swap --enable-prefix-caching for --max-num-batched-tokens; note prefix caching + chunked prefill on by default in V1 (--no-enable-prefix-caching opts out); m5-q4 checks prefix hit rate + chunked-prefill budget. Q6 fleet.yaml: drop vllm_prefix_cache/vllm_chunked_prefill; add prompt_layout timestamp-first|static-first and max_num_batched_tokens (broken 256, fixed >= 2048); e2-vllm, fault-prefix-drop (static-first + llmd-kv-aware), topology rows, vllm metrics, NPC lines, Era 2 Canonical Stack follow. Q7 Drill 3: vllm-dev reserves gpu_memory_utilization=0.50 (~11.5 GiB weights+KV) at 08:00 startup; midday notebook grows to 12 GB on time-sliced card, leaving no HBM for runtime allocations outside the reserved budget -> CUDA OOM; same fix (whole GPU/MIG); questions-m7-m10:453-458 aligned. Q8 also fix other enable-it statements (career-codex:195, world-eras:376, pager-lab hint tags, interview wording); blueprint labels stay. Q9 no save migration. Q10 verify.mjs: banned-string scan over data/ js/, Drill 4 lab solved only by partial-prefill controls, fault-prefix-drop/e2-vllm resolve on new keys, clean Era 2 ship uses new keys.",
       "branch": "feature/F09-vllm-v1",
@@ -875,7 +875,36 @@
           "date": "2026-12-02",
           "verification": "Single-file suite: 72/72 passed. Steps 1-6 had already removed every V0 term, so red was shown by mutation: planting --enable-prefix-caching, vllm:gpu_cache_usage_perc and # GPU blocks: 1850 in data/incidents.js each failed the check, then reverted. Allowed on purpose: --no-enable-prefix-caching (V1 opt-out) and world-sim \"GPU blocks kernel drivers\". Test fix: the step 5 check no longer scans tests/verify.mjs (it matched this check own regexes); the clean Era 2 ship already enforces the new keys."
         }
-      ]
+      ],
+      "completed": "2026-12-02",
+      "commit": "3ebf448",
+      "files": [
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/incidents.js",
+        "data/interviews.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "data/questions-m7-m10.js",
+        "data/world-eras.js",
+        "js/pager-labs.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "js/world-topology.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked prefill",
+        "F09: Drill 5 reads the V1 KV metric",
+        "F09: m3-q11 shows the V1 startup log",
+        "F09: M5 teaches V1 defaults and the knobs that matter",
+        "F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens",
+        "F09: Drill 3 matches vLLM reserving gpu_memory_utilization at startup",
+        "F09: no vLLM V0 terms anywhere in game text"
+      ],
+      "verification": "Branch diff vs feature/F08-capacity-math touches data/, js/ and tests/verify.mjs; verify.mjs is the only test file and no CI runs it, so the full suite is the affected set: 72/72 passed (65 before F09 + 7 F09 checks).",
+      "implementationNotes": "Save data: old saves keep dead vllm_prefix_cache/vllm_chunked_prefill keys and see the new e2-vllm issue (no migration, Q9). Architecture blueprint label Chunked+Prefix in js/visuals.js left as is (Q8). e2-vllm impact is now TTFT +300 ms only."
     },
     {
       "id": "F10",
