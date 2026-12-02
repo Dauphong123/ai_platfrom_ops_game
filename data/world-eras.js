@@ -51,10 +51,10 @@
       targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Billing Guarded',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
-        // Crit fixes only. CPU quota 2 clears e1-cgroup but keeps the Era 2 exit-137 fault able to return.
+        // Crit fixes only. CPU limit 2 clears e1-cgroup but keeps the Era 2 exit-137 fault able to return.
         files: {
-          'apps/proxy/Dockerfile': { ENTRYPOINT_FORM: 'exec', ULIMIT_NOFILE: '65536', CPU_QUOTA_CORES: '2', OMP_NUM_THREADS: '2' },
-          'platform/k8s/deployment.yaml': { startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
+          'apps/proxy/Dockerfile': { ENTRYPOINT_FORM: 'exec', NOFILE_SOFT_LIMIT: '65536' },
+          'platform/k8s/deployment.yaml': { cpu_limit_cores: '2', proxy_workers: '2', startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
         },
         topology: {},
         deploy: {}
@@ -233,20 +233,22 @@
     'apps/proxy/Dockerfile': [
       '# Kestrel Streaming FastAPI Gateway Container & cgroups',
       '# Pin a full immutable digest (BASE_IMAGE=python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3), run non-root (10001), exec PID 1,',
-      '# raise ULIMIT_NOFILE to >=65536, enable 15s SSE keepalive, and match OMP_NUM_THREADS <= CPU_QUOTA_CORES.',
+      '# entrypoint.sh raises the soft open-files limit (NOFILE_SOFT_LIMIT >= 65536: ulimit -n, then exec uvicorn),',
+      '# and the app sends a 15s SSE keepalive. CPU limit and worker count live in platform/k8s/deployment.yaml.',
       'BASE_IMAGE=python:3.12-slim',
       'RUN_USER=root',
       'ENTRYPOINT_FORM=shell',
-      'ULIMIT_NOFILE=1024',
-      'SSE_KEEPALIVE_SEC=0',
-      'CPU_QUOTA_CORES=1',
-      'OMP_NUM_THREADS=8'
+      'NOFILE_SOFT_LIMIT=1024',
+      'SSE_KEEPALIVE_SEC=0'
     ].join('\n'),
 
     'platform/k8s/deployment.yaml': [
       '# Kubernetes Serving & Platform Control Plane',
       '# Startup weight load needs >= 180s (300s recommended), preStop >= 10s (15s) + PDB >= 1.',
       '# Autoscale with keda-inflight (not CPU), route via gateway-api, isolate with cilium-default-deny, reconcile with argocd.',
+      '# cpu_limit_cores = resources.limits.cpu (>= 4); proxy_workers = WEB_CONCURRENCY uvicorn workers (<= cpu_limit_cores).',
+      'cpu_limit_cores: 1',
+      'proxy_workers: 8',
       'startupProbe_sec: 10',
       'preStop_sleep_sec: 0',
       'pdb_min_available: 0',
@@ -342,9 +344,9 @@
       '# Linux, Containers & Async Streaming Proxy Primitives',
       '- PID 1 & SIGTERM: Shell form `/bin/sh -c` ignores SIGTERM unless `exec` is used; always pair exec form + non-root USER 10001 + digest pinning (:tag@sha256:...).',
       '- OOM vs Exit 137: Exit code 137 = SIGKILL; check `dmesg` and cgroup `memory.events` (`oom_kill`) to confirm container memory ceiling.',
-      '- File Descriptors & Async: Linux default `ulimit -n` is 1024 -> `EMFILE: too many open files` under concurrency. Raise to `65536` and reuse async `httpx` connection pools.',
+      '- File Descriptors & Async: containers inherit the runtime\'s open-files limit (containerd 2.x on systemd: soft `1024`, hard `524288`) -> `EMFILE: too many open files` under concurrency. Kubernetes has no nofile field in the Pod spec, so `entrypoint.sh` runs `ulimit -n 65536` (`NOFILE_SOFT_LIMIT`) and then `exec uvicorn`; reuse async `httpx` connection pools.',
       '- SSE Streaming: Proxy read timeouts kill quiet streams unless you send `: keep-alive` comments every ~15s and flush early headers.',
-      '- CPU cgroup throttling: Setting `OMP_NUM_THREADS=8` inside a `1 CPU` (`cpu.max`) container causes massive `nr_throttled` stalls.'
+      '- CPU cgroup throttling: running `proxy_workers: 8` uvicorn workers (`WEB_CONCURRENCY`) under `cpu_limit_cores: 1` (`resources.limits.cpu` -> `cpu.max`) causes massive `nr_throttled` stalls; keep workers <= the CPU limit.'
     ].join('\n'),
 
     'runbooks/k8s-gitops.md': [
@@ -422,8 +424,8 @@
 
   var WHITEBOARD_NOTES = [
     [
-      { title: 'PID 1 & FDs', body: 'Use `exec` form + `USER 10001` + `:tag@sha256:`. Raise `ULIMIT_NOFILE=65536` (`1024` causes `EMFILE`).' },
-      { title: 'SSE & CPU cgroups', body: 'Send `SSE_KEEPALIVE_SEC=15` against 60s proxy timeouts. Match `OMP_NUM_THREADS <= CPU_QUOTA_CORES` or hit `nr_throttled`.' },
+      { title: 'PID 1 & FDs', body: 'Use `exec` form + `USER 10001` + `:tag@sha256:`. Entrypoint `ulimit -n 65536` (`NOFILE_SOFT_LIMIT`; `1024` causes `EMFILE`).' },
+      { title: 'SSE & CPU cgroups', body: 'Send `SSE_KEEPALIVE_SEC=15` against 60s proxy timeouts. Keep `proxy_workers <= cpu_limit_cores` in deployment.yaml or hit `nr_throttled`.' },
       { title: 'K8s Probes & CNI', body: '`startupProbe >= 180s` (300s safe), `preStop >= 10s` + `PDB >= 1`, `KEDA` in-flight scaling, `Gateway API`, `Cilium default-deny`, `Argo CD`.' }
     ],
     [
@@ -455,12 +457,13 @@
       title: 'Proxy Pod Exit 137 (OOMKilled / Unbounded FD Leak)',
       ownerNpc: 'maya',
       fileHint: 'apps/proxy/Dockerfile',
-      phoneAlert: 'ALERT [Maya · Proxy]: worker pod hit exit 137 & FD spike (`ulimit` / `OMP_NUM_THREADS` contention). Inspect `kubectl describe pod proxy` & `dmesg`!',
+      phoneAlert: 'ALERT [Maya · Proxy]: worker pod hit exit 137 & FD spike (`ulimit -n` / worker-vs-CPU-limit contention). Inspect `kubectl describe pod proxy` & `dmesg`!',
       shellSymptom: 'pod/llm-proxy-7d9c restarted: Reason=OOMKilled ExitCode=137 (oom_kill=1), open_fds=1024 EMFILE, nr_throttled=412',
-      fixHint: 'Patch apps/proxy/Dockerfile (`ULIMIT_NOFILE=65536`, `OMP_NUM_THREADS <= CPU_QUOTA_CORES`, `CPU_QUOTA_CORES >= 4`, `ENTRYPOINT_FORM=exec`, `RUN_USER=10001`).',
+      fixHint: 'Patch apps/proxy/Dockerfile (`NOFILE_SOFT_LIMIT=65536`, `ENTRYPOINT_FORM=exec`, `RUN_USER=10001`) and platform/k8s/deployment.yaml (`cpu_limit_cores >= 4`, `proxy_workers <= cpu_limit_cores`).',
       isResolved: function (p) {
         var df = p['apps/proxy/Dockerfile'] || {};
-        return Number(df.ULIMIT_NOFILE) >= 65536 && Number(df.CPU_QUOTA_CORES) >= 4 && Number(df.OMP_NUM_THREADS) <= Number(df.CPU_QUOTA_CORES) && df.ENTRYPOINT_FORM === 'exec';
+        var k8s = p['platform/k8s/deployment.yaml'] || {};
+        return Number(df.NOFILE_SOFT_LIMIT) >= 65536 && Number(k8s.cpu_limit_cores) >= 4 && Number(k8s.proxy_workers) <= Number(k8s.cpu_limit_cores) && df.ENTRYPOINT_FORM === 'exec';
       }
     },
     {

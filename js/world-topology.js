@@ -189,7 +189,9 @@
                row('Cilium Policy', selField('platform/k8s/deployment.yaml', 'network_policy', k8s.network_policy, ['allow-all', 'cilium-default-deny'])) +
                row('GitOps Sync', selField('platform/k8s/deployment.yaml', 'gitops_sync', k8s.gitops_sync, ['manual', 'argocd'])),
       proxy: row('PID 1 Form', selField('apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', df.ENTRYPOINT_FORM, ['shell', 'exec'])) +
-             row('ulimit -n', numField('apps/proxy/Dockerfile', 'ULIMIT_NOFILE', df.ULIMIT_NOFILE || 1024, 256, 131072)) +
+             row('ulimit -n (entrypoint)', numField('apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', df.NOFILE_SOFT_LIMIT || 1024, 256, 524288)) +
+             row('CPU limit (cores)', numField('platform/k8s/deployment.yaml', 'cpu_limit_cores', k8s.cpu_limit_cores || 1, 1, 16)) +
+             row('uvicorn workers', numField('platform/k8s/deployment.yaml', 'proxy_workers', k8s.proxy_workers || 8, 1, 32)) +
              row('startupProbe (s)', numField('platform/k8s/deployment.yaml', 'startupProbe_sec', k8s.startupProbe_sec || 10, 5, 600)) +
              row('preStop drain (s)', numField('platform/k8s/deployment.yaml', 'preStop_sleep_sec', k8s.preStop_sleep_sec || 0, 0, 60)) +
              ((world.eraIdx || 0) >= 5

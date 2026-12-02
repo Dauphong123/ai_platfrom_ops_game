@@ -137,7 +137,7 @@
         summary: 'Diagnose process/network traps with `/proc`, `cgroups v2`, and `curl -w` before guessing.',
         bullets: [
           'Decode signals `>128`: `137` (`SIGKILL`), `143` (`SIGTERM`), `130` (`SIGINT`). Eliminate PID 1 trap using exec-form `CMD`, `exec`, or `--init` (`tini`) + `--timeout-graceful-shutdown 40`.',
-          'Verify OOM kills in cgroup `memory.max` (not host RAM) via `docker inspect`, `memory.events oom_kill`, and `dmesg` (never confuse reclaimable page cache); fix `EMFILE` (`1024` limit) via `--ulimit nofile=65536` and `cpu.max 50000 100000` stalls (`nr_throttled 540/600`) via `OMP_NUM_THREADS`/limit tuning.',
+          'Verify OOM kills in cgroup `memory.max` (not host RAM) via `docker inspect`, `memory.events oom_kill`, and `dmesg` (never confuse reclaimable page cache); fix `EMFILE` (`1024` soft limit) via `--ulimit nofile=65536` locally or an entrypoint `ulimit -n 65536` + `exec` in Kubernetes (the Pod spec has no nofile field), and `cpu.max 50000 100000` stalls (`nr_throttled 540/600`) by keeping uvicorn workers <= `resources.limits.cpu`.',
           'Reuse one shared `httpx.AsyncClient`, send `: keep-alive` every `15s` to beat `60s` edge cuts, retry connect/`502`/`503`/`504` before first byte only, and ship non-root `@sha256` `<200 MB` Trivy-scanned images.'
         ],
         artifactTemplate: 'Exec CMD (PID 1 uvicorn, exit 0) | --ulimit nofile=65536 | Shared httpx.AsyncClient (: keep-alive 15s, pre-byte retry <=3) | <200 MB Trivy @sha256'

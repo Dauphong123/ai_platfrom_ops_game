@@ -573,16 +573,16 @@
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'FD limit stuck at 1024 causing EMFILE crashes',
-      detail: 'Raise ULIMIT_NOFILE=65536 in apps/proxy/Dockerfile.',
+      detail: 'Raise NOFILE_SOFT_LIMIT=65536 in apps/proxy/Dockerfile (entrypoint ulimit -n, then exec).',
       symptom: 'Concurrent streaming connections start crashing with EMFILE Too many open files under ~500 users.',
-      why: 'Each SSE request holds two file descriptors (inbound client + upstream backend socket), exhausting Linux default ulimit -n 1024 long before memory runs out.',
-      check: function (ctx) { return (parseInt(ctx.df.ULIMIT_NOFILE, 10) || 0) < 65536; },
+      why: 'Each SSE request holds two file descriptors (inbound client + upstream backend socket), exhausting the soft limit of 1024 the container inherits from containerd (hard limit 524288) long before memory runs out. Kubernetes has no nofile field in the Pod spec, so entrypoint.sh runs ulimit -n 65536 and then exec uvicorn.',
+      check: function (ctx) { return (parseInt(ctx.df.NOFILE_SOFT_LIMIT, 10) || 0) < 65536; },
       impact: function (m) { m.errorRatePct += 1.4; m.ttftMs += 190; },
       guidedFix: {
         conceptTag: 'Open Socket Limits (EMFILE)',
         lessonId: 'docker',
-        plainEnglish: 'Every streaming chat uses 2 Linux file descriptors (sockets). Raise ULIMIT_NOFILE from 1024 to 65536 so 500+ users never hit Too many open files.',
-        key: 'ULIMIT_NOFILE',
+        plainEnglish: 'Every streaming chat uses 2 Linux file descriptors (sockets). Have the entrypoint raise the soft limit from 1024 to 65536 (NOFILE_SOFT_LIMIT) so 500+ users never hit Too many open files.',
+        key: 'NOFILE_SOFT_LIMIT',
         value: '65536'
       }
     },
@@ -612,22 +612,22 @@
     {
       id: 'e1-cgroup',
       eraIdx: 1,
-      file: 'apps/proxy/Dockerfile',
+      file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
-      title: 'CPU cgroup throttling (OMP_NUM_THREADS > CPU quota)',
-      detail: 'Raise CPU_QUOTA_CORES>=4 and keep OMP_NUM_THREADS <= CPU_QUOTA_CORES.',
+      title: 'CPU cgroup throttling (uvicorn workers > CPU limit)',
+      detail: 'Raise cpu_limit_cores >= 4 and keep proxy_workers <= cpu_limit_cores in platform/k8s/deployment.yaml.',
       symptom: 'Token proxy responses stall even though total host CPU looks underutilized.',
-      why: 'When OMP_NUM_THREADS (8) exceeds the container cgroup cpu.max quota (1 core), threads compete and get throttled by the kernel CFS bandwidth limiter every period.',
-      check: function (ctx) { return ctx.quotaCores < 2 || ctx.ompThreads > ctx.quotaCores; },
+      why: 'When 8 uvicorn workers (WEB_CONCURRENCY) share a 1-core resources.limits.cpu (cgroup cpu.max), they burn the quota early in each 100ms period and the kernel CFS bandwidth limiter throttles them.',
+      check: function (ctx) { return ctx.cpuLimitCores < 2 || ctx.proxyWorkers > ctx.cpuLimitCores; },
       impact: function (m) { m.ttftMs += 310; },
       guidedFix: {
         conceptTag: 'CPU Cgroup Quota vs Threads',
         lessonId: 'docker',
-        plainEnglish: 'Match Python worker threads (2) below your container CPU quota (4 cores) so threads stop fighting each other and pausing mid-request.',
-        key: 'CPU_QUOTA_CORES',
+        plainEnglish: 'Give the pod a 4-core CPU limit and run no more uvicorn workers (2) than that, so workers stop fighting over the quota and pausing mid-request.',
+        key: 'cpu_limit_cores',
         value: '4',
-        extraPatches: [{ key: 'OMP_NUM_THREADS', value: '2' }]
+        extraPatches: [{ key: 'proxy_workers', value: '2' }]
       }
     },
     {
@@ -1157,8 +1157,8 @@
       gw: gw,
       gov: gov,
       tm: tm,
-      quotaCores: parseFloat(df.CPU_QUOTA_CORES) || 1,
-      ompThreads: parseFloat(df.OMP_NUM_THREADS) || 8,
+      cpuLimitCores: parseFloat(k8s.cpu_limit_cores) || 1,
+      proxyWorkers: parseFloat(k8s.proxy_workers) || 8,
       minRep: parseInt(gov.min_replicas_night, 10) || 8
     };
 
@@ -2033,6 +2033,46 @@
   // Keys older saves stored that are now derived (inAcademyStage is eraIdx === 0).
   var LEGACY_WORLD_KEYS = ['inAcademyStage'];
 
+  // Older saves kept runtime settings in the Dockerfile. [legacy Dockerfile key, new file, new key].
+  var LEGACY_CONTAINER_KEYS = [
+    ['ULIMIT_NOFILE', 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT'],
+    ['CPU_QUOTA_CORES', 'platform/k8s/deployment.yaml', 'cpu_limit_cores'],
+    ['OMP_NUM_THREADS', 'platform/k8s/deployment.yaml', 'proxy_workers']
+  ];
+  var DOCKERFILE_PATH = 'apps/proxy/Dockerfile';
+  var MAX_MIGRATION_DEPTH = 8;
+
+  function dropKeyLine(text, key) {
+    var re = new RegExp('^\\s*' + key + '\\s*[=:]');
+    return String(text || '').split(/\r?\n/).filter(function (ln) { return !re.test(ln); }).join('\n');
+  }
+
+  // Moves legacy Dockerfile settings of one file map (files, workingFiles or a snapshot) to where they live now.
+  function migrateLegacyFileMap(files) {
+    var df = files[DOCKERFILE_PATH];
+    if (typeof df !== 'string') return;
+    var old = parseKeyValues(df);
+    LEGACY_CONTAINER_KEYS.forEach(function (m) {
+      if (old[m[0]] === undefined) return;
+      if (m[1] === DOCKERFILE_PATH) {
+        files[DOCKERFILE_PATH] = files[DOCKERFILE_PATH].replace(new RegExp('^(\\s*)' + m[0] + '(?=\\s*=)', 'm'), '$1' + m[2]);
+        return;
+      }
+      files[DOCKERFILE_PATH] = dropKeyLine(files[DOCKERFILE_PATH], m[0]);
+      var target = typeof files[m[1]] === 'string' ? files[m[1]] : (getErasData().DEFAULTS[m[1]] || '');
+      files[m[1]] = setKeyInFile(target, m[2], old[m[0]]);
+    });
+  }
+
+  // Walks a save (files, workingFiles, Timeline snapshots, parked branch heads) and migrates every file map.
+  function migrateLegacyContainerSettings(node, depth) {
+    if (!node || typeof node !== 'object' || (depth || 0) > MAX_MIGRATION_DEPTH) return;
+    if (typeof node[DOCKERFILE_PATH] === 'string') migrateLegacyFileMap(node);
+    Object.keys(node).forEach(function (k) {
+      if (node[k] && typeof node[k] === 'object') migrateLegacyContainerSettings(node[k], (depth || 0) + 1);
+    });
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
@@ -2115,6 +2155,7 @@
     out.jumpUnapplied = Array.isArray(rawWorld.jumpUnapplied) ? rawWorld.jumpUnapplied.filter(function (f) { return typeof f === 'string'; }) : [];
     out.timeline = (rawWorld.timeline && typeof rawWorld.timeline === 'object') ? clone(rawWorld.timeline) : null;
     ensureTimeline(out);
+    migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
     out.academyBuild = Object.assign({}, def.academyBuild || {}, (rawWorld.academyBuild && typeof rawWorld.academyBuild === 'object') ? clone(rawWorld.academyBuild) : {});

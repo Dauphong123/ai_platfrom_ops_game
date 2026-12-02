@@ -44,12 +44,12 @@
     },
     {
       id: 'k-exit-137',
-      keywords: ['137', 'oom', 'oom_kill', 'memory', 'cgroup', 'cpu.max', 'nr_throttled', 'omp', 'omp_num_threads', 'throttled'],
+      keywords: ['137', 'oom', 'oom_kill', 'memory', 'cgroup', 'cpu.max', 'nr_throttled', 'omp', 'proxy_workers', 'cpu_limit_cores', 'throttled'],
       ownerNpc: 'maya',
       file: 'apps/proxy/Dockerfile',
       shellCmd: 'docker inspect proxy',
       station: 'desk',
-      answer: 'Exit code `137` (`128 + 9` SIGKILL) usually comes from the kernel OOM killer hitting a cgroup `memory.max` ceiling (`oom_kill > 0`), while CPU throttling spikes when `OMP_NUM_THREADS` (`8`) exceeds cgroup `cpu.max` quota (`1-4` cores). Inspect with `docker inspect proxy` and match `CPU_QUOTA_CORES` to `OMP_NUM_THREADS`.'
+      answer: 'Exit code `137` (`128 + 9` SIGKILL) usually comes from the kernel OOM killer hitting a cgroup `memory.max` ceiling (`oom_kill > 0`), while CPU throttling spikes when `proxy_workers` (`8` uvicorn workers) exceed the cgroup `cpu.max` quota set by `resources.limits.cpu` (`cpu_limit_cores`, `1-4`). Inspect with `docker inspect proxy` and keep `proxy_workers <= cpu_limit_cores` in `platform/k8s/deployment.yaml`.'
     },
     {
       id: 'k-pid1-exec',
@@ -67,7 +67,7 @@
       file: 'apps/proxy/Dockerfile',
       shellCmd: 'ulimit -n',
       station: 'desk',
-      answer: 'Each streaming client consumes both an inbound FD and an upstream FD. Default `ulimit -n` = `1024` hits `EMFILE: Too many open files` around 500 concurrent SSE streams; raise `ULIMIT_NOFILE=65536` in `apps/proxy/Dockerfile`.'
+      answer: 'Each streaming client consumes both an inbound FD and an upstream FD. The soft `ulimit -n` of `1024` that containers inherit from containerd hits `EMFILE: Too many open files` around 500 concurrent SSE streams. Kubernetes has no nofile field in the Pod spec, so set `NOFILE_SOFT_LIMIT=65536` in `apps/proxy/Dockerfile`: `entrypoint.sh` runs `ulimit -n 65536`, then `exec uvicorn`.'
     },
     {
       id: 'k-sse-keepalive',
@@ -500,8 +500,8 @@
     if (!ev) return { ok: false, reply: 'Evidence item not found.' };
 
     var map = {
-      'ev-oom-137': { npc: 'maya', msg: 'Good catch capturing that Exit 137 / PID 1 trace! Patch `ENTRYPOINT_FORM=exec`, raise `ULIMIT_NOFILE=65536`, and balance `CPU_QUOTA_CORES >= OMP_NUM_THREADS` in `apps/proxy/Dockerfile`.', file: 'apps/proxy/Dockerfile' },
-      'ev-fd-emfile': { npc: 'maya', msg: 'Yes—1024 descriptors triggers EMFILE under live SSE load. Set `ULIMIT_NOFILE=65536` right now.', file: 'apps/proxy/Dockerfile' },
+      'ev-oom-137': { npc: 'maya', msg: 'Good catch capturing that Exit 137 / PID 1 trace! Patch `ENTRYPOINT_FORM=exec` and `NOFILE_SOFT_LIMIT=65536` in `apps/proxy/Dockerfile`, then keep `proxy_workers <= cpu_limit_cores` in `platform/k8s/deployment.yaml`.', file: 'apps/proxy/Dockerfile' },
+      'ev-fd-emfile': { npc: 'maya', msg: 'Yes—1024 descriptors triggers EMFILE under live SSE load. Set `NOFILE_SOFT_LIMIT=65536` so the entrypoint raises it right now.', file: 'apps/proxy/Dockerfile' },
       'ev-probe-crashloop': { npc: 'maya', msg: 'That confirms why pods keep restarting! Give `startupProbe_sec >= 180` (`300`) and pair `preStop_sleep_sec >= 10` with `pdb_min_available >= 1`.', file: 'platform/k8s/deployment.yaml' },
       'ev-sse-drop': { npc: 'elena', msg: 'Proof positive our UX drop was proxy buffering! Set `SSE_KEEPALIVE_SEC=15` in `apps/proxy/Dockerfile` so streams never stall.', file: 'apps/proxy/Dockerfile' },
       'ev-kv-math': { npc: 'devon', msg: 'Exact capacity math! Apply `l4_quantization: int4` + `kv_cache_dtype: fp8` in `platform/gpu/fleet.yaml` (~60 users at 4k on L4) and remember 16 H100s for 70B @ 500.', file: 'platform/gpu/fleet.yaml' },

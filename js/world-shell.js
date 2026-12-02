@@ -764,25 +764,28 @@
     }
 
     if (low.indexOf('docker inspect') === 0 || low === 'ulimit -n') {
-      var oom = df.ENTRYPOINT_FORM !== 'exec' || (parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536;
+      var nofile = parseInt(df.NOFILE_SOFT_LIMIT, 10) || 1024;
+      var cpuLimit = parseFloat(k8s.cpu_limit_cores) || 1;
+      var workers = parseFloat(k8s.proxy_workers) || 8;
+      var oom = df.ENTRYPOINT_FORM !== 'exec' || nofile < 65536;
       out.push('Container proxy: Image=' + (df.BASE_IMAGE || 'unpinned') + ' User=' + (df.RUN_USER || 'root') + ' Entrypoint=' + (df.ENTRYPOINT_FORM || 'shell'));
-      out.push('ulimit -n: ' + (df.ULIMIT_NOFILE || '1024') + (parseInt(df.ULIMIT_NOFILE, 10) < 65536 ? ' (WARNING: EMFILE above ~1k concurrent SSE clients!)' : ' (OK)'));
-      out.push('cgroup cpu.max quota: ' + (df.CPU_QUOTA_CORES || '1') + ' cores | OMP_NUM_THREADS=' + (df.OMP_NUM_THREADS || '8') +
-        ((parseFloat(df.OMP_NUM_THREADS) > parseFloat(df.CPU_QUOTA_CORES)) ? ' (THROTTLED: nr_throttled spiking!)' : ' (unthrottled)'));
+      out.push('ulimit -n (soft/hard): ' + nofile + '/524288' + (nofile < 65536 ? ' (WARNING: EMFILE above ~1k concurrent SSE clients!)' : ' (OK, raised by entrypoint.sh)'));
+      out.push('cgroup cpu.max (resources.limits.cpu): ' + cpuLimit + ' cores | uvicorn workers (WEB_CONCURRENCY)=' + workers +
+        (workers > cpuLimit ? ' (THROTTLED: nr_throttled spiking!)' : ' (unthrottled)'));
       if (oom || df.ENTRYPOINT_FORM !== 'exec') {
         recordEv(world, d, {
           id: 'ev-oom-137',
           title: 'Container Exit 137 / PID 1 / cgroup Audit',
           source: cmd,
-          summary: 'Shell PID 1 / FD 1024 / OMP thread contention detected in apps/proxy/Dockerfile.'
+          summary: 'Shell PID 1 / FD 1024 in apps/proxy/Dockerfile and worker-vs-CPU-limit contention in platform/k8s/deployment.yaml.'
         }, captured);
       }
-      if ((parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536) {
+      if (nofile < 65536) {
         recordEv(world, d, {
           id: 'ev-fd-emfile',
           title: 'EMFILE 1024 FD Saturation',
           source: cmd,
-          summary: 'Proxy soft/hard nofile limit is ' + (df.ULIMIT_NOFILE || 1024) + ', below 65536.'
+          summary: 'Proxy soft nofile limit is ' + nofile + ' (hard 524288), below 65536.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };

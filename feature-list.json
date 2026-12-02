@@ -1280,9 +1280,13 @@
         {
           "n": 2,
           "title": "Settings move to where they live",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F13: runtime settings live where they live in a real cluster"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (e1-fd, e1-cgroup, fault-oom137, Canonical Stack, hydrateWorld migration, NPC keyword routing, docker inspect, text scan): 94/94 passed. Seen red first: Dockerfile defaults still carried CPU_QUOTA_CORES. Older lockdown/clean-run tests moved to the new keys. A 'workers' NPC keyword hijacked 'how does RAG work' and was dropped. Migration is key-presence driven (idempotent) instead of a schema bump."
         },
         {
           "n": 3,

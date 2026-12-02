@@ -408,9 +408,9 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(w, 'Makefile', 'REBUILD_CMD', 'make-down-up');
   WorldSim.patchFileKey(w, 'Makefile', 'CLOUD_VM', 'full-vm');
   WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
-  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
-  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'CPU_QUOTA_CORES', '4');
-  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'OMP_NUM_THREADS', '4');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', '65536');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'cpu_limit_cores', '4');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'proxy_workers', '4');
   WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'startupProbe_sec', '300');
   WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'preStop_sleep_sec', '15');
   WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'pdb_min_available', '1');
@@ -444,10 +444,10 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'RUN_USER', '10001');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', '65536');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'SSE_KEEPALIVE_SEC', '15');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'CPU_QUOTA_CORES', '4');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'OMP_NUM_THREADS', '4');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'cpu_limit_cores', '4');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'proxy_workers', '4');
   WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'startupProbe_sec', '300');
   WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'preStop_sleep_sec', '15');
   WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'pdb_min_available', '1');
@@ -3473,6 +3473,56 @@ check('F13: digest pinning needs a full 64-hex sha256', () => {
   assert.equal(f13Issue(w, 'e1-digest'), undefined, 'the guided fix value clears e1-digest');
   for (const rel of ['js/world-sim.js', 'data/world-eras.js']) {
     assert.equal(/@sha256:[0-9a-f]{1,63}(?![0-9a-f])/.test(f09Src(rel).replace(/@sha256:\.\.\./g, '')), false, `${rel} still shows a truncated digest example`);
+  }
+});
+
+check('F13: runtime settings live where they live in a real cluster', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const w = f13World();
+  const df = kv(w.files['apps/proxy/Dockerfile']);
+  const k8s = kv(w.files['platform/k8s/deployment.yaml']);
+  for (const k of ['CPU_QUOTA_CORES', 'OMP_NUM_THREADS', 'ULIMIT_NOFILE']) assert.equal(df[k], undefined, `Dockerfile no longer carries ${k}`);
+  assert.equal(df.NOFILE_SOFT_LIMIT, '1024', 'Dockerfile entrypoint soft nofile limit starts at 1024');
+  assert.equal(k8s.cpu_limit_cores, '1', 'deployment.yaml carries resources.limits.cpu');
+  assert.equal(k8s.proxy_workers, '8', 'deployment.yaml carries the uvicorn worker count');
+
+  const cg = f13Issue(w, 'e1-cgroup');
+  assert.ok(cg && cg.file === 'platform/k8s/deployment.yaml', 'CPU throttling is a deployment.yaml issue');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'cpu_limit_cores', '4');
+  assert.ok(f13Issue(w, 'e1-cgroup'), '8 workers on a 4-core limit still throttle');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'proxy_workers', '4');
+  assert.equal(f13Issue(w, 'e1-cgroup'), undefined, '4 workers on a 4-core limit clear throttling');
+  const cgFix = WorldSim.getGuidedFix('e1-cgroup');
+  assert.equal(cgFix.file, 'platform/k8s/deployment.yaml');
+  assert.deepEqual([cgFix.key, ...cgFix.extraPatches.map((x) => x.key)], ['cpu_limit_cores', 'proxy_workers']);
+
+  assert.ok(f13Issue(w, 'e1-fd'), 'soft limit 1024 raises e1-fd');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', '65536');
+  assert.equal(f13Issue(w, 'e1-fd'), undefined, 'soft limit 65536 clears e1-fd');
+  assert.equal(WorldSim.getGuidedFix('e1-fd').key, 'NOFILE_SOFT_LIMIT');
+  assert.ok(/ulimit -n/.test(f13Issue(f13World(), 'e1-fd').why) && /exec/.test(f13Issue(f13World(), 'e1-fd').why) && /no .*field|has no/i.test(f13Issue(f13World(), 'e1-fd').why), 'e1-fd explains the entrypoint ulimit and that Kubernetes has no nofile field');
+
+  const old = f13World();
+  old.files['apps/proxy/Dockerfile'] = 'BASE_IMAGE=python:3.12-slim\nULIMIT_NOFILE=65536\nCPU_QUOTA_CORES=4\nOMP_NUM_THREADS=2';
+  old.workingFiles = { ...old.files, 'apps/proxy/Dockerfile': 'BASE_IMAGE=python:3.12-slim\nULIMIT_NOFILE=4096\nCPU_QUOTA_CORES=2\nOMP_NUM_THREADS=8' };
+  old.timelineNodes = [{ eraIdx: 1, snapshot: { files: { ...old.files }, workingFiles: { ...old.files } } }];
+  const mig = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(old)));
+  const mdf = kv(mig.files['apps/proxy/Dockerfile']);
+  const mk8s = kv(mig.files['platform/k8s/deployment.yaml']);
+  assert.equal(mdf.NOFILE_SOFT_LIMIT, '65536', 'old ULIMIT_NOFILE value is kept');
+  assert.equal(mdf.CPU_QUOTA_CORES, undefined);
+  assert.equal(mdf.OMP_NUM_THREADS, undefined);
+  assert.equal(mk8s.cpu_limit_cores, '4');
+  assert.equal(mk8s.proxy_workers, '2');
+  assert.equal(kv(mig.workingFiles['platform/k8s/deployment.yaml']).proxy_workers, '8', 'Working Tree values migrate too');
+  assert.equal(kv(mig.timelineNodes[0].snapshot.files['platform/k8s/deployment.yaml']).cpu_limit_cores, '4', 'Timeline snapshots migrate too');
+  assert.equal(JSON.stringify(WorldSim.hydrateWorld(JSON.parse(JSON.stringify(mig))).files), JSON.stringify(mig.files), 'migration is idempotent');
+
+  const allowed = new Set(['data/incidents.js', 'js/pager-labs.js']);
+  for (const rel of F08_TEXT_FILES) {
+    if (allowed.has(rel)) continue;
+    const src = f09Src(rel).replace(/LEGACY_CONTAINER_KEYS[\s\S]*?\];/, '');
+    assert.equal(/CPU_QUOTA_CORES|OMP_NUM_THREADS|ULIMIT_NOFILE/.test(src), false, `${rel} still names a moved Dockerfile setting`);
   }
 });
 
