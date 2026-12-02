@@ -2398,6 +2398,12 @@ function rankWorld(rank, outcomes, debt = 0, risk = 0) {
   return w;
 }
 const CLEAN = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`era-${i + 1}`, 'clean']));
+// A clean Era history for a Canonical Stack world. The stack keeps earlier-Era warnings open, and since
+// F14 a debt ship charges those too, so they are marked as already charged and only the current Era is billed.
+function cleanCarryOver(w, sim = WorldSim) {
+  const priorOpen = sim.evaluateWorld(w).issues.filter((i) => i.eraIdx < w.eraIdx).map((i) => i.id);
+  return { techDebt: 0, auditRisk: 0, shortcuts: priorOpen, eraOutcomes: CLEAN(w.eraIdx - 1) };
+}
 
 check('F05: the Era boundary rule promotes one healthy step up to the ladder cap', () => {
   const R = WorldSim.rankAtEraBoundary;
@@ -2421,7 +2427,7 @@ check('F05: shipEra applies the rule and reports rankChange; Era 0 never moves R
   const stub = (t) => ({ getTeamTrust: () => t, addXp() {}, syncEraCodexUnlocks() {} });
   const up = canonicalWorld(4);
   up.rank = 1;
-  up.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  up.carryOver = cleanCarryOver(up);
   const res = WorldSim.shipEra(up, 'debt', { stateApi: stub(80) });
   assert.equal(res.ok, true);
   assert.equal(up.rank, 2, 'Healthy Era 4 debt ship -> Senior');
@@ -2448,7 +2454,7 @@ check('F05: Boardroom toasts a promotion and the Codex ladder follows world.rank
   const s4 = A.WorldSim.buildCanonicalStack(4);
   Object.assign(w, { files: s4.files, workingFiles: s4.workingFiles, topology: s4.topology, deployState: s4.deployState });
   Object.assign(w, { eraIdx: 4, activeFaults: [], lockdown: false, penalties: {}, rank: 1 });
-  w.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  w.carryOver = cleanCarryOver(w, A.WorldSim);
   Object.keys(A.State.get().profile.npcTrust).forEach((id) => { A.State.get().profile.npcTrust[id] = 85; });
   A.WorldStationsView.handleAction('world-ship-debt', makeEl('ship'), w, {
     renderStationOnly() {}, walkToTarget() {}
@@ -2536,7 +2542,7 @@ check("F05: rewinding restores that branch's Rank", () => {
   const stub = { getTeamTrust: () => 80, addXp() {}, syncEraCodexUnlocks() {} };
   const w = canonicalWorld(4);
   w.rank = 1;
-  w.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  w.carryOver = cleanCarryOver(w);
   WorldSim.shipEra(w, 'debt', { stateApi: stub });
   assert.equal(w.rank, 2);
   const node4 = w.timelineNodes.find((n) => n.eraIdx === 4);
@@ -3810,6 +3816,23 @@ check('F14: Lightning card answers are not always the first option', () => {
   for (const [idx, n] of Object.entries(counts)) {
     assert.ok(n / LIGHTNING_CARDS.length <= 0.4, `answer index ${idx} holds ${n}/${LIGHTNING_CARDS.length} cards (max 40%)`);
   }
+});
+
+check('F14: a debt ship charges unresolved issues from earlier Eras once', () => {
+  const open = (w) => WorldSim.evaluateWorld(w).issues;
+  const fresh = canonicalWorld(2);
+  fresh.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
+  const left = open(fresh);
+  const earlier = left.filter((i) => i.eraIdx < 2).map((i) => i.id);
+  assert.ok(earlier.length > 0, 'the Era 2 Canonical Stack leaves Era 1 warnings open');
+  assert.equal(WorldSim.shipEra(fresh, 'debt', { stateApi: State }).ok, true);
+  assert.equal(fresh.carryOver.techDebt, left.length * 10, 'every unresolved issue, earlier Eras included, adds 10 debt');
+  for (const id of earlier) assert.ok(fresh.carryOver.shortcuts.includes(id), `${id} is recorded as a shortcut`);
+
+  const again = canonicalWorld(2);
+  again.carryOver = { techDebt: earlier.length * 10, auditRisk: 0, shortcuts: earlier.slice(), eraOutcomes: { 'era-1': 'debt' } };
+  assert.equal(WorldSim.shipEra(again, 'debt', { stateApi: State }).ok, true);
+  assert.equal(again.carryOver.techDebt, left.length * 10, 'issues already charged at an earlier debt ship are not charged twice');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

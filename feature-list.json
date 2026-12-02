@@ -1420,9 +1420,13 @@
         {
           "n": 5,
           "title": "Debt ship counts earlier-Era issues once",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F14: a debt ship charges unresolved issues from earlier Eras once"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (shipEra, rank boundary, Boardroom ship action, rewind, endings) is the full suite: 104/104 passed. Seen red first: Era 2 debt ship charged only Era 2 issues. shipEra now charges every unresolved issue with eraIdx <= current that is not already in carryOver.shortcuts. Three F05 tests claimed a clean Era 1-3 history on a Canonical Stack world that still holds earlier-Era warnings; a shared cleanCarryOver() helper marks those as already charged so the tests still check only the Era 4 rank rule."
         },
         {
           "n": 6,

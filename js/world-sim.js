@@ -2115,10 +2115,13 @@
     world.carryOver.eraOutcomes[curEra.id] = outcome;
 
     if (!wantClean) {
-      m.issues.filter(function (i) { return i.eraIdx === world.eraIdx; }).forEach(function (i) {
+      // Charge every unresolved issue up to this Era; one already charged at an earlier debt ship is not charged again.
+      m.issues.filter(function (i) {
+        return i.eraIdx <= world.eraIdx && world.carryOver.shortcuts.indexOf(i.id) === -1;
+      }).forEach(function (i) {
         world.carryOver.techDebt += 10;
         if (i.ownerNpc === 'lukas') world.carryOver.auditRisk += 10;
-        if (world.carryOver.shortcuts.indexOf(i.id) === -1) world.carryOver.shortcuts.push(i.id);
+        world.carryOver.shortcuts.push(i.id);
       });
     }
 
