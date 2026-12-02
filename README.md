@@ -10,6 +10,21 @@ Open `index.html` directly in any browser (works cleanly from `file:///` with ze
 python -m http.server 8000
 ```
 
+Then open `http://localhost:8000`. Choose **Start Era 0: Ground Zero** to build from scratch, or **Skip to Era 1** to start on a pre-built base (a Jumped Career).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `W` `A` `S` `D`, arrow keys or click | Walk the Floor |
+| `E` | Interact: talk to a teammate, open a Station or Foundation |
+| `P` | Open or close the Phone |
+| `Space` | Pause or resume the simulation |
+| `/` | Search the Career Codex |
+| `Esc` | Close the open Station, Practice Drill or Phone |
+
+You can rebind every key, or pick the WASD, ZQSD or IJKL preset, in the Phone's **Watch & AI** app.
+
 ## The Floor & the Six Eras
 
 You play an AI Platform Engineer at **Kestrel AI**, walking a live top-down **Floor** (the studio and server aisle) with your teammates. Production never stops: requests flow through the live **Topology** while you take **Missions** from teammates, edit the repo, ship changes and capture **Evidence**. Every config you ship stays in the **Persistent Stack** and carries into later Eras.
@@ -71,7 +86,7 @@ The **Career Codex** (Phone **Codex** app, or `/` to search) holds the Career Do
 
 ## Verification
 
-Run the automated 20-suite integrity, physics, state/checkpoint, and browser VM E2E verification suite with Node.js:
+Run the automated verification suite (data integrity, simulation physics, state and Checkpoints, and browser VM end-to-end checks) with Node.js:
 
 ```bash
 node tests/verify.mjs

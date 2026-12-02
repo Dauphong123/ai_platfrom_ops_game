@@ -637,7 +637,12 @@
         {
           "n": 3,
           "title": "How to Play, Controls and Verification work as written",
-          "status": "todo"
+          "status": "done",
+          "tests": [
+            "F07: README How to Play, Controls and Verification work as written"
+          ],
+          "verification": "Single-file suite is the affected set (README-only change; check reads README, State.DEFAULT_KEYBINDS and file existence): 59/59 passed. Seen red first: README has no Controls section.",
+          "date": "2026-12-02"
         }
       ],
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F06 (main lacks F02-F06). Q2 README.md + tests/verify.mjs + bookkeeping only; no game code. Q3 sections: title+pitch, How to Play, Controls, The Floor & six Eras (table; Era 0 builds five Foundations), Stations, The Phone, Timeline Tree/Rank/Level/Career Endings, Practice Drills & Career Codex, Audio & optional NPC LLM, Verification. Q4 drill counts kept and test-checked against data; no suite count in Verification. Q5 list default keys (WASD/arrows, E, P, Space, /), rebindable in Watch settings. Q6 F07 checks: Era 0-5 names from WORLD_ERAS + Floor; F06 banned words absent and glossary terms present; How to Play/Verification commands present and their files exist. Q7 three steps, one per acceptance criterion."

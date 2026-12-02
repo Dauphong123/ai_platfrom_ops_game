@@ -2724,6 +2724,33 @@ check('F07: README uses glossary terms and live Practice Drill counts', () => {
   }
 });
 
+// F07 step 3. How to Play, Controls and Verification still work as written
+function f07Section(title) {
+  const m = README.match(new RegExp('^## ' + title + '$([\\s\\S]*?)(?=^## |(?![\\s\\S]))', 'm'));
+  assert.ok(m, `README has a "## ${title}" section`);
+  return m[1];
+}
+check('F07: README How to Play, Controls and Verification work as written', () => {
+  const play = f07Section('How to Play');
+  assert.ok(play.includes('`index.html`') && fs.existsSync(path.join(ROOT, 'index.html')), 'How to Play opens index.html');
+  assert.ok(play.includes('python -m http.server 8000'), 'How to Play keeps the local server command');
+
+  const controls = f07Section('Controls');
+  const fmt = (code) => '`' + code.replace(/^Key/, '') + '`';
+  const kb = State.DEFAULT_KEYBINDS;
+  assert.ok(controls.includes([kb.moveUp, kb.moveLeft, kb.moveDown, kb.moveRight].map(fmt).join(' ')), 'Controls list the default walk keys');
+  assert.ok(controls.includes(fmt(kb.interact)), 'Controls list the interact key');
+  assert.ok(controls.includes(fmt(kb.phone)), 'Controls list the Phone key');
+  assert.ok(controls.includes('`Space`') && kb.pause === 'Space', 'Controls list the pause key');
+  assert.ok(controls.includes('`/`') && kb.codex === 'Slash', 'Controls list the Codex search key');
+  assert.ok(controls.includes('`Esc`'), 'Controls list Esc');
+  assert.ok(/rebind/i.test(controls), 'Controls say keys can be rebound');
+
+  const verify = f07Section('Verification');
+  assert.ok(verify.includes('node tests/verify.mjs') && fs.existsSync(path.join(ROOT, 'tests/verify.mjs')), 'Verification runs tests/verify.mjs');
+  assert.equal(/\d+-suite/.test(verify), false, 'Verification does not hard-code a suite count');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
