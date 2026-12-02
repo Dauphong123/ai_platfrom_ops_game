@@ -491,7 +491,7 @@
       commands: [
         {
           id: 'd5-c1',
-          cmd: 'for p in 0 1 2 3; do echo "pod-$p:"; kubectl exec chat-$p -- curl -s localhost:8000/metrics | grep -E "num_requests_waiting|gpu_cache_usage"; done',
+          cmd: 'for p in 0 1 2 3; do echo "pod-$p:"; kubectl exec chat-$p -- curl -s localhost:8000/metrics | grep -E "num_requests_waiting|kv_cache_usage_perc"; done',
           tier: 'targeted',
           output: 'pod-0: waiting=62, kv=0.98\npod-1: waiting=1, kv=0.14\npod-2: waiting=0, kv=0.09\npod-3: waiting=1, kv=0.12'
         },

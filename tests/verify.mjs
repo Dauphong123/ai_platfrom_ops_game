@@ -3008,6 +3008,22 @@ check('F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked p
   assert.equal(JSON.stringify(lab).includes('enable_chunked_prefill'), false);
 });
 
+check('F09: Drill 5 reads the V1 KV metric', () => {
+  const d5 = INCIDENTS.find((i) => i.id === 'inc-drill-05');
+  const text = JSON.stringify(d5);
+  assert.equal(text.includes('gpu_cache_usage'), false, 'Drill 5 must use vllm:kv_cache_usage_perc');
+  assert.ok(text.includes('kv_cache_usage'), 'Drill 5 greps kv_cache_usage');
+});
+
+check('F09: m3-q11 shows the V1 startup log', () => {
+  const q = Q_M0_M3.find((x) => x.id === 'm3-q11');
+  assert.ok(q.terminal.includes('GPU KV cache size: 29,600 tokens'), 'V1 logs KV size in tokens');
+  assert.ok(q.terminal.includes('Maximum concurrency for 4,096 tokens per request: 7.23x'));
+  assert.equal(/GPU blocks|CPU blocks/.test(JSON.stringify(q)), false, 'no V0 block counts');
+  assert.equal(Math.round((29600 / 4096) * 100) / 100, 7.23);
+  assert.ok(q.options[q.answer].includes('29,600'));
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

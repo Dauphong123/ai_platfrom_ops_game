@@ -812,21 +812,29 @@
         {
           "n": 2,
           "title": "Drill 5 uses vllm:kv_cache_usage_perc",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F09: Drill 5 reads the V1 KV metric"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 68/68 passed. Seen red first (gpu_cache_usage in d5-c1). Committed together with step 3 so no commit carries a red test."
         },
         {
           "n": 3,
           "title": "m3-q11 shows V1 startup log",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F09: m3-q11 shows the V1 startup log"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 68/68 passed. Seen red first (V0 GPU/CPU blocks log). 29,600/4,096 = 7.23 asserted."
         },
         {
           "n": 4,
           "title": "M5 flags, m5-q4 and other enable-it text updated",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         },

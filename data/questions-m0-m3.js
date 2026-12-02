@@ -631,10 +631,10 @@
       moduleId: 'm3',
       type: 'terminal',
       prompt: 'In Lab 2, `bench/capacity.py` predicted 31,000 KV tokens, and you check vLLM\'s startup log:',
-      terminal: 'INFO gpu_executor.py: # GPU blocks: 1850, # CPU blocks: 512\nINFO model_runner.py: Maximum concurrency for 4096 tokens per request: 7.23x',
+      terminal: 'INFO kv_cache_utils.py: GPU KV cache size: 29,600 tokens\nINFO kv_cache_utils.py: Maximum concurrency for 4,096 tokens per request: 7.23x',
       options: [
-        'vLLM failed because GPU blocks are below 2,000',
-        '1850 blocks * 16 tokens/block = 29,600 tokens (~7.23x @ 4k ctx) — matches within ~4.5% (passes the <20% tolerance!)',
+        'vLLM failed because the KV cache is under 31,000 tokens',
+        '29,600 tokens (~7.23x @ 4k ctx) vs the 31,000 prediction — off by ~4.5%, inside the <20% tolerance!',
         'The prediction missed by 80% because GB vs GiB is off by 10x',
         'vLLM is swapping KV cache to disk'
       ],
