@@ -161,7 +161,7 @@
         'NVIDIA stack via GPU Operator: host driver, CUDA runtime (pin CI against GFD labels so a CUDA 13 image on a 550/CUDA 12.x driver fails pre-deploy! Minor-version compat lets a 12.8 image run on a 12.4 driver; it fails mainly on PTX JIT or newer features), container toolkit, device plugin (nvidia.com/gpu), GFD, DCGM exporter.',
         'Dynamic Resource Allocation (DRA, GA since 2025): ResourceClaim & DeviceClass replace simple integer nvidia.com/gpu counts.',
         'Interconnects & HBM: H100 (80 GB), H200 (141 GB); PCIe vs NVLink/NVSwitch inside a node; InfiniBand/RoCE between nodes. Keep TP inside NVLink.',
-        '3 GPU sharing modes: Whole GPU (prod), MIG (1g.10gb x7, 2g.20gb x3, 3g.40gb x2, 7g.80gb x1 on A100/H100+ — unavailable on L4/A10/consumer cards), Time-slicing (dev only — NO memory isolation!).',
+        '3 GPU sharing modes: Whole GPU (prod), MIG (80 GB A100/H100: 1g.10gb x7, 1g.20gb x4, 2g.20gb x3, 3g.40gb x2, 4g.40gb x1, 7g.80gb x1; H200 and Blackwell are MIG-capable but their profile sizes differ — unavailable on L4/A10/consumer cards), Time-slicing (dev only — NO memory isolation!).',
         'DCGM metrics: GPU_UTIL can read 100% while SM_ACTIVE sits at 0.35 under SW Power Cap thermal throttling! Alert avg(SM_ACTIVE[1h]) < 0.05 & FB_USED > 0 to prevent 1,728 EUR idle weekends.',
         'NCCL debugging: run all_reduce_perf -b 8M -e 1G -f 2 -g 2 with NCCL_DEBUG=INFO; cordon, drain, and auto-taint XID 79 nodes.'
       ],

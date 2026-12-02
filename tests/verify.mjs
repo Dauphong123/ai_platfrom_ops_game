@@ -3295,6 +3295,21 @@ check('F11: no text claims kindnet ignores NetworkPolicy', () => {
   assert.ok(/Flannel/.test(JSON.stringify(MODULES.find((m) => m.id === 'm2'))), 'M2 names Flannel as the non-enforcing CNI');
 });
 
+check('F11: MIG lists include 4g.40gb and 1g.20gb and say Blackwell differs', () => {
+  const lists = [JSON.stringify(MODULES.find((m) => m.id === 'm4')), f09Src('data/career-codex.js')];
+  for (const src of lists) {
+    const line = src.split(/\n|",/).find((l) => /1g\.10gb/.test(l));
+    assert.ok(line, 'a MIG profile list exists');
+    assert.ok(/4g\.40gb/.test(line) && /1g\.20gb/.test(line), 'list includes 1g.20gb and 4g.40gb');
+    assert.ok(/H200/.test(line) && /Blackwell/.test(line) && /differ/.test(line), 'H200/Blackwell are MIG-capable with different profiles');
+  }
+});
+
+check('F11: one GPU taint value', () => {
+  for (const rel of F08_TEXT_FILES) assert.equal(/nvidia\.com\/gpu=true/.test(f09Src(rel)), false, `${rel} still uses nvidia.com/gpu=true`);
+  assert.ok(/nvidia\.com\/gpu=present:NoSchedule/.test(JSON.stringify(INCIDENTS.find((i) => i.drillNumber === 'Drill 7'))), 'Drill 7 shows the present taint');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

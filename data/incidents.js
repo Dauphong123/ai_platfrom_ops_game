@@ -707,7 +707,7 @@
           id: 'd7-c1',
           cmd: 'kubectl describe pod finetune-team-a -n team-a | grep -A3 Events',
           tier: 'targeted',
-          output: 'Warning  FailedScheduling  0/6 nodes are available: 4 had untolerated taint {nvidia.com/gpu=true:NoSchedule}, 2 Insufficient nvidia.com/gpu.'
+          output: 'Warning  FailedScheduling  0/6 nodes are available: 4 had untolerated taint {nvidia.com/gpu=present:NoSchedule}, 2 Insufficient nvidia.com/gpu.'
         },
         {
           id: 'd7-c2',

@@ -136,7 +136,7 @@
       id: 'm4-q10',
       moduleId: 'm4',
       type: 'choice',
-      prompt: 'Why must GPU nodes carry a taint (such as `nvidia.com/gpu=true:NoSchedule`) in Milestone 4?',
+      prompt: 'Why must GPU nodes carry a taint (such as `nvidia.com/gpu=present:NoSchedule`) in Milestone 4?',
       options: [
         'To force CPU-only web proxies onto expensive GPU nodes',
         'So non-GPU pods without a matching toleration cannot land on scarce GPU nodes and block GPU workloads',

@@ -179,7 +179,7 @@
         summary: 'Match CUDA drivers, isolate memory faults, and catch throttled or idle GPU fleets.',
         bullets: [
           'Align image `CUDA_VERSION` against GFD host driver labels (`550`/`12.4` driver vs `13.0` image crash; a `12.8` image runs via minor-version compat except PTX JIT / newer features). Know both `nvidia.com/gpu` device plugin and Kubernetes **DRA** (GA 2025: `ResourceClaim`, `DeviceClass`).',
-          'Isolate production via **Whole GPU** or **MIG** (`1g.10gb` x7, `2g.20gb` x3, `3g.40gb` x2, `7g.80gb` x1 on `A100`/`H100`/`B200` only—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
+          'Isolate production via **Whole GPU** or **MIG** (80 GB `A100`/`H100`: `1g.10gb` x7, `1g.20gb` x4, `2g.20gb` x3, `3g.40gb` x2, `4g.40gb` x1, `7g.80gb` x1; `H200` and Blackwell (`B200`) are MIG-capable but their profile sizes differ—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
           'Catch weekend idle reservations (`8*3*72 = 1,728 EUR`) with `DCGM_FI_PROF_SM_ACTIVE < 0.05` & `FB_USED > 0`, watch `SW Power Cap` clock throttles (`nvidia-smi -q`), trace TP inside **NVLink** (`InfiniBand`/`RoCE` across hosts, `NCCL_DEBUG=INFO` `all_reduce_perf`), and auto-taint **`XID 79`**.'
         ],
         artifactTemplate: 'GPU Operator + GFD CUDA Pin -> Whole/MIG Prod + DRA -> avg(SM_ACTIVE[1h]) < 0.05 & XID 79 Auto-Taint + NVLink NCCL'
