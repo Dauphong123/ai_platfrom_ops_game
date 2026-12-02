@@ -3410,6 +3410,33 @@ check('F12: Art. 26(6) is tied to the high-risk hiring-screening deployer', () =
   assert.equal(f12EuIssue(4, '6', 'true'), undefined, '6 months + check clears e4-euai');
 });
 
+check('F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53', () => {
+  const art25 = /Art(?:icle)?\.?\s?25\b|art25/g;
+  for (const rel of F08_TEXT_FILES) {
+    const src = f09Src(rel);
+    let m;
+    while ((m = art25.exec(src))) {
+      const rest = src.slice(m.index + m[0].length);
+      const end = rest.search(/[.;](?=\s|'|`|$)/);
+      const sentence = m[0] + rest.slice(0, end < 0 ? 200 : end);
+      assert.equal(/GPAI|fine-?tun|weights/i.test(sentence), false, `${rel} ties Art. 25 to GPAI/fine-tuning: "${sentence}"`);
+    }
+  }
+  const gpai = (txt) => /GPAI/.test(txt) && /Art\. 53/.test(txt) && /one third/i.test(txt);
+  const m8 = MODULES.find((m) => m.id === 'm8');
+  const sources = {
+    'Lukas k-eu-ai-act': f12Block('js/world-npcs.js', /id: 'k-eu-ai-act'/),
+    'Era 4 runbook': f12Block('data/world-eras.js', /# FinOps, Multi-Window SRE Burn Alerts/),
+    'Codex Era 4 bullets': f12Block('data/career-codex.js', /SRE Burn Rules, OpenCost FinOps, Supply Chain & EU AI Act/),
+    'M8 takeaways': JSON.stringify(m8.keyTakeaways),
+    'e4-euai why': f12EuIssue(4).why
+  };
+  for (const [name, txt] of Object.entries(sources)) assert.ok(gpai(txt), `${name} explains GPAI fine-tunes via Art. 53 and the one-third compute rule`);
+  for (const name of ['Lukas k-eu-ai-act', 'Era 4 runbook', 'e4-euai why']) assert.ok(/Art\. 25|Article 25/.test(sources[name]) && /high-risk/i.test(sources[name]), `${name} keeps Art. 25 for the high-risk system`);
+  const q = ALL_QUESTIONS.find((x) => x.id === 'm8-q10');
+  assert.ok(/put(s|ting)? (it )?into service/i.test(q.explanation) && /one third/i.test(q.explanation), 'm8-q10 explains own-use provider and the GPAI compute rule');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -229,7 +229,7 @@
       file: 'platform/ops/governance.yaml',
       shellCmd: 'cat runbooks/security-compliance.md',
       station: 'desk',
-      answer: 'Our People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is high-risk (Annex III point 4) and we are its deployer, so EU AI Act `Art. 26(6)` requires us to keep its automatically generated logs >= `6 months`. I apply the same floor to all gateway logs as internal policy (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), rebranding, modifying intended purpose, or substantially fine-tuning a GPAI system shifts provider obligations onto Kestrel AI.'
+      answer: 'Our People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is high-risk (Annex III point 4) and we are its deployer, so EU AI Act `Art. 26(6)` requires us to keep its automatically generated logs >= `6 months`. I apply the same floor to all gateway logs as internal policy (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), putting our name on that high-risk system, substantially modifying it, or changing its intended purpose would make Kestrel its provider. Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification.'
     },
     {
       id: 'k-econnreset-6step',

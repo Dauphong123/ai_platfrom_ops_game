@@ -1205,14 +1205,18 @@
         {
           "n": 2,
           "title": "Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (e4-euai, NPC knowledge, runbook, codex, M8 takeaways, m8-q10, F06 legacy-name scan): 91/91 passed. Seen red first: runbook tied Art. 25 to modified weights. F06 scan caught \"Chapter V\"; reworded to \"GPAI rules (Art. 53ff)\"."
         },
         {
           "n": 3,
           "title": "EU AI Act timeline incl. the adopted Digital Omnibus",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         }

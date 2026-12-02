@@ -406,7 +406,7 @@
       '- Multi-window SLO burn alerts: `14.4x` (1h) & `6x` (6h) -> **PAGE**; `3x` (24h) & `1x` (72h) -> **TICKET** (never misclassify 6x as ticket-only!).',
       '- Graceful degradation: shed `70B -> 8B` quantized fallback when traffic overwhelms budget.',
       '- Supply chain: `Syft` SBOM + `Cosign` immutable digest + `Kyverno` admission + `safetensors` ONLY (`.bin` pickle deserialization executes arbitrary RCE code) + egress `NetworkPolicy`.',
-      '- EU AI Act: the People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is **high-risk (Annex III point 4)** and Kestrel is its **deployer**, so **Article 26(6)** requires keeping its automatically generated logs `>= 6 months` (unless other EU/national law, e.g. GDPR, says otherwise). Lukas applies the same `>= 6-month` request/model-digest/guardrail lineage floor to all gateway logs as **internal policy**; **Article 25** triggers Provider obligations if an enterprise rebrands or materially modifies weights/purpose.'
+      '- EU AI Act: the People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is **high-risk (Annex III point 4)** and Kestrel is its **deployer**, so **Article 26(6)** requires keeping its automatically generated logs `>= 6 months` (unless other EU/national law, e.g. GDPR, says otherwise). Lukas applies the same `>= 6-month` request/model-digest/guardrail lineage floor to all gateway logs as **internal policy**; **Article 25** makes Kestrel the provider of that high-risk system if we put our name on it, substantially modify it, or change its intended purpose. Fine-tuned GPAI models are a separate question: GPAI provider duties sit in **Art. 53ff**, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification.'
     ].join('\n'),
 
     'runbooks/triage-capstone.md': [
@@ -438,7 +438,7 @@
     [
       { title: 'FinOps 5 Levers', body: 'Schedule `min_replicas_night=2` (not `8`), `OpenCost` attribution, model tiering, INT4/prefix cache, KV-aware packing to slash `34,560 EUR/mo` spend.' },
       { title: 'SRE Burn Alert Math', body: '`14.4x` (1h, empties `720h` budget in `50h`) & `6x` (6h) -> **PAGE**. `3x` (24h) & `1x` (72h) -> **TICKET**.' },
-      { title: 'Cosign & EU AI Act', body: 'Enforce `safetensors` only (no `.bin` pickle RCE) + `kyverno-cosign`. High-risk CV-screening tenant: retain `>= 6` months immutable logs (`Art. 26(6)`, deployer) + check `Art. 25` provider shifts.' }
+      { title: 'Cosign & EU AI Act', body: 'Enforce `safetensors` only (no `.bin` pickle RCE) + `kyverno-cosign`. High-risk CV-screening tenant: retain `>= 6` months immutable logs (`Art. 26(6)`, deployer) + check `Art. 25` (rebrand, substantial modification or new purpose of that system makes us its provider). GPAI fine-tunes: `Art. 53`, provider only above one third of the original training compute.' }
     ],
     [
       { title: '0.9% ECONNRESET Race', body: 'Never `kubectl delete pod` before capturing `tcpdump`! Keep `gateway_idle_timeout_sec < uvicorn_keepalive_sec` (`4 < 5s`) + `regression_test_10s: true`.' },

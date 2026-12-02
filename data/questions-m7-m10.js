@@ -308,7 +308,7 @@
         'Neither role has logging or traceability duties'
       ],
       answer: 1,
-      explanation: 'Deployer uses a system under its own authority; Provider develops/fine-tunes and places it on the market. High-risk uses (hiring, credit, critical infra) carry strict risk mgmt, logging, and human oversight duties.'
+      explanation: 'Deployer uses a system under its own authority; Provider develops an AI system and places it on the market or puts it into service under its own name, which includes building your own system for internal use. Fine-tuning a GPAI model makes you its provider (Art. 53ff) only if the modification uses more than one third of the original training compute. High-risk uses (hiring, credit, critical infra) carry strict risk mgmt, logging, and human oversight duties.'
     },
     {
       id: 'm8-q11',

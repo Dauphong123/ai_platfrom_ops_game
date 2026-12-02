@@ -1040,7 +1040,7 @@
       title: 'EU AI Act Art. 26(6) (>=6m logs) or Art. 25 provider check missing',
       detail: 'Set audit_retention_months >= 6 and art25_provider_check: true.',
       symptom: 'External compliance auditors flag missing automatic log history for the People team\'s vendor CV-screening system and an unreviewed provider-role check.',
-      why: 'Applicant screening is high-risk (EU AI Act Annex III point 4) and Kestrel is its deployer, so Art. 26(6) requires keeping its automatically generated logs >= 6 months (applied to all gateway logs as internal policy), and Art. 25 transfers full provider obligations when substantially modifying a GPAI system.',
+      why: 'Applicant screening is high-risk (EU AI Act Annex III point 4) and Kestrel is its deployer, so Art. 26(6) requires keeping its automatically generated logs >= 6 months (applied to all gateway logs as internal policy), and Art. 25 would make Kestrel the provider of that high-risk system if we put our name on it, substantially modify it, or change its intended purpose (art25_provider_check records that review). Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification.',
       check: function (ctx) {
         var retMonths = parseInt(ctx.gov.audit_retention_months, 10) || 0;
         return retMonths < 6 || ctx.gov.art25_provider_check !== 'true';

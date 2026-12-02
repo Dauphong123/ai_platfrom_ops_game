@@ -301,7 +301,7 @@
         'Cost & Billing: OpenCost + gateway tokens. Reservation billing for training/dedicated; token billing for shared serving. 5 savings levers in order: (1) Right-size/quantize, (2) Fuller batches, (3) Scale idle down, (4) Spot training, (5) Prefix caching.',
         'Capacity planning: replicas = ceil(peak / goodput * 1.25) + 1 (25% headroom, rounded up, then +1 spare for failure). Monthly cost = replicas * GPUs/rep * 730h * price.',
         'Supply chain & Data: Pin images by digest, scan CI, SBOM (Syft), sign (Sigstore cosign), reject unsigned (Kyverno), SLSA. Weights: trusted sources, checksums, SAFETENSORS ONLY (pickle .bin executes arbitrary code on load!). Secrets in KMS/Vault; egress NetworkPolicy; GDPR retention rules.',
-        'EU AI Act basics: Provider (places model/system on market or fine-tunes & offers externally) vs Deployer (uses under own authority). Keep Request ID -> model digest, prompt version, guardrail result, eval records.'
+        'EU AI Act basics: Provider (develops an AI system and places it on the market or puts it into service under its own name, including for internal use) vs Deployer (uses a system under its own authority). Art. 25: rebranding, substantially modifying or repurposing a high-risk system makes you its provider. GPAI models fall under their own rules (Art. 53ff): a fine-tuner becomes provider of the modified GPAI model only if the modification uses more than one third of the original training compute. Keep Request ID -> model digest, prompt version, guardrail result, eval records.'
       ],
       formulasOrCommands: [
         'budget_spent = burn_rate * window_hours / 720   # 14.4*1/720 = 2%; 6*6/720 = 5%',
