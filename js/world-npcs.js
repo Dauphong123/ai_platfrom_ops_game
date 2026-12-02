@@ -247,7 +247,7 @@
       file: 'Makefile',
       shellCmd: 'help',
       station: 'desk',
-      answer: 'Walk to Your Desk (`[E]`) to run real commands like `docker inspect proxy`, `kubectl describe pod proxy`, `tcpdump`, or `cat runbooks/...` (Tab completes commands, up/down scrolls history). Real diagnostic traces automatically enter your **Evidence Bag** so teammates reward proof when you present it.'
+      answer: 'Walk to the Desk (`[E]`) to run real commands like `docker inspect proxy`, `kubectl describe pod proxy`, `tcpdump`, or `cat runbooks/...` (Tab completes commands, up/down scrolls history). Real diagnostic traces automatically enter your **Evidence Bag** so teammates reward proof when you present it.'
     },
     {
       id: 'k-git-workflow',

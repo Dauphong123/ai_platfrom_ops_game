@@ -7,7 +7,11 @@
       "id": "F01",
       "title": "Era 0 is index 0 of the Era list",
       "category": "core-model",
-      "adr": ["0009", "0005", "0004"],
+      "adr": [
+        "0009",
+        "0005",
+        "0004"
+      ],
       "dependsOn": [],
       "description": "Make Era 0 (Ground Zero) a full Era at index 0 of the Era list instead of the side flag `inAcademyStage`, so the Phone can rewind or jump to it like any other Era.",
       "steps": [
@@ -23,11 +27,56 @@
       "branch": "feature/F01-era0-index0",
       "commit": "370261c",
       "stepStatus": [
-        { "n": 1, "title": "Era 0 in the list + isEra0 helper", "status": "done", "tests": ["F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"], "date": "2026-11-30", "commit": "769ba02" },
-        { "n": 2, "title": "Shift per-Era data and comparisons +1", "status": "done", "tests": ["F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"], "date": "2026-11-30", "commit": "769ba02" },
-        { "n": 3, "title": "Derive inAcademyStage", "status": "done", "tests": ["F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"], "date": "2026-11-30", "commit": "769ba02" },
-        { "n": 4, "title": "Save migration (schemaVersion 2)", "status": "done", "tests": ["F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack"], "date": "2026-11-30", "commit": "4e6525e" },
-        { "n": 5, "title": "Display numbering", "status": "done", "tests": ["F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one"], "date": "2026-11-30", "commit": "370261c" }
+        {
+          "n": 1,
+          "title": "Era 0 in the list + isEra0 helper",
+          "status": "done",
+          "tests": [
+            "F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"
+          ],
+          "date": "2026-11-30",
+          "commit": "769ba02"
+        },
+        {
+          "n": 2,
+          "title": "Shift per-Era data and comparisons +1",
+          "status": "done",
+          "tests": [
+            "F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"
+          ],
+          "date": "2026-11-30",
+          "commit": "769ba02"
+        },
+        {
+          "n": 3,
+          "title": "Derive inAcademyStage",
+          "status": "done",
+          "tests": [
+            "F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"
+          ],
+          "date": "2026-11-30",
+          "commit": "769ba02"
+        },
+        {
+          "n": 4,
+          "title": "Save migration (schemaVersion 2)",
+          "status": "done",
+          "tests": [
+            "F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack"
+          ],
+          "date": "2026-11-30",
+          "commit": "4e6525e"
+        },
+        {
+          "n": 5,
+          "title": "Display numbering",
+          "status": "done",
+          "tests": [
+            "F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one"
+          ],
+          "date": "2026-11-30",
+          "commit": "370261c"
+        }
       ],
       "notes": "Grilling 2026-11-30: Era 0 entry id era-0 num 0 'Ground Zero', lead Maya, stations = Stage-0 pads; inAcademyStage derived via WorldSim.isEra0 (eraIdx === 0); world.schemaVersion = 2 migration shifts eraIdx and timelineNodes +1 (old inAcademyStage:true -> 0); graduating or skipping Era 0 -> eraIdx 1 (skip keeps applyMinimalEra0Base); rewind/jump to 0 re-enters the Stage-0 floor; UI uses era.num. Implementation refinement: revisiting Era 0 from a later Era stores era0ReturnIdx and graduating returns there (keeps the old revisit behaviour); rewind/jump to Era 0 go through enterEra0 and do not restore an Era 0 file snapshot, since Era 0 builds live in s0Files/academyBuild. Steps 1-3 landed in one commit because adding Era 0 at index 0 shifts every lookup at once."
     },
@@ -35,8 +84,12 @@
       "id": "F02",
       "title": "Branching Timeline Tree",
       "category": "core-model",
-      "adr": ["0009"],
-      "dependsOn": ["F01"],
+      "adr": [
+        "0009"
+      ],
+      "dependsOn": [
+        "F01"
+      ],
       "description": "Rewinding or restoring a Checkpoint forks a new Timeline Branch and keeps the abandoned future as a sibling branch, instead of deleting later timeline nodes.",
       "steps": [
         "Rewinding from Era 3 to Era 1 creates a new branch; the old branch's Era 2 and Era 3 nodes still exist",
@@ -51,15 +104,30 @@
       "created": "2026-12-01",
       "branch": "feature/F02-branching-timeline",
       "commit": "1ded3ea",
-      "files": ["js/world-sim.js", "js/state.js", "js/views/phone.js", "js/views/checkpoints.js", "styles.css", "tests/verify.mjs"],
-      "tests": ["F02: default world and old linear saves become a single Main branch", "F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future", "F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust", "F02: restoring a Checkpoint forks a branch and never overwrites the tree", "F02: Phone Timeline lists branches and switches on click"],
+      "files": [
+        "js/world-sim.js",
+        "js/state.js",
+        "js/views/phone.js",
+        "js/views/checkpoints.js",
+        "styles.css",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F02: default world and old linear saves become a single Main branch",
+        "F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future",
+        "F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust",
+        "F02: restoring a Checkpoint forks a branch and never overwrites the tree",
+        "F02: Phone Timeline lists branches and switches on click"
+      ],
       "notes": "Grilled 2026-12-01: tree in world.timeline {activeId, branches[{id,label,parentId,forkEraIdx,createdAt,nodes,head}]}; world.timelineNodes stays the active branch nodes. Branch head = whole world + npcTrust/npcMood; XP, badges, Codex, checkpoint list, prefs are global. Switch saves current head first. Rewind to N forks (copies nodes < N). Checkpoints stamped branchId, snapshots strip world.timeline, restore forks (parent = cp.branchId or active). Revisit Era 0, Free Jump and ship do not fork (jumps are F04). No branch cap, Phone warns past ~3 MB. Phone lists branches with Switch. Linear saves migrate to single Main branch, schemaVersion 3. Branched from feature/F01-era0-index0 (stacked).",
       "stepStatus": [
         {
           "n": 1,
           "title": "Tree model and migration",
           "status": "done",
-          "tests": ["F02: default world and old linear saves become a single Main branch"],
+          "tests": [
+            "F02: default world and old linear saves become a single Main branch"
+          ],
           "date": "2026-12-01",
           "commit": "0e3c03d"
         },
@@ -67,7 +135,9 @@
           "n": 2,
           "title": "Rewind forks a branch",
           "status": "done",
-          "tests": ["F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future"],
+          "tests": [
+            "F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future"
+          ],
           "date": "2026-12-01",
           "commit": "66c2ce5"
         },
@@ -75,7 +145,9 @@
           "n": 3,
           "title": "Switching keeps per-branch state",
           "status": "done",
-          "tests": ["F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust"],
+          "tests": [
+            "F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust"
+          ],
           "date": "2026-12-01",
           "commit": "d9a1236"
         },
@@ -83,7 +155,9 @@
           "n": 4,
           "title": "Checkpoint restore forks",
           "status": "done",
-          "tests": ["F02: restoring a Checkpoint forks a branch and never overwrites the tree"],
+          "tests": [
+            "F02: restoring a Checkpoint forks a branch and never overwrites the tree"
+          ],
           "date": "2026-12-01",
           "commit": "38bb698"
         },
@@ -91,7 +165,9 @@
           "n": 5,
           "title": "Phone branch list and size warning",
           "status": "done",
-          "tests": ["F02: Phone Timeline lists branches and switches on click"],
+          "tests": [
+            "F02: Phone Timeline lists branches and switches on click"
+          ],
           "date": "2026-12-01",
           "commit": "1ded3ea"
         },
@@ -108,8 +184,13 @@
       "id": "F03",
       "title": "Canonical Stack data per Era",
       "category": "content",
-      "adr": ["0009", "0005"],
-      "dependsOn": ["F01"],
+      "adr": [
+        "0009",
+        "0005"
+      ],
+      "dependsOn": [
+        "F01"
+      ],
       "description": "A hand-written Canonical Stack delta for each Era: passing but brittle (exit targets met, optional hardening left at defaults so Recurring Faults can return), applied cumulatively on top of the previous Era's. It covers files, topology and deploy state. Era 0's delta is ADR-0005's minimal working base.",
       "steps": [
         "Each entry in the Era list carries a Canonical Stack delta",
@@ -123,7 +204,12 @@
       "completed": "2026-12-01",
       "branch": "feature/F03-canonical-stack",
       "commit": "e28863e",
-      "files": ["data/world-eras.js", "js/world-sim.js", "js/beginner-guide.js", "tests/verify.mjs"],
+      "files": [
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "js/beginner-guide.js",
+        "tests/verify.mjs"
+      ],
       "tests": [
         "F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively",
         "F03: each cumulative Canonical Stack clears that Era's exit targets",
@@ -131,10 +217,45 @@
         "F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta"
       ],
       "stepStatus": [
-        { "n": 1, "title": "buildCanonicalStack and delta shape", "status": "done", "tests": ["F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively"], "date": "2026-12-01", "commit": "b163706" },
-        { "n": 2, "title": "Real per-Era deltas (exit targets + brittle faults)", "status": "done", "tests": ["F03: each cumulative Canonical Stack clears that Era's exit targets", "F03: each Era owning Recurring Faults leaves at least one unresolved"], "date": "2026-12-01", "commit": "1584342" },
-        { "n": 3, "title": "Era 0 base from one definition", "status": "done", "tests": ["F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta"], "date": "2026-12-01", "commit": "e28863e" },
-        { "n": 4, "title": "Finish", "status": "done", "tests": [], "date": "2026-12-01", "commit": null }
+        {
+          "n": 1,
+          "title": "buildCanonicalStack and delta shape",
+          "status": "done",
+          "tests": [
+            "F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively"
+          ],
+          "date": "2026-12-01",
+          "commit": "b163706"
+        },
+        {
+          "n": 2,
+          "title": "Real per-Era deltas (exit targets + brittle faults)",
+          "status": "done",
+          "tests": [
+            "F03: each cumulative Canonical Stack clears that Era's exit targets",
+            "F03: each Era owning Recurring Faults leaves at least one unresolved"
+          ],
+          "date": "2026-12-01",
+          "commit": "1584342"
+        },
+        {
+          "n": 3,
+          "title": "Era 0 base from one definition",
+          "status": "done",
+          "tests": [
+            "F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta"
+          ],
+          "date": "2026-12-01",
+          "commit": "e28863e"
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-01",
+          "commit": null
+        }
       ],
       "notes": "Grilled 2026-12-01: exit target = evaluateWorld at eraIdx N with no active faults gives eraReadyDebt true AND eraReadyClean false (Eras 1-5); targetSummary numbers are not enforced. Era 0 check = its base clears e1-make, e1-vm, e1-folders, e1-gwapi. Deltas set only keys that clear that Era's crit rules (warns stay default); Era 0 stays the 4-key base. Brittle picks: Era 2 oom137 (CPU_QUOTA_CORES=2) + xid79 (gpu2 never cordoned), Era 3 spot-preempt, Era 4 pickle (cilium left default). Shape WORLD_ERAS[n].canonicalStack {files:{path:{key:val}}, topology:{}, deploy:{}}. F03 adds only data + pure WorldSim.buildCanonicalStack(eraIdx) -> {files, workingFiles, topology, deployState}; merging into a live world/jump is F04. applyMinimalEra0Base reads WORLD_ERAS[0].canonicalStack. Fault test only for Eras owning faults (minEra === N: 2-4). Stacked on feature/F02-branching-timeline."
     },
@@ -142,8 +263,14 @@
       "id": "F04",
       "title": "Jump-to-Era fills a Canonical Stack and marks a Jumped Career",
       "category": "core-model",
-      "adr": ["0009", "0010"],
-      "dependsOn": ["F02", "F03"],
+      "adr": [
+        "0009",
+        "0010"
+      ],
+      "dependsOn": [
+        "F02",
+        "F03"
+      ],
       "description": "`jumpToEra` applies the skipped Eras' Canonical Stack deltas, resets Carry-Over State to neutral for the skipped span, and flags the branch as a Jumped Career.",
       "steps": [
         "Jumping from Era 1 to Era 4 applies only the Era 1, 2 and 3 deltas (the Eras skipped past) and lands at the start of Era 4; Era 1 keys the player touched are untouched",
@@ -158,16 +285,90 @@
       "completed": "2026-12-02",
       "branch": "feature/F04-jump-canonical-stack",
       "commit": "46e54b6",
-      "files": ["js/world-sim.js", "js/views/world.js", "js/views/codex.js", "js/views/phone.js", "styles.css", "tests/verify.mjs", "GLOSSARY.md", "docs/adr/0009-era-0-indexed-branching-timeline-and-canonical-jumps.md"],
-      "tests": ["F04: a jump fills deltas a..b-1 only", "F04: a delta overwrites only keys still at the repo default", "F04: a forward jump marks a Jumped Career with neutral Carry-Over", "F04: the Mission Panel flags pre-jump unapplied changes", "F04: Codex and Phone show the skipped Eras", "F04: skipping Era 0 runs the 0->1 jump path"],
+      "files": [
+        "js/world-sim.js",
+        "js/views/world.js",
+        "js/views/codex.js",
+        "js/views/phone.js",
+        "styles.css",
+        "tests/verify.mjs",
+        "GLOSSARY.md",
+        "docs/adr/0009-era-0-indexed-branching-timeline-and-canonical-jumps.md"
+      ],
+      "tests": [
+        "F04: a jump fills deltas a..b-1 only",
+        "F04: a delta overwrites only keys still at the repo default",
+        "F04: a forward jump marks a Jumped Career with neutral Carry-Over",
+        "F04: the Mission Panel flags pre-jump unapplied changes",
+        "F04: Codex and Phone show the skipped Eras",
+        "F04: skipping Era 0 runs the 0->1 jump path"
+      ],
       "verification": "Full node tests/verify.mjs: 42/42 suites passed (single-file suite, also required by CLAUDE.md before passes=true).",
       "stepStatus": [
-        { "n": 1, "title": "fillCanonicalSpan core (deltas a..b-1, default-key rule)", "status": "done", "tests": ["F04: a jump fills deltas a..b-1 only", "F04: a delta overwrites only keys still at the repo default"], "date": "2026-12-01", "commit": "7266a9b", "verification": "Single-file suite (tests/verify.mjs, <1 s, no filter) is the affected set: 38/38 passed. New pure function, no existing caller changed." },
-        { "n": 2, "title": "jumpToEra fills the span and marks a Jumped Career", "status": "done", "tests": ["F04: a forward jump marks a Jumped Career with neutral Carry-Over"], "date": "2026-12-01", "commit": "a715b04", "verification": "Single-file suite is the affected set (jumpToEra/hydrateWorld/createDefaultWorld callers are all exercised there, incl. F01 jump-to-Era-0/5 and F02 branch tests): 39/39 passed." },
-        { "n": 3, "title": "Mission Panel flags pre-jump unapplied changes", "status": "done", "tests": ["F04: the Mission Panel flags pre-jump unapplied changes"], "date": "2026-12-02", "commit": "6a99467", "verification": "Single-file suite is the affected set (renderMissionRail is rendered by the VM boot tests there): 40/40 passed." },
-        { "n": 4, "title": "Codex and Phone show skipped Eras", "status": "done", "tests": ["F04: Codex and Phone show the skipped Eras"], "date": "2026-12-02", "commit": "bd18256", "verification": "Single-file suite is the affected set (VM boot renders all tool drawers incl. Codex, F02 renders the Phone Timeline): 41/41 passed." },
-        { "n": 5, "title": "Era 0 skip runs the 0->1 jump path", "status": "done", "tests": ["F04: skipping Era 0 runs the 0->1 jump path"], "date": "2026-12-02", "commit": "46e54b6", "verification": "Single-file suite is the affected set (startFloor/graduateEra0 are driven by the VM boot, F01 and F03 tests there): 42/42 passed. Step 4 test setup now resets jumpedEras after world-start, since the experienced start is a Jumped Career (Q8)." },
-        { "n": 6, "title": "Finish", "status": "done", "tests": [], "date": "2026-12-02", "commit": null }
+        {
+          "n": 1,
+          "title": "fillCanonicalSpan core (deltas a..b-1, default-key rule)",
+          "status": "done",
+          "tests": [
+            "F04: a jump fills deltas a..b-1 only",
+            "F04: a delta overwrites only keys still at the repo default"
+          ],
+          "date": "2026-12-01",
+          "commit": "7266a9b",
+          "verification": "Single-file suite (tests/verify.mjs, <1 s, no filter) is the affected set: 38/38 passed. New pure function, no existing caller changed."
+        },
+        {
+          "n": 2,
+          "title": "jumpToEra fills the span and marks a Jumped Career",
+          "status": "done",
+          "tests": [
+            "F04: a forward jump marks a Jumped Career with neutral Carry-Over"
+          ],
+          "date": "2026-12-01",
+          "commit": "a715b04",
+          "verification": "Single-file suite is the affected set (jumpToEra/hydrateWorld/createDefaultWorld callers are all exercised there, incl. F01 jump-to-Era-0/5 and F02 branch tests): 39/39 passed."
+        },
+        {
+          "n": 3,
+          "title": "Mission Panel flags pre-jump unapplied changes",
+          "status": "done",
+          "tests": [
+            "F04: the Mission Panel flags pre-jump unapplied changes"
+          ],
+          "date": "2026-12-02",
+          "commit": "6a99467",
+          "verification": "Single-file suite is the affected set (renderMissionRail is rendered by the VM boot tests there): 40/40 passed."
+        },
+        {
+          "n": 4,
+          "title": "Codex and Phone show skipped Eras",
+          "status": "done",
+          "tests": [
+            "F04: Codex and Phone show the skipped Eras"
+          ],
+          "date": "2026-12-02",
+          "commit": "bd18256",
+          "verification": "Single-file suite is the affected set (VM boot renders all tool drawers incl. Codex, F02 renders the Phone Timeline): 41/41 passed."
+        },
+        {
+          "n": 5,
+          "title": "Era 0 skip runs the 0->1 jump path",
+          "status": "done",
+          "tests": [
+            "F04: skipping Era 0 runs the 0->1 jump path"
+          ],
+          "date": "2026-12-02",
+          "commit": "46e54b6",
+          "verification": "Single-file suite is the affected set (startFloor/graduateEra0 are driven by the VM boot, F01 and F03 tests there): 42/42 passed. Step 4 test setup now resets jumpedEras after world-start, since the experienced start is a Jumped Career (Q8)."
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-02",
+          "commit": null
+        }
       ],
       "notes": "Grilled 2026-12-01 (all recommendations accepted). Q1 stacked on feature/F03-canonical-stack. Q2 a jump from Era a to b applies deltas a..b-1 and lands at the start of b (matches 'skip Era 0 = jump 0->1'; original step 1 text said 2,3,4 and was corrected). Q3 per key: overwrite only when the key's current value equals its DEFAULTS value, checked separately for files (Live Cluster) and workingFiles (Working Tree) so pre-jump unapplied edits stay as diffs; topology same rule vs defaultTopology(); deploy: union gitCommitted, imageBuilt/imagePushed true when the delta covers the Dockerfile. Q4 each skipped Era gets eraOutcomes[id]='skipped'; no techDebt/auditRisk/shortcuts added; played-Era debt kept. Q5 world.jumpedEras=[eraIdx...] (branch-owned via head snapshot), derived WorldSim.isJumpedCareer(world), hydrate defaults [] (no schema bump); Codex Role tab shows 'Jumped Career - skipped Era x, y'; Phone timeline shows SKIPPED pill. Q6 only forward jumps (b > current) fill the stack and mark the career; backward jump unchanged; snapshot current Era before leaving; no fork, no Timeline nodes for skipped Eras. Q7 world.jumpUnapplied = unapplied files at jump time; Era Mission Panel shows 'PRE-JUMP CHANGES NOT APPLIED' banner while any are still unapplied. Q8 Era 0 skip (startFloor non-beginner, graduateEra0 not completed) runs the 0->1 jump path and records Era 0 in jumpedEras."
     },
@@ -308,14 +509,66 @@
         "The pager drill tool is labelled Incident Labs; only the Phone's alert app is called Pager",
         "'Your Desk' is shown as Desk everywhere"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "completed": null,
+      "branch": "feature/F06-canonical-names",
+      "commit": null,
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Desk everywhere",
+          "status": "done",
+          "tests": [
+            "F06: Your Desk is shown as Desk everywhere"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (WORLD_STATIONS catalog, Phone render, Station renders and NPC copy all exercised there): 53/53 passed. Test confirmed red with phone.js change reverted."
+        },
+        {
+          "n": 2,
+          "title": "Incident Labs vs Pager",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null,
+          "verification": null
+        },
+        {
+          "n": 3,
+          "title": "Practice Drill names",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null,
+          "verification": null
+        },
+        {
+          "n": 4,
+          "title": "Banned-term sweep",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null,
+          "verification": null
+        }
+      ],
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F05 (main lacks F01-F05); push F05 first. Q2 player-visible text only; internal ids (tool=campaign, CampaignView, PagerLabs, #tool-drawer, css classes, chapter/chapterNum data fields) unchanged. Q3 Sandbox banned only as a game term; technical uses (sandbox GPUs/budget, CNCF Sandbox, question bank) allowlisted. Q4 drill drawer titles = \"Practice Drill · <name>\": campaign=Module Drills & Concept Checks, pager=Incident Labs, mathlab=Whiteboard Calculator & Simulators, architect=System Design Studio, interview=Mock Interviewer & 60s Blitz; Codex keeps own title; default drawer title Practice Drill; Phone Drills app -> Practice Drills. Q5 Pager only for Phone alert app (tab title Pager); pager drill strings -> Incident Lab(s); Open Fix Workbench -> Open Fix Editor; campaign Hands-On Labs heading -> Module Labs. Q6 Chapter 0.x toasts -> Foundation n/5; campaign -> career / Practice Drill question. Q7 Your Desk/YOUR DESK -> Desk/DESK, at Your Desk -> at the Desk. Q8 tests: static string-literal scan + VM-rendered checks. README is F07, out of scope.",
+      "files": [],
+      "tests": [],
+      "verification": null
     },
     {
       "id": "F07",
       "title": "Rewrite README around the Floor",
       "category": "docs",
       "adr": [],
-      "dependsOn": ["F05", "F06"],
+      "dependsOn": [
+        "F05",
+        "F06"
+      ],
       "description": "Replace the stale Story Campaign, Ops Sandbox and Workbench sections with the current model: six Eras on the Floor, Stations, the Phone, the Timeline Tree, Practice Drills, Rank and Level.",
       "steps": [
         "The README describes six Eras (Era 0 through Era 5) on the Floor",
@@ -415,7 +668,9 @@
       "id": "F13",
       "title": "Make the Persistent Stack deploy loop realistic",
       "category": "fix",
-      "adr": ["0007"],
+      "adr": [
+        "0007"
+      ],
       "dependsOn": [],
       "description": "Settings live where they live in real life, images are deployed by bumping a digest in the Deployment, and Argo CD self-heal reverts manual changes.",
       "steps": [
@@ -431,7 +686,9 @@
       "id": "F14",
       "title": "Consistency and integrity cleanup",
       "category": "fix",
-      "adr": ["0008"],
+      "adr": [
+        "0008"
+      ],
       "dependsOn": [],
       "description": "Remove internal contradictions and game-able content.",
       "steps": [
@@ -466,7 +723,9 @@
       "title": "Agents, MCP and tool security content",
       "category": "content",
       "adr": [],
-      "dependsOn": ["F15"],
+      "dependsOn": [
+        "F15"
+      ],
       "description": "The game only teaches MCP step caps. Add agent runtimes and their security.",
       "steps": [
         "Content covers MCP gateways, OAuth for MCP servers, tool allow-lists and scoped credentials",
@@ -482,7 +741,9 @@
       "title": "Deeper evals and LLM observability",
       "category": "content",
       "adr": [],
-      "dependsOn": ["F10"],
+      "dependsOn": [
+        "F10"
+      ],
       "description": "Go beyond sample-size math: build and gate an eval suite and trace LLM calls properly.",
       "steps": [
         "OTel GenAI semantic conventions are taught with real attribute names, plus W3C traceparent through the gateway",
@@ -526,7 +787,9 @@
       "title": "Modern serving techniques and hardware",
       "category": "content",
       "adr": [],
-      "dependsOn": ["F09"],
+      "dependsOn": [
+        "F09"
+      ],
       "description": "Cover the serving topics that 2026 inference roles ask about.",
       "steps": [
         "MoE serving with expert parallelism, speculative decoding (EAGLE-3 / MTP), KV-cache offload and sharing (LMCache, NVIDIA Dynamo), and P/D disaggregation taught beyond a mention",
@@ -540,7 +803,9 @@
       "id": "F21",
       "title": "Write-the-code labs for the proxy",
       "category": "content",
-      "adr": ["0006"],
+      "adr": [
+        "0006"
+      ],
       "dependsOn": [],
       "description": "Postings expect engineers to write the service code. Today the proxy exists only as config keys.",
       "steps": [
@@ -555,7 +820,10 @@
       "title": "Refresh the Career Codex for the 2026 market",
       "category": "content",
       "adr": [],
-      "dependsOn": ["F15", "F16"],
+      "dependsOn": [
+        "F15",
+        "F16"
+      ],
       "description": "Align the codex with what current postings ask for.",
       "steps": [
         "Core skills list includes gateway, MCP/agents, evals, managed APIs, Terraform and coding",

@@ -2554,6 +2554,46 @@ check("F05: rewinding restores that branch's Rank", () => {
   assert.equal(old.rank, 1, 'Old nodes without rank fall back to the legacy rule');
 });
 
+// F06. Canonical player-facing names (GLOSSARY.md)
+const F06_SOURCES = ['index.html', ...scriptMatches].map((rel) => ({ rel, src: fs.readFileSync(path.join(ROOT, rel), 'utf8') }));
+function f06RenderedText() {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const out = [];
+  A.PhoneView.handleAction('phone-toggle');
+  for (const tab of ['home', 'inbox', 'alerts', 'timeline', 'evidence', 'stations', 'settings']) {
+    A.PhoneView.handleAction('phone-tab', makeEl('tab-' + tab, { 'data-tab': tab }));
+    out.push(els['phone-root'].innerHTML);
+  }
+  const w = A.State.get().world;
+  const sctx = {
+    openStation() {}, walkToTarget() {}, renderStationOnly() {}, renderFloorHudPill() {}, renderMissionRail() {}, runShellCommand() {},
+    focusNoScroll() {}, scrollDialogToLatest() {},
+    getQuestStatus: () => ({
+      spec: { eraIdx: 1, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
+      blueprintDone: false, blueprintPct: 0, mathCount: 0, drillCorrectCount: 0, drillDone: false, pagerSolvedCount: 0, pagerDone: false,
+      interviewDone: false, bootcampCount: 0, bootcampDone: false
+    })
+  };
+  for (const st of ['desk', 'rack', 'whiteboard', 'warroom', 'boardroom']) out.push(A.WorldStationsView.renderStation(st, w, sctx));
+  out.push(JSON.stringify(A.WORLD_STATIONS.map((s) => [s.label, s.sub, s.phoneName, s.overlayTitle])));
+  return { A, els, text: out.join('\n') };
+}
+
+// F06 step 1. 'Your Desk' is shown as Desk everywhere
+check('F06: Your Desk is shown as Desk everywhere', () => {
+  for (const { rel, src } of F06_SOURCES) {
+    assert.equal(/your desk/i.test(src), false, `"Your Desk" still in ${rel}`);
+  }
+  const desk = WORLD_DATA.WORLD_STATIONS.find((s) => s.id === 'desk');
+  assert.equal(desk.label, 'DESK');
+  assert.equal(desk.phoneName, 'Desk (Shell & Repo)');
+  const { text } = f06RenderedText();
+  assert.equal(/your desk/i.test(text), false, 'Rendered Phone / Stations never say Your Desk');
+  assert.ok(text.includes('<span class="phone-app-label">Desk</span>'), 'Phone app tile says Desk');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

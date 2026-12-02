@@ -210,7 +210,7 @@
         ? evs.map(function (ev) {
             return '<button type="button" class="probe-cmd-btn" data-action="world-present-evidence" data-npc="' + esc(npcId) + '" data-ev="' + esc(ev.id) + '">' + esc(ev.title) + '</button>';
           }).join('')
-        : '<span class="muted">No captured Evidence yet — run diagnostic CLI checks at Your Desk first.</span>') +
+        : '<span class="muted">No captured Evidence yet — run diagnostic CLI checks at the Desk first.</span>') +
       '</div></div>' +
       (quickQs.length
         ? '<div class="mt-8"><strong>Quick Questions</strong><div class="npc-quick-row mt-4">' +

@@ -160,7 +160,7 @@
       x: 68, y: 312, w: 184, h: 112, standX: 160, standY: 280, prereq: 's0-git',
       whatIsIt: 'Start the Docker Engine, author a real Dockerfile, build and run the container locally, verify /health, and push to ghcr.io Registry.',
       analogyTitle: 'Everyday Analogy: Factory, Shipping Box & Warehouse',
-      analogyBody: 'Docker Desktop runs the packing machine (Engine), builds a sealed box (Image), tests it on your desk (Container), and ships it to a warehouse (Registry) so cloud servers can pull it.',
+      analogyBody: 'Docker Desktop runs the packing machine (Engine), builds a sealed box (Image), tests it at the Desk (Container), and ships it to a warehouse (Registry) so cloud servers can pull it.',
       whyItMatters: 'Cloud Kubernetes nodes cannot run images sitting only on your laptop — you must test locally and push to a Container Registry.',
       steps: [
         { title: 'Start Docker Engine Daemon', cmd: 'dockerd',

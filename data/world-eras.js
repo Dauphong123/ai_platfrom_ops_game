@@ -560,7 +560,7 @@
   };
 
   var WORLD_STATIONS = [
-    { id: 'desk', label: 'YOUR DESK', sub: 'Shell & Git Repo', phoneName: 'Your Desk (Shell & Repo)', icon: 'terminal', overlayTitle: 'alex@kestrel:~/repo', x: 75, y: 118, w: 175, h: 108, standX: 205, standY: 268 },
+    { id: 'desk', label: 'DESK', sub: 'Shell & Git Repo', phoneName: 'Desk (Shell & Repo)', icon: 'terminal', overlayTitle: 'alex@kestrel:~/repo', x: 75, y: 118, w: 175, h: 108, standX: 205, standY: 268 },
     { id: 'rack', label: 'GPU SERVER AISLE', sub: 'Live Topology & Nodes', phoneName: 'GPU Server Aisle (Topology)', icon: 'cpu', overlayTitle: 'GPU Server Aisle — Live Animated Topology', x: 345, y: 62, w: 270, h: 132, standX: 480, standY: 232 },
     { id: 'whiteboard', label: 'GLASS WHITEBOARD', sub: 'Formulas & 45m Design', phoneName: 'Glass Whiteboard (Math)', icon: 'calculator', overlayTitle: 'Glass Whiteboard — Formulas, Blueprints & Simulators', x: 355, y: 274, w: 230, h: 94, standX: 470, standY: 400 },
     { id: 'warroom', label: 'SEV-1 WAR ROOM', sub: 'Pager & Chaos Drills', phoneName: 'SEV-1 War Room (Drills)', icon: 'pager', overlayTitle: 'SEV-1 War Room — Live Pager & Fault Containment', x: 58, y: 318, w: 195, h: 112, standX: 282, standY: 368 },
