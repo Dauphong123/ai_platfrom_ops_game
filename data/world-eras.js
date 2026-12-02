@@ -186,7 +186,7 @@
       name: '03:14 War Room & Staff Board',
       subtitle: 'Blind 0.9% ECONNRESET Outage & 70B @ 500 Defense',
       missionPurpose: 'Survive the 03:14 UTC 0.9% ECONNRESET outage using evidence-first 6-step triage and defend our 70B @ 500 Staff architecture.',
-      focus: '6-step triage without wiping evidence, Gateway < Uvicorn keepalive fix, 70B@500 = 14 H100s, clean rebuild & DACH Staff launch',
+      focus: '6-step triage without wiping evidence, Gateway < Uvicorn keepalive fix, 70B@500 = 16 H100s, clean rebuild & DACH Staff launch',
       leadNpc: 'maya',
       activeNpcs: ['maya', 'devon', 'elena', 'priya', 'lukas'],
       unlockedStations: ['desk', 'rack', 'whiteboard', 'warroom', 'boardroom'],
@@ -203,9 +203,9 @@
       phoneBrief: [
         'SEV-1 PAGER AT 03:14 UTC: 0.9% of all gateway requests fail randomly with ECONNRESET!',
         'DO NOT delete pods before capturing tcpdump & OTel evidence in the shell! Diagnose the Gateway-vs-Uvicorn keepalive race in platform/gateway/timeouts.yaml.',
-        'Then verify 70B @ 500 concurrent users (14 H100s) and run make rebuild-fresh before meeting the Board.'
+        'Then verify 70B @ 500 concurrent users (16 H100s) and run make rebuild-fresh before meeting the Board.'
       ],
-      targetSummary: '0% ECONNRESET · Evidence Intact · 14 H100 Sizing · Fresh Rebuild Verified',
+      targetSummary: '0% ECONNRESET · Evidence Intact · 16 H100 Sizing · Fresh Rebuild Verified',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         files: {
@@ -315,7 +315,7 @@
     'platform/gateway/timeouts.yaml': [
       '# Era 5: SEV-1 Keep-Alive Timeout Race, Regression Test & Staff 70B Sizing',
       '# Keep gateway_idle_timeout_sec strictly LESS than uvicorn_keepalive_sec (5s -> set gateway to 4s).',
-      '# Add regression_test_10s: true, size staff_70b_h100_count to 14 (500 concurrent users -> 7x2 H100s),',
+      '# Add regression_test_10s: true, size staff_70b_h100_count to 16 (500 users / 100 per replica -> 8 replicas x 2 H100s),',
       '# and run make rebuild-fresh in the Desk terminal once your whole repo is green.',
       'gateway_idle_timeout_sec: 30',
       'uvicorn_keepalive_sec: 5',
@@ -411,7 +411,7 @@
       '- 6 Steps: 1. Stop bleed (GitOps revert) -> 2. Exact symptom (who/when/rate/error) -> 3. Recent Git diff -> 4. Trace First Bad Hop (`0` restarts before `tcpdump` / direct curl!) -> 5. Minimal fix + `1` regression test -> 6. Blameless Postmortem.',
       '- Unseen ECONNRESET (`0.9%`): gateway `idle_timeout=30s` held pooled connections longer than Uvicorn `keep_alive=5s`, hitting FIN/RST races! Fix: keep gateway pool timeout `< server keepalive` (`4s < 5s`) + `10s` automated test.',
       '- Partner blind drills score `0-10` (passing Staff bar `>= 8/10`).',
-      '- 45-min Whiteboard Staff Defense: `Llama-3.1-70B FP8` for `500` concurrent users (`p99 TTFT < 1s`): 2x H100 TP=2 (~100 users/replica) -> 5 base -> +25% headroom (6) + 1 spare = `7 replicas * 2 = 14 H100 GPUs`.',
+      '- 45-min Whiteboard Staff Defense: `Llama-3.1-70B FP8` for `500` concurrent users (`p99 TTFT < 1s`, `2,000`-token context): 2x H100 TP=2, plan at 100 users/replica -> `ceil(500 / 100 * 1.25) + 1` = `8 replicas * 2 = 16 H100 GPUs` (warm min `5`).',
       '- Prove fresh-account rebuild (`make rebuild-fresh`), publish `7-part` metrics write-up, prep `3` postmortem stories + CKS/CKA + `1` merged OSS PR for DACH Staff roles.'
     ].join('\n')
   };
@@ -439,7 +439,7 @@
     ],
     [
       { title: '0.9% ECONNRESET Race', body: 'Never `kubectl delete pod` before capturing `tcpdump`! Keep `gateway_idle_timeout_sec < uvicorn_keepalive_sec` (`4 < 5s`) + `regression_test_10s: true`.' },
-      { title: '70B @ 500 Whiteboard', body: '2x H100 FP8 serves `~100` users -> `5` base replicas -> `+25%` headroom (`6`) + `1` spare = `7 replicas * 2 = 14 H100 GPUs` in `45 min`.' },
+      { title: '70B @ 500 Whiteboard', body: '2x H100 FP8, plan `100` users/replica at `2,000` ctx -> `ceil(500 / 100 * 1.25) + 1` = `8 replicas * 2 = 16 H100 GPUs` in `45 min`.' },
       { title: 'Fresh Account Proof', body: 'Run `make rebuild-fresh` in Desk shell once all 8 repo files are green to prove clean-account reproducibility for the Board.' }
     ]
   ];

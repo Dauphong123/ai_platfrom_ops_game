@@ -1042,7 +1042,7 @@
       impact: function (m) { m.auditScore -= 40; }
     },
 
-    // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 14 H100s, Fresh Rebuild) ----
+    // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 16 H100s, Fresh Rebuild) ----
     {
       id: 'e5-econnreset',
       eraIdx: 5,
@@ -1078,11 +1078,11 @@
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
-      title: '70B @ 500 whiteboard sizing off (expected 7x2 = 14 H100 GPUs)',
-      detail: 'Size staff_70b_h100_count: 14 (5 base + 25% headroom + 1 spare).',
-      symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent 8k users has not been validated.',
-      why: '70B weights + 500 * 320 KiB/tok * 8k KV needs >1 TB VRAM (5 base pairs + 25% headroom + 1 N+1 spare pair = 7 TP=2 replicas = 14 80GB H100 GPUs).',
-      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 14; }
+      title: '70B @ 500 whiteboard sizing off (expected 8 x 2 = 16 H100 GPUs)',
+      detail: 'Size staff_70b_h100_count: 16 (ceil(500 / 100 * 1.25) + 1 = 8 replicas x 2 H100s).',
+      symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent users (2,000-token context) has not been validated.',
+      why: 'Each TP=2 pair of 80 GB H100s holds ~70 GB FP8 weights plus ~70 GB KV (~210k tok at 320 KiB/tok, ~105 users by memory). Plan at 100 users/replica: ceil(500 / 100 * 1.25) + 1 = 8 TP=2 replicas (25% headroom + 1 N+1 spare) = 16 H100 GPUs.',
+      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 16; }
     },
     {
       id: 'e5-fresh',

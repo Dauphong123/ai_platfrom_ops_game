@@ -196,7 +196,7 @@
         'Prefix caching: 3,000-tok shared system prompt cuts prefill 320 ms -> 20 ms, unless broken by leading token-0 timestamps or afternoon 16,000-token callers without chunking/dedicated pools.',
         'Ecosystem & K8s routing: Gateway API Inference Extension (InferencePool + llm-d CNCF Sandbox Mar 2026) routes on queue + KV locality (+ P/D disaggregation). Know SGLang, Ray Serve, NVIDIA Dynamo, TensorRT-LLM.',
         'Sizing & Cold starts: Little\'s law (10 req/s * 20s = 200 in-flight -> 38 BF16 vs 9 INT4 vs 5 INT4+FP8 KV GPUs). Cut 6-min cold starts (2m pull + 3m weights + 1m load) via DaemonSet pre-pulled ModelCar / OCI volumes (watch cold unpack) or Run:ai Streamer + warm floor.',
-        '10-team design: 70B FP8 (7 reps / 14 H100s = 30,660 EUR) + 8B INT4 (5x L4 = 3,650 EUR) + Goodput benchmarks (vllm bench serve, GuideLLM, inference-perf).',
+        '10-team design: 70B FP8 (8 reps / 16 H100s = 35,040 EUR) + 8B INT4 (5x L4 = 3,650 EUR) + Goodput benchmarks (vllm bench serve, GuideLLM, inference-perf).',
         'Optional track: ONNX + TensorRT + Jetson for defense/industrial/robotics edge inference.'
       ],
       formulasOrCommands: [
@@ -298,13 +298,13 @@
         'SLI (user-felt ratio: TTFT <1s, non-5xx) -> SLO (target over 30d window) -> Error Budget (99.9% = 0.1% * 43,200 min = 43.2 min; 99.5% on 10M reqs = 50,000 failures / 216 min outage).',
         'Multi-window burn-rate alerts (Google SRE / Sloth): Burn rate 1 uses budget in 30d (720h). Page: 14.4x over 1h (5m confirm, 2% gone) and 6x over 6h (30m confirm, 5% gone). Ticket: 3x over 24h (2h confirm) or 1x over 3d (6h confirm, 10% gone).',
         'Cost & Billing: OpenCost + gateway tokens. Reservation billing for training/dedicated; token billing for shared serving. 5 savings levers in order: (1) Right-size/quantize, (2) Fuller batches, (3) Scale idle down, (4) Spot training, (5) Prefix caching.',
-        'Capacity planning: replicas = ceil(peak / goodput) -> +25% (20-30%) headroom -> +1 spare for failure. Monthly cost = replicas * GPUs/rep * 730h * price.',
+        'Capacity planning: replicas = ceil(peak / goodput * 1.25) + 1 (25% headroom, rounded up, then +1 spare for failure). Monthly cost = replicas * GPUs/rep * 730h * price.',
         'Supply chain & Data: Pin images by digest, scan CI, SBOM (Syft), sign (Sigstore cosign), reject unsigned (Kyverno), SLSA. Weights: trusted sources, checksums, SAFETENSORS ONLY (pickle .bin executes arbitrary code on load!). Secrets in KMS/Vault; egress NetworkPolicy; GDPR retention rules.',
         'EU AI Act basics: Provider (places model/system on market or fine-tunes & offers externally) vs Deployer (uses under own authority). Keep Request ID -> model digest, prompt version, guardrail result, eval records.'
       ],
       formulasOrCommands: [
         'budget_spent = burn_rate * window_hours / 720   # 14.4*1/720 = 2%; 6*6/720 = 5%',
-        'replicas = ceil(peak / goodput) -> +20-30% headroom -> +1 spare',
+        'replicas = ceil(peak / goodput * 1.25) + 1',
         'Graceful degradation order: Queue -> Route to smaller model -> Shed low-priority traffic'
       ],
       labs: [
@@ -362,12 +362,12 @@
         'Level 11 Finish Repo: One command rebuilds everything on a FRESH cloud account; README includes architecture diagram, request & training paths, "why X over Y" trade-offs, 2 weakest parts fixed, and honest "known limits" section.',
         'Level 11 Public Write-up: "Serving an open LLM on Kubernetes at X ms p99 for Y EUR per 1M tokens" (goal, setup, benchmark method, goodput/cost graphs, 3 settings & their cost, 1 debugging incident, next steps).',
         '45-min System Design Framework: Clarify (5m) -> Estimate w/ L3 math (10m) -> Draw (15m) -> Failure & Scale at 2x/dead node/bad release (10m) -> Trade-offs (5m).',
-        'Worked 70B @ 500 concurrent users (<1s p99 TTFT): FP8 = 70 GB on 2x H100 (TP=2) -> 144 GB usable - 70 - 4 = 70 GB KV; 320 KiB/tok (BF16 safe) -> 210k tok -> ~100 users/rep -> 5 + 25% headroom + 1 spare = 7 replicas / 14 H100s (warm min 5).',
+        'Worked 70B @ 500 concurrent users (<1s p99 TTFT, 2,000-token avg context): FP8 = 70 GB on 2x H100 (TP=2) -> 144 GB usable - 70 - 4 = 70 GB KV; 320 KiB/tok (BF16 safe) -> 210k tok -> ~105 users by memory; plan at 100 users/replica (benchmark confirms) -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s (warm min 5).',
         'Job Market Reality: Postings ask 2-10 yrs; enter via DevOps/SRE/junior platform/working-student; business German opens Airbus/TKMS, English-only at AI labs/startups (DeepL, Mistral); optional CKA (after M2) or AWS Assoc; 1 merged PR into vLLM/llm-d/K8s.'
       ],
       formulasOrCommands: [
         'Design loop (45 min): Clarify (5m) -> Estimate (10m) -> Draw (15m) -> Failure & Scale (10m) -> Trade-offs (5m)',
-        '70B FP8 @ 500 users: 70 GB KV / 320 KiB = 210k tok -> 100 users/rep -> ceil(5 * 1.25) + 1 = 7 replicas (14 H100s)'
+        '70B FP8 @ 500 users (2,000 ctx): 70 GB KV / 320 KiB = 210k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas (16 H100s)'
       ],
       labs: [
         { name: 'Fresh-Account Rebuild Test', proves: 'Stranger rebuilds entire platform from README alone in 1 command', time: '6 h' },

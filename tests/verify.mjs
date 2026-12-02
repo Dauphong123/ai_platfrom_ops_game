@@ -141,7 +141,7 @@ check('All 32 math drills match independent programmatic computations', () => {
     'math-21': 10000000 * 0.005,
     'math-22': 720 / 14.4,
     'math-23': (Math.ceil((40 / 6) * 1.25) + 1) * 2 * 730 * 3,
-    'math-24': 7 * 2,
+    'math-24': (Math.ceil((500 / 100) * 1.25) + 1) * 2,
     'math-25': Number((((15.0 * 1024 * 1024) / 128) / 4000).toFixed(1)),
     'math-26': Math.floor(((73.5 * 1024 * 1024) / 320) / 4000),
     'math-27': Math.round((2 * 3350) / 70.6),
@@ -495,12 +495,12 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'art25_provider_check', 'true');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
-  // Clean Era 5: capture tcpdump FIRST (check premature pod delete warning in a fresh temp clone), fix keepalive & 14 H100, run make rebuild-fresh
+  // Clean Era 5: capture tcpdump FIRST (check premature pod delete warning in a fresh temp clone), fix keepalive & 16 H100, run make rebuild-fresh
   WorldShell.exec(cw, 'tcpdump');
   assert.ok(cw.evidence.some((e) => e.id === 'ev-tcpdump-rst'));
   WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', '4');
   WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'regression_test_10s', 'true');
-  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'staff_70b_h100_count', '14');
+  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'staff_70b_h100_count', '16');
   const rebuildRes = WorldShell.exec(cw, 'make rebuild-fresh');
   assert.ok(rebuildRes.output.some((l) => l.includes('fresh_account_rebuilt: true')));
   const finalShip = WorldSim.shipEra(cw, 'clean', { stateApi: State });
@@ -522,7 +522,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
     '128 kib', '320 kib', '2.22', '1,728', 'sm_active', 'xid 79', 'llm-d',
     'modelcar', 'kueue', '54', '13.6', 'mlflow', '686', '400ms', 'mcp',
     'opencost', '14.4x', '6x', '3x', 'safetensors', 'art. 26(6)', 'art. 25',
-    'econnreset', '14 h100'
+    'econnreset', '16 h100'
   ]) {
     assert.ok(worldBlob.includes(tok), `Playable world data missing curriculum token: ${tok}`);
   }
@@ -590,7 +590,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   const q137 = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'what is exit 137?');
   assert.ok(q137.text.includes('137') && (q137.text.includes('OOM') || q137.text.includes('SIGKILL')), 'Exit 137 query must explain OOM/SIGKILL');
   const q70b = WorldNpcs.buildInteractiveReply(stNow.world, 'priya', 'how many H100s for 70B?');
-  assert.ok(q70b.text.includes('14'), '70B sizing question must answer 14 H100s');
+  assert.ok(q70b.text.includes('16'), '70B sizing question must answer 16 H100s');
   const qMk = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'what is wrong in Makefile?');
   assert.ok(qMk.action && qMk.action.file === 'Makefile' && qMk.text.includes('Makefile'), 'File inspection must cite live Makefile state');
   const qEu = WorldNpcs.buildInteractiveReply(stNow.world, 'lukas', 'what is EU AI Act?');
@@ -2749,6 +2749,70 @@ check('F07: README How to Play, Controls and Verification work as written', () =
   const verify = f07Section('Verification');
   assert.ok(verify.includes('node tests/verify.mjs') && fs.existsSync(path.join(ROOT, 'tests/verify.mjs')), 'Verification runs tests/verify.mjs');
   assert.equal(/\d+-suite/.test(verify), false, 'Verification does not hard-code a suite count');
+});
+
+// F08. Capacity and sizing math: independent formulas, one convention
+const F08_GIB = 2 ** 30;
+const f08Src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// replicas = ceil(peak / users_per_replica * 1.25) + 1 ; warm min = ceil(peak / users_per_replica)
+function f08Replicas(peak, usersPerReplica) {
+  return Math.ceil((peak / usersPerReplica) * 1.25) + 1;
+}
+const F08_70B = (() => {
+  const replicas = f08Replicas(500, 100);
+  return { replicas, gpus: replicas * 2, warm: Math.ceil(500 / 100), costEur: replicas * 2 * 730 * 3 };
+})();
+const F08_70B_FILES = [
+  'data/curriculum.js', 'data/math-drills.js', 'data/questions-m7-m10.js', 'data/architectures.js',
+  'data/career-codex.js', 'data/world-eras.js', 'data/interviews.js', 'js/world-sim.js',
+  'js/world-npcs.js', 'js/world-shell.js', 'js/visuals.js'
+];
+
+// F08 step 1. 70B@500 uses one rounding rule everywhere and states its users-per-replica assumption
+check('F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)', () => {
+  assert.deepEqual(F08_70B, { replicas: 8, gpus: 16, warm: 5, costEur: 35040 });
+  const gpuLabel = `${F08_70B.gpus} H100`;
+  for (const rel of F08_70B_FILES) {
+    const src = f08Src(rel);
+    assert.ok(src.includes(gpuLabel), `${rel} states ${gpuLabel}`);
+    for (const bad of [/\b14 H100/, /\b7 replicas\b/, /\b7 reps?\b/, /\b7x2\b/, /7\? Wait/, /headroom \(round to 6\)/, /headroom \(`?6`?\)/, /30,660 EUR/]) {
+      assert.equal(bad.test(src), false, `${rel} still has old 70B@500 sizing: ${bad}`);
+    }
+  }
+  // Worked texts state the assumption (100 users/replica), the context (2,000 tokens) and the rule result
+  const mod10 = MODULES.find((m) => m.id === 'm10');
+  const worked = {
+    'curriculum m10': JSON.stringify(mod10),
+    'math-24': JSON.stringify(MATH_DRILLS.find((d) => d.id === 'math-24')),
+    'bp-70b-500': JSON.stringify(BLUEPRINTS.find((b) => b.id === 'bp-70b-500')),
+    'int-l10-1': JSON.stringify(INTERVIEWS.find((q) => q.id === 'int-l10-1')),
+    'world-eras runbook': JSON.stringify(WORLD_DATA.WORLD_RUNBOOKS),
+    'npc k-70b-h100': f08Src('js/world-npcs.js').split('\n').find((l) => l.includes('Llama-3-70B @ 500') || l.includes('70B @ 500 concurrent')) || ''
+  };
+  for (const [name, text] of Object.entries(worked)) {
+    assert.ok(/100 users\/replica/.test(text), `${name} states 100 users/replica`);
+    assert.ok(/2,000|2k/.test(text), `${name} states 2,000-token context`);
+    assert.ok(text.includes('8 replicas') || text.includes('8 TP=2 replicas'), `${name} says 8 replicas`);
+    assert.equal(/\b8k\b|8192/.test(text) && name.startsWith('npc'), false, `${name} must not size 70B@500 at 8k`);
+  }
+  assert.ok(JSON.stringify(MODULES).includes(`${F08_70B.gpus} H100s = 35,040 EUR`), 'cost line is 16 x 730 x 3 = 35,040 EUR');
+
+  // Graded answers
+  const m24 = MATH_DRILLS.find((d) => d.id === 'math-24');
+  assert.equal(m24.expected, F08_70B.gpus, 'math-24 expects 16 H100s');
+  const q70 = Q_M7_M10.find((q) => /How many total \*\*H100 GPUs\*\*/.test(q.prompt || ''));
+  assert.ok(q70, 'the 70B GPU-count question exists');
+  assert.equal(q70.expected, F08_70B.gpus, 'the 70B GPU-count question expects 16');
+  const s70 = BLUEPRINTS.find((b) => b.id === 'bp-70b-500').sections.find((s) => s.id === 's70-sizing').prompts.find((p) => p.id === 's70-3');
+  assert.ok(s70.options[s70.answer].includes('8 replicas (16 H100s)') && s70.options[s70.answer].includes('warm min of 5'), 'blueprint answer is 8 replicas (16 H100s), warm min 5');
+  const lt52 = LIGHTNING_CARDS.find((c) => c.id === 'lt-52');
+  assert.equal(lt52.options[lt52.answer], '8 replicas (16 H100s)', 'lightning card answer is 8 replicas (16 H100s)');
+
+  // The Era 5 Floor check accepts 16 and flags 14
+  const rule = WorldSim.ISSUE_RULES.find((r) => r.id === 'e5-14h100');
+  assert.equal(rule.check({ tm: { staff_70b_h100_count: '16' } }), false, 'e5 sizing check passes at 16');
+  assert.equal(rule.check({ tm: { staff_70b_h100_count: '14' } }), true, 'e5 sizing check flags 14');
+  assert.ok(rule.detail.includes('16') && !/\b8k\b/.test(rule.symptom + rule.why), 'e5 rule text says 16 and drops the 8k claim');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

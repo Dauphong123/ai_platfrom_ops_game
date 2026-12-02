@@ -349,12 +349,12 @@
       id: 'math-24',
       moduleId: 'm10',
       title: 'Worked 70B Interview Design GPU Count',
-      prompt: 'Serve 70B FP8 (70 GB on 2x 80 GB H100 TP=2 -> 70 GB KV -> 210k tokens -> ~100 users/replica) to 500 concurrent users: 5 base replicas + ~25% headroom + 1 spare = 7 replicas. How many total H100 GPUs?',
-      formula: '7 replicas * 2 H100 GPUs per replica',
+      prompt: 'Serve 70B FP8 (70 GB on 2x 80 GB H100 TP=2 -> 70 GB KV -> 210k tokens at 2,000 tokens/user; plan at 100 users/replica) to 500 concurrent users with `replicas = ceil(peak / users_per_replica * 1.25) + 1`. How many total H100 GPUs?',
+      formula: '(ceil(500 / 100 * 1.25) + 1) replicas * 2 H100 GPUs per replica',
       unit: 'H100 GPUs',
-      expected: 14,
+      expected: 16,
       tolerance: 0,
-      steps: '500 / 100 = 5 base -> +25% headroom (round to 6) + 1 spare for node failure = 7 replicas * 2 H100s (TP=2) = 14 H100 GPUs.'
+      steps: '500 / 100 * 1.25 = 6.25 -> ceil = 7 -> + 1 spare for node failure = 8 replicas * 2 H100s (TP=2) = 16 H100 GPUs (warm min ceil(500 / 100) = 5).'
     },
     {
       id: 'math-25',

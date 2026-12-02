@@ -286,7 +286,7 @@
       );
     }
     return wrapArchSvg(
-      svgNode(20, 32, 134, 56, '45m Design', '70B@500 = 14 H100', 'ok') +
+      svgNode(20, 32, 134, 56, '45m Design', '70B@500 = 16 H100', 'ok') +
       svgArrow(154, 60, 182, 60, true) +
       svgNode(182, 32, 136, 56, 'Clean Rebuild', '0 Hardcoded Keys', 'info') +
       svgArrow(318, 60, 346, 60, true) +
@@ -443,7 +443,7 @@
       );
     }
     return wrapArchSvg(
-      svgNode(20, 32, 134, 58, 'Whiteboard', cfg.whiteboard70b === '14-h100-full-design' ? '14 H100s Full' : 'Guess+Omit', st('whiteboard70b')) +
+      svgNode(20, 32, 134, 58, 'Whiteboard', cfg.whiteboard70b === '14-h100-full-design' ? '16 H100s Full' : 'Guess+Omit', st('whiteboard70b')) +
       svgArrow(154, 61, 180, 61, arrOk('whiteboard70b')) +
       svgNode(180, 32, 138, 58, 'Portability', cfg.repoPortability === 'fresh-account-tradeoffs-limits' ? '0-Key Rebuild' : 'Manual Console', st('repoPortability')) +
       svgArrow(318, 61, 344, 61, arrOk('repoPortability')) +

@@ -667,13 +667,54 @@
       "steps": [
         "70B@500 uses one rounding rule everywhere and states its users-per-replica assumption (curriculum.js:365/370, math-drills.js drill 23/24, questions-m7-m10.js:588, architectures.js:217, career-codex.js:265, world-eras.js:321/349, world-sim.js staff_70b_h100_count check, world-npcs.js:115)",
         "The stray '7? Wait:' text is removed from questions-m7-m10.js:588",
-        "The 8B INT4 + FP8 KV figure says ~60 users at 4k and ~32 at 8k (world-sim.js:572, world-npcs.js:106)",
+        "The 8B INT4 + FP8 KV figure says ~60 users at 4k and ~30 at 8k (world-sim.js:572, world-npcs.js:106)",
         "L4 usable memory is consistent (22.35 GiB total, 0.9 utilisation applied once) in curriculum, codex and runbook",
         "INT4 decode ceilings use INT4 weight size (curriculum.js:127)",
         "calcCapacity in math-drills.js uses one unit (GiB) for weights and KV, and its 8B/L4 preset matches the text",
         "A test recomputes each worked example from its formula and asserts the stated answer"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F07-readme-floor (main lacks F02-F07). Q2 70B@500 plans at 100 users/replica (memory allows ~105; benchmark must confirm) -> 8 replicas / 16 H100s. Q3 one rule everywhere: replicas = ceil(peak / users_per_replica * 1.25) + 1; warm min = ceil(peak / users_per_replica) = 5. Q4 70B@500 uses 2,000 tok/user everywhere; drop the '8k users' / 1.3 TB KV claims (world-npcs k-70b-h100, world-sim e5-14h100). Q5 one memory convention: GB->GiB first, x0.9 once, minus weights GiB and working GiB, params 8.03B/70.6B. L4 usable 20.12 GiB; 8B INT4 KV 14.9 GiB (~30 BF16-KV / ~60 FP8-KV users @4k). 2xH100 usable 134.1 GiB; 70B FP8 KV 64.4 GiB -> ~210.9k tok -> ~52 users @4k (was ~60), ~105 @2k. Q6 8B INT4+FP8 KV = ~60 @4k, ~30 @8k (audit's ~32 corrected to ~30: 243.8k tok / 8192 = 29.8). Q7 INT4 decode ceilings: L4 ~75 tok/s, H100 ~830 tok/s; BF16 19 / ~210 stays on BF16 lines. Q8 calcCapacity computes in GiB, keeps return keys (weightsGb/kvRoomGb) for Math Lab; Math Lab labels GB->GiB; presets 8.03B/70.6B; old asserts verify.mjs:166-173 updated. Q9 e5-14h100 accepts staff_70b_h100_count: 16; player-facing text/labels say 16 H100s; internal ids e5-14h100 and '14-h100-full-design' unchanged (save compatibility). Q10 one F08 check per step with an independent formula in the test; final check bans leftovers (7 replicas, 14 H100, '7? Wait', 143.3 GiB, 20.25 GiB, ~60 concurrent 8k). Cost line 16 x 730 x 3 = 35,040 EUR. Q11 out of scope: questions-m4-m6.js:501 '14 H100s minimum for static state' (1,120 GB / 80, correct).",
+      "branch": "feature/F08-capacity-math",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "70B@500 = 8 replicas / 16 H100s with one rounding rule; stray '7? Wait' removed",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)"
+          ],
+          "verification": "Single-file suite is the affected set (data/label text + e5-14h100 check constant; tests/verify.mjs is the only test file): 60/60 passed. Seen red first: data/curriculum.js states 16 H100. The check also caught an unlisted 30,660 EUR cost line in career-codex.js:197. Old asserts updated: math-24 independent value now the formula, Era 5 walkthrough sets 16, world token '16 h100', Priya NPC answer says 16."
+        },
+        {
+          "n": 2,
+          "title": "8B INT4 + FP8 KV says ~60 @4k and ~30 @8k",
+          "status": "todo"
+        },
+        {
+          "n": 3,
+          "title": "One GiB memory convention (0.9 applied once) for L4 and H100",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "INT4 decode ceilings use INT4 weight size",
+          "status": "todo"
+        },
+        {
+          "n": 5,
+          "title": "calcCapacity uses GiB and its presets match the text",
+          "status": "todo"
+        },
+        {
+          "n": 6,
+          "title": "Every capacity worked example recomputes from its formula",
+          "status": "todo"
+        }
+      ]
     },
     {
       "id": "F09",

@@ -37,7 +37,7 @@
         },
         {
           title: '6-Step Triage & Staff Capstone Defense',
-          detail: 'Score `>= 8/10` on blind 20-min partner drills (including unseen `0.9% ECONNRESET`), size `70B @ 500 users = 14 H100s` in 45 min, and rebuild portfolios on fresh cloud accounts.'
+          detail: 'Score `>= 8/10` on blind 20-min partner drills (including unseen `0.9% ECONNRESET`), size `70B @ 500 users = 16 H100s` in 45 min, and rebuild portfolios on fresh cloud accounts.'
         }
       ],
       coreSkills: [
@@ -93,7 +93,7 @@
           chaptersRequired: 10,
           erasRequired: 4,
           scope: 'Era 5 · 03:14 War Room & Staff Board Defense',
-          focus: 'Scores `>= 8/10` on blind drills (`ECONNRESET`), defends `70B @ 500 = 14 H100s` in 45 min, rebuilds fresh accounts, ships public write-up & `1` OSS PR.',
+          focus: 'Scores `>= 8/10` on blind drills (`ECONNRESET`), defends `70B @ 500 = 16 H100s` in 45 min, rebuilds fresh accounts, ships public write-up & `1` OSS PR.',
           signal: 'Completes all Eras with optional CKA / AWS Associate + 3 numbered postmortem stories.'
         }
       ]
@@ -109,7 +109,7 @@
       { id: 'llmops-guardian', name: 'LLMOps Gateway Guardian', eraLabel: 'Era 3', chapter: 'Episode 7', desc: 'Ran LiteLLM/Agent Router (Sep 2026), ~690 paired CI gates, <400ms streaming chunk rails, and MCP loop caps.' },
       { id: 'platform-governor', name: 'Platform Economics & Compliance Governor', eraLabel: 'Era 4', chapter: 'Episode 8', desc: 'Enforced 14.4x/6x PAGE alerts, OpenCost 5 levers, Syft/Cosign/Kyverno/safetensors, and EU Art. 26(6)/25 logs.' },
       { id: 'incident-commander', name: 'SEV-1 Incident Commander', eraLabel: 'Era 5', chapter: 'Episode 9', desc: 'Resolved unseen 0.9% ECONNRESET tcpdump FIN/RST race via 6-step method at >= 8/10 rubric score.' },
-      { id: 'staff-capstone', name: 'Staff Platform Capstone', eraLabel: 'Era 5', chapter: 'Episode 10', desc: 'Defended 70B @ 500 users (14 H100s) in 45m, fresh-account rebuild, X ms/Y EUR post, and career launch.' },
+      { id: 'staff-capstone', name: 'Staff Platform Capstone', eraLabel: 'Era 5', chapter: 'Episode 10', desc: 'Defended 70B @ 500 users (16 H100s) in 45m, fresh-account rebuild, X ms/Y EUR post, and career launch.' },
       { id: 'trusted-leader', name: 'Trusted Cross-Team Lead', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Maintained >= 80% average Team Trust across all 5 workplace stakeholders.' },
       { id: 'zero-downtime', name: 'First-Pass Incident Ace', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Resolved the Era 5 War Room crisis cleanly with zero tech debt.' }
     ],
@@ -194,7 +194,7 @@
         bullets: [
           'Tune `vLLM` flags (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--tensor-parallel-size`, `--quantization`, `--enable-prefix-caching`), enable `chunked prefill` + `LMCache`, and compare `SGLang`, `Ray Serve`, `NVIDIA Dynamo`, and `TensorRT-LLM`.',
           'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + Gateway API `InferencePool` (`llm-d`, CNCF Mar 2026)** on KV locality + queue depth (+ P/D disaggregation).',
-          'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `38` vs `9` vs `5` GPUs once evals pass; 10 teams = `30,660 EUR` 70B + `3,650 EUR` 8B), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
+          'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `38` vs `9` vs `5` GPUs once evals pass; 10 teams = `35,040 EUR` 70B (`16` H100s) + `3,650 EUR` 8B), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
         ],
         artifactTemplate: 'KServe -> InferencePool (llm-d KV + Load Picker) -> vLLM (Chunked Prefill, Prefix Cache, DaemonSet Pre-Pulled ModelCar) | GuideLLM Goodput'
       },
@@ -262,11 +262,11 @@
         category: 'Capstone & Career',
         summary: 'Fresh-account rebuild portability, public results write-up, 45-min whiteboard math, and EU market execution.',
         bullets: [
-          'Execute the **45-min System Design framework** (`Clarify 5m -> Estimate 10m -> Draw 15m -> Failures 10m -> Trade-offs 5m`) on **70B FP8 @ 500 users** (`2,000` ctx -> `70 GB` KV / `320 KiB` = `210k` tok -> `~100/rep` -> `7` replicas / **`14 H100s`**, warm min `5`).',
+          'Execute the **45-min System Design framework** (`Clarify 5m -> Estimate 10m -> Draw 15m -> Failures 10m -> Trade-offs 5m`) on **70B FP8 @ 500 users** (`2,000` ctx -> `70 GB` KV / `320 KiB` = `210k` tok -> plan `100 users/replica` -> `ceil(500 / 100 * 1.25) + 1` = `8` replicas / **`16 H100s`**, warm min `5`).',
           'Prove 1-command rebuild on a **fresh cloud account**; compare `vLLM vs SGLang`, `Kueue vs plain Jobs`, `LiteLLM vs Agent Router`; fix 2 weak parts + write honest **"known limits"**; publish the 7-part post `"Serving open LLM on K8s at X ms p99 for Y EUR/1M"` alongside **3 numbered stories**.',
           'Navigate DACH/EU hiring (`2–10 yr` postings -> bridge via DevOps/SRE/working-student; business German -> `Airbus`/`TKMS`, English -> AI startups; optional `CKA` + `AWS Associate`; `1h/wk` drills + **1 merged PR** into `vLLM`/`llm-d`/K8s).'
         ],
-        artifactTemplate: '70B@500 = 7 rep / 14 H100s (warm 5) | Fresh-Account Git Build + Known Limits | 7-Part Blog + 3 Notes Stories + 1 Merged OSS PR'
+        artifactTemplate: '70B@500 = 8 rep / 16 H100s (warm 5) | Fresh-Account Git Build + Known Limits | 7-Part Blog + 3 Notes Stories + 1 Merged OSS PR'
       }
     ]
   };

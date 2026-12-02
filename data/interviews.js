@@ -491,11 +491,11 @@
       moduleId: 'm10',
       roundType: 'Design',
       question: 'Whiteboard Design: Serve a 70B model to 500 concurrent users with p99 TTFT under 1 second (45 min).',
-      modelAnswer: 'Clarify (2k avg ctx, chat, cloud H100s) -> Estimate (70B FP8 = 70 GB -> 2x 80 GB H100 TP=2 -> 144 GB usable - 70 - 4 = 70 GB KV; BF16 KV 320 KiB/tok -> 210k tok -> ~100 users/rep -> 5 base + 25% headroom + 1 spare = 7 replicas / 14 H100s) -> Draw (AI Gateway -> Inference Gateway KV-aware llm-d -> vLLM prefix cache + chunked prefill + cached weights + queue-depth autoscaling warm min 5) -> Risks (long prompts -> chunked/P-D disagg; FP8 drop -> CI evals; dead node -> spare).',
+      modelAnswer: 'Clarify (2k avg ctx, chat, cloud H100s) -> Estimate (70B FP8 = 70 GB -> 2x 80 GB H100 TP=2 -> 144 GB usable - 70 - 4 = 70 GB KV; BF16 KV 320 KiB/tok -> 210k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s) -> Draw (AI Gateway -> Inference Gateway KV-aware llm-d -> vLLM prefix cache + chunked prefill + cached weights + queue-depth autoscaling warm min 5) -> Risks (long prompts -> chunked/P-D disagg; FP8 drop -> CI evals; dead node -> spare).',
       rubric: [
         'Walked all 5 design steps (Clarify, Estimate, Draw, Failure/Scale, Trade-offs)',
         'Calculated 70B FP8 = 70 GB on 2x H100 (TP=2) leaving ~70 GB KV',
-        'Used 320 KiB/tok -> ~210k tok -> ~100 users/rep -> 7 replicas (14 H100s)',
+        'Used 320 KiB/tok -> ~210k tok -> 100 users/replica -> 8 replicas (16 H100s)',
         'Drew AI gateway -> KV-aware llm-d router -> vLLM + warm min 5 + queue autoscaling',
         'Named 3 risks & mitigations (long prompt TTFT, FP8 eval drop, dead node)'
       ]
@@ -567,7 +567,7 @@
     { id: 'lt-49', moduleId: 'm8', q: 'EU AI Act role for a company running open models internally for own staff?', options: ['Deployer', 'Hardware OEM', 'Notary', 'Kernel Maintainer'], answer: 0 },
     { id: 'lt-50', moduleId: 'm9', q: 'Absolute first step of the 6-Step Debugging Method?', options: ['Stop the bleeding (rollback/failover/scale)', 'Read 10,000 log lines', 'Write postmortem', 'Blame Git author'], answer: 0 },
     { id: 'lt-51', moduleId: 'm9', q: '0.9% ECONNRESET between gateway (30s idle) and uvicorn (5s keep-alive). Fix?', options: ['Set client idle timeout < server keep-alive (e.g. 4s)', 'Set client idle timeout to 300s', 'Disable TCP', 'Double GPU replicas'], answer: 0 },
-    { id: 'lt-52', moduleId: 'm10', q: '70B FP8 for 500 concurrent users (100/rep): +25% headroom + 1 spare = ?', options: ['7 replicas (14 H100s)', '5 replicas (5 H100s)', '2 replicas (4 H100s)', '20 replicas (40 H100s)'], answer: 0 }
+    { id: 'lt-52', moduleId: 'm10', q: '70B FP8 for 500 concurrent users (100/rep): +25% headroom (round up) + 1 spare = ?', options: ['8 replicas (16 H100s)', '5 replicas (5 H100s)', '2 replicas (4 H100s)', '20 replicas (40 H100s)'], answer: 0 }
   ];
 
   AIPE.INTERVIEWS = INTERVIEWS;

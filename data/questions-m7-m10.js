@@ -581,11 +581,11 @@
       id: 'm10-q3',
       moduleId: 'm10',
       type: 'numeric',
-      prompt: 'Continuing the 70B design for 500 concurrent users (~100 users/replica -> 5 base replicas): add +25% headroom (round up) + 1 spare replica for node failure. How many total **H100 GPUs** (2 GPUs per replica) do you provision?',
+      prompt: 'Continuing the 70B design for 500 concurrent users (plan at 100 users/replica): apply `replicas = ceil(500 / 100 * 1.25) + 1` (25% headroom rounded up, then 1 spare for node failure). How many total **H100 GPUs** (2 GPUs per replica) do you provision?',
       unit: 'H100 GPUs',
-      expected: 14,
+      expected: 16,
       tolerance: 0,
-      explanation: '500 / 100 = 5 -> 5 * 1.25 = 6.25 -> 7? Wait: Lecture 10 explicitly states: "500 / 100 = 5, plus about 25% headroom and one for failure = 7 replicas, 14 H100s" (5 * 1.25 -> 6 + 1 spare = 7 replicas * 2 = 14 GPUs)!'
+      explanation: '500 / 100 * 1.25 = 6.25 -> ceil = 7 -> + 1 spare for node failure = 8 replicas * 2 = 16 H100 GPUs (warm min ceil(500 / 100) = 5).'
     },
     {
       id: 'm10-q4',
