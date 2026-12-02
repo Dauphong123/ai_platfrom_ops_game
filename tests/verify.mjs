@@ -2982,6 +2982,32 @@ check('F08: every capacity worked example recomputes from its formula', () => {
   }
 });
 
+// F09: vLLM content matches the V1 engine
+const F09_FILES = F08_TEXT_FILES;
+const f09Src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+check('F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked prefill', () => {
+  const d4 = INCIDENTS.find((i) => i.id === 'inc-drill-04');
+  const text = JSON.stringify(d4);
+  assert.equal(/enable[-_]chunked[-_]prefill/.test(text), false, 'Drill 4 must not tell you to enable chunked prefill (always on in V1)');
+  assert.ok(text.includes('--max-num-partial-prefills') && text.includes('--long-prefill-token-threshold'), 'Drill 4 fix names the partial-prefill knobs');
+  assert.ok(text.includes('Chunked prefill is enabled with max_num_batched_tokens=2048'), 'd4-c2 shows the V1 log line');
+  const c1 = d4.commands.find((c) => c.id === 'd4-c1');
+  assert.ok(c1.output.includes('vllm:kv_cache_usage_perc') && c1.output.includes('vllm:request_prompt_tokens'), 'd4-c1 uses V1 metric names');
+  const lab = PagerLabs.getLab('inc-drill-04');
+  const keys = lab.controls.filter((c) => c.isTarget).map((c) => c.key).sort();
+  assert.deepEqual(keys, ['long_prefill_token_threshold', 'max_num_partial_prefills']);
+  const clean = {};
+  for (const c of lab.controls) clean[c.key] = c.isTarget ? c.target : c.initial;
+  assert.equal(PagerLabs.evaluatePatch(lab, clean).cleanSingleFix, true, 'clean partial-prefill patch passes');
+  const bigBudget = lab.controls.find((c) => c.key === 'max_num_batched_tokens');
+  assert.ok(bigBudget && !bigBudget.isTarget, 'raising max_num_batched_tokens is a decoy');
+  assert.equal(PagerLabs.evaluatePatch(lab, { ...clean, max_num_batched_tokens: 32768 }).cleanSingleFix, false, 'raising the batched-tokens budget is not the clean fix');
+  const budgetOnly = { ...Object.fromEntries(lab.controls.map((c) => [c.key, c.initial])), max_num_batched_tokens: 32768 };
+  assert.equal(PagerLabs.evaluatePatch(lab, budgetOnly).fixed, false, 'raising the budget alone does not fix it');
+  assert.equal(JSON.stringify(lab).includes('enable_chunked_prefill'), false);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

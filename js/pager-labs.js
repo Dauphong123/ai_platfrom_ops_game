@@ -190,23 +190,25 @@
     'inc-drill-04': {
       stabilizeBest: 'scale',
       causeKeywordGroups: [
-        ['chunked', 'chunked prefill', 'prefill', '14.8k', '14800', 'long prompt'],
+        ['partial prefill', 'partial_prefills', 'partial-prefills', 'prefill', '14.8k', '14800', 'long prompt'],
         ['queue', 'queueing', 'waiting', 'head-of-line', 'ttft', 'block']
       ],
-      causeHintTags: ['14.8k prompt blocks short requests', 'enable_chunked_prefill = false', 'p99 TTFT 5.8s while ITL is 32ms', 'vllm:num_requests_waiting queued'],
+      causeHintTags: ['14.8k prompt blocks short requests', 'max_num_partial_prefills = 1', 'p99 TTFT 5.8s while ITL is 32ms', 'vllm:num_requests_waiting queued'],
       file: 'platform/k8s/vllm-engine.yaml',
       controls: [
-        togCtrl('chunked_prefill', 'vLLM --enable-chunked-prefill', false, true, 'vllm.enableChunkedPrefill', true),
+        numCtrl('max_num_partial_prefills', 'vLLM --max-num-partial-prefills', 1, 4, 1, 8, 1, '', null, 'vllm.maxNumPartialPrefills', true),
+        numCtrl('long_prefill_token_threshold', 'vLLM --long-prefill-token-threshold', 0, 2048, 0, 8192, 512, 'tokens', null, 'vllm.longPrefillTokenThreshold', true),
+        numCtrl('max_num_batched_tokens', 'Raise --max-num-batched-tokens (hurts ITL)', 2048, 2048, 2048, 32768, 2048, 'tokens', null, 'vllm.maxNumBatchedTokens', false),
         togCtrl('lower_cpu_limit', 'Throttle container CPU cores (harmful)', false, false, 'resources.limits.cpuTight', false),
         togCtrl('change_tokenizer_fmt', 'Switch prompt format template (unrelated)', false, false, 'tokenizer.overrideTemplate', false),
         togCtrl('flush_kv_cache', 'Disable prefix caching (harmful)', false, false, 'vllm.disablePrefixCache', false)
       ],
-      recoveredMetrics: ['680 ms p99 (SLO <1s)', '31 ms', '94%', 'Chunked prefill active'],
+      recoveredMetrics: ['680 ms p99 (SLO <1s)', '31 ms', '94%', '4 partial prefills / step'],
       verifyCmd: 'vllm bench serve --model kestrel-8b --num-prompts 120 --random-input-len 8000',
       verifyOutput: 'Successful requests: 120/120\np99 TTFT: 682 ms (below 1000 ms SLO)\np95 ITL: 31 ms',
       preventionItems: makePrev(
         'd4',
-        'Record prefill vs decode queue separation & chunked-prefill runbook in docs/runbook.md',
+        'Record prefill vs decode queue separation & partial-prefill tuning runbook in docs/runbook.md',
         'Run bimodal short + 16k-prompt vllm bench regression gate in release CI',
         'Alert on vllm:num_requests_waiting and p99 TTFT above 900 ms',
         'Post a Slack note advising users to send shorter prompts',

@@ -792,7 +792,66 @@
         "fleet.yaml keys for prefix cache and chunked prefill are replaced by a realistic fault (e.g. prefix broken by a timestamp at token 0, or a too-small batched-tokens budget) and the e2/fault-prefix-drop rules are updated",
         "Drill 3 (CUDA OOM) is made consistent with vLLM pre-allocating gpu_memory_utilization at startup (incidents.js:282/294)"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F08-capacity-math. Q2 Drill 4: V1 chunked prefill always on; cause = 14.8k RAG prompts with default --max-num-partial-prefills 1 hog the per-step prefill budget so short prompts queue (TTFT up, ITL 32ms flat); fix --max-num-partial-prefills 4 + --long-prefill-token-threshold 2048 then re-bench; decoys raise --max-num-batched-tokens 32768 (hurts ITL), disable prefix caching; d4-c2 shows V1 log \"Chunked prefill is enabled with max_num_batched_tokens=2048\" + max_num_partial_prefills=1. Q3 vllm:kv_cache_usage_perc (drills 4,5); prompt length via histogram_quantile(0.99, vllm:request_prompt_tokens_bucket). Q4 m3-q11 log: \"GPU KV cache size: 29,600 tokens\" + \"Maximum concurrency for 4,096 tokens per request: 7.23x\"; GPU-blocks distractor replaced. Q5 M5 key flags swap --enable-prefix-caching for --max-num-batched-tokens; note prefix caching + chunked prefill on by default in V1 (--no-enable-prefix-caching opts out); m5-q4 checks prefix hit rate + chunked-prefill budget. Q6 fleet.yaml: drop vllm_prefix_cache/vllm_chunked_prefill; add prompt_layout timestamp-first|static-first and max_num_batched_tokens (broken 256, fixed >= 2048); e2-vllm, fault-prefix-drop (static-first + llmd-kv-aware), topology rows, vllm metrics, NPC lines, Era 2 Canonical Stack follow. Q7 Drill 3: vllm-dev reserves gpu_memory_utilization=0.50 (~11.5 GiB weights+KV) at 08:00 startup; midday notebook grows to 12 GB on time-sliced card, leaving no HBM for runtime allocations outside the reserved budget -> CUDA OOM; same fix (whole GPU/MIG); questions-m7-m10:453-458 aligned. Q8 also fix other enable-it statements (career-codex:195, world-eras:376, pager-lab hint tags, interview wording); blueprint labels stay. Q9 no save migration. Q10 verify.mjs: banned-string scan over data/ js/, Drill 4 lab solved only by partial-prefill controls, fault-prefix-drop/e2-vllm resolve on new keys, clean Era 2 ship uses new keys.",
+      "branch": "feature/F09-vllm-v1",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Drill 4 + lab fixed by partial-prefill knobs; V1 metric names",
+          "status": "done",
+          "tests": [
+            "F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked prefill"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite is the affected set (tests/verify.mjs is the only test file; it also runs every pager lab through its generic checks): 66/66 passed. Seen red first: Drill 4 told players to enable chunked prefill. Test fix: first draft read evaluatePatch().ok; the API returns fixed/cleanSingleFix."
+        },
+        {
+          "n": 2,
+          "title": "Drill 5 uses vllm:kv_cache_usage_perc",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "m3-q11 shows V1 startup log",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "M5 flags, m5-q4 and other enable-it text updated",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "fleet.yaml prompt_layout + max_num_batched_tokens faults",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Drill 3 matches startup memory reservation",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 7,
+          "title": "Banned V0-string scan over data/ and js/",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F10",

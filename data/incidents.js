@@ -384,15 +384,15 @@
       commands: [
         {
           id: 'd4-c1',
-          cmd: 'curl -s vllm:8000/metrics | grep -E "num_requests_waiting|gpu_cache_usage|prompt_tokens"',
+          cmd: 'curl -s vllm:8000/metrics | grep -E "num_requests_waiting|kv_cache_usage|request_prompt_tokens"',
           tier: 'targeted',
-          output: 'vllm:num_requests_waiting 44\nvllm:gpu_cache_usage_perc 0.61\nprompt_tokens_p99 14800   # jumped from 1,200!'
+          output: 'vllm:num_requests_waiting 44\nvllm:kv_cache_usage_perc 0.61\nhistogram_quantile(0.99, vllm:request_prompt_tokens_bucket) = 14800   # jumped from 1,200!'
         },
         {
           id: 'd4-c2',
-          cmd: 'kubectl get deploy vllm -o yaml | grep chunked',
+          cmd: 'kubectl logs deploy/vllm | grep -E "Chunked prefill|partial_prefills|long_prefill"',
           tier: 'targeted',
-          output: '# enable_chunked_prefill not set (defaults/disabled in older config)'
+          output: 'INFO Chunked prefill is enabled with max_num_batched_tokens=2048.\nmax_num_partial_prefills=1, long_prefill_token_threshold=0   # one long prompt owns every prefill step'
         },
         {
           id: 'd4-c3',
@@ -410,16 +410,16 @@
       phase3Cause: {
         prompt: 'What is driving the 5.8 s p99 TTFT spike?',
         options: [
-          { text: 'Queueing behind massive 14.8k-token prompts blocking prefill without chunked prefill enabled (plus potential prefix cache miss / replica headroom)', correct: true },
+          { text: 'Short prompts queue behind 14.8k-token prompts: chunked prefill is on (always, in V1), but with `max_num_partial_prefills=1` one long prompt takes the whole per-step prefill budget for many steps', correct: true },
           { text: 'Container exited with code 137', correct: false },
           { text: 'DNS CoreDNS lookup took 5 seconds', correct: false },
           { text: 'Sigstore cosign blocked the image', correct: false }
         ],
-        explanation: 'Wait queue depth = 44 while KV cache is only 61% used and p99 prompt length jumped to 14,800 tokens: huge prefills are blocking shorter prompts at the model server!'
+        explanation: 'Wait queue depth = 44 while KV cache is only 61% used and p99 prompt length jumped to 14,800 tokens. vLLM V1 always chunks prefill, so decode keeps streaming (ITL 32 ms), but with one partial prefill at a time a 14.8k prompt fills the 2,048-token budget for ~8 steps while short prompts wait.'
       },
       phase4Fix: [
         {
-          text: 'Enable `--enable-chunked-prefill` (and verify prefix caching / replica count against queue depth), benchmark with `vllm bench serve` using the new prompt mix, and confirm p99 TTFT returns < 1 s.',
+          text: 'Set `--max-num-partial-prefills 4` and `--long-prefill-token-threshold 2048` so short prompts share each step with long ones (verify replica count against queue depth), benchmark with `vllm bench serve` using the new prompt mix, and confirm p99 TTFT returns < 1 s.',
           pts: 2,
           feedback: 'Single targeted engine change + honest benchmark verification.'
         },
@@ -429,7 +429,7 @@
           feedback: 'Just causes premature errors.'
         },
         {
-          text: 'Enable chunked prefill without measuring TTFT afterwards.',
+          text: 'Raise `--max-num-partial-prefills` without measuring TTFT afterwards.',
           pts: 1,
           feedback: 'Right fix, missing post-change measurement confirmation.'
         }
