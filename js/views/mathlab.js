@@ -21,7 +21,7 @@
       activationsGb: 1.5
     },
     slo: { targetPct: 99.9, monthlyReqsM: 10, burnRate: 14.4 },
-    ev: { cases: 200, basePct: 90, candPct: 85 },
+    ev: { cases: 200, basePct: 90, candPct: 85, paired: false, discordantPct: 8 },
     guard: { modelMs: 600, regex: true, clf: true, judge: false, bufferStream: false },
     scale: { threads: 4, replicas: 4, cpuPct: 15, inflight: 75, targetInflight: 50 },
     drillFilter: 'all',
@@ -162,40 +162,74 @@
     );
   }
 
-  function renderEvalSim() {
-    var n = mState.ev.cases;
-    var p1 = mState.ev.basePct / 100;
-    var p2 = mState.ev.candPct / 100;
+  // Eval noise math (Module 7). Unpaired: two independent proportions.
+  // Paired (same prompts, both versions): McNemar, where only the cases that flip between versions
+  // (the discordant rate p_d) add noise: SE(delta) = sqrt((p_d - delta^2) / n).
+  var Z_ALPHA = 1.96; // 95% two-sided
+  var Z_BETA = 0.8416; // 80% power
+  function evalNoise(o) {
+    var n = o.cases;
+    var p1 = o.basePct / 100;
+    var p2 = o.candPct / 100;
+    var d = Math.abs(p1 - p2);
     var se1 = Math.sqrt((p1 * (1 - p1)) / n) * 100;
-    var ci1 = 1.96 * se1;
     var se2 = Math.sqrt((p2 * (1 - p2)) / n) * 100;
-    var ci2 = 1.96 * se2;
-    var diff = mState.ev.basePct - mState.ev.candPct;
-    var seDiff = Math.sqrt((p1 * (1 - p1)) / n + (p2 * (1 - p2)) / n) * 100;
-    var hiddenInNoise = Math.abs(diff) < 1.96 * seDiff;
+    var seDiff;
+    var requiredN;
+    if (o.paired) {
+      var pd = Math.max(o.discordantPct / 100, d); // at least |delta| of cases must flip to move the score by delta
+      seDiff = Math.sqrt(Math.max(0, pd - d * d) / n) * 100;
+      requiredN = d > 0 ? Math.pow(Z_ALPHA * Math.sqrt(pd) + Z_BETA * Math.sqrt(Math.max(0, pd - d * d)), 2) / (d * d) : Infinity;
+    } else {
+      seDiff = Math.sqrt((p1 * (1 - p1)) / n + (p2 * (1 - p2)) / n) * 100;
+      var pBar = (p1 + p2) / 2;
+      requiredN = d > 0
+        ? Math.pow(Z_ALPHA * Math.sqrt(2 * pBar * (1 - pBar)) + Z_BETA * Math.sqrt(p1 * (1 - p1) + p2 * (1 - p2)), 2) / (d * d)
+        : Infinity;
+    }
+    var diff = o.basePct - o.candPct;
+    return {
+      se1: se1,
+      ci1: Z_ALPHA * se1,
+      se2: se2,
+      ci2: Z_ALPHA * se2,
+      diff: diff,
+      seDiff: seDiff,
+      hiddenInNoise: Math.abs(diff) < Z_ALPHA * seDiff,
+      requiredN: requiredN
+    };
+  }
+
+  function renderEvalSim() {
+    var ev = mState.ev;
+    var r = evalNoise(ev);
+    var nNeeded = isFinite(r.requiredN) ? Math.ceil(r.requiredN) : '-';
 
     return (
       '<div class="panel">' +
-      '<h3>Eval CI Noise Visualizer: Why 200 Cases Hide a 5-Point Drop (Module 7)</h3>' +
+      '<h3>Eval CI Noise Visualizer: Paired vs Unpaired Sample Size (Module 7)</h3>' +
       '<div class="sim-grid mt-16">' +
       '<div class="sim-controls">' +
-      sliderRow('evCases', 'Eval Suite Size (cases)', n, 50, 1200, 10, 'cases') +
-      sliderRow('evBase', 'Baseline Pass Rate (%)', mState.ev.basePct, 50, 99, 1, '%') +
-      sliderRow('evCand', 'Candidate Pass Rate (%)', mState.ev.candPct, 40, 99, 1, '%') +
+      sliderRow('evCases', 'Eval Suite Size (cases per version)', ev.cases, 50, 2500, 10, 'cases') +
+      sliderRow('evBase', 'Baseline Pass Rate (%)', ev.basePct, 50, 99, 1, '%') +
+      sliderRow('evCand', 'Candidate Pass Rate (%)', ev.candPct, 40, 99, 1, '%') +
+      checkRow('evPaired', 'Paired: both versions run on the same prompts (McNemar)', ev.paired) +
+      sliderRow('evDisc', 'Discordant rate, paired mode (cases that flip between versions)', ev.discordantPct, 1, 30, 1, '%') +
       '</div>' +
       '<div class="sim-readout">' +
       '<div class="feedback-banner ' +
-      (hiddenInNoise ? 'is-err' : 'is-ok') +
+      (r.hiddenInNoise ? 'is-err' : 'is-ok') +
       '"><strong>' +
-      (hiddenInNoise
-        ? 'HIDDEN IN NOISE: Intervals overlap! Increase cases toward ~690-700+ (or pair cases).'
-        : 'SIGNAL CLEAR: Difference exceeds 95% confidence interval noise.') +
+      (r.hiddenInNoise
+        ? 'HIDDEN: the ' + Math.abs(r.diff) + '-pt difference is within noise (< 1.96 x SE of the difference). Need ~' + nNeeded + (ev.paired ? ' paired' : ' unpaired') + ' cases for 80% power.'
+        : 'SIGNAL CLEAR: the difference exceeds 1.96 x SE of the difference (' + (Z_ALPHA * r.seDiff).toFixed(1) + ' pts).') +
       '</strong></div>' +
       '<div class="metric-tiles mt-16">' +
-      metricTile('BASELINE (95% CI)', mState.ev.basePct + '% +- ' + ci1.toFixed(1) + ' pts') +
-      metricTile('CANDIDATE (95% CI)', mState.ev.candPct + '% +- ' + ci2.toFixed(1) + ' pts') +
-      metricTile('STD ERROR (BASE)', se1.toFixed(2) + ' pts') +
-      metricTile('DELTA', (diff > 0 ? '-' : '+') + Math.abs(diff) + ' pts') +
+      metricTile('BASELINE (95% CI)', ev.basePct + '% +- ' + r.ci1.toFixed(1) + ' pts') +
+      metricTile('CANDIDATE (95% CI)', ev.candPct + '% +- ' + r.ci2.toFixed(1) + ' pts') +
+      metricTile((ev.paired ? 'PAIRED' : 'UNPAIRED') + ' SE (DELTA)', r.seDiff.toFixed(2) + ' pts') +
+      metricTile('DELTA', (r.diff > 0 ? '-' : '+') + Math.abs(r.diff) + ' pts') +
+      metricTile('N FOR 80% POWER', nNeeded + ' / version') +
       '</div></div></div></div>'
     );
   }
@@ -554,6 +588,8 @@
     else if (k === 'evCases') mState.ev.cases = parseInt(el.value, 10);
     else if (k === 'evBase') mState.ev.basePct = parseInt(el.value, 10);
     else if (k === 'evCand') mState.ev.candPct = parseInt(el.value, 10);
+    else if (k === 'evPaired') mState.ev.paired = el.checked;
+    else if (k === 'evDisc') mState.ev.discordantPct = parseInt(el.value, 10);
     else if (k === 'guardModel') mState.guard.modelMs = parseInt(el.value, 10);
     else if (k === 'guardRegex') mState.guard.regex = el.checked;
     else if (k === 'guardClf') mState.guard.clf = el.checked;
@@ -626,6 +662,7 @@
   }
 
   AIPE.MathLabView = {
+    evalNoise: evalNoise,
     render: render,
     handleAction: handleAction,
     handleInput: handleInput,

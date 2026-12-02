@@ -3155,6 +3155,30 @@ check('F10: burnRate = error rate / (1 - SLO target)', () => {
   assert.equal(m0.burnRate, expectBurn(m0), 'zero errors means zero burn (no floor)');
 });
 
+check('F10: Mathlab eval sim pairs with McNemar and agrees with the text', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const ML = ctx.AIPE.MathLabView;
+  assert.equal(typeof ML.evalNoise, 'function', 'eval noise math is a pure, testable function');
+  const unpaired = ML.evalNoise({ cases: 690, basePct: 88, candPct: 85, paired: false });
+  assert.equal(unpaired.hiddenInNoise, true, '690 unpaired cases cannot see a 3-pt drop');
+  const paired = ML.evalNoise({ cases: 690, basePct: 88, candPct: 85, paired: true, discordantPct: 8 });
+  assert.equal(paired.hiddenInNoise, false, '690 paired cases see a 3-pt drop when 8% of cases flip');
+  const flippy = ML.evalNoise({ cases: 690, basePct: 88, candPct: 85, paired: true, discordantPct: 20 });
+  assert.equal(flippy.hiddenInNoise, true, 'pairing only helps when few cases flip between versions');
+  assert.equal(Math.ceil(ML.evalNoise({ cases: 200, basePct: 90, candPct: 85, paired: false }).requiredN), 686, '5-pt unpaired n = 686');
+  const n3 = ML.evalNoise({ cases: 200, basePct: 88, candPct: 85, paired: false }).requiredN;
+  assert.ok(n3 > 1900 && n3 < 2100, `3-pt unpaired n is ~2,000 (got ${n3})`);
+  const np = ML.evalNoise({ cases: 200, basePct: 88, candPct: 85, paired: true, discordantPct: 8 }).requiredN;
+  assert.ok(np > 650 && np < 720, `3-pt paired n at 8% discordant is ~690 (got ${np})`);
+  assert.ok(Math.abs(ML.evalNoise({ cases: 120, basePct: 88, candPct: 85, paired: false }).ci1 - 5.8) < 0.05, '120 cases at 88% = +/-5.8 pts');
+
+  ML.openSim({ simId: 'eval' });
+  const html = els['view-mathlab'].innerHTML;
+  assert.ok(/data-sim-input="evPaired"/.test(html) && /data-sim-input="evDisc"/.test(html), 'paired toggle + discordant slider are shown');
+  assert.equal(/Intervals overlap/i.test(html), false, 'the banner describes the difference test it runs');
+  assert.ok(/within noise/i.test(html), 'default 200-case 90->85 is within noise');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

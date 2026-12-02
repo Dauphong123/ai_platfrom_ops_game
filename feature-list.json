@@ -951,9 +951,13 @@
         {
           "n": 3,
           "title": "Mathlab eval sim paired/unpaired",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F10: Mathlab eval sim pairs with McNemar and agrees with the text"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 75/75 passed (boots the full app VM, renders the eval sim). Seen red first (evalNoise undefined). Asserted: 690 unpaired 88->85 hidden; paired at 8% discordant clear, at 20% hidden; required n 686 (5-pt unpaired), ~2,030 (3-pt unpaired), ~695 (3-pt paired @8%); 120 cases at 88% = +/-5.8. Discordant slider always shown (labelled paired mode) instead of conditionally."
         },
         {
           "n": 4,
