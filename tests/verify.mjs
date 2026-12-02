@@ -506,6 +506,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   const finalShip = WorldSim.shipEra(cw, 'clean', { stateApi: State });
   assert.equal(finalShip.ok, true);
   assert.equal(finalShip.endingId, 'staff-architect');
+  assert.equal(State.getCareerTitle(), 'Staff AI Platform Engineer', 'Clean Eras 1-5 with high trust climb to Staff (F05 boundary rule)');
 
   // Verify Era 5 premature pod delete destroys evidence on an uncaptured world
   const ew = WorldSim.createDefaultWorld();
@@ -2383,6 +2384,82 @@ check('F05: Practice Drills never change Rank or Carry-Over', () => {
   const texts = (after.world.notifications || []).map((n) => n.text).join(' | ');
   assert.ok(!/Trust/.test(texts), 'Drill notifications no longer promise trust: ' + texts);
   State.resetAll();
+});
+
+// F05 step 3. Rank changes only when an Era resolves, from Carry-Over State (ADR-0010)
+function rankWorld(rank, outcomes, debt = 0, risk = 0) {
+  const w = WorldSim.createDefaultWorld();
+  w.rank = rank;
+  w.carryOver = { techDebt: debt, auditRisk: risk, shortcuts: [], eraOutcomes: outcomes };
+  return w;
+}
+const CLEAN = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`era-${i + 1}`, 'clean']));
+
+check('F05: the Era boundary rule promotes one healthy step up to the ladder cap', () => {
+  const R = WorldSim.rankAtEraBoundary;
+  assert.equal(R(rankWorld(0, CLEAN(1)), 65), 1, 'Healthy first Era -> Mid-Level');
+  assert.equal(R(rankWorld(1, CLEAN(2)), 90), 1, 'Two Eras played: capped at Mid-Level');
+  assert.equal(R(rankWorld(1, CLEAN(3)), 90), 2, 'Three Eras played -> Senior');
+  assert.equal(R(rankWorld(0, CLEAN(4)), 90), 1, 'At most one step per boundary');
+  assert.equal(R(rankWorld(1, { 'era-1': 'clean', 'era-2': 'skipped', 'era-3': 'clean' }), 90), 1, 'Skipped Eras do not count toward the cap');
+  assert.equal(R(rankWorld(0, CLEAN(1), 20, 10), 60), 1, 'Debt 20 / risk 10 / trust 60 is still healthy');
+  assert.equal(R(rankWorld(0, CLEAN(1), 30, 0), 90), 0, 'Debt above 20 holds');
+  assert.equal(R(rankWorld(0, CLEAN(1), 0, 20), 90), 0, 'Risk above 10 holds');
+  assert.equal(R(rankWorld(0, CLEAN(1)), 59), 0, 'Trust below 60 holds');
+  assert.equal(R(rankWorld(2, CLEAN(4), 10, 0), 90), 2, 'Staff needs zero debt');
+  assert.equal(R(rankWorld(2, CLEAN(4), 0, 0), 71), 2, 'Staff needs trust >= 72');
+  assert.equal(R(rankWorld(2, CLEAN(4), 0, 0), 72), 3, 'Clean bar -> Staff');
+  assert.equal(R(rankWorld(3, CLEAN(5), 90, 90), 10), 3, 'Rank never drops');
+  assert.equal(R(rankWorld(2, CLEAN(3), 90, 90), 10), 2, 'Unhealthy holds rather than demotes');
+});
+
+check('F05: shipEra applies the rule and reports rankChange; Era 0 never moves Rank', () => {
+  const stub = (t) => ({ getTeamTrust: () => t, addXp() {}, syncEraCodexUnlocks() {} });
+  const up = canonicalWorld(4);
+  up.rank = 1;
+  up.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  const res = WorldSim.shipEra(up, 'debt', { stateApi: stub(80) });
+  assert.equal(res.ok, true);
+  assert.equal(up.rank, 2, 'Healthy Era 4 debt ship -> Senior');
+  assert.deepEqual(res.rankChange, { from: 1, to: 2 });
+
+  const hold = canonicalWorld(4);
+  hold.rank = 1;
+  hold.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  const res2 = WorldSim.shipEra(hold, 'debt', { stateApi: stub(50) });
+  assert.equal(hold.rank, 1, 'Low trust holds Rank');
+  assert.equal(res2.rankChange, null);
+
+  const g = WorldSim.createDefaultWorld();
+  g.eraIdx = 0;
+  WorldSim.graduateEra0(g, { completed: true, beginnerGuide: BeginnerGuide, stateApi: stub(90) });
+  assert.equal(g.rank, 0, 'Completing Era 0 never moves Rank');
+});
+
+check('F05: Boardroom toasts a promotion and the Codex ladder follows world.rank', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  const s4 = A.WorldSim.buildCanonicalStack(4);
+  Object.assign(w, { files: s4.files, workingFiles: s4.workingFiles, topology: s4.topology, deployState: s4.deployState });
+  Object.assign(w, { eraIdx: 4, activeFaults: [], lockdown: false, penalties: {}, rank: 1 });
+  w.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  Object.keys(A.State.get().profile.npcTrust).forEach((id) => { A.State.get().profile.npcTrust[id] = 85; });
+  A.WorldStationsView.handleAction('world-ship-debt', makeEl('ship'), w, {
+    renderStationOnly() {}, walkToTarget() {}
+  });
+  const toasts = els['toast-host'].children.map((c) => c.textContent);
+  assert.ok(toasts.includes('Promoted to Senior AI Platform Engineer'), 'Promotion toast: ' + toasts.join(' | '));
+
+  w.rank = 2;
+  w.carryOver.eraOutcomes = {};
+  A.App.openTool('codex');
+  const codex = els['view-codex'].innerHTML;
+  assert.equal((codex.match(/ladder-card[^"]*is-reached/g) || []).length, 3, 'Junior, Mid and Senior reached from world.rank');
+  assert.ok(/ladder-card is-current is-reached[\s\S]*?Senior AI Platform Engineer/.test(codex));
+  A.App.closeTool();
+  A.State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

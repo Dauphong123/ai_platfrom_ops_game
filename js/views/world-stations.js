@@ -408,6 +408,9 @@
       if (shipRes.ok) {
         AIPE.State.saveCheckpoint('Era ' + world.eraIdx + (shipRes.endingId ? ' Finale' : ' Transition'), 'auto');
         AIPE.Sound && AIPE.Sound.rankUp();
+        if (shipRes.rankChange && AIPE.toast) {
+          AIPE.toast('Promoted to ' + AIPE.State.getCareerTitle(), 'accent');
+        }
         AIPE.WorldSim.setActiveStation(world, shipRes.endingId ? 'boardroom' : null);
         if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ save: false });
         else { ctx.renderStationOnly(); AIPE.PhoneView && AIPE.PhoneView.render(); }

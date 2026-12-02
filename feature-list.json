@@ -224,10 +224,15 @@
         {
           "n": 3,
           "title": "Rank changes only when an Era resolves",
-          "status": "todo",
-          "tests": [],
-          "date": null,
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F05: the Era boundary rule promotes one healthy step up to the ladder cap",
+            "F05: shipEra applies the rule and reports rankChange; Era 0 never moves Rank",
+            "F05: Boardroom toasts a promotion and the Codex ladder follows world.rank"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (shipEra, graduateEra0, Boardroom ship action, Codex render and the full 5-Era playthrough are exercised there): 49/49 passed. Playthrough's Staff assertion restored. Toast test confirmed red with the toast line removed."
         },
         {
           "n": 4,

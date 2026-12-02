@@ -60,8 +60,6 @@
     }).length;
     var totalEntries = (codex.entries || []).length || 11;
     var curCareerTitle = AIPE.State ? AIPE.State.getCareerTitle(st) : 'Junior AI Platform Engineer';
-    var eraOutcomes = (st.world && st.world.carryOver && st.world.carryOver.eraOutcomes) || {};
-    var completedEras = Object.keys(eraOutcomes).length;
     var jumpedEras = (st.world && Array.isArray(st.world.jumpedEras)) ? st.world.jumpedEras : [];
     var jumpedHtml = jumpedEras.length
       ? '<section class="panel mt-12 jumped-career-note">' +
@@ -87,11 +85,12 @@
         .join('') +
       '</div>';
 
+    var curRankIdx = AIPE.State && AIPE.State.RANK_TITLES ? AIPE.State.RANK_TITLES.indexOf(curCareerTitle) : 0;
     var ladderHtml = role.careerLadder
-      .map(function (tier) {
+      .map(function (tier, tierIdx) {
         var reqEras = typeof tier.erasRequired === 'number' ? tier.erasRequired : 0;
-        var isCurrent = tier.rank === curCareerTitle;
-        var reached = completedEras >= reqEras;
+        var isCurrent = tierIdx === curRankIdx;
+        var reached = tierIdx <= curRankIdx;
         return (
           '<div class="ladder-card' + (isCurrent ? ' is-current' : '') + (reached ? ' is-reached' : '') + '">' +
           '<div class="summary-top">' +

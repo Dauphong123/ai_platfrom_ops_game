@@ -1950,6 +1950,10 @@
     else world.timelineNodes.push(nodeObj);
 
     var stateApi = hooks && hooks.stateApi ? hooks.stateApi : AIPE.State;
+    var trustAvg = stateApi && typeof stateApi.getTeamTrust === 'function' ? stateApi.getTeamTrust() : 65;
+    var rankBefore = typeof world.rank === 'number' ? world.rank : legacyRank(world);
+    world.rank = (world.eraIdx || 0) === 0 ? rankBefore : rankAtEraBoundary(world, trustAvg);
+    var rankChange = world.rank !== rankBefore ? { from: rankBefore, to: world.rank } : null;
     if (stateApi && typeof stateApi.addXp === 'function') {
       stateApi.addXp(wantClean ? 180 : 110);
     }
@@ -1982,12 +1986,11 @@
         station: 'desk',
         text: 'Welcome to Era ' + nextEra.num + ' (' + nextEra.name + '): ' + nextEra.phoneBrief[0]
       });
-      return { ok: true, outcome: outcome, nextEra: nextEra, endingId: null };
+      return { ok: true, outcome: outcome, nextEra: nextEra, endingId: null, rankChange: rankChange };
     }
 
-    var trustAvg = stateApi && typeof stateApi.getTeamTrust === 'function' ? stateApi.getTeamTrust() : 65;
     world.endingId = computeEnding(world, trustAvg);
-    return { ok: true, outcome: outcome, nextEra: null, endingId: world.endingId };
+    return { ok: true, outcome: outcome, nextEra: null, endingId: world.endingId, rankChange: rankChange };
   }
 
   function saveEraSnapshot(world) {
@@ -2243,6 +2246,20 @@
     return rankCapFor(countPlayedEras(world));
   }
 
+  // ADR-0010 Era boundary rule: one step at most, up to the ladder cap, only while Carry-Over
+  // State is healthy after the Era (Staff needs the clean bar). Rank never drops.
+  function rankAtEraBoundary(world, trustAvg) {
+    var cur = typeof world.rank === 'number' ? world.rank : legacyRank(world);
+    var next = cur + 1;
+    if (next > rankCapFor(countPlayedEras(world))) return cur;
+    var debt = (world.carryOver && world.carryOver.techDebt) || 0;
+    var risk = (world.carryOver && world.carryOver.auditRisk) || 0;
+    var healthy = next === 3
+      ? debt === 0 && risk === 0 && trustAvg >= 72
+      : debt <= 20 && risk <= 10 && trustAvg >= 60;
+    return healthy ? next : cur;
+  }
+
   function isJumpedCareer(world) {
     return !!world && Array.isArray(world.jumpedEras) && world.jumpedEras.length > 0;
   }
@@ -2390,6 +2407,7 @@
     fillCanonicalSpan: fillCanonicalSpan,
     isJumpedCareer: isJumpedCareer,
     legacyRank: legacyRank,
+    rankAtEraBoundary: rankAtEraBoundary,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,
