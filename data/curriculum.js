@@ -124,7 +124,7 @@
         'Batching reads model weights once per step across the batch -> total tok/s climbs steeply, per-request speed drops gently until KV memory or compute saturates.',
         '4 Core Formulas: Weights = N_params * bytes; KV/token = 2 * n_layers * n_kv_heads * d_head * bytes; Decode ceiling <= BW / M_weights; Cost/1M = (price/hr / (tok/s * 3600)) * 1e6.',
         '8B BF16 on 24 GB L4: 22.35 GiB * 0.9 = 20.1 GiB usable - 15 GiB weights - 1.5 GiB activations = ~3.7 GiB KV; 128 KiB/tok -> ~30,000 tokens -> ~7 users @ 4k ctx (~3 users @ 8k!).',
-        '8B INT4 frees ~11 GiB into KV (3.74 GiB wts -> ~14.9 GiB KV -> ~122,000 tok -> ~30 users @ 4k; FP8 KV: ~60 @ 4k, ~30 @ 8k); decode ceilings L4 ~19 tok/s vs H100 ~200 tok/s.',
+        '8B INT4 frees ~11 GiB into KV (3.74 GiB wts -> ~14.9 GiB KV -> ~122,000 tok -> ~30 users @ 4k; FP8 KV: ~60 @ 4k, ~30 @ 8k); INT4 decode ceilings (4.0 GB weights) L4 ~75 tok/s vs H100 ~830 tok/s (BF16: ~19 vs ~210).',
         '70B FP8 on 2x 80 GB H100 TP=2: 134.1 GiB usable - 65.8 GiB weights - 4 GiB working -> ~64.4 GiB KV (320 KiB/tok) -> ~211k tok (~52 users @ 4k) @ ~95 tok/s ceiling; 30% util triples unit cost (0.67 vs 2.22 EUR/1M).',
         'Adding a 2nd GPU replica scales concurrent users, NOT single-user tok/s speed (requires faster GPU, smaller/quantized weights, TP, or speculative decoding).',
         'Full fine-tune w/ Adam mixed precision uses ~16 bytes/param (weights + gradients + optimizer state) = 128 GB for 8B before activations.',

@@ -2891,6 +2891,24 @@ check('F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)', 
   }
 });
 
+// F08 step 4. INT4 decode ceilings use the INT4 weight size (decimal GB, bandwidth in GB/s)
+check('F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)', () => {
+  const int4Gb = 8.03 * 0.5;
+  const l4 = Math.round(300 / int4Gb);
+  const h100 = Math.round(3350 / int4Gb / 10) * 10;
+  assert.deepEqual([l4, h100], [75, 830]);
+  for (const rel of F08_TEXT_FILES) {
+    f08Src(rel).split('\n').forEach((line, i) => {
+      if (!/int4/i.test(line) || !/decode ceiling/i.test(line) || !/\d tok\/s/.test(line)) return;
+      const where = `${rel}:${i + 1}`;
+      assert.equal(/~?19 tok\/s|~?200 tok\/s/.test(line), false, `${where} gives INT4 the BF16 decode ceilings`);
+      assert.ok(line.includes(`~${l4} tok/s`) && line.includes(`~${h100} tok/s`), `${where} states INT4 ceilings ~${l4} / ~${h100} tok/s`);
+    });
+  }
+  const m3 = MODULES.find((m) => m.id === 'm3');
+  assert.ok(m3.keyTakeaways.some((t) => /8B INT4/.test(t) && t.includes(`~${l4} tok/s`)), 'curriculum m3 INT4 takeaway states the INT4 ceilings');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
