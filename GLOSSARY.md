@@ -24,6 +24,18 @@ _Avoid_: live state, server memory
 The remote container image store (such as `ghcr.io`) from which Kubernetes worker nodes pull built container images.
 _Avoid_: image cache, local build
 
+**Origin**:
+The shared Git repository (`origin/main`) that `git push` updates. It is the source Argo CD reconciles the Live Cluster to once GitOps is running.
+_Avoid_: remote cluster, backup, server copy
+
+**Image Digest**:
+The full 64-hex `sha256` fingerprint of a container image. The proxy Deployment runs the image whose digest is pinned in its `image:` key, so Dockerfile changes reach the Live Cluster only by building, pushing and bumping that digest.
+_Avoid_: image version, short hash, tag
+
+**Drift**:
+A Live Cluster change that is not in Origin, such as a manual `kubectl apply` of uncommitted edits. While Argo CD runs, self-heal reverts drift to Origin.
+_Avoid_: hotfix, out-of-band patch, config skew
+
 **Live Tool App**:
 The real-time companion operational view embedded alongside the terminal—such as Git Host, Docker App, Cluster Monitor, GPU Node View, or Gateway Monitor—mirroring tool state and real GUI initialization actions.
 _Avoid_: modal card, form panel
