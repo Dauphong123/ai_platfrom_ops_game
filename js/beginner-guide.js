@@ -2,6 +2,10 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
+  // Era 0 tool versions, verified 2026-12-02 against official release pages. Bump here only.
+  var ERA0_VERSIONS = { kubernetes: 'v1.37.3', cilium: 'v1.20.5', driver: '620.70.10', cuda: '13.5' };
+  var NVSMI_LINE = 'NVIDIA H100 80GB | Driver ' + ERA0_VERSIONS.driver + ' | CUDA ' + ERA0_VERSIONS.cuda;
+
   function getWorldSim() {
     if (AIPE.WorldSim) return AIPE.WorldSim;
     if (typeof require === 'function') {
@@ -204,10 +208,10 @@
           output: 'control-plane   NotReady   control-plane   1m   (NetworkPluginNotReady: cni plugin not initialized)' },
         { title: 'Install Cilium CNI Network Plugin', cmd: 'cilium install',
           detail: 'Deploy Cilium CNI so pods and nodes can route network packets.',
-          output: 'Cilium CNI installed and DaemonSet pods Running.' },
+          output: 'Cilium CNI ' + ERA0_VERSIONS.cilium + ' installed and DaemonSet pods Running.' },
         { title: 'Verify Control Plane Node Ready', cmd: 'kubectl get nodes',
           detail: 'Confirm control-plane flipped from NotReady to Ready!',
-          output: 'control-plane   Ready   control-plane   2m   v1.31.0 (CNI active)' }
+          output: 'control-plane   Ready   control-plane   2m   ' + ERA0_VERSIONS.kubernetes + ' (CNI active)' }
       ]
     },
     {
@@ -222,7 +226,7 @@
       steps: [
         { title: 'Rent Full GPU VM & Run nvidia-smi', cmd: 'set worker-vm.yaml cloud_vm full-vm && nvidia-smi',
           detail: 'Set cloud_vm: full-vm in worker-vm.yaml, then verify host GPU driver with nvidia-smi.',
-          output: 'NVIDIA H100 80GB | Driver 550.54 | CUDA 12.4 healthy (CLOUD_VM=full-vm).' },
+          output: NVSMI_LINE + ' healthy (CLOUD_VM=full-vm).' },
         { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
           detail: 'Connect worker-gpu-1 to the Control Plane API server.',
           output: 'Node worker-gpu-1 joined cluster and reports Ready.' },
@@ -567,7 +571,7 @@
         prompt: 'Install the Cilium CNI network plugin so nodes can route pod traffic.',
         hint: 'Run: cilium install (or kubectl apply -f cilium.yaml)',
         streamLines: [
-          'Installing Cilium CNI v1.16 into kube-system...',
+          'Installing Cilium CNI ' + ERA0_VERSIONS.cilium + ' into kube-system...',
           'daemonset/cilium scheduled on control-plane',
           'Waiting for Cilium agent pods to become Ready...',
           'Cilium CNI active: pod CIDR 10.244.0.0/16 ready!'
@@ -932,7 +936,7 @@
       if (!st[1]) return { ok: false, state: 'fail', cmd: 'kubectl get nodes', output: 'The connection to localhost:8080 was refused — configure ~/.kube/config first!', reaction: 'Maya: Copy admin.conf into ~/.kube/config.' };
       if (!st[3]) return { ok: false, state: 'pending', cmd: 'kubectl get nodes', output: 'control-plane   NotReady   (NetworkPluginNotReady: cni plugin not initialized)', reaction: 'Maya: Install Cilium CNI so control-plane flips Ready.' };
       if (!st[4]) return { ok: false, state: 'pending', cmd: 'kubectl get nodes', output: 'Cilium installed — run kubectl get nodes to confirm Ready status.', reaction: 'Maya: Verify control-plane is Ready!' };
-      return { ok: true, state: 'ok', cmd: 'kubectl get nodes', output: 'control-plane   Ready   control-plane   v1.31.0 (etcd, apiserver :6443, Cilium CNI)', reaction: 'Maya: Control Plane + CNI Ready!' };
+      return { ok: true, state: 'ok', cmd: 'kubectl get nodes', output: 'control-plane   Ready   control-plane   ' + ERA0_VERSIONS.kubernetes + ' (etcd, apiserver :6443, Cilium CNI)', reaction: 'Maya: Control Plane + CNI Ready!' };
     }
     if (compId === 's0-k8s-worker') {
       if (!st[1]) return { ok: false, state: 'pending', cmd: 'kubectl get nodes', output: 'worker-gpu-1 not joined yet. Set cloud_vm: full-vm, run nvidia-smi, then kubeadm join.', reaction: 'Devon: Rent full VM, run nvidia-smi, and join worker-gpu-1!' };
@@ -1386,7 +1390,7 @@
       }
       return formatStage0Result({
         ok: false, infoOnly: true,
-        output: 'NVIDIA H100 80GB | Driver 550.54 | CUDA 12.4 | 0 MiB / 81920 MiB',
+        output: NVSMI_LINE + ' | 0 MiB / 81920 MiB',
         reaction: ''
       });
     }
@@ -1538,6 +1542,7 @@
   }
 
   AIPE.BeginnerGuide = {
+    ERA0_VERSIONS: ERA0_VERSIONS,
     execStage0Command: execStage0Command,
     getStage0CompletionContext: getStage0CompletionContext,
     triggerStage0ToolInit: triggerStage0ToolInit,

@@ -1120,16 +1120,20 @@
             "F11: kubeadm join shows --discovery-token-ca-cert-hash",
             "F11: pickle incident shows weights_only=False and the 2.6 default"
           ],
-          "commit": null,
+          "commit": "4835290",
           "date": "2026-12-02",
           "verification": "tests/verify.mjs (only test file; includes the Stage 0 interaction tests that still type the bare join): 88/88 passed. Seen red first: shown join lacked the CA hash; no weights_only clue."
         },
         {
           "n": 8,
           "title": "Current Era 0 versions",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F11: Era 0 version strings come from one constant and match it"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; boots beginner guide + visuals): 89/89 passed. Seen red first: ERA0_VERSIONS missing. Versions verified 2026-12-02: kubernetes.io/releases (1.37.3 latest), github cilium releases/latest (1.20.5), NVIDIA CUDA 13.5 release notes (R620 branch; 13.x needs >=580), NVIDIA data center driver docs (R620 Linux 620.70.10)."
         }
       ],
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Backlog line refs are stale; items still apply. Q1 branch off feature/F10-slo-eval-stats as feature/F11-gpu-k8s-facts. Q2 gpu_isolation = H100 pool (mig|whole pass); new l4_isolation key (time-slicing|mig|whole), only whole passes, mig fails as \"L4 has no MIG\"; e2-mig fires if either pool not isolated; Era 2 canonical stack adds l4_isolation: whole; topology editor field. Q3 CUDA incident becomes major mismatch (image CUDA 13.0 on driver 550/CUDA 12.4); explain 12.8-on-12.4 runs via minor-version compat, fails mainly on PTX JIT/newer features; M4 text reworded. Q4 FSDP job template sets init_process_group(timeout=timedelta(hours=2)) so the 10-min default NCCL watchdog has not fired; clue command + takeaway keep default ~10 min + NCCL_DEBUG=INFO. Q5 kindnet premise -> Flannel (no NetworkPolicy); note kind >= v0.24 kindnet enforces it (interviews lt-16, questions m0-m3, curriculum M2). Q6 MIG list adds 1g.20gb x4 and 4g.40gb x1; H200/Blackwell MIG-capable; Blackwell profile sizes differ (no unverified numbers). Q7 taint nvidia.com/gpu=present:NoSchedule everywhere. Q8 kubeadm join shown/placeholder/hint include --discovery-token-ca-cert-hash sha256:<hash>; matcher stays lenient. Q9 pickle loader passes weights_only=False explicitly (clue); takeaway: PyTorch 2.6+ defaults weights_only=True, safetensors-only still the rule. Q10 Era 0 versions current, verified against official release pages at implementation; single constant + test. Q11 XID 79 auto-taint credited to DCGM health checks / node-problem-detector; InferencePool credited to Gateway API Inference Extension with llm-d building on it. Done = new assertions in tests/verify.mjs pass.",

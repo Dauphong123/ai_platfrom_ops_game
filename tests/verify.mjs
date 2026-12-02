@@ -3353,6 +3353,27 @@ check('F11: pickle incident shows weights_only=False and the 2.6 default', () =>
   assert.ok(/safetensors/.test(inc.phase5Prevention[0].text), 'safetensors-only stays the rule');
 });
 
+check('F11: Era 0 version strings come from one constant and match it', () => {
+  // Verified 2026-12-02 on kubernetes.io/releases, github.com/cilium/cilium/releases, NVIDIA CUDA + R620 data center driver notes.
+  const V = BeginnerGuide.ERA0_VERSIONS;
+  assert.deepEqual(V, { kubernetes: 'v1.37.3', cilium: 'v1.20.5', driver: '620.70.10', cuda: '13.5' }, 'Era 0 versions are current');
+  const guide = f09Src('js/beginner-guide.js');
+  const defLine = guide.split('\n').find((l) => /ERA0_VERSIONS = \{/.test(l));
+  const rest = guide.replace(defLine, '');
+  for (const bad of [/v1\.3\d\.\d/, /v1\.1\d\b/, /550\.54/, /CUDA 12\.4/, /\b620\.70/, /CUDA 13\.5/, /v1\.37/, /v1\.20/]) {
+    assert.equal(bad.test(rest), false, `beginner-guide.js hardcodes ${bad} outside ERA0_VERSIONS`);
+  }
+  assert.equal(/K8s v1\.\d+/.test(f09Src('js/visuals.js')), false, 'visuals read the Kubernetes version from ERA0_VERSIONS');
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 0;
+  const shown = JSON.stringify(BeginnerGuide) + JSON.stringify(w);
+  const out = [];
+  for (const id of Object.keys(BeginnerGuide)) if (Array.isArray(BeginnerGuide[id]) || typeof BeginnerGuide[id] === 'object') out.push(JSON.stringify(BeginnerGuide[id]));
+  const all = shown + out.join('');
+  assert.ok(all.includes('Driver ' + V.driver) && all.includes('CUDA ' + V.cuda), 'nvidia-smi output uses the constant');
+  assert.ok(all.includes(V.kubernetes) && all.includes('Cilium CNI ' + V.cilium), 'kubectl/cilium output uses the constant');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

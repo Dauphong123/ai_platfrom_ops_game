@@ -157,7 +157,7 @@
   function renderConceptIllustration(chapterId) {
     if (chapterId === 'ch0') {
       return wrapArchSvg(
-        svgNode(20, 32, 134, 56, 'kind Cluster', 'K8s v1.31+ Local', 'ok') +
+        svgNode(20, 32, 134, 56, 'kind Cluster', 'K8s ' + ((AIPE.BeginnerGuide && AIPE.BeginnerGuide.ERA0_VERSIONS) ? AIPE.BeginnerGuide.ERA0_VERSIONS.kubernetes : '') + ' Local', 'ok') +
         svgArrow(154, 60, 180, 60, true) +
         svgNode(180, 32, 142, 56, 'Full Dev VM', 'WSL2 / RAM Check', 'info') +
         svgArrow(322, 60, 348, 60, true) +
