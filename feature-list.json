@@ -1062,16 +1062,20 @@
           "tests": [
             "F11: CUDA incident is a major mismatch and explains minor-version compat"
           ],
-          "commit": null,
+          "commit": "01438c7",
           "date": "2026-12-02",
           "verification": "tests/verify.mjs (only test file; covers incidents, pager labs incl. the 21-lab coverage check, curriculum, codex): 80/80 passed. Seen red first: image was still CUDA 12.8."
         },
         {
           "n": 3,
           "title": "NCCL watchdog in the FSDP hang",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F11: FSDP hang accounts for the NCCL watchdog"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; incident shape checks incl. command tiers): 81/81 passed. Seen red first: no clue showed the raised timeout."
         },
         {
           "n": 4,

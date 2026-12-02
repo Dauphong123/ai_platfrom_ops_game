@@ -829,6 +829,12 @@
           output: 'deny-cross-node-ephemeral  # blocked NCCL dynamic ports between node-a and node-b!'
         },
         {
+          id: 'd8-c5',
+          cmd: 'grep -n init_process_group train/fsdp_main.py',
+          tier: 'useful',
+          output: '42: dist.init_process_group("nccl", timeout=timedelta(hours=2))  # raised from the 10 min default for slow checkpoint saves: the NCCL watchdog will not abort the hung all_reduce for 2h!'
+        },
+        {
           id: 'd8-c4',
           cmd: 'curl -s http://gateway/v1/models',
           tier: 'noisy',
@@ -843,7 +849,7 @@
           { text: 'Model was saved in safetensors instead of pickle', correct: false },
           { text: 'uvicorn closed keep-alive after 5 seconds', correct: false }
         ],
-        explanation: 'A silent multi-GPU hang is almost always NCCL waiting on a peer rank or blocked inter-rank network transport (`NCCL_DEBUG=INFO` reveals both).'
+        explanation: 'A silent multi-GPU hang is almost always NCCL waiting on a peer rank or blocked inter-rank network transport (`NCCL_DEBUG=INFO` reveals both). With the default 10 min process-group timeout, the PyTorch NCCL watchdog would have aborted the stuck collective with a timeout error; this template raised it to `timedelta(hours=2)`, so 40 minutes in it is still silent.'
       },
       phase4Fix: [
         {
@@ -864,7 +870,7 @@
       ],
       phase5Prevention: [
         {
-          text: 'Always default `NCCL_DEBUG=INFO` (or WARN + watchdog timeout) in `TrainJob` templates, run `nccl-tests` after network policy changes, and alert when GPU SM activity sits at 0% for 10m on a Running training pod.',
+          text: 'Keep the default ~10 min NCCL watchdog timeout (raise it only around checkpoint saves, not for the whole job) and default `NCCL_DEBUG=INFO` in `TrainJob` templates, run `nccl-tests` after network policy changes, and alert when GPU SM activity sits at 0% for 10m on a Running training pod.',
           pts: 2,
           feedback: 'Watchdog + transport verification + idle-training alert.'
         },

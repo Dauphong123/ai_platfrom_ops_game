@@ -3273,6 +3273,15 @@ check('F11: CUDA incident is a major mismatch and explains minor-version compat'
   assert.equal(/`12\.4` vs `12\.8` crash/.test(f09Src('data/career-codex.js')), false, 'codex no longer calls 12.4 vs 12.8 a crash');
 });
 
+check('F11: FSDP hang accounts for the NCCL watchdog', () => {
+  const inc = INCIDENTS.find((i) => i.drillNumber === 'Drill 8');
+  const clue = inc.commands.find((c) => /timedelta\(hours=2\)/.test(c.output));
+  assert.ok(clue && /init_process_group/.test(clue.output), 'a clue shows the job raised the process-group timeout to 2h');
+  assert.ok(/watchdog/i.test(inc.phase3Cause.explanation) && /10 min/.test(inc.phase3Cause.explanation), 'cause explains why the 10-min default watchdog has not fired');
+  const prev = inc.phase5Prevention[0].text;
+  assert.ok(/default/.test(prev) && /10 min/.test(prev) && /NCCL_DEBUG=INFO/.test(prev), 'prevention keeps the ~10 min default watchdog and NCCL_DEBUG=INFO');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
