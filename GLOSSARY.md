@@ -88,6 +88,18 @@ _Avoid_: game over, fail state
 Accumulated technical debt, compliance risk, team trust, and shipped shortcuts propagated across Eras into future alerts, teammate stance, and final career endings.
 _Avoid_: score, save flag
 
+**Debt Ship**:
+Shipping an Era with only warnings left open. Every unresolved issue from that Era or an earlier one becomes a shortcut in Carry-Over State, and each shortcut is charged once, at the first Debt Ship that leaves it open.
+_Avoid_: soft ship, partial ship
+
+**Canonical Threshold**:
+The one accepted range for a numeric config key. The issue rule, the Recurring Fault that watches the same key, and every hint or teammate answer all use it, so a value that clears one clears all.
+_Avoid_: recommended range, soft limit
+
+**Simulated CLI**:
+A teaching command the game invents that has no real-world binary. It is always tagged simulated where the player sees it, so nobody hunts for a tool that does not exist.
+_Avoid_: fake command, mock tool
+
 **Mission**:
 An active engineering objective assigned by a teammate on the Floor and tracked on the left Mission Panel with its live step checklist, current goal, and command pattern until resolved.
 _Avoid_: quest, todo, checklist item

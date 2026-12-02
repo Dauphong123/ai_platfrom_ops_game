@@ -1365,8 +1365,8 @@
         "Stack matrix OSS/cloud columns are correct (career-codex.js:53-56); interviews.js header count says 39",
         "A test asserts every NPC command parses in WorldShell and every fault threshold equals its issue threshold"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
       "branch": "feature/F14-integrity-cleanup",
       "notes": "Agreed 2026-12-02 (all recommendations accepted): (Q1) branch stacked on feature/F13-deploy-loop. (Q2) canonical thresholds: checkpoint_interval_min 45-65 (54), mcp_max_steps 4-12 (8), team_budget_cap_eur 250-400 (300), cpu_limit_cores >= 4 with proxy_workers <= cpu_limit_cores (Era 1 Canonical Stack -> 4), preStop_sleep_sec >= 10 (15); every sleep 5 text becomes sleep 15. (Q3) one WORLD_THRESHOLDS table in data/world-eras.js read by world-sim rules and RECURRING_FAULTS; integrity test probes boundaries on both. (Q4) WorldShell accepts real names: dcgmi dmon (dcgm dmon alias), dmesg [| grep ...], kubectl get workloads (kueue list alias), cosign verify <image> prefix, kubectl cost namespace (opencost report alias); NPC kubectl get nodes swapped for an Era-valid command; runbook refs point to gpu-operator.md, serving-vllm.md, governance-eu.md. (Q5) one SIMULATED_CLIS list (gateway-cli, langfuse-cli, mlflow eval compare, lm-eval-serving, mlflow inspect, litellm top-spenders, audit-log query); pager/incident views tag them simulated, shell help marks (sim). (Q6) keep runtime shuffle, spread stored answer indices so none > 40%. (Q7) debt ship charges unresolved issues of every Era <= current not already in carryOver.shortcuts. (Q8) stack matrix: OSS tools to OSS column, cloud column only managed offerings; interviews header 39. Journey: As a player, I want every NPC hint, fix hint and rule to agree and every command I am told to type to work, so that I learn real practice and cannot game the checks. Acceptance: a value inside the canonical range clears both rule and fault, one just outside triggers both; every NPC shellCmd runs without Unknown command / No such runbook; simulated CLIs visibly tagged; no lightning answer index > 40%; debt ship charges earlier-Era leftovers once; stack matrix columns correct.",
@@ -1439,7 +1439,39 @@
           "date": "2026-12-02",
           "verification": "tests/verify.mjs is the only test file, so the affected set (career codex data, codex view render in the browser VM, interview data validation) is the full suite: 105/105 passed. Seen red first: Terraform sat in the cloud column. Open-source tools moved to the OSS column; the cloud column lists only managed offerings. Terraform is BSL since 2023, so OpenTofu is the OSS entry and HCP Terraform the managed one. Partner Chaos Drills was dropped (not a cloud offering). interviews.js header 36 -> 39; F01-era test label updated to 39."
         }
-      ]
+      ],
+      "completed": "2026-12-02",
+      "commit": "d6fd670",
+      "files": [
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "js/world-npcs.js",
+        "js/simulated-clis.js",
+        "js/views/pager.js",
+        "js/views/phone.js",
+        "js/pager-labs.js",
+        "data/interviews.js",
+        "data/career-codex.js",
+        "data/incidents.js",
+        "data/curriculum.js",
+        "data/questions-m0-m3.js",
+        "index.html",
+        "styles.css",
+        "tests/verify.mjs",
+        "GLOSSARY.md"
+      ],
+      "tests": [
+        "F14: every fault threshold equals its issue threshold",
+        "F14: Canonical Stacks and text use the canonical thresholds",
+        "F14: every NPC command parses in WorldShell and every runbook it names exists",
+        "F14: WorldShell accepts the real CLI names",
+        "F14: fictional CLIs are marked as simulated",
+        "F14: Lightning card answers are not always the first option",
+        "F14: a debt ship charges unresolved issues from earlier Eras once",
+        "F14: stack matrix columns are correct and the interviews header counts 39"
+      ],
+      "verification": "Whole branch diff vs feature/F13-deploy-loop: tests/verify.mjs is the only test file, so the affected set is the full suite: 105/105 passed (8 new F14 checks; 1 F03 assertion and 3 F05 setups updated to the agreed rules, 2 inventory counts updated). No build, typecheck or linter is configured. Secrets/debug scan of the diff: clean. Known limit: dmesg ignores the grep pattern (the simulated ring buffer only holds GPU lines)."
     },
     {
       "id": "F15",
