@@ -2507,6 +2507,53 @@ check('F05: a jump gains at most one step per skipped Era, capped at Senior', ()
   assert.equal(g.rank, 0, 'Leaving Era 0 unfinished gives no step');
 });
 
+// F05 step 5. A Jumped Career can't get the top Career Ending; rewinding restores that branch's Rank
+check("F05: a Jumped Career can't get the top Career Ending", () => {
+  const earned = rankWorld(3, CLEAN(5));
+  assert.equal(WorldSim.computeEnding(earned, 90), 'staff-architect');
+  const jumped = rankWorld(3, CLEAN(5));
+  jumped.jumpedEras = [2];
+  assert.equal(WorldSim.computeEnding(jumped, 90), 'firefighter-survivor', 'Top ending is locked for a Jumped Career');
+  const jumpedBad = rankWorld(2, CLEAN(5), 0, 40);
+  jumpedBad.jumpedEras = [0];
+  assert.equal(WorldSim.computeEnding(jumpedBad, 90), 'audit-restructuring', 'Lower endings unchanged');
+
+  const { ctx } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  const bw = A.WorldSim.createDefaultWorld();
+  bw.endingId = 'firefighter-survivor';
+  assert.ok(!A.WorldStationsView.renderBoardroom(bw, { getQuestStatus: () => ({}) }).includes('Jumped Career'), 'Earned career: no note');
+  bw.jumpedEras = [1, 2];
+  const html = A.WorldStationsView.renderBoardroom(bw, { getQuestStatus: () => ({}) });
+  assert.ok(html.includes('Jumped Career — the Staff Architect ending must be earned without skipping Eras.'));
+});
+
+check("F05: rewinding restores that branch's Rank", () => {
+  const stub = { getTeamTrust: () => 80, addXp() {}, syncEraCodexUnlocks() {} };
+  const w = canonicalWorld(4);
+  w.rank = 1;
+  w.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  WorldSim.shipEra(w, 'debt', { stateApi: stub });
+  assert.equal(w.rank, 2);
+  const node4 = w.timelineNodes.find((n) => n.eraIdx === 4);
+  assert.equal(node4.snapshot.rank, 1, 'Ship node keeps the Rank held when that Era started');
+  w.rank = 3;
+  WorldSim.saveEraSnapshot(w);
+  assert.equal(w.timelineNodes.find((n) => n.eraIdx === 5).snapshot.rank, 3, 'saveEraSnapshot stores Rank');
+
+  const profile = { npcTrust: { maya: 80 }, npcMood: { maya: 'calm' } };
+  WorldSim.rewindToTimeline(w, 4, { profile });
+  assert.equal(w.rank, 1, 'Rewind restores the Rank from that node');
+  WorldSim.switchBranch(w, 'main', { profile });
+  assert.equal(w.rank, 3, 'Switching back restores the abandoned branch Rank');
+
+  const old = rankWorld(3, CLEAN(4));
+  old.eraIdx = 4;
+  old.timelineNodes = [{ eraIdx: 2, eraId: 'era-2', name: 'E2', outcome: 'clean', snapshot: { files: old.files, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(1) } } }];
+  WorldSim.rewindToTimeline(old, 2, { profile });
+  assert.equal(old.rank, 1, 'Old nodes without rank fall back to the legacy rule');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -1895,7 +1895,8 @@
     if (risk >= 30 || world.evidenceDestroyed || trustAvg < 52 || debt >= 40) {
       return 'audit-restructuring';
     }
-    if (debt === 0 && risk === 0 && trustAvg >= 72) {
+    // A Jumped Career can earn any ending except the top one (ADR-0010).
+    if (debt === 0 && risk === 0 && trustAvg >= 72 && !isJumpedCareer(world)) {
       return 'staff-architect';
     }
     return 'firefighter-survivor';
@@ -1923,7 +1924,8 @@
       files: world.files,
       topology: world.topology,
       carryOver: world.carryOver,
-      evidence: world.evidence
+      evidence: world.evidence,
+      rank: typeof world.rank === 'number' ? world.rank : legacyRank(world)
     });
 
     var outcome = wantClean ? 'clean' : 'debt';
@@ -2009,7 +2011,8 @@
         workingFiles: clone(world.workingFiles || world.files),
         deployState: clone(world.deployState || {}),
         topology: clone(world.topology || defaultTopology()),
-        carryOver: clone(world.carryOver)
+        carryOver: clone(world.carryOver),
+        rank: typeof world.rank === 'number' ? world.rank : legacyRank(world)
       }
     };
     var existing = world.timelineNodes.findIndex(function (n) { return n.eraIdx === idx; });
@@ -2404,6 +2407,7 @@
       world.deployState = clone(node.snapshot.deployState || defaultDeployState());
       world.topology = clone(node.snapshot.topology || defaultTopology());
       if (node.snapshot.carryOver) world.carryOver = clone(node.snapshot.carryOver);
+      world.rank = typeof node.snapshot.rank === 'number' ? node.snapshot.rank : legacyRank(world);
     }
     world.metrics = evaluateWorld(world);
     pushNotification(world, {

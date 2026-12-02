@@ -248,10 +248,14 @@
         {
           "n": 5,
           "title": "Jumped Career can't get the top Career Ending; rewind restores branch Rank",
-          "status": "todo",
-          "tests": [],
-          "date": null,
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F05: a Jumped Career can't get the top Career Ending",
+            "F05: rewinding restores that branch's Rank"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (computeEnding, shipEra/saveEraSnapshot nodes, rewindToTimeline, switchBranch, Boardroom render; F02 branch tests also there): 52/52 passed. Boardroom note assertion confirmed red with the note text removed."
         },
         {
           "n": 6,

@@ -135,6 +135,9 @@
         '<h2 class="mt-8">' + esc(ending.rank) + '</h2>' +
         '<p class="mt-8">' + rich(ending.summary) + '</p>' +
         '<p class="muted mt-8">' + rich(ending.epilogue) + '</p>' +
+        (AIPE.WorldSim && AIPE.WorldSim.isJumpedCareer(world)
+          ? '<p class="muted mt-8 jumped-career-note">Jumped Career — the Staff Architect ending must be earned without skipping Eras.</p>'
+          : '') +
         '<div class="pane-actions mt-16">' +
         '<button type="button" class="btn btn-primary btn-sm" data-action="phone-toggle">Open Phone Timeline Tree to Re-Branch</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="interview">Open Staff Interview Simulator</button>' +
