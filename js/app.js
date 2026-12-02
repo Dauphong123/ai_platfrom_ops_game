@@ -23,23 +23,23 @@
 
   var TOOL_META = {
     campaign: {
-      title: 'Module Drills & No-Notes Checkpoints',
+      title: 'Practice Drill · Module Drills & Concept Checks',
       getMod: function () { return AIPE.CampaignView; }
     },
     pager: {
-      title: 'Incident Labs',
+      title: 'Practice Drill · Incident Labs',
       getMod: function () { return AIPE.PagerView; }
     },
     mathlab: {
-      title: 'Whiteboard Calculator & Simulators',
+      title: 'Practice Drill · Whiteboard Calculator & Simulators',
       getMod: function () { return AIPE.MathLabView; }
     },
     architect: {
-      title: 'System Design Whiteboard Studio',
+      title: 'Practice Drill · System Design Studio',
       getMod: function () { return AIPE.ArchitectView; }
     },
     interview: {
-      title: 'Mock Interviewer & 60s Blitz',
+      title: 'Practice Drill · Mock Interviewer & 60s Blitz',
       getMod: function () { return AIPE.InterviewView; }
     },
     codex: {

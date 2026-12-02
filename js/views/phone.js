@@ -169,7 +169,7 @@
         attrs: 'data-action="open-checkpoints"'
       },
       {
-        label: 'Drills',
+        label: 'Practice Drills',
         cls: 'app-drills',
         ico: 'trophy',
         badge: '',

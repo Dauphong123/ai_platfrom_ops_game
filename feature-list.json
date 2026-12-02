@@ -541,11 +541,13 @@
         {
           "n": 3,
           "title": "Practice Drill names",
-          "status": "todo",
-          "tests": [],
-          "date": null,
+          "status": "done",
+          "tests": [
+            "F06: the Phone and Stations open drill tools under the Practice Drill name"
+          ],
+          "date": "2026-12-02",
           "commit": null,
-          "verification": null
+          "verification": "Single-file suite is the affected set (App.openTool via PhoneView phone-open-tool and WorldStationsView world-open-tool for all 5 drill tools, Codex, index.html drawer markup): 55/55 passed. Seen red on the index.html default title first."
         },
         {
           "n": 4,

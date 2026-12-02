@@ -2624,6 +2624,31 @@ check('F06: the drill tool is Incident Labs and only the Phone alert app is Page
   assert.ok(note && note.text.startsWith('Incident Lab mastered (9/10)'), 'Mastery toast says Incident Lab');
 });
 
+// F06 step 3. The Phone and Stations open the legacy tools under the Practice Drill name
+check('F06: the Phone and Stations open drill tools under the Practice Drill name', () => {
+  const DRILLS = {
+    campaign: 'Practice Drill · Module Drills & Concept Checks',
+    pager: 'Practice Drill · Incident Labs',
+    mathlab: 'Practice Drill · Whiteboard Calculator & Simulators',
+    architect: 'Practice Drill · System Design Studio',
+    interview: 'Practice Drill · Mock Interviewer & 60s Blitz'
+  };
+  assert.ok(indexHtml.includes('<strong id="tool-drawer-title">Practice Drill</strong>'), 'Default drawer title is Practice Drill');
+  const { A, els, text } = f06RenderedText();
+  assert.ok(text.includes('<span class="phone-app-label">Practice Drills</span>'), 'Phone app tile says Practice Drills');
+  const w = A.State.get().world;
+  for (const [tool, title] of Object.entries(DRILLS)) {
+    A.PhoneView.handleAction('phone-toggle');
+    A.PhoneView.handleAction('phone-open-tool', makeEl('t', { 'data-tool': tool }));
+    assert.equal(els['tool-drawer-title'].textContent, title, `Phone opens ${tool} as a Practice Drill`);
+    A.App.closeTool && A.App.closeTool();
+    A.WorldStationsView.handleAction('world-open-tool', makeEl('t', { 'data-tool': tool }), w, {});
+    assert.equal(els['tool-drawer-title'].textContent, title, `Station opens ${tool} as a Practice Drill`);
+  }
+  A.App.openTool('codex');
+  assert.equal(els['tool-drawer-title'].textContent, 'Career Codex, Dossier & Field Manual', 'Career Codex is not a Practice Drill');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
