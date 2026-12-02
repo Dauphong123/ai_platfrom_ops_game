@@ -368,7 +368,7 @@
         ['eval', '120', 'statistical', 'noise', 'power', '700', 'quant'],
         ['quality', 'csat', 'prompt', 'rollback', 'regression', 'silent']
       ],
-      causeHintTags: ['0% HTTP errors -> quality regression, not crash', '120 evals = ~5% CI half-width (hides 3-5 pt drops)', 'Expand to ~700+ paired eval cases'],
+      causeHintTags: ['0% HTTP errors -> quality regression, not crash', '120 evals = ~±6 pt CI half-width (hides 3-5 pt drops)', 'Expand to ~700+ paired eval cases'],
       file: 'platform/llmops/release-gate.yaml',
       controls: [
         togCtrl('rollback_quant', 'Rollback unverified quantization / prompt deploy', false, true, 'release.rollbackBadCandidate', true),

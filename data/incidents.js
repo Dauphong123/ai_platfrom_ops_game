@@ -1034,7 +1034,7 @@
           id: 'd10-c2',
           cmd: 'cat bench/eval_report_last.json',
           tier: 'targeted',
-          output: 'cases: 120 | baseline: 88.0% | new: 85.0% (±5.4% 95% CI!)\n# Gate passed because 3-5 pt drop hid inside ±4-5% statistical noise!'
+          output: 'cases: 120 | baseline: 88.0% | new: 85.0% (±5.8 pts 95% CI!)\n# Gate passed because the 3-pt drop hid inside ~±6 pt statistical noise (1.96 * sqrt(0.88*0.12/120))!'
         },
         {
           id: 'd10-c3',
@@ -1052,7 +1052,7 @@
       phase3Cause: {
         prompt: 'Why did a degraded model/prompt ship past a green CI eval gate?',
         options: [
-          { text: 'Quantization/prompt change degraded answer quality, and the 120-case eval suite had ±5% statistical noise that hid the 3-5 point drop', correct: true },
+          { text: 'Quantization/prompt change degraded answer quality, and the 120-case eval suite had ~±6 pt statistical noise that hid the 3-5 point drop', correct: true },
           { text: 'Gateway buffered streaming output chunks', correct: false },
           { text: 'Kueue preempted the pod', correct: false },
           { text: 'Pod hit 1,024 file descriptors', correct: false }

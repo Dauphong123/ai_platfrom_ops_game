@@ -973,9 +973,13 @@
         {
           "n": 5,
           "title": "n=120 half-width ~6",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F10: 120-case CI half-width is about +/-6 points"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 77/77 passed (incl. generic pager-lab diagnosis keyword checks for inc-drill-10). Seen red first (d10 output said ±5.4%). promptfoo eval computes 1.96*sqrt(0.88*0.12/n): 120 -> ±5.8, 200 -> ±4.5 (at 88%; the ±4.2 figure elsewhere is at 90%)."
         },
         {
           "n": 6,

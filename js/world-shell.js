@@ -993,7 +993,10 @@
     }
 
     if (low === 'promptfoo eval' || low === 'litellm top-spenders') {
-      out.push('CI Eval Suite: ' + (gw.ci_eval_cases || 120) + ' ' + (gw.ci_eval_mode || 'unpaired') + ' cases (4.2% noise margin below 686 paired!)');
+      var evalN = parseInt(gw.ci_eval_cases, 10) || 120;
+      // 95% CI half-width of one version's pass rate around the 88% baseline: 1.96 * sqrt(p(1-p)/n).
+      var evalHalf = (1.96 * Math.sqrt((0.88 * 0.12) / evalN) * 100).toFixed(1);
+      out.push('CI Eval Suite: ' + evalN + ' ' + (gw.ci_eval_mode || 'unpaired') + ' cases (±' + evalHalf + ' pts 95% CI at 88%; gate needs >= 686 paired)');
       out.push('Gateway DB=' + (gw.gateway_usage_db || 'blocking-sync') + ' | Guardrail=' + (gw.output_guardrail || 'full-buffer') +
         ' | MCP MaxSteps=' + (gw.mcp_max_steps || 0) + ' | TeamCap=' + (gw.team_budget_cap_eur || 0) + ' EUR');
       if ((parseInt(gw.ci_eval_cases, 10) || 0) < 686 || gw.ci_eval_mode !== 'paired') {
@@ -1001,7 +1004,7 @@
           id: 'ev-eval-power',
           title: 'Underpowered CI Eval Gate',
           source: cmd,
-          summary: (gw.ci_eval_cases || 120) + ' unpaired evals suffer ~4.2% noise; need >=686 (690) paired.'
+          summary: evalN + ' ' + (gw.ci_eval_mode || 'unpaired') + ' evals carry ±' + evalHalf + ' pts noise per version; need >= 686 paired.'
         }, captured);
       }
       if ((parseInt(gw.mcp_max_steps, 10) || 0) === 0 || (parseInt(gw.team_budget_cap_eur, 10) || 0) === 0) {

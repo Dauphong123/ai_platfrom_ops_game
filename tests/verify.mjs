@@ -3206,6 +3206,26 @@ check('F10: eval sample sizes say whether they are paired or unpaired', () => {
   }
 });
 
+check('F10: 120-case CI half-width is about +/-6 points', () => {
+  const d10 = INCIDENTS.find((i) => i.id === 'inc-drill-10');
+  const c = d10.commands.find((x) => /cases: 120/.test(x.output || ''));
+  assert.ok(/±5\.8/.test(c.output) && !/±5\.4|±4-5/.test(c.output), '120 cases at 88% give +/-5.8 pts');
+  const causeText = JSON.stringify(d10.phase3Cause || d10);
+  assert.equal(/120-case eval suite had ±5% /.test(causeText), false, 'cause option no longer says +/-5%');
+  assert.ok(/120-case eval suite had ~±6 pt/.test(causeText), 'cause option says ~+/-6 pts');
+  const lab = PagerLabs.getLab('inc-drill-10');
+  assert.ok(lab.causeHintTags.some((t) => /120 evals = ~±6 pt/.test(t)), 'lab hint says ~+/-6 pts');
+
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 3;
+  const out = WorldShell.exec(w, 'promptfoo eval').output.join('\n');
+  assert.ok(/±5\.8 pts/.test(out) && !/4\.2% noise margin/.test(out), 'promptfoo eval computes the half-width for 120 cases');
+  WorldSim.patchFileKey(w, 'platform/llmops/gateway.yaml', 'ci_eval_cases', '200');
+  assert.ok(/±4\.5 pts/.test(WorldShell.exec(w, 'promptfoo eval').output.join('\n')), 'and for 200 cases at 88%');
+  const ev = w.evidence.find((e) => e.id === 'ev-eval-power');
+  assert.ok(ev && !/4\.2% noise/.test(ev.summary), 'evidence summary uses the computed half-width');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
