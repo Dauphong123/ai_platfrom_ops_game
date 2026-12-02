@@ -154,7 +154,10 @@
     var sel = selectedId || animState.selectedNodeId || 'proxy';
     animState.selectedNodeId = sel;
     var esc = AIPE.esc || function (x) { return String(x || ''); };
-    var parsed = (world.metrics && world.metrics.parsed) || (AIPE.WorldSim ? AIPE.WorldSim.parseAllFiles(world.files) : {});
+    // Show the Working Tree: that is what the inspector edits.
+    var sim = AIPE.WorldSim;
+    var parsed = sim ? sim.parseAllFiles(world.workingFiles || world.files) : ((world.metrics && world.metrics.parsed) || {});
+    var unapplied = sim && sim.getUnappliedFiles ? sim.getUnappliedFiles(world) : [];
     var df = parsed['apps/proxy/Dockerfile'] || {};
     var k8s = parsed['platform/k8s/deployment.yaml'] || {};
     var gpu = parsed['platform/gpu/fleet.yaml'] || {};
@@ -225,6 +228,10 @@
       '<div class="summary-top"><strong>Node Inspector: ' + esc(nodeMeta.title) + '</strong>' +
       (nodeMeta.file ? '<span class="pill mono">' + esc(nodeMeta.file) + '</span>' : '') + '</div>' +
       '<div class="topo-ctrl-grid mt-8">' + (blocks[sel] || '') + '</div>' +
+      (unapplied.length
+        ? '<p class="mono muted mt-8">Unapplied Working Tree edits (' + esc(unapplied.join(', ')) + '): roll out with kubectl apply -f &lt;file&gt; or git add, commit and git push.' +
+          (unapplied.indexOf('apps/proxy/Dockerfile') !== -1 ? ' The Dockerfile ships by docker build, docker push and a new image: digest in platform/k8s/deployment.yaml.' : '') + '</p>'
+        : '') +
       '</div>'
     );
   }

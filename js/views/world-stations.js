@@ -329,7 +329,8 @@
       var tf = el.getAttribute('data-file');
       var tk = el.getAttribute('data-key');
       if (tf && tk) {
-        AIPE.WorldSim.patchFileKey(world, tf, tk, el.value);
+        // Like set in the shell: the Working Tree changes; kubectl apply or git push rolls it out.
+        AIPE.WorldSim.editWorkingFileKey(world, tf, tk, el.value);
         AIPE.State.save();
         ctx.renderStationOnly();
         AIPE.PhoneView && AIPE.PhoneView.render();

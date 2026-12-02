@@ -1313,9 +1313,13 @@
         {
           "n": 5,
           "title": "Rack inspector edits go to the Working Tree",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F13: rack inspector edits go to the Working Tree"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (station handler, topology inspector render, browser VM boot that renders the floor): 97/97 passed. Seen red first: inspector edit changed the Live Cluster. The inspector now renders Working Tree values with an unapplied note."
         }
       ]
     },

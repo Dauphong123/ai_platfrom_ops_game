@@ -3647,6 +3647,28 @@ check('F13: Argo CD syncs origin/main and self-heal reverts manual drift', () =>
   assert.equal(old.deployState.originFiles[F13_DEPLOY], old.files[F13_DEPLOY], 'older saves start with origin/main = Live Cluster');
 });
 
+check('F13: rack inspector edits go to the Working Tree', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const Stations = require(path.join(ROOT, 'js/views/world-stations.js'));
+  const w = f13World();
+  w.started = true;
+  let rendered = 0;
+  const el = makeEl('topo', { 'data-file': F13_DEPLOY, 'data-key': 'startupProbe_sec' });
+  el.getAttribute = (k) => el.attrs[k];
+  el.value = '300';
+  assert.equal(Stations.handleAction('world-topo-num', el, w, { renderStationOnly() { rendered += 1; } }), true);
+  assert.equal(kv(w.workingFiles[F13_DEPLOY]).startupProbe_sec, '300', 'the edit lands in the Working Tree');
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '10', 'the Live Cluster is unchanged');
+  assert.ok(WorldSim.getUnappliedFiles(w).includes(F13_DEPLOY), 'the file is unapplied');
+  assert.ok(rendered > 0, 'the station re-renders');
+  const html = WorldTopology.renderInspectorHtml(w, 'proxy');
+  assert.ok(/value="300"/.test(html), 'the inspector shows the Working Tree value');
+  assert.ok(/unapplied/i.test(html) && /kubectl apply/.test(html) && /git push/.test(html), 'the inspector says how to roll the edit out');
+  assert.equal(/unapplied/i.test(WorldTopology.renderInspectorHtml(f13World(), 'proxy')), false, 'a clean Working Tree shows no unapplied note');
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'applying rolls the inspector edit out');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
