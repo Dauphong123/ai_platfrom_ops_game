@@ -3260,6 +3260,19 @@ check('F11: L4 pool cannot clear isolation with mig', () => {
   assert.ok(/l4_isolation: whole/.test(f09Src('js/world-npcs.js')), 'Lukas teaches whole-GPU L4 isolation');
 });
 
+check('F11: CUDA incident is a major mismatch and explains minor-version compat', () => {
+  const inc = INCIDENTS.find((i) => i.id === 'inc-case-cudadriver');
+  const txt = JSON.stringify(inc);
+  assert.ok(/CUDA_VERSION=13\.0/.test(txt) && /CUDA 13\.0/.test(txt), 'the new image is CUDA 13.0 (major version past the 12.4 driver)');
+  assert.ok(/minor-version compat/i.test(inc.phase3Cause.explanation) && /PTX/.test(inc.phase3Cause.explanation), 'cause explains minor-version compat and PTX JIT');
+  assert.equal(/12\.4` cannot run `12\.8|12\.8 runtime while host/.test(txt), false, 'no longer claims 12.8 cannot run on a 12.4 driver');
+  const lab = PagerLabs.getLab('inc-case-cudadriver');
+  assert.ok(JSON.stringify(lab).includes('nvidia/cuda:13.0') && !/12\.8-runtime \(too new/.test(JSON.stringify(lab)), 'pager lab broken image is CUDA 13.0');
+  const m4 = JSON.stringify(MODULES.find((m) => m.id === 'm4'));
+  assert.ok(/minor-version compat/i.test(m4) && !/driver 12\.4 vs image 12\.8 mismatches fail/.test(m4), 'M4 explains minor-version compat');
+  assert.equal(/`12\.4` vs `12\.8` crash/.test(f09Src('data/career-codex.js')), false, 'codex no longer calls 12.4 vs 12.8 a crash');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -178,7 +178,7 @@
         category: 'GPU Infra',
         summary: 'Match CUDA drivers, isolate memory faults, and catch throttled or idle GPU fleets.',
         bullets: [
-          'Align image `CUDA_VERSION` against GFD host driver labels (`12.4` vs `12.8` crash). Know both `nvidia.com/gpu` device plugin and Kubernetes **DRA** (GA 2025: `ResourceClaim`, `DeviceClass`).',
+          'Align image `CUDA_VERSION` against GFD host driver labels (`550`/`12.4` driver vs `13.0` image crash; a `12.8` image runs via minor-version compat except PTX JIT / newer features). Know both `nvidia.com/gpu` device plugin and Kubernetes **DRA** (GA 2025: `ResourceClaim`, `DeviceClass`).',
           'Isolate production via **Whole GPU** or **MIG** (`1g.10gb` x7, `2g.20gb` x3, `3g.40gb` x2, `7g.80gb` x1 on `A100`/`H100`/`B200` only—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
           'Catch weekend idle reservations (`8*3*72 = 1,728 EUR`) with `DCGM_FI_PROF_SM_ACTIVE < 0.05` & `FB_USED > 0`, watch `SW Power Cap` clock throttles (`nvidia-smi -q`), trace TP inside **NVLink** (`InfiniBand`/`RoCE` across hosts, `NCCL_DEBUG=INFO` `all_reduce_perf`), and auto-taint **`XID 79`**.'
         ],

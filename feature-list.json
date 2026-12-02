@@ -1051,16 +1051,20 @@
           "tests": [
             "F11: L4 pool cannot clear isolation with mig"
           ],
-          "commit": null,
+          "commit": "0c94013",
           "date": "2026-12-02",
           "verification": "tests/verify.mjs is the only test file and is the affected set (sim issue e2-mig, Era 2 canonical stack, fleet template, topology, npcs, shell; the clean Era 2-5 ship walkthrough runs in it): 79/79 passed. Seen red first: H100 MIG alone did not raise e2-mig. Walkthrough now sets l4_isolation: whole (behavior change, not a test weakening)."
         },
         {
           "n": 2,
           "title": "CUDA major vs minor version",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F11: CUDA incident is a major mismatch and explains minor-version compat"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; covers incidents, pager labs incl. the 21-lab coverage check, curriculum, codex): 80/80 passed. Seen red first: image was still CUDA 12.8."
         },
         {
           "n": 3,

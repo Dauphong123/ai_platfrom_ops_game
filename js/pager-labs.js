@@ -623,14 +623,14 @@
     'inc-case-cudadriver': {
       stabilizeBest: 'rollback',
       causeKeywordGroups: [
-        ['cuda', '12.8', '12.4', 'driver', 'host'],
+        ['cuda', '13.0', '12.4', '550', '580', 'driver', 'host'],
         ['mismatch', 'pin', 'upgrade', 'insufficient', 'kernel', 'gpu operator']
       ],
-      causeHintTags: ['Host NVIDIA driver caps at CUDA 12.4', 'New container image compiled against CUDA 12.8 runtime', 'Pin container CUDA <= 12.4 or upgrade host driver via GPU Operator'],
+      causeHintTags: ['Host 550 driver caps at CUDA 12.x (12.4)', 'New image uses the CUDA 13.0 runtime (needs driver >= 580)', 'Pin a CUDA 12.x base or upgrade the host driver via GPU Operator'],
       file: 'apps/vllm/Dockerfile',
       controls: [
-        selCtrl('cuda_base', 'vLLM container CUDA runtime base tag', 'nvidia/cuda:12.8-runtime', 'nvidia/cuda:12.4.1-runtime', [
-          { value: 'nvidia/cuda:12.8-runtime', label: 'nvidia/cuda:12.8-runtime (too new for host 12.4)' },
+        selCtrl('cuda_base', 'vLLM container CUDA runtime base tag', 'nvidia/cuda:13.0.0-runtime', 'nvidia/cuda:12.4.1-runtime', [
+          { value: 'nvidia/cuda:13.0.0-runtime', label: 'nvidia/cuda:13.0.0-runtime (CUDA 13 needs driver >= 580; host is 550)' },
           { value: 'nvidia/cuda:12.4.1-runtime', label: 'nvidia/cuda:12.4.1-runtime (matches host driver max 12.4)' }
         ], 'FROM.cudaBase', true),
         togCtrl('unset_cuda_visible', 'Set NVIDIA_VISIBLE_DEVICES=none (decoy)', false, false, 'env.hideGpus', false),

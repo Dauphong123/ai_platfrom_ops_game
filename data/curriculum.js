@@ -158,7 +158,7 @@
       capstonePiece: 'platform/gpu/: GPU Operator via Argo CD, tainted GPU pools, sharing policy, DCGM dashboards & alerts',
       repoFolder: 'platform/gpu/ · docs/runbook.md',
       keyTakeaways: [
-        'NVIDIA stack via GPU Operator: host driver, CUDA runtime (pin CI against GFD labels so driver 12.4 vs image 12.8 mismatches fail pre-deploy!), container toolkit, device plugin (nvidia.com/gpu), GFD, DCGM exporter.',
+        'NVIDIA stack via GPU Operator: host driver, CUDA runtime (pin CI against GFD labels so a CUDA 13 image on a 550/CUDA 12.x driver fails pre-deploy! Minor-version compat lets a 12.8 image run on a 12.4 driver; it fails mainly on PTX JIT or newer features), container toolkit, device plugin (nvidia.com/gpu), GFD, DCGM exporter.',
         'Dynamic Resource Allocation (DRA, GA since 2025): ResourceClaim & DeviceClass replace simple integer nvidia.com/gpu counts.',
         'Interconnects & HBM: H100 (80 GB), H200 (141 GB); PCIe vs NVLink/NVSwitch inside a node; InfiniBand/RoCE between nodes. Keep TP inside NVLink.',
         '3 GPU sharing modes: Whole GPU (prod), MIG (1g.10gb x7, 2g.20gb x3, 3g.40gb x2, 7g.80gb x1 on A100/H100+ — unavailable on L4/A10/consumer cards), Time-slicing (dev only — NO memory isolation!).',

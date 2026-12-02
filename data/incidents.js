@@ -1973,7 +1973,7 @@
         { label: 'Old Pod Status', value: 'Running OK', alert: false },
         { label: 'New Pod Status', value: 'CrashLoopBackOff', alert: true },
         { label: 'Host Driver Max CUDA', value: 'CUDA 12.4', alert: true },
-        { label: 'New Image CUDA Base', value: 'CUDA 12.8', alert: true }
+        { label: 'New Image CUDA Base', value: 'CUDA 13.0', alert: true }
       ],
       hops: [
         { id: 'client', label: 'CI / Image' },
@@ -2011,7 +2011,7 @@
           id: 'd19-c2',
           cmd: 'docker inspect new-vllm:sha256 | grep CUDA_VERSION',
           tier: 'targeted',
-          output: 'ENV CUDA_VERSION=12.8.0   # Newer than host 12.4 driver!'
+          output: 'ENV CUDA_VERSION=13.0.0   # New MAJOR version: needs driver >= 580; host 550 tops out at CUDA 12.x!'
         },
         {
           id: 'd19-c3',
@@ -2029,16 +2029,16 @@
       phase3Cause: {
         prompt: 'Why does the new container fail immediately on nodes where the older container works?',
         options: [
-          { text: 'Container was built on CUDA 12.8 runtime while host NVIDIA kernel driver only supports up to CUDA 12.4', correct: true },
+          { text: 'Container was built on the CUDA 13.0 runtime (a new major version) while the host 550 kernel driver only supports CUDA 12.x', correct: true },
           { text: 'GPU Operator deleted the device plugin', correct: false },
           { text: 'Node fell off the PCIe bus (XID 79)', correct: false },
           { text: 'ResourceQuota exhausted namespace limits', correct: false }
         ],
-        explanation: 'Host NVIDIA kernel driver determines the maximum supported CUDA runtime inside containers (`12.4` cannot run `12.8`).'
+        explanation: 'The host NVIDIA kernel driver caps the CUDA major version inside containers: driver `550` (CUDA `12.4`) runs `12.x` images but not `13.0` (needs driver `>= 580`). Within one major version, minor-version compatibility lets a `12.8` image run on the `12.4` driver; it fails mainly on PTX JIT (PTX newer than the driver) or features that need a newer driver.'
       },
       phase4Fix: [
         {
-          text: 'Pin the container image to a CUDA base (`<= 12.4`) supported by the host driver (or roll host driver upgrade one node pool at a time via GPU Operator) and confirm `nvidia-smi` boots clean.',
+          text: 'Pin the container image to a CUDA `12.x` base supported by the host driver (`12.4`, or a newer `12.x` via minor-version compatibility if no PTX JIT is needed) (or roll host driver upgrade one node pool at a time via GPU Operator) and confirm `nvidia-smi` boots clean.',
           pts: 2,
           feedback: 'Exact immediate remediation matching container CUDA base to host driver.'
         },
