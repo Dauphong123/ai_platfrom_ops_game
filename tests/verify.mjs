@@ -3134,6 +3134,27 @@ check('F10: e4-burn needs the OR\'d multi-window burn rules', () => {
   assert.ok(f09Src('js/world-npcs.js').includes(F10_PAGE_RULE), 'Maya teaches the correct page rule');
 });
 
+check('F10: burnRate = error rate / (1 - SLO target)', () => {
+  assert.equal(WorldSim.SLO_TARGET, 0.999, 'the sim names its availability SLO');
+  const expectBurn = (m) => Number((m.errorRatePct / 100 / (1 - WorldSim.SLO_TARGET)).toFixed(1));
+  let sawSlow = false;
+  let sawFault = false;
+  for (let era = 1; era <= 5; era++) {
+    const w = WorldSim.createDefaultWorld();
+    w.eraIdx = era;
+    if (era === 3) w.activeFaults = [{ id: 'fault-xid79' }];
+    const m = WorldSim.evaluateWorld(w);
+    if (m.ttftMs > 1000) sawSlow = true;
+    if ((w.activeFaults || []).length) sawFault = true;
+    assert.equal(m.burnRate, expectBurn(m), `era ${era}: burn ${m.burnRate}x must be err ${m.errorRatePct}% / (1 - 0.999)`);
+  }
+  assert.ok(sawSlow && sawFault, 'cases include a slow TTFT and an active fault, so no extras can hide');
+  const clean = WorldSim.createDefaultWorld();
+  clean.eraIdx = 0;
+  const m0 = WorldSim.evaluateWorld(clean);
+  assert.equal(m0.burnRate, expectBurn(m0), 'zero errors means zero burn (no floor)');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

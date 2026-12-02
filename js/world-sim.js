@@ -1,5 +1,8 @@
 (function (root) {
   'use strict';
+
+  // Availability SLO for the simulated platform (99.9% over 30 days = 43.2 min of errors).
+  var SLO_TARGET = 0.999;
   var AIPE = (root.AIPE = root.AIPE || {});
 
   function getErasData() {
@@ -1212,7 +1215,8 @@
     var securityScore = Math.max(0, Math.min(100, m.securityScore));
     var auditScore = Math.max(0, Math.min(100, m.auditScore));
     var errorRatePct = Number(m.errorRatePct.toFixed(2));
-    var burnRate = Number(Math.max(0.2, errorRatePct * 4.8 + (m.ttftMs > 1000 ? (m.ttftMs - 1000) / 350 : 0) + activeFaults.length * 4.5).toFixed(1));
+    // Burn rate = observed error rate / allowed error rate (1 - SLO). 1x spends the 30-day budget in exactly 30 days.
+    var burnRate = Number((errorRatePct / 100 / (1 - SLO_TARGET)).toFixed(1));
 
     var criticalCount = issues.filter(function (x) { return x.severity === 'crit'; }).length;
     var warningCount = issues.filter(function (x) { return x.severity === 'warn'; }).length;
@@ -2419,6 +2423,7 @@
   }
 
   AIPE.WorldSim = {
+    SLO_TARGET: SLO_TARGET,
     isEra0: isEra0,
     buildCanonicalStack: buildCanonicalStack,
     fillCanonicalSpan: fillCanonicalSpan,

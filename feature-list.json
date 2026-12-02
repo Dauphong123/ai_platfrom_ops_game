@@ -940,9 +940,13 @@
         {
           "n": 2,
           "title": "Sim burnRate = err/(1-SLO)",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F10: burnRate = error rate / (1 - SLO target)"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 74/74 passed (incl. Beginner Safe Mode budget, burnErrorBudget and Era 0 no-burn checks). Seen red first (WorldSim.SLO_TARGET undefined). Sanity: default Eras 1-5 burn 46-89x (err 4.6-8.9%); drain is capped at burn >= 15.3 so budget pacing is unchanged in practice."
         },
         {
           "n": 3,
