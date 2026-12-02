@@ -164,11 +164,11 @@
       moduleId: 'm3',
       roundType: 'Debugging',
       question: 'Users complain the first token is slow, but tokens stream fast afterward. Where do you look?',
-      modelAnswer: 'Time to first token (TTFT) = queue time + prefill time, while fast streaming confirms decode isn\'t throttled. Inspect waiting request queue depth and KV cache utilization first, then prompt lengths (giant RAG contexts or system prompts), whether chunked prefill is enabled so long prefills don\'t block short ones, and prefix caching for shared system prompts.',
+      modelAnswer: 'Time to first token (TTFT) = queue time + prefill time, while fast streaming confirms decode isn\'t throttled. Inspect waiting request queue depth and KV cache utilization first, then prompt lengths (giant RAG contexts or system prompts), the chunked prefill budget (`--max-num-batched-tokens`, `--max-num-partial-prefills`) so long prefills don\'t block short ones, and prefix cache hit rate for shared system prompts.',
       rubric: [
         'Identified TTFT = queueing + prefill (vs fast decode)',
         'First check: queue depth & KV cache usage',
-        'Checked prompt length mix & chunked prefill setting',
+        'Checked prompt length mix & chunked prefill budget',
         'Checked prefix caching hit rate on shared prompts'
       ]
     },
@@ -258,11 +258,11 @@
       moduleId: 'm5',
       roundType: 'Debugging',
       question: 'TTFT is bad, but once generation starts tokens stream fast. What is wrong?',
-      modelAnswer: 'TTFT = queueing + prefill; fast ITL shows decode memory bandwidth is healthy. Inspect `vllm:num_requests_waiting` and KV cache usage first, then check prompt length shifts (long RAG contexts), whether chunked prefill is disabled (huge prompt blocking everyone), and prefix cache hit rate (e.g., changing timestamp invalidating shared prompt cache).',
+      modelAnswer: 'TTFT = queueing + prefill; fast ITL shows decode memory bandwidth is healthy. Inspect `vllm:num_requests_waiting` and KV cache usage first, then check prompt length shifts (long RAG contexts), whether the chunked prefill budget lets one huge prompt block everyone (`--max-num-partial-prefills`), and prefix cache hit rate (e.g., changing timestamp invalidating shared prompt cache).',
       rubric: [
         'Separated TTFT (queue + prefill) from fast decode (ITL)',
         'Checked waiting queue depth & KV usage first',
-        'Checked prompt lengths, chunked prefill, and prefix cache hit rate'
+        'Checked prompt lengths, chunked prefill budget, and prefix cache hit rate'
       ]
     },
     {

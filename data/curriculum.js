@@ -192,7 +192,7 @@
       capstonePiece: 'apps/serving/ + bench/: vLLM behind KServe/llm-d InferencePool, KEDA queue scaling, weight cache, serving report',
       repoFolder: 'apps/serving/ · bench/ · docs/serving-report.md',
       keyTakeaways: [
-        'Engines & 6 vLLM flags: vLLM & SGLang use continuous batching, PagedAttention, prefix caching, chunked prefill, LMCache offload. Key flags: --max-model-len, --gpu-memory-utilization, --max-num-seqs, --tensor-parallel-size, --quantization, --enable-prefix-caching.',
+        'Engines & 6 vLLM flags: vLLM & SGLang use continuous batching, PagedAttention, prefix caching, chunked prefill, LMCache offload. Key flags: --max-model-len, --gpu-memory-utilization, --max-num-seqs, --tensor-parallel-size, --quantization, --max-num-batched-tokens. In vLLM V1 prefix caching and chunked prefill are on by default (opt out with --no-enable-prefix-caching); tune the prefill budget instead.',
         'Prefix caching: 3,000-tok shared system prompt cuts prefill 320 ms -> 20 ms, unless broken by leading token-0 timestamps or afternoon 16,000-token callers without chunking/dedicated pools.',
         'Ecosystem & K8s routing: Gateway API Inference Extension (InferencePool + llm-d CNCF Sandbox Mar 2026) routes on queue + KV locality (+ P/D disaggregation). Know SGLang, Ray Serve, NVIDIA Dynamo, TensorRT-LLM.',
         'Sizing & Cold starts: Little\'s law (10 req/s * 20s = 200 in-flight at 7 / 30 / 60 users per L4 -> ceil(200 / users * 1.25) + 1 = 37 BF16 vs 10 INT4 vs 6 INT4+FP8 KV GPUs). Cut 6-min cold starts (2m pull + 3m weights + 1m load) via DaemonSet pre-pulled ModelCar / OCI volumes (watch cold unpack) or Run:ai Streamer + warm floor.',
@@ -214,7 +214,7 @@
       checkpoint: [
         'Size a deployment from RPS using Little\'s law and Module 3 formulas.',
         'Give the 10-team serving design out loud in 35 minutes with numbers.',
-        'Diagnose high TTFT from vLLM queue depth, KV cache, prompt lengths, and chunked prefill.',
+        'Diagnose high TTFT from vLLM queue depth, KV cache, prompt lengths, and the chunked prefill budget (--max-num-batched-tokens, partial prefills).',
         'Pass all 4 Milestone 5 tests (SLO, Prefix, Scale, Cost).'
       ]
     },

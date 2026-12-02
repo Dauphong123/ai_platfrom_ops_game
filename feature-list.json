@@ -834,14 +834,18 @@
         {
           "n": 4,
           "title": "M5 flags, m5-q4 and other enable-it text updated",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F09: M5 teaches V1 defaults and the knobs that matter"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 69/69 passed. Seen red first (M5 flags lacked --max-num-batched-tokens). Opt-in wording scan covers curriculum, career-codex, world-eras, interviews."
         },
         {
           "n": 5,
           "title": "fleet.yaml prompt_layout + max_num_batched_tokens faults",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         },

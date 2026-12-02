@@ -3024,6 +3024,24 @@ check('F09: m3-q11 shows the V1 startup log', () => {
   assert.ok(q.options[q.answer].includes('29,600'));
 });
 
+check('F09: M5 teaches V1 defaults and the knobs that matter', () => {
+  const m5 = MODULES.find((m) => m.id === 'm5');
+  const flags = m5.keyTakeaways[0];
+  assert.ok(flags.includes('--max-num-batched-tokens'), 'M5 key flags include --max-num-batched-tokens');
+  assert.equal(flags.includes('--enable-prefix-caching'), false, 'prefix caching is not a flag to turn on in V1');
+  assert.ok(/on by default/.test(flags) && flags.includes('--no-enable-prefix-caching'), 'M5 says prefix caching + chunked prefill are on by default');
+  assert.equal(/chunked prefill\.?$/.test(m5.checkpoint.find((c) => /TTFT/.test(c))), false, 'checkpoint no longer ends on "chunked prefill" as an on/off check');
+  assert.ok(m5.checkpoint.some((c) => /TTFT/.test(c) && /prefill budget/.test(c)));
+  const q4 = Q_M4_M6.find((q) => q.id === 'm5-q4');
+  const right = q4.options[q4.answer];
+  assert.equal(/whether chunked prefill is enabled/.test(right), false);
+  assert.ok(/max-num-batched-tokens/.test(right) && /partial prefills/.test(right), 'm5-q4 checks the chunked-prefill budget');
+  for (const rel of ['data/career-codex.js', 'data/world-eras.js', 'data/interviews.js', 'data/curriculum.js']) {
+    const src = f09Src(rel);
+    assert.equal(/--enable-prefix-caching|--enable-chunked-prefill|enable `chunked prefill`|chunked prefill is (enabled|disabled)|chunked prefill setting/.test(src), false, `${rel} still treats prefix caching / chunked prefill as opt-in`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

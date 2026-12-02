@@ -373,7 +373,7 @@
 
     'runbooks/serving-vllm.md': [
       '# Production LLM Serving, llm-d & OCI ModelCar',
-      '- Enable vLLM PagedAttention + `--enable-chunked-prefill` (prevents long prefills stalling decode ITL) + `--enable-prefix-caching`.',
+      '- vLLM V1 runs PagedAttention, chunked prefill and prefix caching by default. Tune `--max-num-batched-tokens` and `--max-num-partial-prefills` so long prefills never starve short prompts.',
       '- Prefix-cache gotcha: dynamic request timestamps at token 0 bust prefix caches every call (`320ms` prefill vs `20ms` cached!). Put static system prompt at token 0.',
       '- Use `llm-d` `InferencePool` + Endpoint Picker (`KV-aware` routing + disaggregated prefill/decode) instead of blind round-robin.',
       '- Little Law: `L = lambda * W` and concurrency `<= KV_pool / avg_KV`.',

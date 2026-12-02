@@ -245,12 +245,12 @@
       prompt: 'Users report that TTFT (Time To First Token) is terrible, while ITL (Inter-Token Latency) streams fast once generation starts. Which checks do you inspect first?',
       options: [
         'Check Dockerfile USER UID and kube-state-metrics',
-        'Check waiting queue depth and KV cache usage first, then prompt lengths, prefix cache hit rate, and whether chunked prefill is enabled',
+        'Check waiting queue depth and KV cache usage first, then prompt lengths, prefix cache hit rate, and the chunked prefill budget (`--max-num-batched-tokens`, partial prefills)',
         'Lower Sigstore cosign key size',
         'Disable PagedAttention'
       ],
       answer: 1,
-      explanation: 'TTFT = queueing + prefill. Fast decode after first token proves bandwidth isn\'t starved; long queue wait (full KV) or huge unchunked prefills blocking other requests are the prime suspects.'
+      explanation: 'TTFT = queueing + prefill. Fast decode after first token proves bandwidth isn\'t starved; long queue wait (full KV) or huge prefills hogging the per-step prefill budget are the prime suspects. vLLM V1 always chunks prefill, so you tune the budget, not an on/off switch.'
     },
     {
       id: 'm5-q5',
