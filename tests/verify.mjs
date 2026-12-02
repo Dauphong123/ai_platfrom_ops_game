@@ -722,7 +722,7 @@ check('Guided Fixes resolve all 16 Era-1 issues, and secondary drills reward liv
   State.recordBlueprintResult('bp-capstone-repo', 92);
   assert.ok(safeSt.world.metrics.blueprintBonusActive, 'Blueprint completion must activate blueprintBonusActive');
   assert.equal(safeSt.world.metrics.monthlyBurnEur, Math.round(wBeforeBurn * 0.9), 'Blueprint must reduce monthlyBurnEur by 10%');
-  assert.ok(safeSt.profile.npcTrust.devon > devonBefore, 'Blueprint must boost Devon Trust');
+  assert.equal(safeSt.profile.npcTrust.devon, devonBefore, 'Blueprint is a Practice Drill: no trust change (F05)');
 
   safeSt.world.activeFaults = [{ id: 'fault-test', title: 'Test Chaos Fault', ownerNpc: 'maya' }];
   safeSt.errorBudget = 50;
@@ -2353,6 +2353,36 @@ check('F05: HUD shows Rank and Level separately', () => {
   A.App.updateHud();
   assert.equal(els['hud-rank'].textContent, 'Senior AI Platform Engineer');
   A.State.resetAll();
+});
+
+// F05 step 2. Practice Drills raise Level only; never Rank or Carry-Over State (trust, debt, risk)
+check('F05: Practice Drills never change Rank or Carry-Over', () => {
+  State.resetAll();
+  const st = State.get();
+  st.world = WorldSim.createDefaultWorld();
+  st.world.started = true;
+  st.world.rank = 1;
+  st.world.carryOver.techDebt = 10;
+  const trustBefore = JSON.stringify(st.profile.npcTrust);
+  const carryBefore = JSON.stringify(st.world.carryOver);
+  const teamBefore = State.getTeamTrust();
+  const xpBefore = st.xp;
+  for (let i = 0; i < 6; i++) State.recordModuleAnswer('m1', true, false);
+  State.recordModuleCheckpoint('m1', 95);
+  State.recordIncidentResult(INCIDENTS[0].id, 10, true);
+  State.recordMathResult(MATH_DRILLS[0].id, true);
+  State.recordBlueprintResult(BLUEPRINTS[0].id, 95);
+  State.recordInterviewScore(INTERVIEWS[0].id, 95);
+  State.recordLightningScore(9);
+  const after = State.get();
+  assert.ok(after.xp > xpBefore, 'Drills still raise XP / Level');
+  assert.equal(JSON.stringify(after.profile.npcTrust), trustBefore, 'Team trust untouched');
+  assert.equal(State.getTeamTrust(), teamBefore);
+  assert.equal(JSON.stringify(after.world.carryOver), carryBefore, 'Carry-Over untouched');
+  assert.equal(after.world.rank, 1, 'Rank untouched');
+  const texts = (after.world.notifications || []).map((n) => n.text).join(' | ');
+  assert.ok(!/Trust/.test(texts), 'Drill notifications no longer promise trust: ' + texts);
+  State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

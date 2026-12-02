@@ -598,10 +598,6 @@
     if (isCorrect) {
       ms.correct += 1;
       recoverErrorBudget(2);
-      if (s.world && s.world.started && ms.correct % 3 === 0) {
-        adjustTrust('maya', 1, 'pleased');
-        adjustTrust('devon', 1, 'pleased');
-      }
     } else {
       burnErrorBudget(isCheckpointRun ? 5 : 3);
     }
@@ -627,14 +623,12 @@
       ms.checkpointPassed = true;
       recoverErrorBudget(10);
       if (s.world && s.world.started) {
-        adjustTrust('maya', 3, 'pleased');
-        adjustTrust('devon', 3, 'pleased');
         if (AIPE.WorldSim && typeof AIPE.WorldSim.pushNotification === 'function') {
           AIPE.WorldSim.pushNotification(s.world, {
             severity: 'ok',
             from: 'TRAINING LAB',
             station: 'desk',
-            text: 'Module ' + moduleId.toUpperCase() + ' Checkpoint cleared (' + pct + '%): Team Trust boosted & +10% Error Budget!'
+            text: 'Module ' + moduleId.toUpperCase() + ' Checkpoint cleared (' + pct + '%): +10% Error Budget!'
           });
         }
       }
@@ -661,7 +655,6 @@
         if (Array.isArray(s.world.activeFaults) && s.world.activeFaults.length > 0) {
           s.world.activeFaults.shift();
         }
-        adjustTrust('maya', 5, 'pleased');
         if (AIPE.WorldSim) {
           if (typeof AIPE.WorldSim.pushNotification === 'function') {
             AIPE.WorldSim.pushNotification(s.world, {
@@ -693,9 +686,6 @@
     if (isCorrect) {
       rec.solved = true;
       recoverErrorBudget(3);
-      if (s.world && s.world.started) {
-        adjustTrust('devon', 2, 'pleased');
-      }
       bumpStreak(true);
       return { rec: rec, xpGain: 35, levelRes: addXp(35) };
     }
@@ -718,14 +708,12 @@
         if (!s.world.completedBlueprints) s.world.completedBlueprints = {};
         s.world.completedBlueprints[blueprintId] = true;
         if (s.world.started) {
-          adjustTrust('devon', 4, 'pleased');
-          adjustTrust('priya', 4, 'pleased');
           if (AIPE.WorldSim && typeof AIPE.WorldSim.pushNotification === 'function') {
             AIPE.WorldSim.pushNotification(s.world, {
               severity: 'ok',
               from: 'WHITEBOARD',
               station: 'whiteboard',
-              text: 'Blueprint approved (' + pct + '%): -10% live monthly cloud burn unlocked & Team Trust +8%!'
+              text: 'Blueprint approved (' + pct + '%): -10% live monthly cloud burn unlocked!'
             });
           }
         }
@@ -748,14 +736,12 @@
     rec.lastPracticed = Date.now();
     if (pct > rec.bestPct) rec.bestPct = pct;
     if (pct >= 75 && s.world && s.world.started) {
-      adjustTrust('priya', 4, 'pleased');
-      adjustTrust('elena', 4, 'pleased');
       if (AIPE.WorldSim && typeof AIPE.WorldSim.pushNotification === 'function') {
         AIPE.WorldSim.pushNotification(s.world, {
           severity: 'ok',
           from: 'BOARDROOM',
           station: 'boardroom',
-          text: 'Staff Interview readiness validated (' + pct + '%): Boardroom Trust +8%!'
+          text: 'Staff Interview readiness validated (' + pct + '%). Practice only: Rank is earned on the Floor.'
         });
       }
     }

@@ -46,7 +46,7 @@
       '<div class="station-quest-card">' +
       '<div class="summary-top"><strong>Integrated Era Blueprint: ' + esc(qst.spec.blueprintTitle) + '</strong>' +
       '<span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-accent') + ' mono">' +
-      (qst.blueprintDone ? 'ACTIVE (-10% CLOUD SPEND)' : 'REWARD: -10% SPEND & +8% TRUST') + '</span></div>' +
+      (qst.blueprintDone ? 'ACTIVE (-10% CLOUD SPEND)' : 'REWARD: -10% SPEND') + '</span></div>' +
       '<p class="muted">Wire the Era architecture cleanly (&gt;=80%) on the Interactive Whiteboard to cut live monthly cloud spend across the cluster.</p>' +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-primary btn-sm" data-action="world-open-era-blueprint">Open Era Blueprint &rarr;</button>' +
@@ -54,7 +54,7 @@
       '<div class="station-quest-card">' +
       '<div class="summary-top"><strong>Interactive Simulator: ' + esc(qst.spec.mathSim.label) + '</strong>' +
       '<span class="pill mono">' + qst.mathCount + ' / 32 Drills Solved</span></div>' +
-      '<p class="muted">Test capacity math &amp; queue scaling interactively. Each solved math drill boosts Devon Trust (+2%) and Error Budget (+3%).</p>' +
+      '<p class="muted">Test capacity math &amp; queue scaling interactively. Each solved math drill restores Error Budget (+3%). Drills raise your Level, never Rank or trust.</p>' +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-era-math">Launch Simulator &rarr;</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-action="world-open-tool" data-tool="mathlab">All 32 Math Drills</button>' +
@@ -115,7 +115,7 @@
           }).join('')
         : '<div class="muted mt-8">No uncontained recurring chaos faults active.</div>') +
       '<h3 class="mt-16">Integrated Era 3 A.M. Pager Labs</h3>' +
-      '<p class="muted">Mastering any War Room lab (&gt;=8/10) restores +15% live Error Budget, clears 1 active chaos fault, and boosts Maya Trust (+5%).</p>' +
+      '<p class="muted">Mastering any War Room lab (&gt;=8/10) restores +15% live Error Budget, and clears 1 active chaos fault.</p>' +
       '<div class="station-quest-grid mt-8">' + eraLabsHtml + '</div>' +
       '<div class="pane-actions mt-12">' +
       '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All 21 Hands-On Labs</button>' +

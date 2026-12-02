@@ -213,10 +213,13 @@
         {
           "n": 2,
           "title": "Practice Drills change only Level",
-          "status": "todo",
-          "tests": [],
-          "date": null,
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F05: Practice Drills never change Rank or Carry-Over"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (all 7 drill recorders and the Station copy are exercised there): 46/46 passed. Updated the older blueprint assertion that required a Devon trust boost, which Q8 removes."
         },
         {
           "n": 3,
