@@ -3282,6 +3282,19 @@ check('F11: FSDP hang accounts for the NCCL watchdog', () => {
   assert.ok(/default/.test(prev) && /10 min/.test(prev) && /NCCL_DEBUG=INFO/.test(prev), 'prevention keeps the ~10 min default watchdog and NCCL_DEBUG=INFO');
 });
 
+check('F11: no text claims kindnet ignores NetworkPolicy', () => {
+  const banned = [/kindnet\)? (CNI )?(ignores|does not enforce)/i, /kind default CNI/i, /kind's default CNI ignores/i, /kind\\'s default CNI/i];
+  for (const rel of F08_TEXT_FILES) {
+    const src = f09Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
+  }
+  const q = ALL_QUESTIONS.find((x) => x.id === 'm2-q6');
+  assert.ok(/Flannel/.test(q.prompt + q.options[q.answer]) && /v0\.24/.test(q.explanation), 'm2-q6 uses Flannel and notes kind >= v0.24 kindnet enforces policy');
+  const lt = LIGHTNING_CARDS.find((c) => c.id === 'lt-16');
+  assert.ok(/Flannel/.test(JSON.stringify(lt)), 'lt-16 uses Flannel');
+  assert.ok(/Flannel/.test(JSON.stringify(MODULES.find((m) => m.id === 'm2'))), 'M2 names Flannel as the non-enforcing CNI');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

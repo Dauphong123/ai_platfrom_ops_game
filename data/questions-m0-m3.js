@@ -408,15 +408,15 @@
       id: 'm2-q6',
       moduleId: 'm2',
       type: 'choice',
-      prompt: 'You applied a default-deny NetworkPolicy in `team-b`, yet a pod in `team-a` still successfully curls `http://svc.team-b` inside your local `kind` cluster. Why?',
+      prompt: 'You applied a default-deny NetworkPolicy in `team-b`, yet a pod in `team-a` still successfully curls `http://svc.team-b` inside a cluster whose only CNI is Flannel. Why?',
       options: [
         'NetworkPolicy only blocks UDP, not HTTP TCP traffic',
-        'kind\'s default CNI (kindnet) does not enforce NetworkPolicy; you must install Calico or Cilium',
+        'Flannel does not enforce NetworkPolicy; you need an enforcing CNI such as Calico or Cilium',
         'ResourceQuota overrides NetworkPolicy inside namespaces',
         'ServiceAccounts automatically bypass NetworkPolicies'
       ],
       answer: 1,
-      explanation: 'Lab 2 explicitly calls this out: kind\'s default CNI ignores NetworkPolicy objects. Install Calico or Cilium for NetworkPolicy enforcement.'
+      explanation: 'NetworkPolicy objects are only enforced by the CNI. Flannel ignores them, so install Calico or Cilium (or use kind >= v0.24, whose default kindnet CNI does enforce NetworkPolicy).'
     },
     {
       id: 'm2-q7',

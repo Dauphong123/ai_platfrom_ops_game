@@ -1073,16 +1073,20 @@
           "tests": [
             "F11: FSDP hang accounts for the NCCL watchdog"
           ],
-          "commit": null,
+          "commit": "41c2423",
           "date": "2026-12-02",
           "verification": "tests/verify.mjs (only test file; incident shape checks incl. command tiers): 81/81 passed. Seen red first: no clue showed the raised timeout."
         },
         {
           "n": 4,
           "title": "kindnet -> Flannel",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F11: no text claims kindnet ignores NetworkPolicy"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; scans all data/ and js/ text, checks m2-q6, lt-16, M2): 82/82 passed. Seen red first: curriculum still said 'not kind default CNI'."
         },
         {
           "n": 5,
