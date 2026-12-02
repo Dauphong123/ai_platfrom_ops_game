@@ -10,18 +10,46 @@ Open `index.html` directly in any browser (works cleanly from `file:///` with ze
 python -m http.server 8000
 ```
 
-## Story Campaign (`#view-story`, Default Mode)
+## The Floor & the Six Eras
 
-Progress from **Junior** -> **Mid-Level** -> **Senior** -> **Staff AI Platform Engineer** across **6 progressive chapters**, teaching **1 core AI Platform Engineering concept per chapter**:
+You play an AI Platform Engineer at **Kestrel AI**, walking a live top-down **Floor** (the studio and server aisle) with your teammates. Production never stops: requests flow through the live **Topology** while you take **Missions** from teammates, edit the repo, ship changes and capture **Evidence**. Every config you ship stays in the **Persistent Stack** and carries into later Eras.
 
-1. **Chapter 1 — Model Serving & Inference APIs**: TTFT vs. ITL, continuous batching, SSE streaming, prefix caching (`#ai-launch` Slack thread).
-2. **Chapter 2 — Compute & GPU Orchestration**: VRAM/KV sizing, ModelCar/node caching, KEDA queue autoscaling, MIG isolation & FinOps (`Architecture Whiteboard Review`).
-3. **Chapter 3 — Data & Retrieval Pipelines**: Semantic chunking, hybrid vector + BM25 search, cross-encoder reranking, CDC freshness & tenant ACLs (`Morning Engineering Standup`).
-4. **Chapter 4 — Evaluation, Guardrails & Safety**: Statistical CI eval gates (700+ paired cases), sub-60 ms inline rails, streaming lookahead, prompt-injection defense (`Cross-Functional Safety Review`).
-5. **Chapter 5 — Observability & Incident Response**: OpenTelemetry GenAI spans, token/cost attribution, multi-window SLO burn alerts (14.4x / 6x), 6-step triage (`03:14 UTC SEV-1 War Room`).
-6. **Chapter 6 — LLMOps & Platform Governance**: Tiered multi-model routing, 5% canary rollouts, virtual team keys, Cosign/safetensors supply chain & EU AI Act lineage (`Executive RFC Board`).
+The career runs through six cumulative **Eras**:
 
-Every chapter follows the micro-loop **Visual Concept Intro -> Interactive NPC Workplace Scenario -> Live Architecture Workbench (with Dynamic SVG Topology & Telemetry Gauges) -> Debrief, Real-World Contact & Auto-Checkpoint**.
+| Era | Name | Focus |
+| --- | --- | --- |
+| Era 0 | Ground Zero | Bare loft: build Git, Docker, Kubernetes, vLLM and the gateway from scratch |
+| Era 1 | Day 1 Loft | Local lab, Linux proxy and Kubernetes GitOps |
+| Era 2 | The GPU Aisle | Capacity math, GPU isolation and vLLM / llm-d |
+| Era 3 | Multi-Team Scale | Kueue training and a 30-team AI gateway |
+| Era 4 | Enterprise Reckoning | FinOps, burn alerts, supply chain and the EU AI Act |
+| Era 5 | 03:14 War Room & Staff Board | A blind 0.9% ECONNRESET outage and the 70B @ 500 defense |
+
+Era 0 is a full Era, not a prologue: the Floor is bare concrete and you build five **Foundations** (Git repo, Docker container, Kubernetes control plane, first AI worker pod, AI gateway) step by step before Era 1 traffic arrives.
+
+When production degrades, **Escalation** follows in three tiers: a **Buzz** on the Phone, an **Interception** where a teammate stops you on the Floor, and a **Red Alert Lockdown** once the error budget is gone. Shortcuts, tech debt and audit risk build up as **Carry-Over State** and come back as **Recurring Faults** in later Eras.
+
+### Stations
+
+From Era 1 you work at **Stations** on the Floor:
+
+- **Desk**: the shell and Git repo, where you edit, build and ship.
+- **GPU Server Aisle**: the live animated Topology and nodes.
+- **Glass Whiteboard**: formulas, blueprints and simulators.
+- **SEV-1 War Room**: Incident Labs and fault containment (opens in Era 5).
+- **Boardroom**: Era sign-off and career review.
+
+### The Phone
+
+The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox of teammate briefs), **Pager** (live production alerts), **Timeline** (the Timeline Tree), **Evidence**, **Floor Map** (quick Station navigation), **Watch & AI** (simulation speed, key bindings and the optional NPC LLM), **Codex**, **Saves** (Checkpoints), **Practice Drills** and **Desk**.
+
+### Timeline Tree, Rank, Level & Career Endings
+
+- **Timeline Tree**: the Phone's branching map of your career. Rewind to any earlier Era to start a new **Timeline Branch** (the abandoned branch is kept), or jump ahead to a later Era.
+- **Jumped Career**: skipping Eras fills them with each Era's **Canonical Stack**, which clears its exit targets but leaves optional hardening undone. A Jumped Career gains at most one Rank step per skipped Era, never above Senior from jumping, and cannot earn the top Career Ending.
+- **Rank**: Junior, Mid-Level, Senior, Staff. It changes only at Era boundaries, based on Carry-Over State, and belongs to the Timeline Branch.
+- **Level**: rises with XP from Missions and Practice Drills. It never affects Rank or the Career Ending.
+- **Career Ending**: one final outcome per Timeline Branch, awarded when Era 5 resolves or after an unrecovered Red Alert Lockdown.
 
 ## Career Codex, Checkpoints & Adaptive Audio
 

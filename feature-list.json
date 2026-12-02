@@ -607,7 +607,35 @@
         "It uses only glossary terms (no Chapter, Sandbox or Workbench)",
         "How to Play and Verification still work as written"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "branch": "feature/F07-readme-floor",
+      "completed": null,
+      "commit": null,
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Six Eras on the Floor",
+          "status": "done",
+          "tests": [
+            "F07: README describes six Eras on the Floor"
+          ],
+          "verification": "Single-file suite is the affected set (README.md is read only by this new check; no game code changed): 57/57 passed. Seen red first: README names Era 0 as Ground Zero.",
+          "date": "2026-12-02"
+        },
+        {
+          "n": 2,
+          "title": "Glossary terms only; Practice Drills with live counts",
+          "status": "todo"
+        },
+        {
+          "n": 3,
+          "title": "How to Play, Controls and Verification work as written",
+          "status": "todo"
+        }
+      ],
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F06 (main lacks F02-F06). Q2 README.md + tests/verify.mjs + bookkeeping only; no game code. Q3 sections: title+pitch, How to Play, Controls, The Floor & six Eras (table; Era 0 builds five Foundations), Stations, The Phone, Timeline Tree/Rank/Level/Career Endings, Practice Drills & Career Codex, Audio & optional NPC LLM, Verification. Q4 drill counts kept and test-checked against data; no suite count in Verification. Q5 list default keys (WASD/arrows, E, P, Space, /), rebindable in Watch settings. Q6 F07 checks: Era 0-5 names from WORLD_ERAS + Floor; F06 banned words absent and glossary terms present; How to Play/Verification commands present and their files exist. Q7 three steps, one per acceptance criterion."
     },
     {
       "id": "F08",

@@ -2683,6 +2683,26 @@ check('F06: no player-facing text uses legacy names', () => {
   assert.ok(els['view-codex'].innerHTML.includes('across your Kestrel AI career'), 'Codex speaks of a career, not a campaign');
 });
 
+// F07. README describes the Floor in glossary terms
+const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+
+// F07 step 1. The README describes six Eras (Era 0 through Era 5) on the Floor
+check('F07: README describes six Eras on the Floor', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  assert.equal(eras.length, 6);
+  for (const e of eras) {
+    const row = README.split('\n').find((l) => l.includes(`Era ${e.num}`) && l.includes(e.name));
+    assert.ok(row, `README names Era ${e.num} as ${e.name}`);
+  }
+  assert.equal(/Era 6\b/.test(README), false, 'No Era 6');
+  assert.ok(/^## The Floor & the Six Eras$/m.test(README), 'README has a Floor & Eras section');
+  assert.ok(/five \*\*Foundations\*\*/.test(README), 'Era 0 builds five Foundations');
+  for (const s of WORLD_DATA.WORLD_STATIONS) {
+    const name = s.phoneName.replace(/\s*\(.*\)$/, '');
+    assert.ok(README.includes(name), `README names the ${name} Station`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
