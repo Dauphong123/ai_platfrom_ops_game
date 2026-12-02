@@ -213,12 +213,12 @@
       id: 'math-12',
       moduleId: 'm3',
       title: '8B Concurrent Requests on 24 GB GPU',
-      prompt: 'On a 24 GB GPU, ~4 GiB remains for KV cache (~30,000 cached tokens at 128 KiB/tok). At 4,000 context tokens per request, how many concurrent users fit?',
+      prompt: 'On a 24 GB GPU, ~3.7 GiB remains for KV cache (~30,000 cached tokens at 128 KiB/tok). At 4,000 context tokens per request, how many concurrent users fit?',
       formula: 'floor(30,000 / 4,000)',
       unit: 'users',
       expected: 7,
       tolerance: 1,
-      steps: '4 GiB = 4,194,304 KiB / 128 KiB ≈ 32,768 (~30,000 conservative). 30,000 / 4,000 = 7.5 -> 7 concurrent users!'
+      steps: '3.7 GiB = 3,879,731 KiB / 128 KiB ≈ 30,310 (~30,000). 30,000 / 4,000 = 7.5 -> 7 concurrent users!'
     },
     {
       id: 'math-13',
@@ -349,7 +349,7 @@
       id: 'math-24',
       moduleId: 'm10',
       title: 'Worked 70B Interview Design GPU Count',
-      prompt: 'Serve 70B FP8 (70 GB on 2x 80 GB H100 TP=2 -> 70 GB KV -> 210k tokens at 2,000 tokens/user; plan at 100 users/replica) to 500 concurrent users with `replicas = ceil(peak / users_per_replica * 1.25) + 1`. How many total H100 GPUs?',
+      prompt: 'Serve 70B FP8 (65.8 GiB on 2x 80 GB H100 TP=2 -> 64.4 GiB KV -> ~211k tokens at 2,000 tokens/user; plan at 100 users/replica) to 500 concurrent users with `replicas = ceil(peak / users_per_replica * 1.25) + 1`. How many total H100 GPUs?',
       formula: '(ceil(500 / 100 * 1.25) + 1) replicas * 2 H100 GPUs per replica',
       unit: 'H100 GPUs',
       expected: 16,
@@ -360,23 +360,23 @@
       id: 'math-25',
       moduleId: 'm3',
       title: '8B INT4 Concurrency Upgrade (24 GB L4)',
-      prompt: 'Quantize 8.03B weights from BF16 to INT4 (`3.74 GiB` weights) on a 24 GB GPU (`20.25 GiB` usable minus `1.5 GiB` work -> `15.0 GiB` KV). At `128 KiB/tok` (~123k tokens) and `4,000` tokens/user, how many concurrent users fit?',
-      formula: '(15.0 * 1024 * 1024 / 128) / 4000',
+      prompt: 'Quantize 8.03B weights from BF16 to INT4 (`3.74 GiB` weights) on a 24 GB GPU (`22.35 GiB * 0.9 = 20.1 GiB` usable minus `1.5 GiB` work -> `14.9 GiB` KV). At `128 KiB/tok` (~122k tokens) and `4,000` tokens/user, how many concurrent users fit?',
+      formula: '(14.9 * 1024 * 1024 / 128) / 4000',
       unit: 'users',
       expected: 30,
       tolerance: 2,
-      steps: '15.0 GiB / 128 KiB = ~123,000 tokens -> 123,000 / 4,000 = ~30 concurrent users (up from 7 in BF16; ~60 at 4k / ~30 at 8k with FP8 KV cache!).'
+      steps: '14.9 GiB / 128 KiB = ~122,000 tokens -> 122,000 / 4,000 = ~30 concurrent users (up from 7 in BF16; ~60 at 4k / ~30 at 8k with FP8 KV cache!).'
     },
     {
       id: 'math-26',
       moduleId: 'm3',
       title: '70B FP8 Concurrent Users on 2x 80 GB H100',
-      prompt: '70.6B in FP8 (`65.8 GiB` weights) on `2x 80 GB H100` (`143.3 GiB` total usable minus `4 GiB` work = `73.5 GiB` KV). With `320 KiB/tok` (~241k tokens) at `4,000` tokens/user, roughly how many concurrent users fit?',
-      formula: '(73.5 * 1024 * 1024 / 320) / 4000',
+      prompt: '70.6B in FP8 (`65.8 GiB` weights) on `2x 80 GB H100` (`2 * 74.5 GiB * 0.9 = 134.1 GiB` usable minus `65.8 GiB` weights and `4 GiB` work = `64.4 GiB` KV). With `320 KiB/tok` (~211k tokens) at `4,000` tokens/user, roughly how many concurrent users fit?',
+      formula: '(64.4 * 1024 * 1024 / 320) / 4000',
       unit: 'users',
-      expected: 60,
+      expected: 52,
       tolerance: 2,
-      steps: '73.5 GiB / 320 KiB = ~241,000 tokens -> 241,000 / 4,000 = ~60 concurrent users.'
+      steps: '64.4 GiB / 320 KiB = ~211,000 tokens -> 211,000 / 4,000 = ~52 concurrent users.'
     },
     {
       id: 'math-27',

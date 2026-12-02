@@ -547,12 +547,12 @@
       prompt: 'Can you serve Llama-3.1-8B (BF16) on a SINGLE 24 GB NVIDIA L4 GPU for 200 concurrent users at 4,000 context tokens each?',
       options: [
         'Yes — 24 GB fits 200 concurrent users easily with ~200 KiB per user',
-        'No — ~15 GiB weights + ~1.5 GiB activations leave only ~4 GiB for KV (~30,000 tokens -> ~7 users @ 4k ctx; even INT4+FP8 KV only reaches ~60 @ 4k)',
+        'No — ~15 GiB weights + ~1.5 GiB activations leave only ~3.7 GiB for KV (~30,000 tokens -> ~7 users @ 4k ctx; even INT4+FP8 KV only reaches ~60 @ 4k)',
         'Yes, if you set gpu_memory_utilization to 0.4',
         'No, because L4 GPUs cannot run BF16 inference at all'
       ],
       answer: 1,
-      explanation: 'On 24 GB (~22.5 GiB * 0.9 - 15 - 1.5 = ~4 GiB KV), 4 GiB / 128 KiB ≈ 30,000 cached tokens -> ~7 users at 4k context. 200 users requires more replicas or larger GPUs.'
+      explanation: 'On 24 GB (22.35 GiB * 0.9 = 20.1 GiB usable - 15 - 1.5 = ~3.7 GiB KV), 3.7 GiB / 128 KiB ≈ 30,000 cached tokens -> ~7 users at 4k context. 200 users requires more replicas or larger GPUs.'
     },
     {
       id: 'm3-q5',

@@ -112,7 +112,7 @@
       file: 'platform/gateway/timeouts.yaml',
       shellCmd: 'cat runbooks/capacity-math.md',
       station: 'whiteboard',
-      answer: 'Llama-3-70B @ 500 concurrent users at 2,000-token context: FP8 weights are ~70 GB, so one replica is a `TP=2` pair of 80 GB H100s with ~70 GB left for KV (`320 KiB/tok` -> ~210k tokens -> ~105 users by memory). Plan at **100 users/replica**: `ceil(500 / 100 * 1.25) + 1` = 8 replicas (25% headroom + 1 spare) = **`16` H100s**, warm min 5.'
+      answer: 'Llama-3-70B @ 500 concurrent users at 2,000-token context: FP8 weights are 65.8 GiB, so one replica is a `TP=2` pair of 80 GB H100s (134.1 GiB usable) with 64.4 GiB left for KV (`320 KiB/tok` -> ~211k tokens -> ~105 users by memory). Plan at **100 users/replica**: `ceil(500 / 100 * 1.25) + 1` = 8 replicas (25% headroom + 1 spare) = **`16` H100s**, warm min 5.'
     },
     {
       id: 'k-sm-active',

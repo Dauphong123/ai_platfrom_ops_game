@@ -571,11 +571,11 @@
       id: 'm10-q2',
       moduleId: 'm10',
       type: 'numeric',
-      prompt: 'Worked 70B Interview Design (Lecture 10): 70B FP8 (70 GB weights) runs on 2x 80 GB H100s (TP=2, 160 GB * 0.9 = 144 GB usable, minus 70 weights & ~4 GB working = 70 GB KV). At safe BF16 KV (320 KiB/tok), roughly how many users fit per replica at 2,000 average context tokens?',
+      prompt: 'Worked 70B Interview Design (Lecture 10): 70.6B FP8 (65.8 GiB weights) runs on 2x 80 GB H100s (TP=2, 2 * 74.5 GiB = 149 GiB * 0.9 = 134.1 GiB usable, minus 65.8 GiB weights & 4 GiB working = 64.4 GiB KV). At safe BF16 KV (320 KiB/tok), roughly how many users fit per replica at 2,000 average context tokens?',
       unit: 'users / replica',
       expected: 105,
       tolerance: 10,
-      explanation: '70 GB / 320 KiB ≈ 218,000 (~210,000) tokens. Divided by 2,000 tokens/user ≈ 105 (~100) concurrent users per replica by memory (subject to benchmark latency check).'
+      explanation: '64.4 GiB / 320 KiB ≈ 211,000 tokens. Divided by 2,000 tokens/user ≈ 105 concurrent users per replica by memory; plan at 100 users/replica until a benchmark confirms the latency target.'
     },
     {
       id: 'm10-q3',

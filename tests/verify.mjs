@@ -142,8 +142,8 @@ check('All 32 math drills match independent programmatic computations', () => {
     'math-22': 720 / 14.4,
     'math-23': (Math.ceil((40 / 6) * 1.25) + 1) * 2 * 730 * 3,
     'math-24': (Math.ceil((500 / 100) * 1.25) + 1) * 2,
-    'math-25': Number((((15.0 * 1024 * 1024) / 128) / 4000).toFixed(1)),
-    'math-26': Math.floor(((73.5 * 1024 * 1024) / 320) / 4000),
+    'math-25': Number((((14.9 * 1024 * 1024) / 128) / 4000).toFixed(1)),
+    'math-26': Math.floor(((64.4 * 1024 * 1024) / 320) / 4000),
     'math-27': Math.round((2 * 3350) / 70.6),
     'math-28': Number(((6 / (2500 * 0.3 * 3600)) * 1e6).toFixed(2)),
     'math-29': 8 * 3 * 72,
@@ -2844,6 +2844,50 @@ check('F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k', () => {
     const src = f08Src(rel);
     const chunk = src.slice(src.indexOf(needle), src.indexOf(needle) + 900);
     assert.ok(/~`?30`?\s*(concurrent\s*)?(users\s*)?(at\s*|@\s*)`?8k/i.test(chunk), `${rel} ${needle} states ~30 users at 8k`);
+  }
+});
+
+// F08 step 3. One memory convention: GB -> GiB first, 0.9 once, minus weights and working memory (GiB)
+function f08H100Pair() {
+  const one = (80e9 / F08_GIB) * 0.9;
+  const usable = 2 * one;
+  const weights = 70.6e9 / F08_GIB;
+  const kvGiB = usable - weights - 4;
+  const tokens = (kvGiB * F08_GIB) / (2 * 80 * 8 * 128 * 2);
+  return { one, usable, weights, kvGiB, tokens, at4k: Math.floor(tokens / 4000), at2k: Math.floor(tokens / 2000) };
+}
+check('F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)', () => {
+  const bf16 = f08L4(2, 2);
+  const int4 = f08L4(0.5, 2);
+  const h = f08H100Pair();
+  const g = (x) => x.toFixed(1);
+  assert.deepEqual([g(bf16.usable), g(bf16.weights), g(bf16.kvGiB), bf16.at4k, bf16.at8k], ['20.1', '15.0', '3.7', 7, 3]);
+  assert.deepEqual([g(int4.weights), g(int4.kvGiB), int4.at4k], ['3.7', '14.9', 30]);
+  assert.deepEqual([g(h.one), g(h.usable), g(h.weights), g(h.kvGiB), h.at4k, h.at2k], ['67.1', '134.1', '65.8', '64.4', 52, 105]);
+
+  const banned = [/20\.25 GiB/, /22\.5 GiB/, /71\.6 GiB/, /143\.3 GiB/, /73\.5/, /15\.0 GiB/, /144 GB usable/, /160 GB \* 0\.9/,
+    /\b241k\b|241,000/, /~123,000|~123k/, /~4 GiB/, /~4 users @ 8k/, /`~4` @ `8k`/, /~18\.75 GiB/];
+  for (const rel of F08_TEXT_FILES) {
+    const src = f08Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has old memory figure ${bad}`);
+  }
+  const m25 = MATH_DRILLS.find((d) => d.id === 'math-25');
+  assert.ok(m25.prompt.includes(`${g(bf16.usable)} GiB`) && m25.prompt.includes(`${g(int4.kvGiB)} GiB`), 'math-25 uses 20.1 GiB usable and 14.9 GiB KV');
+  const m26 = MATH_DRILLS.find((d) => d.id === 'math-26');
+  assert.ok(m26.prompt.includes(`${g(h.usable)} GiB`) && m26.prompt.includes(`${g(h.kvGiB)} GiB`), 'math-26 uses 134.1 GiB usable and 64.4 GiB KV');
+  assert.equal(m26.expected, h.at4k, 'math-26 expects ~52 users at 4k');
+  const runbook = JSON.stringify(WORLD_DATA.WORLD_RUNBOOKS);
+  for (const v of [g(h.one), g(bf16.usable), g(h.kvGiB)]) assert.ok(runbook.includes(`${v} GiB`), `capacity runbook states ${v} GiB`);
+  const m3 = JSON.stringify(MODULES.find((m) => m.id === 'm3'));
+  assert.ok(m3.includes(`${g(h.kvGiB)} GiB`) && m3.includes(`~${h.at4k} users`), 'curriculum m3 states 64.4 GiB KV and ~52 users');
+  const design = {
+    'curriculum m10': JSON.stringify(MODULES.find((m) => m.id === 'm10')),
+    'bp-70b-500': JSON.stringify(BLUEPRINTS.find((b) => b.id === 'bp-70b-500')),
+    'int-l10-1': JSON.stringify(INTERVIEWS.find((q) => q.id === 'int-l10-1')),
+    'q 70B users/replica': JSON.stringify(Q_M7_M10.find((q) => /users fit per replica/.test(q.prompt || '')))
+  };
+  for (const [name, text] of Object.entries(design)) {
+    assert.ok(text.includes(`${g(h.usable)} GiB`) && text.includes(`${g(h.kvGiB)} GiB`), `${name} sizes the 70B replica in GiB (134.1 usable, 64.4 KV)`);
   }
 });
 

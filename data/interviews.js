@@ -139,9 +139,9 @@
       moduleId: 'm3',
       roundType: 'Math',
       question: 'Can we serve Llama-3.1-8B on one L4 (24 GB) for 200 concurrent users?',
-      modelAnswer: 'No. In BF16, 8B weights are ~15 GiB (~16 GB), leaving only ~4 GiB for KV cache on a 24 GB card (~22.5 GiB * 0.9 - 15 - 1.5). At 128 KiB/token that holds ~30,000 tokens — only ~7 users at 4,000 context tokens each (not 200). Even quantized to INT4 weights + FP8 KV cache, one L4 reaches roughly ~60 users at 4k (~30 at 8k). Serving 200 requires multiple replicas or larger GPUs, confirmed with a benchmark.',
+      modelAnswer: 'No. In BF16, 8B weights are ~15 GiB (~16 GB), leaving only ~3.7 GiB for KV cache on a 24 GB card (22.35 GiB * 0.9 = 20.1 GiB usable - 15 - 1.5). At 128 KiB/token that holds ~30,000 tokens — only ~7 users at 4,000 context tokens each (not 200). Even quantized to INT4 weights + FP8 KV cache, one L4 reaches roughly ~60 users at 4k (~30 at 8k). Serving 200 requires multiple replicas or larger GPUs, confirmed with a benchmark.',
       rubric: [
-        'Computed ~15 GiB BF16 weights -> ~4 GiB KV room on 24 GB L4',
+        'Computed ~15 GiB BF16 weights -> ~3.7 GiB KV room on 24 GB L4',
         'Used 128 KiB/tok -> ~30,000 tokens -> ~7 users @ 4k ctx',
         'Showed INT4 + FP8 KV gets roughly ~60 at 4k (still <200)',
         'Stated multiple replicas/bigger GPU needed + benchmark verification'
@@ -491,10 +491,10 @@
       moduleId: 'm10',
       roundType: 'Design',
       question: 'Whiteboard Design: Serve a 70B model to 500 concurrent users with p99 TTFT under 1 second (45 min).',
-      modelAnswer: 'Clarify (2k avg ctx, chat, cloud H100s) -> Estimate (70B FP8 = 70 GB -> 2x 80 GB H100 TP=2 -> 144 GB usable - 70 - 4 = 70 GB KV; BF16 KV 320 KiB/tok -> 210k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s) -> Draw (AI Gateway -> Inference Gateway KV-aware llm-d -> vLLM prefix cache + chunked prefill + cached weights + queue-depth autoscaling warm min 5) -> Risks (long prompts -> chunked/P-D disagg; FP8 drop -> CI evals; dead node -> spare).',
+      modelAnswer: 'Clarify (2k avg ctx, chat, cloud H100s) -> Estimate (70B FP8 = 65.8 GiB -> 2x 80 GB H100 TP=2 -> 134.1 GiB usable - 65.8 - 4 = 64.4 GiB KV; BF16 KV 320 KiB/tok -> 210k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s) -> Draw (AI Gateway -> Inference Gateway KV-aware llm-d -> vLLM prefix cache + chunked prefill + cached weights + queue-depth autoscaling warm min 5) -> Risks (long prompts -> chunked/P-D disagg; FP8 drop -> CI evals; dead node -> spare).',
       rubric: [
         'Walked all 5 design steps (Clarify, Estimate, Draw, Failure/Scale, Trade-offs)',
-        'Calculated 70B FP8 = 70 GB on 2x H100 (TP=2) leaving ~70 GB KV',
+        'Calculated 70B FP8 = 65.8 GiB on 2x H100 (TP=2, 134.1 GiB usable) leaving ~64.4 GiB KV',
         'Used 320 KiB/tok -> ~210k tok -> 100 users/replica -> 8 replicas (16 H100s)',
         'Drew AI gateway -> KV-aware llm-d router -> vLLM + warm min 5 + queue autoscaling',
         'Named 3 risks & mitigations (long prompt TTFT, FP8 eval drop, dead node)'

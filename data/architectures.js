@@ -188,22 +188,22 @@
               label: 'Weights memory & GPU topology per replica (70B FP8 on 80 GB H100s)',
               options: [
                 '140 GB on 1x H100',
-                '70 GB in FP8 -> 2x 80 GB H100s per replica with tensor parallel 2 (TP=2)',
+                '65.8 GiB in FP8 -> 2x 80 GB H100s per replica with tensor parallel 2 (TP=2)',
                 '35 GB on 4x L4 over PCIe'
               ],
               answer: 1,
-              note: '2x 80 GB H100s = 160 GB * 0.9 = 144 GB usable - 70 GB weights - 4 GB working memory = 70 GB KV room!'
+              note: '2x 80 GB H100 = 149 GiB * 0.9 = 134.1 GiB usable - 65.8 GiB FP8 weights (70.6B) - 4 GiB working = 64.4 GiB KV room!'
             },
             {
               id: 's70-2',
               label: 'Safe KV cache budget & users per replica (BF16 320 KiB/tok, 2,000 avg ctx)',
               options: [
-                '~210,000 tokens -> ~105 users per replica by memory; plan at 100 users/replica (benchmark verifies TTFT cap)',
+                '~211,000 tokens -> ~105 users per replica by memory; plan at 100 users/replica (benchmark verifies TTFT cap)',
                 '~10,000 tokens -> 5 users per replica',
                 '~2,000,000 tokens -> 1,000 users per replica'
               ],
               answer: 0,
-              note: '70 GB / 320 KiB ≈ 210k tokens / 2,000 avg ctx ≈ 105 users by memory; plan at 100 users/replica (note FP8 KV halves to 160 KiB/tok).'
+              note: '64.4 GiB / 320 KiB ≈ 211k tokens / 2,000 avg ctx ≈ 105 users by memory; plan at 100 users/replica (note FP8 KV halves to 160 KiB/tok).'
             },
             {
               id: 's70-3',

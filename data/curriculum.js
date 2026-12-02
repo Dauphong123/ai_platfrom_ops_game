@@ -123,9 +123,9 @@
         'Inference has two phases: Prefill (processes whole prompt at once -> compute-bound -> drives TTFT) and Decode (1 token at a time -> memory-bandwidth-bound -> drives ITL).',
         'Batching reads model weights once per step across the batch -> total tok/s climbs steeply, per-request speed drops gently until KV memory or compute saturates.',
         '4 Core Formulas: Weights = N_params * bytes; KV/token = 2 * n_layers * n_kv_heads * d_head * bytes; Decode ceiling <= BW / M_weights; Cost/1M = (price/hr / (tok/s * 3600)) * 1e6.',
-        '8B BF16 on 24 GB L4: ~22.5 GiB usable * 0.9 - 15 GiB weights - 1.5 GiB activations = ~4 GiB KV; 128 KiB/tok -> ~30,000 tokens -> ~7 users @ 4k ctx (~4 users @ 8k!).',
-        '8B INT4 frees ~11 GiB into KV (3.74 GiB wts -> ~15.0 GiB KV -> ~123,000 tok -> ~30 users @ 4k; FP8 KV: ~60 @ 4k, ~30 @ 8k); decode ceilings L4 ~19 tok/s vs H100 ~200 tok/s.',
-        '70B FP8 on 2x 80 GB H100 TP=2: 65.8 GiB weights -> ~73.5 GiB KV (320 KiB/tok) -> 241k tok (~60 users) @ ~95 tok/s ceiling; 30% util triples unit cost (0.67 vs 2.22 EUR/1M).',
+        '8B BF16 on 24 GB L4: 22.35 GiB * 0.9 = 20.1 GiB usable - 15 GiB weights - 1.5 GiB activations = ~3.7 GiB KV; 128 KiB/tok -> ~30,000 tokens -> ~7 users @ 4k ctx (~3 users @ 8k!).',
+        '8B INT4 frees ~11 GiB into KV (3.74 GiB wts -> ~14.9 GiB KV -> ~122,000 tok -> ~30 users @ 4k; FP8 KV: ~60 @ 4k, ~30 @ 8k); decode ceilings L4 ~19 tok/s vs H100 ~200 tok/s.',
+        '70B FP8 on 2x 80 GB H100 TP=2: 134.1 GiB usable - 65.8 GiB weights - 4 GiB working -> ~64.4 GiB KV (320 KiB/tok) -> ~211k tok (~52 users @ 4k) @ ~95 tok/s ceiling; 30% util triples unit cost (0.67 vs 2.22 EUR/1M).',
         'Adding a 2nd GPU replica scales concurrent users, NOT single-user tok/s speed (requires faster GPU, smaller/quantized weights, TP, or speculative decoding).',
         'Full fine-tune w/ Adam mixed precision uses ~16 bytes/param (weights + gradients + optimizer state) = 128 GB for 8B before activations.',
         '2026 caveats: MoE keeps all experts in VRAM even if few are active per token; MLA and sliding-window attention shrink KV cache.'
@@ -362,12 +362,12 @@
         'Level 11 Finish Repo: One command rebuilds everything on a FRESH cloud account; README includes architecture diagram, request & training paths, "why X over Y" trade-offs, 2 weakest parts fixed, and honest "known limits" section.',
         'Level 11 Public Write-up: "Serving an open LLM on Kubernetes at X ms p99 for Y EUR per 1M tokens" (goal, setup, benchmark method, goodput/cost graphs, 3 settings & their cost, 1 debugging incident, next steps).',
         '45-min System Design Framework: Clarify (5m) -> Estimate w/ L3 math (10m) -> Draw (15m) -> Failure & Scale at 2x/dead node/bad release (10m) -> Trade-offs (5m).',
-        'Worked 70B @ 500 concurrent users (<1s p99 TTFT, 2,000-token avg context): FP8 = 70 GB on 2x H100 (TP=2) -> 144 GB usable - 70 - 4 = 70 GB KV; 320 KiB/tok (BF16 safe) -> 210k tok -> ~105 users by memory; plan at 100 users/replica (benchmark confirms) -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s (warm min 5).',
+        'Worked 70B @ 500 concurrent users (<1s p99 TTFT, 2,000-token avg context): FP8 = 65.8 GiB on 2x H100 (TP=2) -> 134.1 GiB usable - 65.8 - 4 = 64.4 GiB KV; 320 KiB/tok (BF16 safe) -> ~211k tok -> ~105 users by memory; plan at 100 users/replica (benchmark confirms) -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s (warm min 5).',
         'Job Market Reality: Postings ask 2-10 yrs; enter via DevOps/SRE/junior platform/working-student; business German opens Airbus/TKMS, English-only at AI labs/startups (DeepL, Mistral); optional CKA (after M2) or AWS Assoc; 1 merged PR into vLLM/llm-d/K8s.'
       ],
       formulasOrCommands: [
         'Design loop (45 min): Clarify (5m) -> Estimate (10m) -> Draw (15m) -> Failure & Scale (10m) -> Trade-offs (5m)',
-        '70B FP8 @ 500 users (2,000 ctx): 70 GB KV / 320 KiB = 210k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas (16 H100s)'
+        '70B FP8 @ 500 users (2,000 ctx): 64.4 GiB KV / 320 KiB = ~211k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas (16 H100s)'
       ],
       labs: [
         { name: 'Fresh-Account Rebuild Test', proves: 'Stranger rebuilds entire platform from README alone in 1 command', time: '6 h' },

@@ -698,12 +698,18 @@
           "tests": [
             "F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k"
           ],
-          "verification": "Single-file suite is the affected set (text-only changes in data/ and js/ strings; check scans every data/*.js and js/*.js line): 61/61 passed. Seen red first: data/curriculum.js:127 quotes ~60 INT4+FP8 KV users without saying 4k. Fixed 10 files incl. ones the audit did not list (questions-m0-m3/m4-m6, interviews, world-shell). NPC answer and e2-quant why also moved to GiB (20.1 usable, 3.74 weights, 14.9 KV)."
+          "verification": "Single-file suite is the affected set (text-only changes in data/ and js/ strings; check scans every data/*.js and js/*.js line): 61/61 passed. Seen red first: data/curriculum.js:127 quotes ~60 INT4+FP8 KV users without saying 4k. Fixed 10 files incl. ones the audit did not list (questions-m0-m3/m4-m6, interviews, world-shell). NPC answer and e2-quant why also moved to GiB (20.1 usable, 3.74 weights, 14.9 KV).",
+          "commit": "f6662e3"
         },
         {
           "n": 3,
           "title": "One GiB memory convention (0.9 applied once) for L4 and H100",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)"
+          ],
+          "verification": "Single-file suite is the affected set (text + math-25/26 drill values; check scans every data/*.js and js/*.js file for old figures): 62/62 passed. Seen red first: data/architectures.js still has old memory figure /144 GB usable/. math-26 expected 60 -> 52; math-25/26 independent values updated to 14.9 / 64.4 GiB. Also fixed BF16 8B KV ~4 -> ~3.7 GiB and ~4 -> ~3 users @ 8k (floor, same as calcCapacity)."
         },
         {
           "n": 4,
@@ -721,7 +727,7 @@
           "status": "todo"
         }
       ],
-      "commit": "43eaaca"
+      "commit": "f6662e3"
     },
     {
       "id": "F09",

@@ -164,8 +164,8 @@
         category: 'Capacity Math',
         summary: 'Prove concurrency, decode speed, and utilization unit costs on paper within <=20% of vLLM.',
         bullets: [
-          'Convert decimal `GB` to binary `GiB` (`~7%` smaller: `24 GB = 22.5 GiB * 0.9 - 1.5 work`); separate **Prefill** (compute/TTFT) from **Decode** (memory bandwidth/ITL).',
-          'Compute `8B BF16` (`15 GiB`, `128 KiB/tok` GQA `32/8` -> `~7` @ `4k`, `~4` @ `8k`, `19 tok/s` L4 / `200` H100), `8B INT4` (`3.74 GiB` -> `15.0 GiB KV` -> `~30` users @ `4k`; `FP8` KV: `~60` @ `4k`, `~30` @ `8k`), and `70B FP8 2xH100` (`65.8 GiB` -> `73.5 GiB KV`, `320 KiB/tok` -> `~60` users, `~95 tok/s`).',
+          'Convert decimal `GB` to binary `GiB` (`~7%` smaller: `24 GB = 22.35 GiB`, `* 0.9 = 20.1 GiB` usable, `- 1.5` work); separate **Prefill** (compute/TTFT) from **Decode** (memory bandwidth/ITL).',
+          'Compute `8B BF16` (`15 GiB`, `128 KiB/tok` GQA `32/8` -> `~7` @ `4k`, `~3` @ `8k`, `19 tok/s` L4 / `200` H100), `8B INT4` (`3.74 GiB` -> `14.9 GiB KV` -> `~30` users @ `4k`; `FP8` KV: `~60` @ `4k`, `~30` @ `8k`), and `70B FP8 2xH100` (`134.1 GiB` usable - `65.8 GiB` -> `64.4 GiB KV`, `320 KiB/tok` -> `~52` users @ `4k`, `~95 tok/s`).',
           'Explain why adding a 2nd GPU replica never speeds up 1 user (`speculative decoding` / TP / faster GPU needed), watch **MoE** total VRAM + **MLA**/sliding-window `config.json`, avoid `30%` idle penalties (`0.67` -> `2.22 EUR/1M`), and size full Adam training at `16 B/param` (`128 GB`).'
         ],
         artifactTemplate: 'M_weights = N*bytes | KV/tok = 2*L*kv_heads*d_head*bytes | Decode <= BW/M_weights | Cost/1M = (EUR/h / (tok/s * 3600)) * 1e6'
@@ -262,7 +262,7 @@
         category: 'Capstone & Career',
         summary: 'Fresh-account rebuild portability, public results write-up, 45-min whiteboard math, and EU market execution.',
         bullets: [
-          'Execute the **45-min System Design framework** (`Clarify 5m -> Estimate 10m -> Draw 15m -> Failures 10m -> Trade-offs 5m`) on **70B FP8 @ 500 users** (`2,000` ctx -> `70 GB` KV / `320 KiB` = `210k` tok -> plan `100 users/replica` -> `ceil(500 / 100 * 1.25) + 1` = `8` replicas / **`16 H100s`**, warm min `5`).',
+          'Execute the **45-min System Design framework** (`Clarify 5m -> Estimate 10m -> Draw 15m -> Failures 10m -> Trade-offs 5m`) on **70B FP8 @ 500 users** (`2,000` ctx -> `64.4 GiB` KV / `320 KiB` = `~211k` tok -> plan `100 users/replica` -> `ceil(500 / 100 * 1.25) + 1` = `8` replicas / **`16 H100s`**, warm min `5`).',
           'Prove 1-command rebuild on a **fresh cloud account**; compare `vLLM vs SGLang`, `Kueue vs plain Jobs`, `LiteLLM vs Agent Router`; fix 2 weak parts + write honest **"known limits"**; publish the 7-part post `"Serving open LLM on K8s at X ms p99 for Y EUR/1M"` alongside **3 numbered stories**.',
           'Navigate DACH/EU hiring (`2–10 yr` postings -> bridge via DevOps/SRE/working-student; business German -> `Airbus`/`TKMS`, English -> AI startups; optional `CKA` + `AWS Associate`; `1h/wk` drills + **1 merged PR** into `vLLM`/`llm-d`/K8s).'
         ],
