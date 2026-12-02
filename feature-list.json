@@ -867,9 +867,13 @@
         {
           "n": 7,
           "title": "Banned V0-string scan over data/ and js/",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F09: no vLLM V0 terms anywhere in game text"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 72/72 passed. Steps 1-6 had already removed every V0 term, so red was shown by mutation: planting --enable-prefix-caching, vllm:gpu_cache_usage_perc and # GPU blocks: 1850 in data/incidents.js each failed the check, then reverted. Allowed on purpose: --no-enable-prefix-caching (V1 opt-out) and world-sim \"GPU blocks kernel drivers\". Test fix: the step 5 check no longer scans tests/verify.mjs (it matched this check own regexes); the clean Era 2 ship already enforces the new keys."
         }
       ]
     },

@@ -3079,8 +3079,9 @@ check('F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens', () 
   WorldSim.patchFileKey(sh, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
   assert.ok(WorldShell.exec(sh, 'vllm metrics').output.join(' ').includes('82%'), 'static-first + llm-d restores the hit rate');
 
-  for (const rel of ['js/world-sim.js', 'js/world-shell.js', 'js/world-topology.js', 'js/world-npcs.js', 'data/world-eras.js', 'tests/verify.mjs']) {
-    const src = f09Src(rel).replace(/check\('F09: fleet\.yaml[\s\S]*?\n\}\);\n/, '');
+  // The clean Era 2 ship walkthrough can only pass e2-vllm with the new keys.
+  for (const rel of ['js/world-sim.js', 'js/world-shell.js', 'js/world-topology.js', 'js/world-npcs.js', 'data/world-eras.js']) {
+    const src = f09Src(rel);
     assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(src), false, `${rel} still uses the old vllm_* keys`);
   }
 });
@@ -3099,6 +3100,15 @@ check('F09: Drill 3 matches vLLM reserving gpu_memory_utilization at startup', (
   assert.ok(/startup/i.test(right) && /time-slic/i.test(right), 'm9-q7 answer covers startup reservation + time-sliced neighbour');
   assert.ok(/reserv/i.test(q.explanation) && /startup/i.test(q.explanation));
   assert.equal(/activation\/KV headroom/.test(q.explanation), false);
+});
+
+check('F09: no vLLM V0 terms anywhere in game text', () => {
+  const banned = [/gpu_cache_usage/, /# ?(GPU|CPU) blocks:/, /\bGPU blocks are\b/, /enable[-_]chunked[-_]prefill/i, /enableChunkedPrefill/,
+    /(?<!no-)enable[-_]prefix[-_]caching/, /vllm_prefix_cache/, /vllm_chunked_prefill/, /gpu_executor\.py/];
+  for (const rel of F09_FILES) {
+    const src = f09Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has V0 term ${bad}`);
+  }
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
