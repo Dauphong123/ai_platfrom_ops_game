@@ -1185,8 +1185,8 @@
         "art25_provider_check is replaced or explained with the correct article for fine-tuned GPAI models",
         "Timeline is stated: GPAI obligations from 2 Aug 2025, high-risk obligations from 2 Aug 2026 (with the proposed Digital Omnibus delay noted)"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
       "notes": "Agreed 2026-12-02: (1) Kestrel People team screens job applicants with a third-party vendor CV-screening system through the gateway = Annex III point 4 high-risk, Kestrel is deployer, Art. 26(6) >= 6m logs; Lukas applies the 6m floor platform-wide as internal policy. (2) Keep key art25_provider_check, meaning: Kestrel has not rebranded, substantially modified or repurposed the vendor high-risk system (Art. 25(1)); fine-tuned GPAI models explained via Chapter V / Art. 53 and the Commission guidelines 1/3-training-compute rule (obligations limited to the modification). (3) Sim rule logic unchanged, only wording. (4) Timeline: in force 1 Aug 2024, GPAI 2 Aug 2025 (existing models 2 Aug 2027), Art. 50 2 Aug 2026, Annex III high-risk 2 Dec 2027 and Annex I 2 Aug 2028 after the adopted (2026) Digital Omnibus; no regulation number. (5) m8-q10 explanation gains one sentence; lt-49 untouched. (6) Tests: F12 checks in tests/verify.mjs.",
       "branch": "feature/F12-eu-ai-act-scope",
@@ -1224,7 +1224,25 @@
           "date": "2026-12-02",
           "verification": "tests/verify.mjs is the only test file and the affected set (runbook, codex, M8, e4-euai, F06 scan): 92/92 passed. Seen red first: runbook had no dates. Test helper f12Block now ends at the enclosing ] or } instead of a fixed 1800 chars (the runbook outgrew it); this narrows, not widens, what is scanned."
         }
-      ]
+      ],
+      "completed": "2026-12-02",
+      "commit": "48802b4",
+      "files": [
+        "data/world-eras.js",
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/questions-m7-m10.js",
+        "js/world-npcs.js",
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F12: Art. 26(6) is tied to the high-risk hiring-screening deployer",
+        "F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53",
+        "F12: EU AI Act dates incl. the adopted Digital Omnibus"
+      ],
+      "verification": "Branch diff vs F11 touches only data/js text files and tests/verify.mjs; tests/verify.mjs is the only test file and covers them all (sim, shell, NPC, codex, curriculum, questions, F06 name scan, VM boot of all scripts): 92/92 passed. No escalation needed beyond it."
     },
     {
       "id": "F13",
