@@ -920,8 +920,8 @@
         "The n=120 CI half-width is corrected to about +/-6 points (incidents.js:1037)",
         "Mathlab's eval simulator and the text no longer contradict each other on whether ~690 detects a 3-point drop"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
       "branch": "feature/F10-slo-eval-stats",
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F09-vllm-v1. Q2 page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m, ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h; defaults 1m-spike/6x-6h; old 14.4x-1h-and-6x-6h fails. Q3 SLO_TARGET 0.999, burnRate = (err%/100)/(1-SLO) = err%*10, no TTFT/fault extras (faults already add 1.4% err); drain and thresholds unchanged. Q4 burnAlert stays instantaneous (no window history) - out of scope. Q5 gate stays >=686 paired; text: ~690 = unpaired two-proportion n for 5-pt drop 90->85; 3-pt unpaired ~2,000; paired McNemar n=(1.96*sqrt(p_d)+0.84*sqrt(p_d-d^2))^2/d^2, 690 paired catches 3-pt only if discordant rate <= ~8%. Q6 Mathlab eval sim: unpaired/paired toggle + discordant slider (default 8%), paired SE sqrt((p_d-d^2)/n), banner says within noise; n=690 88->85 unpaired hidden, paired@8% clear. Q7 120 cases => +/-6 pts (5.8 at 88%); promptfoo eval output computes half-width from ci_eval_cases; 200 => +/-4.2 stays. Q8 sweep all copies (world-sim, npcs, world-eras, codex, interviews lt-41, math-17, curriculum M7/M8, pager-labs); SVG short labels stay. Q9 tests in verify.mjs incl banned-string scan. Q10 no save migration.",
@@ -933,7 +933,7 @@
           "tests": [
             "F10: e4-burn needs the OR'd multi-window burn rules"
           ],
-          "commit": null,
+          "commit": "c09e8b5",
           "date": "2026-12-02",
           "verification": "Single-file suite is the affected set (tests/verify.mjs is the only test file; it runs the clean Era 2-5 ship walkthrough): 73/73 passed. Seen red first: clean Era 4 ship failed on the new rule strings. Test fix: walkthrough uses literals (F10 consts are defined later in the file; TDZ)."
         },
@@ -944,7 +944,7 @@
           "tests": [
             "F10: burnRate = error rate / (1 - SLO target)"
           ],
-          "commit": null,
+          "commit": "7b2129a",
           "date": "2026-12-02",
           "verification": "Single-file suite: 74/74 passed (incl. Beginner Safe Mode budget, burnErrorBudget and Era 0 no-burn checks). Seen red first (WorldSim.SLO_TARGET undefined). Sanity: default Eras 1-5 burn 46-89x (err 4.6-8.9%); drain is capped at burn >= 15.3 so budget pacing is unchanged in practice."
         },
@@ -955,7 +955,7 @@
           "tests": [
             "F10: Mathlab eval sim pairs with McNemar and agrees with the text"
           ],
-          "commit": null,
+          "commit": "c7ba8c7",
           "date": "2026-12-02",
           "verification": "Single-file suite: 75/75 passed (boots the full app VM, renders the eval sim). Seen red first (evalNoise undefined). Asserted: 690 unpaired 88->85 hidden; paired at 8% discordant clear, at 20% hidden; required n 686 (5-pt unpaired), ~2,030 (3-pt unpaired), ~695 (3-pt paired @8%); 120 cases at 88% = +/-5.8. Discordant slider always shown (labelled paired mode) instead of conditionally."
         },
@@ -966,7 +966,7 @@
           "tests": [
             "F10: eval sample sizes say whether they are paired or unpaired"
           ],
-          "commit": null,
+          "commit": "f20c20a",
           "date": "2026-12-02",
           "verification": "Single-file suite: 76/76 passed. Seen red first (math-17 not labelled unpaired). Scan over string literals in data/, js/, js/views/: any literal tying 686/690/700 cases to a 3-pt drop must state the discordant-rate condition or the ~2,000 unpaired size; mutation (planting 'Gate with >= 686 paired evals to catch -3% drops.' in world-eras) failed it, then reverted. Test fix: first draft rejected the correct '690 unpaired ... 3-pt needs ~2,000' sentence; now accepts the 2,000 figure."
         },
@@ -977,7 +977,7 @@
           "tests": [
             "F10: 120-case CI half-width is about +/-6 points"
           ],
-          "commit": null,
+          "commit": "3b1cdc6",
           "date": "2026-12-02",
           "verification": "Single-file suite: 77/77 passed (incl. generic pager-lab diagnosis keyword checks for inc-drill-10). Seen red first (d10 output said ±5.4%). promptfoo eval computes 1.96*sqrt(0.88*0.12/n): 120 -> ±5.8, 200 -> ±4.5 (at 88%; the ±4.2 figure elsewhere is at 90%)."
         },
@@ -988,11 +988,37 @@
           "tests": [
             "F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures"
           ],
-          "commit": null,
+          "commit": "eb9f4a5",
           "date": "2026-12-02",
           "verification": "Single-file suite: 78/78 passed. Steps 1-5 had already removed every banned string, so red was shown by mutation: planting 14.4x-1h-and-6x-6h, Intervals overlap and 4.2% noise margin in js/world-npcs.js each failed the check, then reverted. Scan covers data/, js/, js/views/ (not tests/)."
         }
-      ]
+      ],
+      "completed": "2026-12-02",
+      "commit": "eb9f4a5",
+      "files": [
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/incidents.js",
+        "data/interviews.js",
+        "data/math-drills.js",
+        "data/world-eras.js",
+        "js/pager-labs.js",
+        "js/views/mathlab.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F10: e4-burn needs the OR'd multi-window burn rules",
+        "F10: burnRate = error rate / (1 - SLO target)",
+        "F10: Mathlab eval sim pairs with McNemar and agrees with the text",
+        "F10: eval sample sizes say whether they are paired or unpaired",
+        "F10: 120-case CI half-width is about +/-6 points",
+        "F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures"
+      ],
+      "verification": "Whole branch diff vs feature/F09-vllm-v1 touches data/, js/, js/views/mathlab.js and tests/verify.mjs; tests/verify.mjs is the only test file and is the full suite, so it ran in full: 78/78 passed. Every step was seen red first (steps 4 and 6 scans also by mutation).",
+      "implementationNotes": "Burn rules: page 14.4x-1h-5m-or-6x-6h-30m, ticket 3x-24h-2h-or-1x-3d-6h (e4-burn). WorldSim.SLO_TARGET=0.999; burnRate=(err%/100)/(1-SLO), no floor/extras; budget drain unchanged (caps at burn>=15.3). MathLabView.evalNoise({cases,basePct,candPct,paired,discordantPct}) -> {se1,ci1,se2,ci2,diff,seDiff,hiddenInNoise,requiredN}; paired = McNemar, discordant rate clamped to >=|delta|; discordant slider always shown. promptfoo eval prints 1.96*sqrt(0.88*0.12/n). Out of scope: windowed alert history in the sim (burnAlert stays instantaneous); pager-lab verifyOutput margin=1.7pct at 720 paired left as is."
     },
     {
       "id": "F11",
