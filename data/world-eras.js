@@ -90,8 +90,8 @@
             l4_quantization: 'int4',
             gpu_isolation: 'mig',
             xid79_action: 'auto-taint',
-            vllm_prefix_cache: 'true',
-            vllm_chunked_prefill: 'true',
+            prompt_layout: 'static-first',
+            max_num_batched_tokens: '2048',
             routing_pool: 'llmd-kv-aware'
           }
         },
@@ -259,15 +259,15 @@
       '# Era 2: GPU Pool (24 GB L4 + 80 GB H100), DCGM, vLLM & llm-d Routing',
       '# 8B on 24GB L4 (20.1 GiB usable - 1.5 GiB act): needs int4 weights + fp8 KV cache for ~60 users at 4k (~30 at 8k).',
       '# Prod isolation: mig or whole; driver_pin: gfd-cuda-pinned; dcgm_alert_metric: sm-active; xid79_action: auto-taint',
-      '# Engine & routing: vllm_prefix_cache: true, vllm_chunked_prefill: true, routing_pool: llmd-kv-aware, weight_loader: modelcar-daemonset',
+      '# Engine & routing (vLLM V1: prefix cache + chunked prefill always on): prompt_layout: static-first, max_num_batched_tokens >= 2048, routing_pool: llmd-kv-aware, weight_loader: modelcar-daemonset',
       'l4_quantization: bf16',
       'kv_cache_dtype: fp16',
       'gpu_isolation: time-slicing',
       'driver_pin: latest',
       'dcgm_alert_metric: gpu-util',
       'xid79_action: ignore',
-      'vllm_prefix_cache: false',
-      'vllm_chunked_prefill: false',
+      'prompt_layout: timestamp-first',
+      'max_num_batched_tokens: 256',
       'routing_pool: round-robin',
       'weight_loader: hub-cold',
       'gpu_replicas_day: 6'
@@ -481,10 +481,10 @@
       fileHint: 'platform/gpu/fleet.yaml',
       phoneAlert: 'SLACK [Elena · Product]: Chat TTFT regressed from 20ms to 320ms prefill! Dynamic timestamp busted token-0 prefix cache + round-robin missed hot KV.',
       shellSymptom: 'vllm:prefix_cache_hit_rate=0.04 (expected >= 0.78), prefill_ms=320, round_robin skipping warm KV node',
-      fixHint: 'Enable `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware` in `platform/gpu/fleet.yaml` (or Rack Topology).',
+      fixHint: 'Move the static system prompt to token 0 (`prompt_layout: static-first`) and route with `routing_pool: llmd-kv-aware` in `platform/gpu/fleet.yaml` (or Rack Topology).',
       isResolved: function (p) {
         var gf = p['platform/gpu/fleet.yaml'] || {};
-        return gf.vllm_prefix_cache === 'true' && gf.vllm_chunked_prefill === 'true' && gf.routing_pool === 'llmd-kv-aware';
+        return gf.prompt_layout === 'static-first' && gf.routing_pool === 'llmd-kv-aware';
       }
     },
     {

@@ -201,7 +201,8 @@
             row('8B L4 Quant', selField('platform/gpu/fleet.yaml', 'l4_quantization', gpu.l4_quantization, ['bf16', 'int4', 'fp8'])) +
             row('KV Dtype', selField('platform/gpu/fleet.yaml', 'kv_cache_dtype', gpu.kv_cache_dtype, ['fp16', 'fp8'])) +
             row('Isolation', selField('platform/gpu/fleet.yaml', 'gpu_isolation', gpu.gpu_isolation, ['time-slicing', 'mig', 'whole'])) +
-            row('Prefix + Chunk', selField('platform/gpu/fleet.yaml', 'vllm_prefix_cache', gpu.vllm_prefix_cache, ['false', 'true'])),
+            row('Prompt Layout', selField('platform/gpu/fleet.yaml', 'prompt_layout', gpu.prompt_layout, ['timestamp-first', 'static-first'])) +
+            row('Batched Tokens', numField('platform/gpu/fleet.yaml', 'max_num_batched_tokens', gpu.max_num_batched_tokens || 256, 256, 16384)),
       kueue: row('Queue Scheduler', selField('platform/train/kueue-mlflow.yaml', 'queue_scheduler', trn.queue_scheduler, ['best-effort', 'kueue-gang'])) +
              row('Checkpoint (min)', numField('platform/train/kueue-mlflow.yaml', 'checkpoint_interval_min', trn.checkpoint_interval_min || 360, 10, 480)) +
              row('Chat Template', selField('platform/train/kueue-mlflow.yaml', 'chat_template_pin', trn.chat_template_pin, ['unpinned', 'mlflow-sha-pin'])),

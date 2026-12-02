@@ -464,8 +464,8 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'driver_pin', 'gfd-cuda-pinned');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'dcgm_alert_metric', 'sm-active');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'xid79_action', 'auto-taint');
-  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'vllm_prefix_cache', 'true');
-  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'vllm_chunked_prefill', 'true');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'max_num_batched_tokens', '2048');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'routing_pool', 'llmd-kv-aware');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'weight_loader', 'modelcar-daemonset');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
@@ -3039,6 +3039,49 @@ check('F09: M5 teaches V1 defaults and the knobs that matter', () => {
   for (const rel of ['data/career-codex.js', 'data/world-eras.js', 'data/interviews.js', 'data/curriculum.js']) {
     const src = f09Src(rel);
     assert.equal(/--enable-prefix-caching|--enable-chunked-prefill|enable `chunked prefill`|chunked prefill is (enabled|disabled)|chunked prefill setting/.test(src), false, `${rel} still treats prefix caching / chunked prefill as opt-in`);
+  }
+});
+
+check('F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens', () => {
+  const fleet = WORLD_DATA.WORLD_REPO_DEFAULTS['platform/gpu/fleet.yaml'];
+  assert.ok(/^prompt_layout: timestamp-first$/m.test(fleet), 'Era 2 starts with a timestamp at token 0');
+  assert.ok(/^max_num_batched_tokens: 256$/m.test(fleet), 'Era 2 starts with a starved prefill budget');
+  assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(fleet), false);
+  const era2 = WORLD_DATA.WORLD_ERAS.find((e) => e.canonicalStack && e.canonicalStack.files && e.canonicalStack.files['platform/gpu/fleet.yaml'] && 'routing_pool' in e.canonicalStack.files['platform/gpu/fleet.yaml']);
+  const cs = era2.canonicalStack.files['platform/gpu/fleet.yaml'];
+  assert.equal(cs.prompt_layout, 'static-first');
+  assert.ok(Number(cs.max_num_batched_tokens) >= 2048);
+  assert.equal('vllm_prefix_cache' in cs || 'vllm_chunked_prefill' in cs, false);
+
+  const issueIds = (w) => WorldSim.evaluateWorld(w).issues.map((i) => i.id);
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 2;
+  assert.ok(issueIds(w).includes('e2-vllm'), 'broken defaults raise e2-vllm');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
+  assert.ok(issueIds(w).includes('e2-vllm'), 'still raised while the prefill budget is 256');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'max_num_batched_tokens', '1024');
+  assert.ok(issueIds(w).includes('e2-vllm'), 'still raised below 2048');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'max_num_batched_tokens', '2048');
+  assert.equal(issueIds(w).includes('e2-vllm'), false, 'static-first + 2048 clears e2-vllm');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'prompt_layout', 'timestamp-first');
+  assert.ok(issueIds(w).includes('e2-vllm'), 'timestamp at token 0 alone raises e2-vllm');
+
+  const fault = WORLD_DATA.RECURRING_FAULTS.find((f) => f.id === 'fault-prefix-drop');
+  assert.equal(fault.isResolved({ 'platform/gpu/fleet.yaml': { prompt_layout: 'static-first', routing_pool: 'llmd-kv-aware' } }), true);
+  assert.equal(fault.isResolved({ 'platform/gpu/fleet.yaml': { prompt_layout: 'timestamp-first', routing_pool: 'llmd-kv-aware' } }), false);
+  assert.equal(fault.isResolved({ 'platform/gpu/fleet.yaml': { prompt_layout: 'static-first', routing_pool: 'round-robin' } }), false);
+  assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(JSON.stringify(fault) + fault.isResolved.toString()), false);
+
+  const sh = WorldSim.createDefaultWorld();
+  sh.eraIdx = 2;
+  WorldSim.patchFileKey(sh, 'platform/gpu/fleet.yaml', 'routing_pool', 'llmd-kv-aware');
+  assert.ok(WorldShell.exec(sh, 'vllm metrics').output.join(' ').includes('4%'), 'timestamp-first busts the prefix hit rate');
+  WorldSim.patchFileKey(sh, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
+  assert.ok(WorldShell.exec(sh, 'vllm metrics').output.join(' ').includes('82%'), 'static-first + llm-d restores the hit rate');
+
+  for (const rel of ['js/world-sim.js', 'js/world-shell.js', 'js/world-topology.js', 'js/world-npcs.js', 'data/world-eras.js', 'tests/verify.mjs']) {
+    const src = f09Src(rel).replace(/check\('F09: fleet\.yaml[\s\S]*?\n\}\);\n/, '');
+    assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(src), false, `${rel} still uses the old vllm_* keys`);
   }
 });
 

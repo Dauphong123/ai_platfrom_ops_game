@@ -964,7 +964,7 @@
     }
 
     if (low === 'vllm metrics' || low === 'guidellm bench') {
-      var hitRate = gpu.vllm_prefix_cache === 'true' && gpu.routing_pool === 'llmd-kv-aware' ? '82% (20ms prefill)' : '4% (320ms cold prefill!)';
+      var hitRate = gpu.prompt_layout === 'static-first' && gpu.routing_pool === 'llmd-kv-aware' ? '82% (20ms prefill)' : '4% (320ms cold prefill!)';
       out.push('Engine: TTFT p95=' + m.ttftMs + 'ms | ITL=' + m.itlMs + 'ms | Goodput=' + m.rps + ' req/s | Prefix Hit=' + hitRate);
       out.push('Router=' + (gpu.routing_pool || 'round-robin') + ' | WeightLoader=' + (gpu.weight_loader || 'hub-cold'));
       if (hitRate.indexOf('4%') === 0) {

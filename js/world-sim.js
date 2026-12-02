@@ -830,12 +830,12 @@
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
-      title: 'Missing vLLM prefix cache or chunked prefill stalls ITL',
-      detail: 'Set vllm_prefix_cache: true and vllm_chunked_prefill: true.',
-      symptom: 'First-token latency spikes over 300ms and streaming pauses intermittently behind large prompts.',
-      why: 'Prefix caching reuses already-computed KV blocks across shared system prompts, while chunked prefill interleaves decode steps so short chats never stall behind long prompts.',
-      check: function (ctx) { return ctx.gpu.vllm_prefix_cache !== 'true' || ctx.gpu.vllm_chunked_prefill !== 'true'; },
-      impact: function (m) { m.ttftMs += 300; m.itlMs += 26; }
+      title: 'Prefix cache busted by token-0 timestamp or prefill budget starved',
+      detail: 'Set prompt_layout: static-first and max_num_batched_tokens: 2048 (or more).',
+      symptom: 'First-token latency spikes over 300ms: every request re-prefills the 3,000-token system prompt, and long prompts crawl through 256-token prefill steps.',
+      why: 'vLLM V1 keeps prefix caching and chunked prefill on by default, but a cache hit needs an identical prefix from token 0, so a leading timestamp misses every time; and a 256-token max_num_batched_tokens budget splits a 3,000-token prefill into 12 steps.',
+      check: function (ctx) { return ctx.gpu.prompt_layout !== 'static-first' || (parseInt(ctx.gpu.max_num_batched_tokens, 10) || 0) < 2048; },
+      impact: function (m) { m.ttftMs += 300; }
     },
     {
       id: 'e2-llmd',

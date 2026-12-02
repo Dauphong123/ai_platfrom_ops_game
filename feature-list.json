@@ -845,14 +845,18 @@
         {
           "n": 5,
           "title": "fleet.yaml prompt_layout + max_num_batched_tokens faults",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 70/70 passed, incl. the clean Era 2-5 ship walkthrough (updated to the new keys), the per-era issue symptom/why check, and the Canonical Stack checks. Seen red first (Era 2 defaults lacked prompt_layout). e2-vllm impact is TTFT only (+300 ms); the old +26 ms ITL was dropped per Q6."
         },
         {
           "n": 6,
           "title": "Drill 3 matches startup memory reservation",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         },

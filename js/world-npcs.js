@@ -143,12 +143,12 @@
     },
     {
       id: 'k-vllm-llmd',
-      keywords: ['prefix', 'prefix_cache', 'chunked', 'chunked_prefill', 'llm-d', 'llmd', 'vllm', 'round-robin', 'ttft', 'head-of-line'],
+      keywords: ['prefix', 'prefix_cache', 'prompt_layout', 'chunked', 'max_num_batched_tokens', 'batched tokens', 'llm-d', 'llmd', 'vllm', 'round-robin', 'ttft', 'head-of-line'],
       ownerNpc: 'elena',
       file: 'platform/gpu/fleet.yaml',
       shellCmd: 'cat runbooks/llm-serving.md',
       station: 'rack',
-      answer: 'Naive `round-robin` routes repeated system prompts blindly across pods (causing 320ms cold prefills vs 20ms warm hits), and unchunked prefills freeze streaming decodes (`head-of-line` blocking). Set `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware`.'
+      answer: 'Naive `round-robin` routes repeated system prompts blindly across pods (causing 320ms cold prefills vs 20ms warm hits), and a timestamp at token 0 makes every prefix unique. vLLM V1 already runs prefix caching and chunked prefill; you just feed them well. Set `prompt_layout: static-first`, `max_num_batched_tokens: 2048` (256 crawls through long prefills), and `routing_pool: llmd-kv-aware`.'
     },
     {
       id: 'k-modelcar',
@@ -507,7 +507,7 @@
       'ev-kv-math': { npc: 'devon', msg: 'Exact capacity math! Apply `l4_quantization: int4` + `kv_cache_dtype: fp8` in `platform/gpu/fleet.yaml` (~60 users at 4k on L4) and remember 16 H100s for 70B @ 500.', file: 'platform/gpu/fleet.yaml' },
       'ev-sm-active-idle': { npc: 'priya', msg: 'Showing SM_ACTIVE exposes the 1,728 EUR weekend leak `gpu-util` hid! Set `dcgm_alert_metric: sm-active` and lower `min_replicas_night` later in governance.', file: 'platform/gpu/fleet.yaml' },
       'ev-xid79': { npc: 'maya', msg: 'Confirmed XID 79 bus fault on GPU-2. Make sure BOTH `gpu2Cordoned` (tainted) AND `xid79_action: auto-taint` are active!', file: 'platform/gpu/fleet.yaml', station: 'rack' },
-      'ev-prefix-miss': { npc: 'elena', msg: 'Dynamic token-0 prompts + round-robin crushed our speed. Enable `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware`.', file: 'platform/gpu/fleet.yaml' },
+      'ev-prefix-miss': { npc: 'elena', msg: 'Dynamic token-0 prompts + round-robin crushed our speed. Put the static prompt first (`prompt_layout: static-first`) and set `routing_pool: llmd-kv-aware`.', file: 'platform/gpu/fleet.yaml' },
       'ev-kueue-deadlock': { npc: 'devon', msg: 'This explains the NCCL hang and answer skew. Switch to `queue_scheduler: kueue-gang`, Young `54m` `atomic-last3`, and `mlflow-sha-pin`.', file: 'platform/train/kueue-mlflow.yaml' },
       'ev-eval-power': { npc: 'devon', msg: '200 unpaired evals hide -3% regressions in +/-4.2% noise! Raise CI to `>= 686` (`690`) `paired` cases.', file: 'platform/llmops/gateway.yaml' },
       'ev-mcp-loop': { npc: 'priya', msg: 'Solid proof of the runaway agent! Cap `mcp_max_steps` (`4-12`) and `team_budget_cap_eur` (`300`) in `platform/llmops/gateway.yaml` immediately.', file: 'platform/llmops/gateway.yaml' },
