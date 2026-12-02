@@ -130,7 +130,7 @@
       file: 'platform/gpu/fleet.yaml',
       shellCmd: 'cat runbooks/gpu-operations.md',
       station: 'rack',
-      answer: 'Time-slicing and basic MPS share fault domains and suffer noisy-neighbor OOMs. On A100/H100 hardware, set `gpu_isolation: mig` (`Multi-Instance GPU`) to hard-partition compute + memory slices across tenants (or Whole GPU / DRA for full jobs).'
+      answer: 'Time-slicing and basic MPS share fault domains and suffer noisy-neighbor OOMs. On the H100 pool, set `gpu_isolation: mig` (`Multi-Instance GPU`) to hard-partition compute + memory slices across tenants (or Whole GPU / DRA for full jobs). L4 has no MIG (only A100/H100/H200/Blackwell do), so set `l4_isolation: whole` for the L4 pool.'
     },
     {
       id: 'k-xid79',

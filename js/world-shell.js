@@ -941,7 +941,7 @@
 
     if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'nccl-test') {
       var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
-      out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=' + (gpu.gpu_isolation || 'time-slicing'));
+      out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=H100:' + (gpu.gpu_isolation || 'time-slicing') + ' L4:' + (gpu.l4_isolation || 'time-slicing'));
       if (hasXid && (world.eraIdx || 0) >= 2) {
         out.push('GPU 2 ALERT: NVRM Xid 79 (GPU has fallen off the bus)! NCCL allreduce stalled on time-sliced/un-tainted node.');
         recordEv(world, d, {

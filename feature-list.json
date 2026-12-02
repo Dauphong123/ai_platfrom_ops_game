@@ -1040,7 +1040,73 @@
         "Pickle content mentions torch.load weights_only=True default since PyTorch 2.6 (incidents.js:1917)",
         "Era 0 tool versions are current (Kubernetes, Cilium, driver/CUDA) or presented as fictional"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Isolate L4 and H100 pools separately",
+          "status": "done",
+          "tests": [
+            "F11: L4 pool cannot clear isolation with mig"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and is the affected set (sim issue e2-mig, Era 2 canonical stack, fleet template, topology, npcs, shell; the clean Era 2-5 ship walkthrough runs in it): 79/79 passed. Seen red first: H100 MIG alone did not raise e2-mig. Walkthrough now sets l4_isolation: whole (behavior change, not a test weakening)."
+        },
+        {
+          "n": 2,
+          "title": "CUDA major vs minor version",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "NCCL watchdog in the FSDP hang",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "kindnet -> Flannel",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "MIG profiles and taint value",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Attribution fixes (XID 79, InferencePool)",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 7,
+          "title": "kubeadm join hash and pickle weights_only",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 8,
+          "title": "Current Era 0 versions",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ],
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Backlog line refs are stale; items still apply. Q1 branch off feature/F10-slo-eval-stats as feature/F11-gpu-k8s-facts. Q2 gpu_isolation = H100 pool (mig|whole pass); new l4_isolation key (time-slicing|mig|whole), only whole passes, mig fails as \"L4 has no MIG\"; e2-mig fires if either pool not isolated; Era 2 canonical stack adds l4_isolation: whole; topology editor field. Q3 CUDA incident becomes major mismatch (image CUDA 13.0 on driver 550/CUDA 12.4); explain 12.8-on-12.4 runs via minor-version compat, fails mainly on PTX JIT/newer features; M4 text reworded. Q4 FSDP job template sets init_process_group(timeout=timedelta(hours=2)) so the 10-min default NCCL watchdog has not fired; clue command + takeaway keep default ~10 min + NCCL_DEBUG=INFO. Q5 kindnet premise -> Flannel (no NetworkPolicy); note kind >= v0.24 kindnet enforces it (interviews lt-16, questions m0-m3, curriculum M2). Q6 MIG list adds 1g.20gb x4 and 4g.40gb x1; H200/Blackwell MIG-capable; Blackwell profile sizes differ (no unverified numbers). Q7 taint nvidia.com/gpu=present:NoSchedule everywhere. Q8 kubeadm join shown/placeholder/hint include --discovery-token-ca-cert-hash sha256:<hash>; matcher stays lenient. Q9 pickle loader passes weights_only=False explicitly (clue); takeaway: PyTorch 2.6+ defaults weights_only=True, safetensors-only still the rule. Q10 Era 0 versions current, verified against official release pages at implementation; single constant + test. Q11 XID 79 auto-taint credited to DCGM health checks / node-problem-detector; InferencePool credited to Gateway API Inference Extension with llm-d building on it. Done = new assertions in tests/verify.mjs pass.",
+      "branch": "feature/F11-gpu-k8s-facts"
     },
     {
       "id": "F12",

@@ -461,6 +461,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'l4_quantization', 'int4');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'kv_cache_dtype', 'fp8');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'gpu_isolation', 'mig');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'l4_isolation', 'whole');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'driver_pin', 'gfd-cuda-pinned');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'dcgm_alert_metric', 'sm-active');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'xid79_action', 'auto-taint');
@@ -3233,6 +3234,30 @@ check('F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures', 
     const src = f09Src(rel);
     for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
   }
+});
+
+// ---- F11: GPU and Kubernetes facts ----
+check('F11: L4 pool cannot clear isolation with mig', () => {
+  const issueIds = (w) => WorldSim.evaluateWorld(w).issues.map((i) => i.id);
+  const fleet = 'platform/gpu/fleet.yaml';
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 2;
+  WorldSim.patchFileKey(w, fleet, 'gpu_isolation', 'mig');
+  assert.ok(issueIds(w).includes('e2-mig'), 'H100 MIG alone leaves the L4 pool time-sliced');
+  WorldSim.patchFileKey(w, fleet, 'l4_isolation', 'mig');
+  assert.ok(issueIds(w).includes('e2-mig'), 'L4 has no MIG, so l4_isolation: mig does not clear it');
+  WorldSim.patchFileKey(w, fleet, 'l4_isolation', 'whole');
+  assert.equal(issueIds(w).includes('e2-mig'), false, 'H100 MIG + whole L4 clears e2-mig');
+  WorldSim.patchFileKey(w, fleet, 'gpu_isolation', 'time-slicing');
+  assert.ok(issueIds(w).includes('e2-mig'), 'a time-sliced H100 pool still raises e2-mig');
+  const issue = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 2 })).issues.find((i) => i.id === 'e2-mig');
+  assert.ok(/l4_isolation: whole/.test(issue.detail) && /L4 has no MIG/.test(issue.why), 'e2-mig explains the L4 rule');
+  const era2 = (WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS)[2];
+  assert.equal(era2.canonicalStack.files[fleet].l4_isolation, 'whole', 'Era 2 Canonical Stack isolates L4 as whole GPUs');
+  const tpl = WORLD_DATA.WORLD_REPO_DEFAULTS[fleet];
+  assert.ok(/^l4_isolation: time-slicing$/m.test(tpl) && /L4 has no MIG/.test(tpl), 'fleet.yaml template has the L4 key and rule');
+  assert.ok(/'l4_isolation'/.test(f09Src('js/world-topology.js')), 'rack topology can edit l4_isolation');
+  assert.ok(/l4_isolation: whole/.test(f09Src('js/world-npcs.js')), 'Lukas teaches whole-GPU L4 isolation');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

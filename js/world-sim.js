@@ -783,10 +783,13 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Time-sliced GPUs propagate single-tenant OOM faults',
-      detail: 'Isolate production workloads via mig or whole in platform/gpu/fleet.yaml.',
+      detail: 'Isolate production pools in platform/gpu/fleet.yaml: gpu_isolation: mig or whole (H100 pool) AND l4_isolation: whole (L4 pool).',
       symptom: 'A memory spike in one research pod crashes co-located tenant inference workloads on the same GPU.',
-      why: 'Time-slicing and basic MPS share one GPU fault domain; hardware MIG partitions SM compute and HBM memory per slice so one tenant cannot starve or crash another.',
-      check: function (ctx) { return ctx.gpu.gpu_isolation !== 'mig' && ctx.gpu.gpu_isolation !== 'whole'; },
+      why: 'Time-slicing and basic MPS share one GPU fault domain; hardware MIG partitions SM compute and HBM memory per slice so one tenant cannot starve or crash another. L4 has no MIG (MIG needs A100/H100/H200/Blackwell), so the L4 pool must use whole GPUs per tenant.',
+      check: function (ctx) {
+        var h100 = ctx.gpu.gpu_isolation === 'mig' || ctx.gpu.gpu_isolation === 'whole';
+        return !h100 || ctx.gpu.l4_isolation !== 'whole';
+      },
       impact: function (m) { m.securityScore -= 12; m.errorRatePct += 0.6; }
     },
     {

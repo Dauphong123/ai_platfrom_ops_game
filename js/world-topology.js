@@ -200,7 +200,8 @@
       vllm: row('GPU-2 Node Health', '<button type="button" class="btn btn-secondary btn-sm" data-action="world-topo-cordon">' + (world.topology && world.topology.gpu2Cordoned ? 'Uncordon GPU-2' : 'Cordon/Taint GPU-2 (XID 79)') + '</button>') +
             row('8B L4 Quant', selField('platform/gpu/fleet.yaml', 'l4_quantization', gpu.l4_quantization, ['bf16', 'int4', 'fp8'])) +
             row('KV Dtype', selField('platform/gpu/fleet.yaml', 'kv_cache_dtype', gpu.kv_cache_dtype, ['fp16', 'fp8'])) +
-            row('Isolation', selField('platform/gpu/fleet.yaml', 'gpu_isolation', gpu.gpu_isolation, ['time-slicing', 'mig', 'whole'])) +
+            row('H100 Isolation', selField('platform/gpu/fleet.yaml', 'gpu_isolation', gpu.gpu_isolation, ['time-slicing', 'mig', 'whole'])) +
+            row('L4 Isolation', selField('platform/gpu/fleet.yaml', 'l4_isolation', gpu.l4_isolation, ['time-slicing', 'mig', 'whole'])) +
             row('Prompt Layout', selField('platform/gpu/fleet.yaml', 'prompt_layout', gpu.prompt_layout, ['timestamp-first', 'static-first'])) +
             row('Batched Tokens', numField('platform/gpu/fleet.yaml', 'max_num_batched_tokens', gpu.max_num_batched_tokens || 256, 256, 16384)),
       kueue: row('Queue Scheduler', selField('platform/train/kueue-mlflow.yaml', 'queue_scheduler', trn.queue_scheduler, ['best-effort', 'kueue-gang'])) +

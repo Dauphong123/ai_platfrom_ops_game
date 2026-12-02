@@ -89,6 +89,7 @@
           'platform/gpu/fleet.yaml': {
             l4_quantization: 'int4',
             gpu_isolation: 'mig',
+            l4_isolation: 'whole',
             xid79_action: 'auto-taint',
             prompt_layout: 'static-first',
             max_num_batched_tokens: '2048',
@@ -258,11 +259,12 @@
     'platform/gpu/fleet.yaml': [
       '# Era 2: GPU Pool (24 GB L4 + 80 GB H100), DCGM, vLLM & llm-d Routing',
       '# 8B on 24GB L4 (20.1 GiB usable - 1.5 GiB act): needs int4 weights + fp8 KV cache for ~60 users at 4k (~30 at 8k).',
-      '# Prod isolation: mig or whole; driver_pin: gfd-cuda-pinned; dcgm_alert_metric: sm-active; xid79_action: auto-taint',
+      '# Prod isolation: gpu_isolation (H100 pool) mig or whole; l4_isolation: whole (L4 has no MIG); driver_pin: gfd-cuda-pinned; dcgm_alert_metric: sm-active; xid79_action: auto-taint',
       '# Engine & routing (vLLM V1: prefix cache + chunked prefill always on): prompt_layout: static-first, max_num_batched_tokens >= 2048, routing_pool: llmd-kv-aware, weight_loader: modelcar-daemonset',
       'l4_quantization: bf16',
       'kv_cache_dtype: fp16',
       'gpu_isolation: time-slicing',
+      'l4_isolation: time-slicing',
       'driver_pin: latest',
       'dcgm_alert_metric: gpu-util',
       'xid79_action: ignore',
