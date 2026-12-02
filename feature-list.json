@@ -1386,9 +1386,14 @@
         {
           "n": 2,
           "title": "NPC commands and runbooks work in WorldShell",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F14: every NPC command parses in WorldShell and every runbook it names exists",
+            "F14: WorldShell accepts the real CLI names"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (WorldShell commands, NPC topics, evidence capture, autocomplete chips) is the full suite: 101/101 passed. Seen red first: dcgmi dmon was Unknown command. WorldShell now takes dcgmi dmon, dmesg [| grep ...] (records ev-xid79), kubectl get workloads, kubectl cost namespace, cosign verify <image>; dcgm dmon, kueue list, opencost report and bare cosign verify stay as aliases. NPC runbook refs point to gpu-operator.md, serving-vllm.md, governance-eu.md. Stage 0 topic commands are checked in their station context (kubectl get nodes at s0-k8s-cp)."
         },
         {
           "n": 3,

@@ -62,16 +62,17 @@
     'curl --direct',
     'tcpdump',
     'nvidia-smi',
-    'dcgm dmon',
+    'dcgmi dmon',
+    'dmesg | grep -i xid',
     'nccl-test',
     'vllm metrics',
     'guidellm bench',
-    'kueue list',
+    'kubectl get workloads',
     'mlflow inspect',
     'litellm top-spenders',
     'promptfoo eval',
-    'opencost report',
-    'cosign verify',
+    'kubectl cost namespace',
+    'cosign verify ghcr.io/kestrel/proxy:prod',
     'audit-log query'
   ];
 
@@ -84,9 +85,9 @@
   function getEraCommandHints(eraIdx) {
     var map = {
       1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
-      2: ['nvidia-smi', 'dcgm dmon', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      3: ['kueue list', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
-      4: ['opencost report', 'cosign verify', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
+      2: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
+      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      4: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
       5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
     return map[eraIdx] || map[1];
@@ -457,9 +458,9 @@
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
       out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
       out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
-      out.push('  GPU & LLM:      nvidia-smi | dcgm dmon | nccl-test | vllm metrics | guidellm bench');
-      out.push('  ML & LLMOps:    kueue list | mlflow inspect | promptfoo eval | litellm top-spenders');
-      out.push('  Governance:     opencost report | cosign verify | audit-log query | clear');
+      out.push('  GPU & LLM:      nvidia-smi | dcgmi dmon | dmesg | nccl-test | vllm metrics | guidellm bench');
+      out.push('  ML & LLMOps:    kubectl get workloads | mlflow inspect | promptfoo eval | litellm top-spenders');
+      out.push('  Governance:     kubectl cost namespace | cosign verify <image> | audit-log query | clear');
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
@@ -944,8 +945,24 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'nccl-test') {
+    // dmesg accepts any trailing `| grep ...` filter; the simulated kernel ring buffer only holds GPU lines.
+    var isDmesg = low === 'dmesg' || /^dmesg\s*\|\s*grep\b/.test(low);
+    if (low === 'nvidia-smi' || low === 'dcgmi dmon' || low === 'dcgm dmon' || low === 'nccl-test' || isDmesg) {
       var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
+      if (isDmesg) {
+        if (hasXid && (world.eraIdx || 0) >= 2) {
+          out.push('[86231.402117] NVRM: Xid (PCI:0000:86:00): 79, pid=0, GPU has fallen off the bus (node gpu-2).');
+          recordEv(world, d, {
+            id: 'ev-xid79',
+            title: 'XID 79 Bus Fault in dmesg',
+            source: cmd,
+            summary: 'GPU-2 XID 79 fault detected; requires taint/cordon + `xid79_action: auto-taint`.'
+          }, captured);
+        } else {
+          out.push('dmesg: no NVRM Xid events in the kernel ring buffer.');
+        }
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
       out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=H100:' + (gpu.gpu_isolation || 'time-slicing') + ' L4:' + (gpu.l4_isolation || 'time-slicing'));
       if (hasXid && (world.eraIdx || 0) >= 2) {
         out.push('GPU 2 ALERT: NVRM Xid 79 (GPU has fallen off the bus)! NCCL allreduce stalled on time-sliced/un-tainted node.');
@@ -983,7 +1000,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kueue list' || low === 'mlflow inspect') {
+    if (low === 'kubectl get workloads' || low === 'kueue list' || low === 'mlflow inspect') {
       out.push('Scheduler=' + (trn.queue_scheduler || 'best-effort') + ' | Method=' + (trn.finetune_method || 'full-weights') +
         ' | Ckpt=' + (trn.checkpoint_interval_min || '360') + 'm (' + (trn.checkpoint_write || 'overwrite') + ') | ChatTemplate=' + (trn.chat_template_pin || 'unpinned'));
       if (trn.queue_scheduler !== 'kueue-gang' || trn.chat_template_pin !== 'mlflow-sha-pin') {
@@ -1023,7 +1040,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'opencost report') {
+    if (low === 'kubectl cost namespace' || low === 'opencost report') {
       out.push('Monthly Projected GPU Bill: ' + m.monthlyBurnEur + ' EUR (night minReplicas=' + (gov.min_replicas_night || 8) + ', OpenCost=' + (gov.cost_attribution || 'none') + ')');
       if (m.monthlyBurnEur > 18000 || gov.cost_attribution !== 'opencost') {
         recordEv(world, d, {
@@ -1036,7 +1053,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'cosign verify' || low === 'audit-log query') {
+    if (low === 'cosign verify' || low.indexOf('cosign verify ') === 0 || low === 'audit-log query') {
       out.push('Weights=' + (gov.weight_format || 'pickle-bin') + ' | Admission=' + (gov.admission_policy || 'none') +
         ' | Retention=' + (gov.audit_retention_months || 1) + 'm | Art25Check=' + (gov.art25_provider_check || 'false'));
       if (gov.weight_format !== 'safetensors' || gov.admission_policy !== 'kyverno-cosign') {

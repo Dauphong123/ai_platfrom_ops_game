@@ -79,7 +79,7 @@
       phoneBrief: [
         'Kestrel just bolted 24 GB L4 + 80 GB H100 racks onto your live Era 1 cluster.',
         'Your old Era 1 configs are still running underneath! Now platform/gpu/fleet.yaml needs INT4+FP8 KV math, MIG, GFD pins, SM_ACTIVE alerts, XID 79 handling, and llm-d + ModelCar.',
-        'Watch for recurring Era 1/GPU faults—check nvidia-smi, dcgm dmon, and the Whiteboard sticky notes.'
+        'Watch for recurring Era 1/GPU faults—check nvidia-smi, dcgmi dmon, and the Whiteboard sticky notes.'
       ],
       targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.

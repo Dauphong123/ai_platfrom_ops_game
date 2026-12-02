@@ -412,7 +412,7 @@
             );
           }).join('') +
           '</div>'
-        : '<div class="phone-widget-card muted">' + rich('Evidence Bag empty. Run diagnostic commands at the Desk (`docker inspect`, `kubectl describe`, `nvidia-smi`, `dcgm dmon`, `tcpdump`, `opencost report`) to capture proof!') + '</div>';
+        : '<div class="phone-widget-card muted">' + rich('Evidence Bag empty. Run diagnostic commands at the Desk (`docker inspect`, `kubectl describe`, `nvidia-smi`, `dcgmi dmon`, `tcpdump`, `opencost report`) to capture proof!') + '</div>';
     } else if (phoneUi.tab === 'stations') {
       var stDefs = (AIPE.WORLD_STATIONS || []).map(function (s) {
         return { id: s.id, ico: s.icon, name: s.phoneName };

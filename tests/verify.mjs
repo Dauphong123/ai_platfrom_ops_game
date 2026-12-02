@@ -3738,6 +3738,41 @@ check('F14: Canonical Stacks and text use the canonical thresholds', () => {
   assert.ok(/250-400/.test(rule('e3-mcp').detail) && /250-400/.test(f14Fault('fault-mcp-loop').fixHint));
 });
 
+const F14_REJECTED = /Unknown command|No such file or runbook|command not found/i;
+function f14ShellOut(w, station, cmd) {
+  const res = station && station.indexOf('s0-') === 0 ? WorldShell.run(w, station, cmd) : WorldShell.exec(w, cmd);
+  return (res.output || res.lines || []).join('\n') + (res.message || '');
+}
+
+check('F14: every NPC command parses in WorldShell and every runbook it names exists', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/world-npcs.js'), 'utf8');
+  const topics = [...src.matchAll(/shellCmd: '([^']+)',\s*\n\s*station: '([^']+)'/g)].map((m) => ({ cmd: m[1], station: m[2] }));
+  assert.ok(topics.length >= 20, `expected the NPC knowledge topics, found ${topics.length}`);
+  for (const { cmd, station } of topics) {
+    const w = f14World(5);
+    w.started = true;
+    const out = f14ShellOut(w, station, cmd);
+    assert.equal(F14_REJECTED.test(out), false, `NPC command "${cmd}" (${station}) is rejected: ${out.slice(0, 120)}`);
+  }
+  const runbooks = Object.keys(WORLD_DATA.WORLD_RUNBOOKS);
+  for (const rel of ['js/world-npcs.js', 'js/world-shell.js', 'js/beginner-guide.js', 'data/world-eras.js']) {
+    const named = [...fs.readFileSync(path.join(ROOT, rel), 'utf8').matchAll(/runbooks\/[a-z0-9-]+\.md/g)].map((m) => m[0]);
+    for (const rb of named) assert.ok(runbooks.includes(rb), `${rel} names missing ${rb}`);
+  }
+});
+
+check('F14: WorldShell accepts the real CLI names', () => {
+  const w = f14World(3);
+  w.started = true;
+  const real = ['dcgmi dmon', 'dmesg | grep XID', 'dmesg', 'kubectl get workloads', 'cosign verify ghcr.io/kestrel/proxy:prod', 'kubectl cost namespace'];
+  for (const cmd of real) assert.equal(F14_REJECTED.test(f14ShellOut(w, null, cmd)), false, `${cmd} must be accepted`);
+  const xid = f14World(2);
+  xid.started = true;
+  assert.ok(/Xid.*79/i.test(f14ShellOut(xid, null, 'dmesg | grep XID')), 'dmesg shows the XID 79 kernel line');
+  assert.ok(xid.evidence.some((e) => e.id === 'ev-xid79'), 'dmesg captures the XID 79 evidence');
+  for (const alias of ['dcgm dmon', 'kueue list', 'opencost report', 'cosign verify']) assert.equal(F14_REJECTED.test(f14ShellOut(w, null, alias)), false, `old name ${alias} stays an alias`);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

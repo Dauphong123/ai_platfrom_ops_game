@@ -128,7 +128,7 @@
       keywords: ['mig', 'mps', 'time-slicing', 'timeslicing', 'isolation', 'multi-tenant', 'tenant', 'whole'],
       ownerNpc: 'lukas',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'cat runbooks/gpu-operations.md',
+      shellCmd: 'cat runbooks/gpu-operator.md',
       station: 'rack',
       answer: 'Time-slicing and basic MPS share fault domains and suffer noisy-neighbor OOMs. On the H100 pool, set `gpu_isolation: mig` (`Multi-Instance GPU`) to hard-partition compute + memory slices across tenants (or Whole GPU / DRA for full jobs). L4 has no MIG (only A100/H100/H200/Blackwell do), so set `l4_isolation: whole` for the L4 pool.'
     },
@@ -137,7 +137,7 @@
       keywords: ['xid', 'xid79', '79', 'bus', 'fallen', 'gpu-2', 'cordon', 'taint', 'auto-taint'],
       ownerNpc: 'maya',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'dmesg | grep XID',
+      shellCmd: 'dmesg | grep -i xid',
       station: 'rack',
       answer: '`NVRM XID 79` means a GPU has fallen off the PCIe/NVLink bus and requires host-level intervention. Enable `xid79_action: auto-taint` in `platform/gpu/fleet.yaml` AND cordon `GPU-2` in the Rack Topology panel so Kubernetes stops scheduling pods onto the broken card.'
     },
@@ -146,7 +146,7 @@
       keywords: ['prefix', 'prefix_cache', 'prompt_layout', 'chunked', 'max_num_batched_tokens', 'batched tokens', 'llm-d', 'llmd', 'vllm', 'round-robin', 'ttft', 'head-of-line'],
       ownerNpc: 'elena',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'cat runbooks/llm-serving.md',
+      shellCmd: 'cat runbooks/serving-vllm.md',
       station: 'rack',
       answer: 'Naive `round-robin` routes repeated system prompts blindly across pods (causing 320ms cold prefills vs 20ms warm hits), and a timestamp at token 0 makes every prefix unique. vLLM V1 already runs prefix caching and chunked prefill; you just feed them well. Set `prompt_layout: static-first`, `max_num_batched_tokens: 2048` (256 crawls through long prefills), and `routing_pool: llmd-kv-aware`.'
     },
@@ -209,7 +209,7 @@
       keywords: ['opencost', '34560', '34,560', 'chargeback', 'min_replicas', 'night', '14.4x', '6x', '3x', 'burn', 'alert'],
       ownerNpc: 'priya',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'opencost query',
+      shellCmd: 'kubectl cost namespace',
       station: 'desk',
       answer: 'Configure `cost_attribution: opencost` and scale `min_replicas_night: 2` instead of keeping 8 peak GPUs hot 24/7 (`34,560 EUR` monthly leak). Use Google SRE multi-window burn rules: `14.4x-1h-5m-or-6x-6h-30m` pages on-call (14.4x over 1h AND 5m, OR 6x over 6h AND 30m), while `3x-24h-2h-or-1x-3d-6h` opens a workday ticket.'
     },
@@ -218,7 +218,7 @@
       keywords: ['safetensors', 'pickle', 'rce', 'cosign', 'kyverno', 'syft', 'sbom', 'supply', 'malware', 'outbound'],
       ownerNpc: 'lukas',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'cosign verify proxy:prod',
+      shellCmd: 'cosign verify ghcr.io/kestrel/proxy:prod',
       station: 'desk',
       answer: 'Legacy `.bin` / `pickle` checkpoints execute arbitrary Python on load (RCE risk!). Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign` (signature verification before pod admission), and Cilium egress blocks (`network_policy: cilium-default-deny`).'
     },
@@ -227,7 +227,7 @@
       keywords: ['eu', 'act', '26', '26(6)', '25', 'compliance', 'audit', 'retention', '6', 'lineage', 'deployer', 'provider'],
       ownerNpc: 'lukas',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'cat runbooks/security-compliance.md',
+      shellCmd: 'cat runbooks/governance-eu.md',
       station: 'desk',
       answer: 'Our People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is high-risk (Annex III point 4) and we are its deployer, so EU AI Act `Art. 26(6)` requires us to keep its automatically generated logs >= `6 months`. I apply the same floor to all gateway logs as internal policy (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), putting our name on that high-risk system, substantially modifying it, or changing its intended purpose would make Kestrel its provider. Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification.'
     },
