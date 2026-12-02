@@ -607,12 +607,12 @@
         "It uses only glossary terms (no Chapter, Sandbox or Workbench)",
         "How to Play and Verification still work as written"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
       "branch": "feature/F07-readme-floor",
-      "completed": null,
-      "commit": null,
+      "completed": "2026-12-02",
+      "commit": "c83926c",
       "stepStatus": [
         {
           "n": 1,
@@ -645,7 +645,17 @@
           "date": "2026-12-02"
         }
       ],
-      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F06 (main lacks F02-F06). Q2 README.md + tests/verify.mjs + bookkeeping only; no game code. Q3 sections: title+pitch, How to Play, Controls, The Floor & six Eras (table; Era 0 builds five Foundations), Stations, The Phone, Timeline Tree/Rank/Level/Career Endings, Practice Drills & Career Codex, Audio & optional NPC LLM, Verification. Q4 drill counts kept and test-checked against data; no suite count in Verification. Q5 list default keys (WASD/arrows, E, P, Space, /), rebindable in Watch settings. Q6 F07 checks: Era 0-5 names from WORLD_ERAS + Floor; F06 banned words absent and glossary terms present; How to Play/Verification commands present and their files exist. Q7 three steps, one per acceptance criterion."
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F06 (main lacks F02-F06). Q2 README.md + tests/verify.mjs + bookkeeping only; no game code. Q3 sections: title+pitch, How to Play, Controls, The Floor & six Eras (table; Era 0 builds five Foundations), Stations, The Phone, Timeline Tree/Rank/Level/Career Endings, Practice Drills & Career Codex, Audio & optional NPC LLM, Verification. Q4 drill counts kept and test-checked against data; no suite count in Verification. Q5 list default keys (WASD/arrows, E, P, Space, /), rebindable in Watch settings. Q6 F07 checks: Era 0-5 names from WORLD_ERAS + Floor; F06 banned words absent and glossary terms present; How to Play/Verification commands present and their files exist. Q7 three steps, one per acceptance criterion.",
+      "files": [
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F07: README describes six Eras on the Floor",
+        "F07: README uses glossary terms and live Practice Drill counts",
+        "F07: README How to Play, Controls and Verification work as written"
+      ],
+      "verification": "Branch diff vs F06 = README.md, tests/verify.mjs, feature-list.json. No game code changed; tests/verify.mjs is the whole suite: 59/59 passed. README claims spot-checked in code (WORLD_ERAS, WORLD_STATIONS, Phone apps, DEFAULT_KEYBINDS, Esc handling, LLM providers, Checkpoint restore forks a branch)."
     },
     {
       "id": "F08",
