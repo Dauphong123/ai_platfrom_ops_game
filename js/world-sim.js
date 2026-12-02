@@ -231,6 +231,9 @@
 
   // 2 = Era 0 is index 0 of the Era list (saves before it stored Era 1 at eraIdx 0).
   var WORLD_SCHEMA_VERSION = 3;
+  // An image digest is only a pin when it is the full 64 lowercase hex characters.
+  var SHA256_DIGEST_RE = /@sha256:[0-9a-f]{64}$/;
+  var PINNED_BASE_IMAGE = 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3';
 
   // The Timeline Tree: world.timeline = { activeId, branches: [...] }. The active branch's live
   // state IS the world (its nodes are world.timelineNodes, head null); an inactive branch keeps
@@ -510,17 +513,17 @@
       ownerNpc: 'lukas',
       severity: 'warn',
       title: 'Mutable base image tag without sha256 digest',
-      detail: 'Pin BASE_IMAGE digest (e.g. python:3.12-slim@sha256:9f2a).',
+      detail: 'Pin BASE_IMAGE to a full 64-hex sha256 digest (e.g. ' + PINNED_BASE_IMAGE + ').',
       symptom: 'Container rebuilds silently pull a different Python base OS when upstream pushes new tags.',
       why: 'Mutable tags can introduce breaking library changes overnight; pinning a sha256 digest guarantees bit-identical container builds.',
-      check: function (ctx) { return String(ctx.df.BASE_IMAGE || '').indexOf('@sha256:') === -1; },
+      check: function (ctx) { return !SHA256_DIGEST_RE.test(String(ctx.df.BASE_IMAGE || '')); },
       impact: function (m) { m.securityScore -= 8; },
       guidedFix: {
         conceptTag: 'Docker Digest Pinning',
         lessonId: 'docker',
         plainEnglish: 'Pin an immutable sha256 fingerprint on python:3.12-slim so container builds never silently change dependencies next month.',
         key: 'BASE_IMAGE',
-        value: 'python:3.12-slim@sha256:9f2a'
+        value: PINNED_BASE_IMAGE
       }
     },
     {

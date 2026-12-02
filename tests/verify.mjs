@@ -441,7 +441,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'Makefile', 'CLOUD_VM', 'full-vm');
   WorldSim.patchFileKey(cw, 'Makefile', 'BILLING_ALERT_EUR', '50');
   WorldSim.patchFileKey(cw, 'Makefile', 'REPO_FOLDERS', '5-folders-notes');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:9f2a');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'RUN_USER', '10001');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
@@ -3452,6 +3452,28 @@ check('F12: EU AI Act dates incl. the adopted Digital Omnibus', () => {
   }
   for (const rel of F08_TEXT_FILES) assert.equal(/proposed Digital Omnibus|Digital Omnibus proposal/i.test(f09Src(rel)), false, `${rel} still calls the Omnibus proposed`);
   assert.ok(/2 Dec 2027/.test(f12EuIssue(4).why), 'e4-euai says when the high-risk duties apply');
+});
+
+// ---- F13: realistic Persistent Stack deploy loop ----
+const F13_HEX64 = /@sha256:[0-9a-f]{64}\b/;
+function f13Issue(w, id) { return WorldSim.evaluateWorld(w).issues.find((i) => i.id === id); }
+function f13World(eraIdx = 1) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
+
+check('F13: digest pinning needs a full 64-hex sha256', () => {
+  const w = f13World();
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:9f2a');
+  assert.ok(f13Issue(w, 'e1-digest'), 'a 4-hex digest still raises e1-digest');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:' + 'A'.repeat(64));
+  assert.ok(f13Issue(w, 'e1-digest'), 'uppercase hex is not a valid digest');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:' + '0123456789abcdef'.repeat(4));
+  assert.equal(f13Issue(w, 'e1-digest'), undefined, 'a full 64-hex digest clears e1-digest');
+  const fix = WorldSim.getGuidedFix('e1-digest');
+  assert.ok(F13_HEX64.test(fix.value), 'guided fix pins a full digest');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', fix.value);
+  assert.equal(f13Issue(w, 'e1-digest'), undefined, 'the guided fix value clears e1-digest');
+  for (const rel of ['js/world-sim.js', 'data/world-eras.js']) {
+    assert.equal(/@sha256:[0-9a-f]{1,63}(?![0-9a-f])/.test(f09Src(rel).replace(/@sha256:\.\.\./g, '')), false, `${rel} still shows a truncated digest example`);
+  }
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

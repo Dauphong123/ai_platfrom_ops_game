@@ -232,7 +232,7 @@
 
     'apps/proxy/Dockerfile': [
       '# Kestrel Streaming FastAPI Gateway Container & cgroups',
-      '# Pin immutable digest (e.g. python:3.12-slim@sha256:9f2a), run non-root (10001), exec PID 1,',
+      '# Pin a full immutable digest (BASE_IMAGE=python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3), run non-root (10001), exec PID 1,',
       '# raise ULIMIT_NOFILE to >=65536, enable 15s SSE keepalive, and match OMP_NUM_THREADS <= CPU_QUOTA_CORES.',
       'BASE_IMAGE=python:3.12-slim',
       'RUN_USER=root',

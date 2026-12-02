@@ -1260,7 +1260,52 @@
         "With gitops_sync: argocd, a manual kubectl apply of uncommitted changes is reverted on the next sync and the NPC explains drift",
         "Rack inspector edits go to the Working Tree, not straight to the Live Cluster (world-stations.js:329)"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "branch": "feature/F13-deploy-loop",
+      "notes": "Agreed 2026-12-02: (1) ULIMIT_NOFILE becomes Dockerfile NOFILE_SOFT_LIMIT (entrypoint ulimit -n then exec; K8s has no nofile field; containerd 2.x inherits systemd 1024:524288). (2) CPU_QUOTA_CORES -> deployment.yaml cpu_limit_cores (resources.limits.cpu), rule >= 4. (3) OMP_NUM_THREADS -> deployment.yaml proxy_workers (WEB_CONCURRENCY); throttling when proxy_workers > cpu_limit_cores; incidents.js/pager-labs OMP untouched. (4) Old saves migrated. (5) docker build digest = deterministic 64-hex from Dockerfile content; push adds to registry; deployment.yaml image: key; running Dockerfile = image the live image: points at; missing image -> ImagePullBackOff; kubectl apply -f Dockerfile errors; tab completion offers the set image line. (6) e1-digest needs @sha256:[0-9a-f]{64}. (7) origin/main copy; Argo active only when live and origin/main both gitops_sync: argocd; push syncs; self-heal reverts drift. (8) Revert ~5 sim-s after manual apply on tick; Maya drift message; Working Tree keeps edit. (9) Rack inspector writes Working Tree; Era 0 steps, patchFileKey, Guided Fixes unchanged. (10) Stacked on F12 branch; tests are F13 checks in tests/verify.mjs.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Full 64-hex digest pinning",
+          "status": "done",
+          "tests": [
+            "F13: digest pinning needs a full 64-hex sha256"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (e1-digest rule, guided fix, clean-run integration): 93/93 passed. Seen red first: 4-hex digest cleared e1-digest. Clean-run test input updated to a full digest (agreed Q6)."
+        },
+        {
+          "n": 2,
+          "title": "Settings move to where they live",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Image digest deploy loop",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "origin/main and Argo CD self-heal",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "Rack inspector edits go to the Working Tree",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F14",
