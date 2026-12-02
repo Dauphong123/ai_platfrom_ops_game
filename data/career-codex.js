@@ -194,7 +194,7 @@
         bullets: [
           'Tune `vLLM` flags (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--tensor-parallel-size`, `--quantization`, `--enable-prefix-caching`), enable `chunked prefill` + `LMCache`, and compare `SGLang`, `Ray Serve`, `NVIDIA Dynamo`, and `TensorRT-LLM`.',
           'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + Gateway API `InferencePool` (`llm-d`, CNCF Mar 2026)** on KV locality + queue depth (+ P/D disaggregation).',
-          'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `38` vs `9` vs `5` GPUs once evals pass; 10 teams = `35,040 EUR` 70B (`16` H100s) + `3,650 EUR` 8B), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
+          'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `ceil(200 / users * 1.25) + 1` = `37` vs `10` vs `6` GPUs once evals pass; 10 teams = `35,040 EUR` 70B (`16` H100s) + `4,380 EUR` 8B (`6` L4s)), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
         ],
         artifactTemplate: 'KServe -> InferencePool (llm-d KV + Load Picker) -> vLLM (Chunked Prefill, Prefix Cache, DaemonSet Pre-Pulled ModelCar) | GuideLLM Goodput'
       },

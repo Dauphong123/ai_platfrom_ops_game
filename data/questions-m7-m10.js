@@ -262,11 +262,11 @@
       id: 'm8-q7',
       moduleId: 'm8',
       type: 'numeric',
-      prompt: 'Capacity Planning (Lecture 8): Peak = 40 req/s, measured goodput = 6 req/s per replica (2 GPUs/replica). Formula: `ceil(40/6)` -> `+25% headroom (round up)` -> `+1 spare for failure`. How many total GPUs are required?',
+      prompt: 'Capacity Planning (Lecture 8): Peak = 40 req/s, measured goodput = 6 req/s per replica (2 GPUs/replica). Formula: `replicas = ceil(40 / 6 * 1.25) + 1` (25% headroom rounded up, then 1 spare for failure). How many total GPUs are required?',
       unit: 'GPUs',
       expected: 20,
       tolerance: 0,
-      explanation: 'ceil(40/6) = 7 -> 6.67 * 1.25 = 8.33 -> ceil = 9 -> +1 spare = 10 replicas! 10 replicas * 2 GPUs/replica = 20 GPUs (at 730h * 3 EUR = 43,800 EUR/month).'
+      explanation: '40 / 6 = 6.67 -> * 1.25 = 8.33 -> ceil = 9 -> +1 spare = 10 replicas! 10 replicas * 2 GPUs/replica = 20 GPUs (at 730h * 3 EUR = 43,800 EUR/month).'
     },
     {
       id: 'm8-q8',

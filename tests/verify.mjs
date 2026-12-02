@@ -2939,6 +2939,49 @@ check('F08: calcCapacity uses GiB and matches the text', () => {
   assert.ok(/GiB TOTAL/.test(ml) && /GiB @/.test(ml), 'Math Lab VRAM header shows GiB total and usable');
 });
 
+// F08 step 6. Every capacity worked example recomputes from its formula
+check('F08: every capacity worked example recomputes from its formula', () => {
+  // Little's law fleet: 10 req/s * 20 s = 200 in flight, one rule, users per L4 from the GiB math
+  const inflight = 10 * 20;
+  const perL4 = { bf16: f08L4(2, 2).at4k, int4: f08L4(0.5, 2).at4k, fp8kv: f08L4(0.5, 1).at4k };
+  const fleet = Object.fromEntries(Object.entries(perL4).map(([k, u]) => [k, f08Replicas(inflight, u)]));
+  assert.deepEqual(fleet, { bf16: 37, int4: 10, fp8kv: 6 });
+  const l4CostEur = fleet.fp8kv * 730 * 1;
+  assert.equal(l4CostEur, 4380);
+  const curText = JSON.stringify(MODULES);
+  const codexText = JSON.stringify(CAREER_CODEX);
+  assert.ok(curText.includes(`${fleet.bf16} BF16 vs ${fleet.int4} INT4 vs ${fleet.fp8kv} INT4+FP8 KV GPUs`), 'curriculum Little\'s law fleet is 37 / 10 / 6');
+  assert.ok(codexText.includes(`\`${fleet.bf16}\` vs \`${fleet.int4}\` vs \`${fleet.fp8kv}\` GPUs`), 'codex Little\'s law fleet is 37 / 10 / 6');
+  assert.ok(curText.includes(`${fleet.fp8kv}x L4 = 4,380 EUR`) && codexText.includes('`4,380 EUR` 8B'), '8B INT4 fleet cost is 6 x 730 x 1 = 4,380 EUR');
+
+  // The 40 req/s drill states the same rule it grades
+  const rule40 = 'ceil(40 / 6 * 1.25) + 1';
+  assert.equal(f08Replicas(40, 6), 10);
+  const m23 = MATH_DRILLS.find((d) => d.id === 'math-23');
+  const q40 = Q_M7_M10.find((q) => /Peak = 40 req\/s/.test(q.prompt || ''));
+  for (const [name, item] of [['math-23', m23], ['campaign 40 req/s', q40]]) {
+    const text = JSON.stringify(item);
+    assert.ok(text.includes(rule40), `${name} states ${rule40}`);
+    assert.equal(/ceil\(40\/6\)` -> |ceil\(40\/6\) = 7/.test(text), false, `${name} no longer rounds before the headroom`);
+  }
+  assert.equal(q40.expected, f08Replicas(40, 6) * 2);
+
+  // Every drill's worked steps state its own graded answer
+  for (const d of MATH_DRILLS) {
+    const forms = [String(d.expected), d.expected.toLocaleString('en-US')];
+    assert.ok(forms.some((x) => d.steps.includes(x)), `${d.id} steps state the answer ${d.expected}`);
+  }
+
+  // No old figure survives anywhere in the game text
+  // ("14 H100s minimum just for static state" in questions-m4-m6 is a different, correct 1,120 GB / 80 GB sum: F08 Q11.)
+  const leftovers = [/\b14 H100(?!s minimum just for static state)/, /\b7 replicas\b/, /7\? Wait/, /143\.3 GiB/, /20\.25 GiB/, /~60 concurrent 8k/, /\b38 BF16\b/, /`38` vs/,
+    /5x L4 = 3,650/, /3,650 EUR/, /73\.5 GiB/, /144 GB usable/];
+  for (const rel of F08_TEXT_FILES) {
+    const src = f08Src(rel);
+    for (const bad of leftovers) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

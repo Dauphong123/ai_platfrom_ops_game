@@ -195,8 +195,8 @@
         'Engines & 6 vLLM flags: vLLM & SGLang use continuous batching, PagedAttention, prefix caching, chunked prefill, LMCache offload. Key flags: --max-model-len, --gpu-memory-utilization, --max-num-seqs, --tensor-parallel-size, --quantization, --enable-prefix-caching.',
         'Prefix caching: 3,000-tok shared system prompt cuts prefill 320 ms -> 20 ms, unless broken by leading token-0 timestamps or afternoon 16,000-token callers without chunking/dedicated pools.',
         'Ecosystem & K8s routing: Gateway API Inference Extension (InferencePool + llm-d CNCF Sandbox Mar 2026) routes on queue + KV locality (+ P/D disaggregation). Know SGLang, Ray Serve, NVIDIA Dynamo, TensorRT-LLM.',
-        'Sizing & Cold starts: Little\'s law (10 req/s * 20s = 200 in-flight -> 38 BF16 vs 9 INT4 vs 5 INT4+FP8 KV GPUs). Cut 6-min cold starts (2m pull + 3m weights + 1m load) via DaemonSet pre-pulled ModelCar / OCI volumes (watch cold unpack) or Run:ai Streamer + warm floor.',
-        '10-team design: 70B FP8 (8 reps / 16 H100s = 35,040 EUR) + 8B INT4 (5x L4 = 3,650 EUR) + Goodput benchmarks (vllm bench serve, GuideLLM, inference-perf).',
+        'Sizing & Cold starts: Little\'s law (10 req/s * 20s = 200 in-flight at 7 / 30 / 60 users per L4 -> ceil(200 / users * 1.25) + 1 = 37 BF16 vs 10 INT4 vs 6 INT4+FP8 KV GPUs). Cut 6-min cold starts (2m pull + 3m weights + 1m load) via DaemonSet pre-pulled ModelCar / OCI volumes (watch cold unpack) or Run:ai Streamer + warm floor.',
+        '10-team design: 70B FP8 (8 reps / 16 H100s = 35,040 EUR) + 8B INT4 + FP8 KV (6x L4 = 4,380 EUR) + Goodput benchmarks (vllm bench serve, GuideLLM, inference-perf).',
         'Optional track: ONNX + TensorRT + Jetson for defense/industrial/robotics edge inference.'
       ],
       formulasOrCommands: [

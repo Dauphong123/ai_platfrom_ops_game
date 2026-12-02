@@ -732,15 +732,21 @@
             "F08: calcCapacity uses GiB and matches the text",
             "Math drills check: preset asserts (verify.mjs:166-173) rewritten to GiB"
           ],
-          "verification": "Single-file suite is the affected set (calcCapacity is used only by js/views/mathlab.js and tests/verify.mjs; the suite renders the Math Lab tool): 64/64 passed. Seen red first: '16.00' !== '14.96' (8B preset weights in decimal GB). Presets now give 7 / 60 / 105 users, weights 14.96 / 3.74 / 65.75 GiB; decode ceiling keeps decimal GB vs GB/s (95 / 75 tok/s). Math Lab header reads '24 GB = 22.4 GiB TOTAL · 20.1 GiB @ 90%'. Default Math Lab state (paramsB 8, integer slider) left as is: also 7 users."
+          "verification": "Single-file suite is the affected set (calcCapacity is used only by js/views/mathlab.js and tests/verify.mjs; the suite renders the Math Lab tool): 64/64 passed. Seen red first: '16.00' !== '14.96' (8B preset weights in decimal GB). Presets now give 7 / 60 / 105 users, weights 14.96 / 3.74 / 65.75 GiB; decode ceiling keeps decimal GB vs GB/s (95 / 75 tok/s). Math Lab header reads '24 GB = 22.4 GiB TOTAL · 20.1 GiB @ 90%'. Default Math Lab state (paramsB 8, integer slider) left as is: also 7 users.",
+          "commit": "2dd2c77"
         },
         {
           "n": 6,
           "title": "Every capacity worked example recomputes from its formula",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: every capacity worked example recomputes from its formula"
+          ],
+          "verification": "Single-file suite is the affected set (text only): 65/65 passed. Seen red first: curriculum Little's law fleet is 37 / 10 / 6 (was 38 / 9 / 5, three different rounding rules). Fixed: Little's law fleet (curriculum + codex), 8B fleet 6x L4 = 4,380 EUR, 40 req/s drill + campaign question now state ceil(40 / 6 * 1.25) + 1. A second red was a test bug (leftover ban hit the agreed out-of-scope questions-m4-m6:501 line); ban scoped with a lookahead. Math Lab rendered via the VM harness for all 3 presets: 7 / 60 / 105 users, 20.1 / 134.1 GiB usable, matching the text."
         }
       ],
-      "commit": "7412cf3"
+      "commit": "2dd2c77"
     },
     {
       "id": "F09",

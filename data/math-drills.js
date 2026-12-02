@@ -343,7 +343,7 @@
       id: 'math-23',
       moduleId: 'm8',
       title: 'Capacity Planning Replicas & Monthly Bill',
-      prompt: 'Peak load = 40 req/s, measured goodput = 6 req/s per replica (2 GPUs/rep). Apply `ceil(40/6)` -> `+25% headroom (ceil)` -> `+1 spare`. Each GPU costs 3 EUR/h for 730 h/month. What is the monthly bill in EUR?',
+      prompt: 'Peak load = 40 req/s, measured goodput = 6 req/s per replica (2 GPUs/rep). Apply `replicas = ceil(40 / 6 * 1.25) + 1` (25% headroom rounded up, then 1 spare). Each GPU costs 3 EUR/h for 730 h/month. What is the monthly bill in EUR?',
       formula: '(ceil((40 / 6) * 1.25) + 1) * 2 GPUs * 730h * 3 EUR',
       unit: 'EUR / mo',
       expected: 43800,
