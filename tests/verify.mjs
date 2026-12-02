@@ -2462,6 +2462,51 @@ check('F05: Boardroom toasts a promotion and the Codex ladder follows world.rank
   A.State.resetAll();
 });
 
+// F05 step 4. A Jumped Career gains at most one step per skipped Era, never above Senior from jumping
+check('F05: a jump gains at most one step per skipped Era, capped at Senior', () => {
+  const at = (eraIdx, rank, outcomes = {}) => {
+    const w = rankWorld(rank, outcomes);
+    w.eraIdx = eraIdx;
+    w.started = true;
+    return w;
+  };
+  let w = at(1, 0);
+  WorldSim.jumpToEra(w, 2);
+  assert.equal(w.rank, 1, 'Skipping Era 1 -> Mid-Level');
+
+  w = at(1, 0);
+  WorldSim.jumpToEra(w, 4);
+  assert.equal(w.rank, 2, 'Skipping Eras 1-3 -> Senior');
+
+  w = at(1, 0);
+  WorldSim.jumpToEra(w, 5);
+  assert.equal(w.rank, 2, 'Skipping Eras 1-4 never reaches Staff');
+
+  w = at(3, 1, CLEAN(2));
+  WorldSim.jumpToEra(w, 5);
+  assert.equal(w.rank, 2, 'Mid-Level skipping Eras 3-4 -> Senior, not Staff');
+
+  w = at(2, 0, CLEAN(1));
+  WorldSim.jumpToEra(w, 3);
+  assert.equal(w.rank, 1, 'Only the Era actually skipped counts');
+
+  w = at(4, 3, CLEAN(4));
+  WorldSim.jumpToEra(w, 5);
+  assert.equal(w.rank, 3, 'An earned Staff is never lowered by a jump');
+
+  w = at(4, 2, CLEAN(3));
+  WorldSim.jumpToEra(w, 2);
+  assert.equal(w.rank, 2, 'A backward jump does not change Rank');
+
+  const s = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(s, { beginner: false, beginnerGuide: BeginnerGuide });
+  assert.equal(s.rank, 0, 'Skipping Era 0 gives no step');
+  const g = WorldSim.createDefaultWorld();
+  g.eraIdx = 0;
+  WorldSim.graduateEra0(g, { completed: false, beginnerGuide: BeginnerGuide });
+  assert.equal(g.rank, 0, 'Leaving Era 0 unfinished gives no step');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

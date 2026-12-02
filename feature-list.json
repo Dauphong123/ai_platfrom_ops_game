@@ -237,10 +237,13 @@
         {
           "n": 4,
           "title": "Jumped Career gains at most one step per skipped Era, capped at Senior",
-          "status": "todo",
-          "tests": [],
-          "date": null,
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F05: a jump gains at most one step per skipped Era, capped at Senior"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (jumpToEra, startFloor and graduateEra0 skip paths, F01/F04 jump tests all there): 50/50 passed."
         },
         {
           "n": 5,

@@ -2205,6 +2205,7 @@
   // Eras the engineer already shipped keep their outcome. No debt or risk is added.
   function markSkippedSpan(world, fromIdx, toIdx) {
     var data = getErasData();
+    var skipped = [];
     if (!world.carryOver) world.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
     if (!world.carryOver.eraOutcomes) world.carryOver.eraOutcomes = {};
     if (!Array.isArray(world.jumpedEras)) world.jumpedEras = [];
@@ -2213,8 +2214,20 @@
       if (!era || world.carryOver.eraOutcomes[era.id]) continue;
       world.carryOver.eraOutcomes[era.id] = 'skipped';
       if (world.jumpedEras.indexOf(i) === -1) world.jumpedEras.push(i);
+      skipped.push(i);
     }
     world.jumpedEras.sort(function (a, b) { return a - b; });
+    return skipped;
+  }
+
+  // ADR-0010 jump rule: one neutral step per skipped Era 1-5 (Era 0 gives none), capped by the
+  // ladder for Eras resolved or skipped and never above Senior from jumping. Never lowers Rank.
+  function rankAfterJump(world, skippedIdxs) {
+    var cur = typeof world.rank === 'number' ? world.rank : legacyRank(world);
+    var steps = skippedIdxs.filter(function (i) { return i >= 1; }).length;
+    var outcomes = (world.carryOver && world.carryOver.eraOutcomes) || {};
+    var resolved = ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) { return !!outcomes[id]; }).length;
+    return Math.max(cur, Math.min(cur + steps, rankCapFor(resolved), 2));
   }
 
   // ADR-0009: skipping Era 0 is the 0->1 jump (fills Era 0's Canonical Stack delta, marks Era 0
@@ -2273,7 +2286,7 @@
     if (target > from) {
       saveEraSnapshot(world);
       fillCanonicalSpan(world, from, target);
-      markSkippedSpan(world, from, target);
+      world.rank = rankAfterJump(world, markSkippedSpan(world, from, target));
       world.jumpUnapplied = getUnappliedFiles(world);
     }
     world.started = true;
