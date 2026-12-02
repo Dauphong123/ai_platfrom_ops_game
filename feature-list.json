@@ -1302,9 +1302,13 @@
         {
           "n": 4,
           "title": "origin/main and Argo CD self-heal",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F13: Argo CD syncs origin/main and self-heal reverts manual drift"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (git add/commit/push, Argo sync, world tick, Canonical Stack, hydrate, Working Tree loop): 96/96 passed. Seen red first: isArgoActive missing. Old Argo test enabled Argo by patching only live; now commits, pushes and applies once. git add/status now compare to origin/main too, and kubectl apply no longer discards commits, so a hotfix can be pushed after a manual apply. Not done: a Jump (fillCanonicalSpan) does not move origin/main; harmless because Canonical Stacks never enable argocd."
         },
         {
           "n": 5,

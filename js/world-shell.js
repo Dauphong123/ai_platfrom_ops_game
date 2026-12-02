@@ -579,10 +579,10 @@
     if (low === 'git status') {
       d.Sim && d.Sim.ensureWorkingTree && d.Sim.ensureWorkingTree(world);
       var ds = world.deployState || { gitStaged: [], gitCommitted: [] };
-      var unapplied = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      var unapplied = d.Sim && d.Sim.getGitChangedFiles ? d.Sim.getGitChangedFiles(world) : [];
       var unstaged = unapplied.filter(function (f) { return ds.gitStaged.indexOf(f) === -1 && ds.gitCommitted.indexOf(f) === -1; });
       out.push('On branch main');
-      if (!unapplied.length) out.push('nothing to commit, working tree matches Live Cluster');
+      if (!unapplied.length) out.push('nothing to commit, working tree clean (matches origin/main and the Live Cluster)');
       if (ds.gitStaged.length) {
         out.push('Changes to be committed (staged):');
         ds.gitStaged.forEach(function (p) { out.push('  A ' + p); });
@@ -657,8 +657,8 @@
         var pushStream = [
           'Enumerating objects: 5, done.',
           'Writing objects: 100% -> origin/main',
-          'Argo CD webhook triggered: syncing ' + pushRes.applied.join(', ') + '...',
-          'deployment.apps/llm-proxy rolled out cleanly -> Live Cluster updated!'
+          'Argo CD webhook triggered: syncing ' + (pushRes.applied.join(', ') || 'nothing (Live Cluster already matches origin/main)') + '...',
+          'Argo CD app kestrel-platform: Synced / Healthy -> Live Cluster matches origin/main'
         ];
         return { output: pushStream, streamLines: pushStream, capturedEvidence: captured, stateChanged: true };
       }

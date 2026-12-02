@@ -152,6 +152,7 @@
       Object.keys(cs.topology || {}).forEach(function (k) { topology[k] = cs.topology[k]; });
       Object.keys(cs.deploy || {}).forEach(function (k) { deployState[k] = clone(cs.deploy[k]); });
     }
+    deployState.originFiles = clone(files); // a Canonical Stack is in Git and live alike
     return { files: files, workingFiles: clone(files), topology: topology, deployState: deployState };
   }
 
@@ -239,6 +240,8 @@
   var PROXY_IMAGE_REPO = 'ghcr.io/kestrel/proxy';
   var DEFAULT_BUILD_REF = PROXY_IMAGE_REPO + ':v2';
   // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
+  // Argo CD self-heal retries a drifted app after ~5s.
+  var ARGO_SELF_HEAL_SEC = 5;
   var INITIAL_PROXY_IMAGE = PROXY_IMAGE_REPO + ':v1@sha256:7d1e5a0c3b9f42e8a6d0c1b7e3f95a28d4c6b0e1f7a3925c8e0d4b6a1f3c7e92';
 
   // The Timeline Tree: world.timeline = { activeId, branches: [...] }. The active branch's live
@@ -392,6 +395,7 @@
       metrics: {}
     };
     ensureTimeline(world);
+    world.deployState.originFiles = clone(world.files); // origin/main starts equal to the Live Cluster
     world.metrics = evaluateWorld(world);
     return world;
   }
@@ -1410,6 +1414,10 @@
     if (dt <= 0) return { changed: false, metrics: res };
 
     world.simTimeSec = (world.simTimeSec || 0) + dt;
+    var deploy = world.deployState;
+    if (deploy && deploy.driftSince != null && world.simTimeSec - deploy.driftSince >= ARGO_SELF_HEAL_SEC) {
+      selfHealDrift(world, hooks);
+    }
     world.sessionSpendEur = Number(((world.sessionSpendEur || 0) + (res.monthlyBurnEur / (730 * 3600)) * dt * 20).toFixed(2));
 
     var changed = false;
@@ -1671,6 +1679,9 @@
     }
     if (!Array.isArray(world.deployState.gitStaged)) world.deployState.gitStaged = [];
     if (!Array.isArray(world.deployState.gitCommitted)) world.deployState.gitCommitted = [];
+    if (!world.deployState.originFiles || typeof world.deployState.originFiles !== 'object') {
+      world.deployState.originFiles = clone(world.files); // origin/main starts equal to the Live Cluster
+    }
     if (!world.deployState.registry || typeof world.deployState.registry !== 'object') {
       // The Container Registry already holds the image the Live Cluster runs.
       world.deployState.registry = {};
@@ -1753,9 +1764,18 @@
     };
   }
 
+  // Files git sees as changed: the Working Tree differs from the Live Cluster or from origin/main.
+  function getGitChangedFiles(world) {
+    ensureWorkingTree(world);
+    var origin = world.deployState.originFiles;
+    return Object.keys(world.workingFiles).filter(function (f) {
+      return world.workingFiles[f] !== world.files[f] || (typeof origin[f] === 'string' && world.workingFiles[f] !== origin[f]);
+    });
+  }
+
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
-    var unapplied = getUnappliedFiles(world);
+    var unapplied = getGitChangedFiles(world);
     if (!unapplied.length) {
       return { ok: false, reason: 'Working tree clean — nothing modified to stage.' };
     }
@@ -1825,11 +1845,13 @@
 
   // Rolls manifests out to the Live Cluster. A Dockerfile is never applied; the container only changes when
   // deployment.yaml's image: points at another image, which must already be in the Container Registry.
-  function rolloutManifests(world, targets, hooks) {
+  // source is the file map being rolled out: the Working Tree (kubectl apply) or origin/main (Argo CD).
+  function rolloutManifests(world, targets, hooks, source) {
+    var from = source || world.workingFiles;
     var manifests = targets.filter(function (f) { return f !== DOCKERFILE_PATH; });
     var nextImage = null;
     if (manifests.indexOf(DEPLOYMENT_PATH) !== -1) {
-      var wantRef = parseKeyValues(world.workingFiles[DEPLOYMENT_PATH] || '').image;
+      var wantRef = parseKeyValues(from[DEPLOYMENT_PATH] || '').image;
       var liveRef = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').image;
       if (wantRef && wantRef !== liveRef) {
         nextImage = findRegistryImage(world, wantRef);
@@ -1842,21 +1864,61 @@
         }
       }
     }
-    manifests.forEach(function (f) {
-      applyConfigEdit(world, f, world.workingFiles[f], hooks);
-      world.deployState.gitStaged = world.deployState.gitStaged.filter(function (x) { return x !== f; });
-      world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (x) { return x !== f; });
-    });
+    manifests.forEach(function (f) { applyLiveOnly(world, f, from[f], hooks); });
     if (nextImage) {
-      var workingDockerfile = world.workingFiles[DOCKERFILE_PATH];
-      applyConfigEdit(world, DOCKERFILE_PATH, nextImage.dockerfile, hooks);
-      world.workingFiles[DOCKERFILE_PATH] = workingDockerfile;
+      applyLiveOnly(world, DOCKERFILE_PATH, nextImage.dockerfile, hooks);
       if (!isImageDirty(world)) {
         world.deployState.imageBuilt = false;
         world.deployState.imagePushed = false;
       }
     }
     return { ok: true, applied: manifests, imageChanged: !!nextImage };
+  }
+
+  // Changes the Live Cluster and leaves the engineer's Working Tree copy as it was.
+  function applyLiveOnly(world, filePath, text, hooks) {
+    var working = world.workingFiles[filePath];
+    applyConfigEdit(world, filePath, text, hooks);
+    world.workingFiles[filePath] = working;
+  }
+
+  function isArgoActive(world) {
+    ensureWorkingTree(world);
+    var live = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').gitops_sync;
+    var origin = parseKeyValues(world.deployState.originFiles[DEPLOYMENT_PATH] || '').gitops_sync;
+    return live === 'argocd' && origin === 'argocd';
+  }
+
+  function driftedManifests(world, candidates) {
+    var origin = world.deployState.originFiles;
+    return (candidates || Object.keys(origin)).filter(function (f) {
+      return f !== DOCKERFILE_PATH && typeof origin[f] === 'string' && world.files[f] !== origin[f];
+    });
+  }
+
+  // Argo CD reconciles the Live Cluster to origin/main.
+  function syncFromOrigin(world, files, hooks) {
+    var targets = driftedManifests(world, files);
+    if (!targets.length) return { ok: true, applied: [] };
+    return rolloutManifests(world, targets, hooks, world.deployState.originFiles);
+  }
+
+  function selfHealDrift(world, hooks) {
+    var ds = world.deployState;
+    var drifted = driftedManifests(world, ds.driftFiles || []);
+    ds.driftSince = null;
+    ds.driftFiles = [];
+    if (!isArgoActive(world) || !drifted.length) return;
+    var res = syncFromOrigin(world, drifted, hooks);
+    if (!res.ok || !res.applied.length) return;
+    pushNotification(world, {
+      severity: 'warn',
+      from: 'MAYA',
+      npcId: 'maya',
+      station: 'desk',
+      text: 'Argo CD self-heal reverted ' + res.applied.join(', ') + ' to origin/main. That was drift: a kubectl apply that is not in Git. ' +
+        'Your edit is still in the Working Tree; git add, git commit and git push it so Argo CD keeps it.'
+    });
   }
 
   function dockerfileNote(world) {
@@ -1885,35 +1947,47 @@
     }
     var res = rolloutManifests(world, targets, hooks);
     if (!res.ok) return res;
-    return { ok: true, applied: res.applied, imageChanged: res.imageChanged, note: dockerfileNote(world), metrics: world.metrics };
+    var note = dockerfileNote(world);
+    var drift = isArgoActive(world) ? driftedManifests(world, res.applied) : [];
+    if (drift.length) {
+      var ds = world.deployState;
+      if (ds.driftSince == null) ds.driftSince = world.simTimeSec || 0;
+      ds.driftFiles = (ds.driftFiles || []).concat(drift.filter(function (f) { return (ds.driftFiles || []).indexOf(f) === -1; }));
+      note = 'Argo CD self-heal will revert ' + drift.join(', ') + ' to origin/main in ~' + ARGO_SELF_HEAL_SEC + 's: commit and push instead.' + (note ? ' ' + note : '');
+    }
+    return { ok: true, applied: res.applied, imageChanged: res.imageChanged, note: note, metrics: world.metrics };
   }
 
   function pushGitOps(world, hooks) {
     ensureWorkingTree(world);
-    if (!world.deployState.gitCommitted.length) {
-      if (world.deployState.gitStaged.length) {
+    var ds = world.deployState;
+    if (!ds.gitCommitted.length) {
+      if (ds.gitStaged.length) {
         return { ok: false, reason: 'Changes are staged but not committed. Run git commit -m "..." before git push.' };
       }
       return { ok: false, reason: 'Everything up-to-date (no local commits to push).' };
     }
-    var k8sWorking = parseKeyValues(world.workingFiles['platform/k8s/deployment.yaml'] || '');
-    var k8sLive = parseKeyValues(world.files['platform/k8s/deployment.yaml'] || '');
-    var argoOn = k8sWorking.gitops_sync === 'argocd' || k8sLive.gitops_sync === 'argocd';
-    if (!argoOn) {
+    var pushed = ds.gitCommitted.slice();
+    pushed.forEach(function (f) { ds.originFiles[f] = world.workingFiles[f]; });
+    ds.gitCommitted = [];
+    if (!isArgoActive(world)) {
+      var originArgo = parseKeyValues(ds.originFiles[DEPLOYMENT_PATH] || '').gitops_sync === 'argocd';
       return {
         ok: true,
         synced: false,
-        pushed: world.deployState.gitCommitted.slice(),
-        note: 'Pushed to origin/main. Run kubectl apply -f <file> to roll out (or enable gitops_sync: argocd for auto-sync).'
+        pushed: pushed,
+        note: originArgo
+          ? 'Pushed to origin/main. Argo CD is in Git but not running on the cluster yet: kubectl apply -f platform/k8s/deployment.yaml once.'
+          : 'Pushed to origin/main. Run kubectl apply -f <file> to roll out (or commit gitops_sync: argocd and apply it once for auto-sync).'
       };
     }
-    var toSync = world.deployState.gitCommitted.slice();
-    var synced = rolloutManifests(world, toSync, hooks);
+    var synced = syncFromOrigin(world, null, hooks);
     if (!synced.ok) {
-      return { ok: false, errCode: synced.errCode, reason: 'Argo CD sync failed (' + synced.errCode + '): ' + synced.reason };
+      return { ok: true, synced: false, pushed: pushed, note: 'Pushed to origin/main, but Argo CD sync failed (' + synced.errCode + '): ' + synced.reason };
     }
-    world.deployState.gitCommitted = [];
-    return { ok: true, synced: true, applied: synced.applied, metrics: world.metrics };
+    ds.driftSince = null;
+    ds.driftFiles = [];
+    return { ok: true, synced: true, pushed: pushed, applied: synced.applied, metrics: world.metrics };
   }
 
   function revertWorkingFile(world, filePath, hooks) {
@@ -2203,6 +2277,7 @@
     out.deployState = Object.assign(defaultDeployState(), (rawWorld.deployState && typeof rawWorld.deployState === 'object') ? clone(rawWorld.deployState) : {});
     if (!Array.isArray(out.deployState.gitStaged)) out.deployState.gitStaged = [];
     if (!Array.isArray(out.deployState.gitCommitted)) out.deployState.gitCommitted = [];
+    if (!out.deployState.originFiles || typeof out.deployState.originFiles !== 'object') out.deployState.originFiles = clone(out.files);
 
     out.topology = Object.assign(defaultTopology(), (rawWorld.topology && typeof rawWorld.topology === 'object') ? rawWorld.topology : {});
     out.carryOver = Object.assign({}, def.carryOver || {}, (rawWorld.carryOver && typeof rawWorld.carryOver === 'object') ? clone(rawWorld.carryOver) : {});
@@ -2606,12 +2681,14 @@
     patchFileKey: patchFileKey,
     ensureWorkingTree: ensureWorkingTree,
     getUnappliedFiles: getUnappliedFiles,
+    getGitChangedFiles: getGitChangedFiles,
     isImageDirty: isImageDirty,
     editWorkingFileKey: editWorkingFileKey,
     stageWorkingFiles: stageWorkingFiles,
     commitStagedFiles: commitStagedFiles,
     buildWorkingImage: buildWorkingImage,
     pushWorkingImage: pushWorkingImage,
+    isArgoActive: isArgoActive,
     applyWorkingFiles: applyWorkingFiles,
     pushGitOps: pushGitOps,
     revertWorkingFile: revertWorkingFile,

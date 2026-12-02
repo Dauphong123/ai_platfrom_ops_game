@@ -1006,7 +1006,10 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   assert.equal(WorldSim.parseKeyValues(wSh.files['apps/proxy/Dockerfile']).RUN_USER, '10001');
 
   // Argo CD GitOps auto-sync via git add -> git commit -> git push
-  WorldSim.patchFileKey(wSh, 'platform/k8s/deployment.yaml', 'gitops_sync', 'argocd');
+  // Argo CD runs only once gitops_sync: argocd is in origin/main and on the cluster (F13)
+  WorldShell.exec(wSh, 'set platform/k8s/deployment.yaml gitops_sync argocd');
+  WorldShell.exec(wSh, 'git add . && git commit -m "argo" && git push && kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(WorldSim.isArgoActive(wSh), true);
   WorldShell.exec(wSh, 'set Makefile BILLING_ALERT_EUR 50');
   assert.equal(WorldShell.exec(wSh, 'git commit -m "billing"').stateChanged, false, 'git commit before git add must fail');
   assert.equal(WorldShell.exec(wSh, 'git add .').stateChanged, true);
@@ -3579,6 +3582,69 @@ check('F13: Dockerfile edits ship by build, push and a digest bump in deployment
   for (const rel of ['js/world-shell.js', 'js/world-sim.js']) {
     assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile|sha256:9f2a88c1e4\.\.\./.test(f09Src(rel)), false, `${rel} still suggests applying a Dockerfile or prints a truncated digest`);
   }
+});
+
+function f13Ticks(w, seconds) { for (let t = 0; t < seconds * 10; t++) WorldSim.tick(w, 0.1, { stateApi: State }); }
+function f13ArgoWorld() {
+  const w = f13World();
+  w.started = true;
+  f13Sh(w, 'set platform/k8s/deployment.yaml gitops_sync argocd');
+  f13Sh(w, 'git add .');
+  f13Sh(w, 'git commit -m "hand the cluster to argo"');
+  const pushOut = f13Sh(w, 'git push');
+  assert.ok(/kubectl apply/.test(pushOut), 'pushing argocd before Argo runs says to apply once');
+  assert.equal(WorldSim.isArgoActive(w), false, 'Argo CD is not active until the cluster runs it');
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(WorldSim.isArgoActive(w), true, 'Argo CD is active once live and origin/main both say argocd');
+  return w;
+}
+
+check('F13: Argo CD syncs origin/main and self-heal reverts manual drift', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const solo = f13World();
+  solo.started = true;
+  WorldSim.patchFileKey(solo, F13_DEPLOY, 'gitops_sync', 'argocd');
+  assert.equal(WorldSim.isArgoActive(solo), false, 'live argocd alone (not in origin/main) is not an active Argo CD');
+
+  const w = f13ArgoWorld();
+  f13Sh(w, 'set Makefile BILLING_ALERT_EUR 50');
+  f13Sh(w, 'git add .');
+  f13Sh(w, 'git commit -m "billing"');
+  f13Sh(w, 'git push');
+  assert.equal(kv(w.files['Makefile']).BILLING_ALERT_EUR, '50', 'a pushed change syncs to the Live Cluster');
+  f13Ticks(w, 8);
+  assert.equal(kv(w.files['Makefile']).BILLING_ALERT_EUR, '50', 'a pushed change is not reverted');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml startupProbe_sec 300');
+  const applyOut = f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.ok(/Argo CD/.test(applyOut) && /origin\/main/.test(applyOut), 'a manual apply under Argo CD warns about self-heal');
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'the manual apply is live at first');
+  f13Ticks(w, 3);
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'not reverted before ~5 sim-seconds');
+  f13Ticks(w, 3);
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '10', 'self-heal reverts the drift to origin/main');
+  assert.equal(kv(w.workingFiles[F13_DEPLOY]).startupProbe_sec, '300', 'the Working Tree keeps the edit');
+  assert.ok(w.notifications.some((n) => n.npcId === 'maya' && /drift/i.test(n.text) && /git push/.test(n.text)), 'Maya explains drift and says to commit and push');
+
+  const paused = f13ArgoWorld();
+  f13Sh(paused, 'set Makefile CLOUD_VM full-vm');
+  f13Sh(paused, 'kubectl apply -f Makefile');
+  paused.simSpeed = 0;
+  f13Ticks(paused, 10);
+  assert.equal(kv(paused.files['Makefile']).CLOUD_VM, 'full-vm', 'a paused sim does not self-heal');
+
+  const fixed = f13ArgoWorld();
+  f13Sh(fixed, 'set Makefile CLOUD_VM full-vm');
+  f13Sh(fixed, 'kubectl apply -f Makefile');
+  f13Sh(fixed, 'git add .');
+  f13Sh(fixed, 'git commit -m "vm"');
+  f13Sh(fixed, 'git push');
+  f13Ticks(fixed, 8);
+  assert.equal(kv(fixed.files['Makefile']).CLOUD_VM, 'full-vm', 'pushing the hotfix before self-heal keeps it');
+
+  const old = WorldSim.hydrateWorld(JSON.parse(JSON.stringify({ ...f13World(), deployState: { gitStaged: [], gitCommitted: [] } })));
+  WorldSim.ensureWorkingTree(old);
+  assert.equal(old.deployState.originFiles[F13_DEPLOY], old.files[F13_DEPLOY], 'older saves start with origin/main = Live Cluster');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
