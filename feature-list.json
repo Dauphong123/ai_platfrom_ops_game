@@ -984,9 +984,13 @@
         {
           "n": 6,
           "title": "Banned-string scan",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 78/78 passed. Steps 1-5 had already removed every banned string, so red was shown by mutation: planting 14.4x-1h-and-6x-6h, Intervals overlap and 4.2% noise margin in js/world-npcs.js each failed the check, then reverted. Scan covers data/, js/, js/views/ (not tests/)."
         }
       ]
     },

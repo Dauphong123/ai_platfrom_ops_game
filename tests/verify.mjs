@@ -3226,6 +3226,15 @@ check('F10: 120-case CI half-width is about +/-6 points', () => {
   assert.ok(ev && !/4\.2% noise/.test(ev.summary), 'evidence summary uses the computed half-width');
 });
 
+check('F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures', () => {
+  const banned = [/14\.4x-1h-and-6x-6h/, /errorRatePct \* 4\.8/, /Intervals overlap/i, /±5\.4% 95% CI/, /4\.2% noise margin/, /120 evals = ~5%/,
+    /120-case eval suite had ±5%/, /686 paired before-vs-after/];
+  for (const rel of F10_TEXT_FILES) {
+    const src = f09Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
