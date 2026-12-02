@@ -211,7 +211,7 @@
       file: 'platform/ops/governance.yaml',
       shellCmd: 'opencost query',
       station: 'desk',
-      answer: 'Configure `cost_attribution: opencost` and scale `min_replicas_night: 2` instead of keeping 8 peak GPUs hot 24/7 (`34,560 EUR` monthly leak). Use Google SRE multi-window burn rules: `14.4x-1h-and-6x-6h` pages on-call immediately, while `3x-24h` opens a workday ticket.'
+      answer: 'Configure `cost_attribution: opencost` and scale `min_replicas_night: 2` instead of keeping 8 peak GPUs hot 24/7 (`34,560 EUR` monthly leak). Use Google SRE multi-window burn rules: `14.4x-1h-5m-or-6x-6h-30m` pages on-call (14.4x over 1h AND 5m, OR 6x over 6h AND 30m), while `3x-24h-2h-or-1x-3d-6h` opens a workday ticket.'
     },
     {
       id: 'k-supply-chain',

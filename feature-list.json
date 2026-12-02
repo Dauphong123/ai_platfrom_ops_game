@@ -920,7 +920,59 @@
         "The n=120 CI half-width is corrected to about +/-6 points (incidents.js:1037)",
         "Mathlab's eval simulator and the text no longer contradict each other on whether ~690 detects a 3-point drop"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "branch": "feature/F10-slo-eval-stats",
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F09-vllm-v1. Q2 page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m, ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h; defaults 1m-spike/6x-6h; old 14.4x-1h-and-6x-6h fails. Q3 SLO_TARGET 0.999, burnRate = (err%/100)/(1-SLO) = err%*10, no TTFT/fault extras (faults already add 1.4% err); drain and thresholds unchanged. Q4 burnAlert stays instantaneous (no window history) - out of scope. Q5 gate stays >=686 paired; text: ~690 = unpaired two-proportion n for 5-pt drop 90->85; 3-pt unpaired ~2,000; paired McNemar n=(1.96*sqrt(p_d)+0.84*sqrt(p_d-d^2))^2/d^2, 690 paired catches 3-pt only if discordant rate <= ~8%. Q6 Mathlab eval sim: unpaired/paired toggle + discordant slider (default 8%), paired SE sqrt((p_d-d^2)/n), banner says within noise; n=690 88->85 unpaired hidden, paired@8% clear. Q7 120 cases => +/-6 pts (5.8 at 88%); promptfoo eval output computes half-width from ci_eval_cases; 200 => +/-4.2 stays. Q8 sweep all copies (world-sim, npcs, world-eras, codex, interviews lt-41, math-17, curriculum M7/M8, pager-labs); SVG short labels stay. Q9 tests in verify.mjs incl banned-string scan. Q10 no save migration.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Burn rules OR multi-window",
+          "status": "done",
+          "tests": [
+            "F10: e4-burn needs the OR'd multi-window burn rules"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite is the affected set (tests/verify.mjs is the only test file; it runs the clean Era 2-5 ship walkthrough): 73/73 passed. Seen red first: clean Era 4 ship failed on the new rule strings. Test fix: walkthrough uses literals (F10 consts are defined later in the file; TDZ)."
+        },
+        {
+          "n": 2,
+          "title": "Sim burnRate = err/(1-SLO)",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Mathlab eval sim paired/unpaired",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Eval text paired vs unpaired",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "n=120 half-width ~6",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Banned-string scan",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F11",

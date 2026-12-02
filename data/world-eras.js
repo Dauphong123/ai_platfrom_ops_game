@@ -299,7 +299,7 @@
     'platform/ops/governance.yaml': [
       '# Era 4: FinOps OpenCost, SRE Multi-Window Burn Alerts, Supply Chain & EU AI Act',
       '# Night scaling floor: min_replicas_night (1-3, e.g. 2) + cost_attribution: opencost',
-      '# Burn rules: page_burn_rule: 14.4x-1h-and-6x-6h | ticket_burn_rule: 3x-24h',
+      '# Burn rules: page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m | ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h',
       '# Supply chain: weight_format: safetensors | admission_policy: kyverno-cosign',
       '# EU AI Act: audit_retention_months >= 6 (Art. 26(6)) | art25_provider_check: true',
       'min_replicas_night: 8',

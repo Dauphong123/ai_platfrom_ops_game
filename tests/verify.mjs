@@ -487,8 +487,8 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   // Clean Era 4
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'min_replicas_night', '2');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'cost_attribution', 'opencost');
-  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-and-6x-6h');
-  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-5m-or-6x-6h-30m');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h-2h-or-1x-3d-6h');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'weight_format', 'safetensors');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'admission_policy', 'kyverno-cosign');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'audit_retention_months', '6');
@@ -3109,6 +3109,29 @@ check('F09: no vLLM V0 terms anywhere in game text', () => {
     const src = f09Src(rel);
     for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has V0 term ${bad}`);
   }
+});
+
+// ---- F10: SLO burn alerts and eval statistics ----
+const F10_PAGE_RULE = '14.4x-1h-5m-or-6x-6h-30m';
+const F10_TICKET_RULE = '3x-24h-2h-or-1x-3d-6h';
+
+check('F10: e4-burn needs the OR\'d multi-window burn rules', () => {
+  const issueIds = (w) => WorldSim.evaluateWorld(w).issues.map((i) => i.id);
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 4;
+  assert.ok(issueIds(w).includes('e4-burn'), 'broken defaults raise e4-burn');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-and-6x-6h');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h');
+  assert.ok(issueIds(w).includes('e4-burn'), 'the AND form without short windows still raises e4-burn');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'page_burn_rule', F10_PAGE_RULE);
+  assert.ok(issueIds(w).includes('e4-burn'), 'ticket rule without windows still raises e4-burn');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'ticket_burn_rule', F10_TICKET_RULE);
+  assert.equal(issueIds(w).includes('e4-burn'), false, 'OR\'d long+short windows clear e4-burn');
+  const gov = WORLD_DATA.WORLD_REPO_DEFAULTS['platform/ops/governance.yaml'];
+  assert.ok(gov.includes(F10_PAGE_RULE) && gov.includes(F10_TICKET_RULE), 'governance.yaml comment shows the correct rules');
+  const issue = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 4 })).issues.find((i) => i.id === 'e4-burn');
+  assert.ok(issue.detail.includes(F10_PAGE_RULE) && /\bOR\b/.test(issue.why) && /5m/.test(issue.why) && /30m/.test(issue.why), 'e4-burn explains the OR and the short windows');
+  assert.ok(f09Src('js/world-npcs.js').includes(F10_PAGE_RULE), 'Maya teaches the correct page rule');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

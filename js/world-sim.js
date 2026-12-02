@@ -1003,11 +1003,11 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Broken burn alerts page on 1m noise or downgrade 6x to ticket',
-      detail: 'Set page_burn_rule: 14.4x-1h-and-6x-6h and ticket_burn_rule: 3x-24h.',
+      detail: 'Set page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m and ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h.',
       symptom: 'Engineers get paged at 3 AM for harmless 1-minute spikes while real slow SLO burns go unnoticed.',
-      why: 'Google SRE multi-window burn alerts pair short and long windows (14.4x 1h & 6x 6h to page; 3x 24h for tickets), firing fast on real outages without pager fatigue.',
+      why: 'Google SRE multi-window burn alerts page on (14.4x over 1h AND 5m) OR (6x over 6h AND 30m), and ticket on (3x over 24h AND 2h) OR (1x over 3d AND 6h). The long window proves real budget is gone; the short window proves it is still burning, so alerts fire fast on outages and clear fast after the fix.',
       check: function (ctx) {
-        return ctx.gov.page_burn_rule !== '14.4x-1h-and-6x-6h' || ctx.gov.ticket_burn_rule !== '3x-24h';
+        return ctx.gov.page_burn_rule !== '14.4x-1h-5m-or-6x-6h-30m' || ctx.gov.ticket_burn_rule !== '3x-24h-2h-or-1x-3d-6h';
       }
     },
     {
