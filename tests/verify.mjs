@@ -3085,6 +3085,22 @@ check('F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens', () 
   }
 });
 
+check('F09: Drill 3 matches vLLM reserving gpu_memory_utilization at startup', () => {
+  const d3 = INCIDENTS.find((i) => i.id === 'inc-drill-03');
+  const text = JSON.stringify(d3);
+  assert.equal(/assumed whole GPU/i.test(text), false, 'vLLM does not "assume" the GPU at runtime; it reserves its budget at startup');
+  const c3 = d3.commands.find((c) => c.id === 'd3-c3');
+  assert.ok(c3.output.includes('gpu_memory_utilization=0.50') && /reserved/i.test(c3.output) && /startup/i.test(c3.output), 'd3-c3 shows the startup reservation');
+  assert.ok(/reserv\w* .*at startup|at startup.*reserv/i.test(d3.phase3Cause.explanation), 'cause explanation states the startup reservation');
+  const lab = PagerLabs.getLab('inc-drill-03');
+  assert.equal(lab.causeHintTags.some((t) => /startup/i.test(t)), true, 'lab hint mentions the startup reservation');
+  const q = Q_M7_M10.find((x) => x.id === 'm9-q7');
+  const right = q.options[q.answer];
+  assert.ok(/startup/i.test(right) && /time-slic/i.test(right), 'm9-q7 answer covers startup reservation + time-sliced neighbour');
+  assert.ok(/reserv/i.test(q.explanation) && /startup/i.test(q.explanation));
+  assert.equal(/activation\/KV headroom/.test(q.explanation), false);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

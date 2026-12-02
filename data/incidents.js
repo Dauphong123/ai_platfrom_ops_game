@@ -289,9 +289,9 @@
         },
         {
           id: 'd3-c3',
-          cmd: 'kubectl logs deploy/vllm-dev | grep -E "gpu_memory|max_num_seqs"',
+          cmd: 'kubectl logs deploy/vllm-dev | grep -E "gpu_memory|max_num_seqs|KV cache"',
           tier: 'useful',
-          output: 'gpu_memory_utilization=0.90, max_num_seqs=256 (each assumed whole GPU!)'
+          output: 'gpu_memory_utilization=0.50, max_num_seqs=256\n08:00 startup: reserved 11.5 GiB (weights + KV pool) up front; runtime allocations outside that pool need free HBM'
         },
         {
           id: 'd3-c4',
@@ -308,7 +308,7 @@
           { text: 'Gateway buffered the SSE output stream', correct: false },
           { text: 'Kubernetes RBAC denied Secret access', correct: false }
         ],
-        explanation: 'nvidia-smi exposes two competing GPU processes on one 24 GB card via time-slicing (`replicas: 2`), which gives zero memory isolation.'
+        explanation: 'vLLM reserved its `gpu_memory_utilization` budget (weights + KV pool) at startup, so 08:00 looked healthy. nvidia-smi then shows a notebook on the same time-sliced 24 GB card (`replicas: 2`, zero memory isolation) growing to 12 GB at midday, leaving no free HBM for vLLM\'s runtime allocations outside its pool (sampler, activation spikes).'
       },
       phase4Fix: [
         {

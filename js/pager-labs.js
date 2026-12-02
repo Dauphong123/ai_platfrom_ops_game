@@ -163,7 +163,7 @@
         ['time-slicing', 'time slicing', 'timeslicing', 'shared', 'sharing', 'memory isolation', 'mig', 'whole gpu'],
         ['cuda oom', 'vram', 'hbm', 'gpu_memory', 'max_num_seqs', 'exhaust']
       ],
-      causeHintTags: ['time-slicing gives 0 memory isolation', 'Another pod took GPU HBM', 'Use whole GPU or MIG for prod', 'Lower gpu_memory_utilization on dev'],
+      causeHintTags: ['time-slicing gives 0 memory isolation', 'vLLM reserved its pool at startup; notebook took the rest', 'Use whole GPU or MIG for prod', 'Lower gpu_memory_utilization on dev'],
       file: 'platform/gpu/serving-pool.yaml',
       controls: [
         selCtrl('gpu_isolation', 'Production GPU sharing mode', 'time-slicing-2', 'exclusive-mig', [

@@ -450,12 +450,12 @@
       prompt: 'In Drill 3 (`CUDA out of memory` under load — NOT at startup), what are the three common causes and first checks?',
       options: [
         'Wrong shell form CMD and missing secret; check docker inspect',
-        'vLLM `gpu_memory_utilization` too high, `max_num_seqs` too high, or another pod sharing the GPU via time-slicing; check vLLM settings, nvidia-smi, time-slicing config',
+        'vLLM reserved its `gpu_memory_utilization` pool at startup, then a time-slicing neighbour took the free HBM its runtime allocations need, or `gpu_memory_utilization` / `max_num_seqs` leave no headroom; check nvidia-smi, time-slicing config, vLLM settings',
         'Gateway idle timeout 30s; check curl -w',
         'Bad image tag; check ErrImagePull'
       ],
       answer: 1,
-      explanation: 'Startup works, then load triggers CUDA OOM: too little activation/KV headroom (`gpu_memory_utilization`), excessive `max_num_seqs`, or an unisolated time-sliced neighbor.'
+      explanation: 'vLLM reserves weights + KV pool (`gpu_memory_utilization`) at startup, so startup works. Under load, OOM comes from allocations outside that pool (sampler, activation spikes from a large `max_num_seqs`) finding no free HBM: usually an unisolated time-sliced neighbour grew, or utilization was set so high nothing was left.'
     },
     {
       id: 'm9-q8',
