@@ -1742,7 +1742,7 @@
 
   function isImageDirty(world) {
     ensureWorkingTree(world);
-    return world.workingFiles['apps/proxy/Dockerfile'] !== world.files['apps/proxy/Dockerfile'];
+    return world.workingFiles[DOCKERFILE_PATH] !== world.files[DOCKERFILE_PATH];
   }
 
   function editWorkingFileKey(world, filePath, key, val) {
@@ -1752,7 +1752,7 @@
     world.workingFiles[filePath] = updated;
     world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
     world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
-    if (filePath === 'apps/proxy/Dockerfile') {
+    if (filePath === DOCKERFILE_PATH) {
       world.deployState.imageBuilt = false;
       world.deployState.imagePushed = false;
     }
@@ -1775,14 +1775,14 @@
 
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
-    var unapplied = getGitChangedFiles(world);
-    if (!unapplied.length) {
+    var changed = getGitChangedFiles(world);
+    if (!changed.length) {
       return { ok: false, reason: 'Working tree clean — nothing modified to stage.' };
     }
     var t = String(target || '.').trim();
     var matched = (t === '.' || t === '-A' || t === 'all')
-      ? unapplied
-      : unapplied.filter(function (f) { return f === t || f.split('/').pop() === t || f.indexOf(t) === 0; });
+      ? changed
+      : changed.filter(function (f) { return f === t || f.split('/').pop() === t || f.indexOf(t) === 0; });
     if (!matched.length) {
       return { ok: false, reason: 'No modified file matching "' + t + '" in working tree.' };
     }
@@ -2004,7 +2004,7 @@
     }
     world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
     world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
-    if (filePath === 'apps/proxy/Dockerfile') {
+    if (filePath === DOCKERFILE_PATH) {
       world.deployState.imageBuilt = false;
       world.deployState.imagePushed = false;
     }
