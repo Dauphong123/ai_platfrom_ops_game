@@ -190,12 +190,12 @@
         "A Jumped Career gains at most one Rank step per skipped Era and never above Senior from jumping",
         "A Jumped Career can't get the top Career Ending; rewinding restores that branch's Rank"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
-      "completed": null,
+      "completed": "2026-12-02",
       "branch": "feature/F05-rank-level-endings",
-      "commit": null,
+      "commit": "21e4858",
       "stepStatus": [
         {
           "n": 1,
@@ -260,13 +260,40 @@
         {
           "n": 6,
           "title": "Finish",
-          "status": "todo",
+          "status": "done",
           "tests": [],
-          "date": null,
+          "date": "2026-12-02",
           "commit": null
         }
       ],
-      "notes": "Grilled 2026-12-02 (all recommendations accepted). Q1 stacked on feature/F04-jump-canonical-stack. Q2 Rank stored as world.rank (0 Junior..3 Staff), branch-owned via head snapshot; hydrate fills a missing rank from the legacy rule counting only clean/debt outcomes of Eras 1-5 (1->Mid, 3->Senior, 4->Staff). Q3 shipEra: at most one step per resolved Era, capped by ladder (resolved Eras 1-5: 1 Mid, 3 Senior, 4 Staff); step needs healthy Carry-Over after the Era (Mid/Senior: debt<=20, risk<=10, trust>=60; Staff: debt 0, risk 0, trust>=72); else hold; Era 0 completion never moves Rank. Q4 Rank never drops. Q5 forward jump: rank=max(rank, min(rank+skipped Eras 1-5, ladder cap, Senior)); Era 0 skip gives no step; no Carry-Over check. Q6 RANKS->LEVELS 'Level 1'..'Level 8' same thresholds; addXp returns {leveledUp, level}; drill views toast 'Level up! Level N'. Q7 HUD ROLE->RANK, XP->LEVEL 'Lv N · X XP'. Q8 drills drop only adjustTrust (+ Trust text); error budget, fault clear, blueprint burn cut stay. Q9 computeEnding: Jumped Career meeting staff-architect gets firefighter-survivor; Boardroom shows the locked note. Q10 rank stored in node snapshots (shipEra, saveEraSnapshot), restored by rewindToTimeline; missing -> legacy rule. Q11 shipEra returns rankChange {from,to}|null; Boardroom toasts promotion; Codex ladder reached from world.rank."
+      "notes": "Grilled 2026-12-02 (all recommendations accepted). Q1 stacked on feature/F04-jump-canonical-stack. Q2 Rank stored as world.rank (0 Junior..3 Staff), branch-owned via head snapshot; hydrate fills a missing rank from the legacy rule counting only clean/debt outcomes of Eras 1-5 (1->Mid, 3->Senior, 4->Staff). Q3 shipEra: at most one step per resolved Era, capped by ladder (resolved Eras 1-5: 1 Mid, 3 Senior, 4 Staff); step needs healthy Carry-Over after the Era (Mid/Senior: debt<=20, risk<=10, trust>=60; Staff: debt 0, risk 0, trust>=72); else hold; Era 0 completion never moves Rank. Q4 Rank never drops. Q5 forward jump: rank=max(rank, min(rank+skipped Eras 1-5, ladder cap, Senior)); Era 0 skip gives no step; no Carry-Over check. Q6 RANKS->LEVELS 'Level 1'..'Level 8' same thresholds; addXp returns {leveledUp, level}; drill views toast 'Level up! Level N'. Q7 HUD ROLE->RANK, XP->LEVEL 'Lv N · X XP'. Q8 drills drop only adjustTrust (+ Trust text); error budget, fault clear, blueprint burn cut stay. Q9 computeEnding: Jumped Career meeting staff-architect gets firefighter-survivor; Boardroom shows the locked note. Q10 rank stored in node snapshots (shipEra, saveEraSnapshot), restored by rewindToTimeline; missing -> legacy rule. Q11 shipEra returns rankChange {from,to}|null; Boardroom toasts promotion; Codex ladder reached from world.rank.",
+      "files": [
+        "index.html",
+        "js/app.js",
+        "js/state.js",
+        "js/views/architect.js",
+        "js/views/campaign.js",
+        "js/views/codex.js",
+        "js/views/interview.js",
+        "js/views/pager.js",
+        "js/views/world-stations.js",
+        "js/world-sim.js",
+        "tests/verify.mjs",
+        "docs/adr/0010-rank-from-carry-over-state-not-xp.md"
+      ],
+      "tests": [
+        "F05: XP tiers are Levels",
+        "F05: Rank lives on world.rank",
+        "F05: HUD shows Rank and Level separately",
+        "F05: Practice Drills never change Rank or Carry-Over",
+        "F05: the Era boundary rule promotes one healthy step up to the ladder cap",
+        "F05: shipEra applies the rule and reports rankChange; Era 0 never moves Rank",
+        "F05: Boardroom toasts a promotion and the Codex ladder follows world.rank",
+        "F05: a jump gains at most one step per skipped Era, capped at Senior",
+        "F05: a Jumped Career can't get the top Career Ending",
+        "F05: rewinding restores that branch's Rank"
+      ],
+      "verification": "Full node tests/verify.mjs over the whole branch diff: 52/52 suites passed (single-file suite, also required by CLAUDE.md before passes=true). Commits are local only: git push failed (no GitHub token in this sandbox)."
     },
     {
       "id": "F06",
