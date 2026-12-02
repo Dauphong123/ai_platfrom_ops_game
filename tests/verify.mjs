@@ -3374,6 +3374,42 @@ check('F11: Era 0 version strings come from one constant and match it', () => {
   assert.ok(all.includes(V.kubernetes) && all.includes('Cilium CNI ' + V.cilium), 'kubectl/cilium output uses the constant');
 });
 
+// ---- F12: EU AI Act scope ----
+const F12_SCREENING = /(CV|applicant)[- ]screening|screens? job applicants/i;
+function f12Block(rel, startRe) {
+  const src = f09Src(rel);
+  const i = src.search(startRe);
+  assert.ok(i >= 0, `${rel} has ${startRe}`);
+  return src.slice(i, i + 1800);
+}
+function f12EuIssue(eraIdx, retention, art25) {
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = eraIdx;
+  if (retention !== undefined) WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'audit_retention_months', retention);
+  if (art25 !== undefined) WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'art25_provider_check', art25);
+  return WorldSim.evaluateWorld(w).issues.find((i) => i.id === 'e4-euai');
+}
+
+check('F12: Art. 26(6) is tied to the high-risk hiring-screening deployer', () => {
+  for (const rel of F08_TEXT_FILES) {
+    if (rel === 'js/visuals.js') continue; // diagram labels only
+    const src = f09Src(rel);
+    if (!/26\s?\(6\)/.test(src)) continue;
+    assert.ok(/high-risk/i.test(src), `${rel} cites Art. 26(6) without saying the system is high-risk`);
+    assert.ok(F12_SCREENING.test(src), `${rel} cites Art. 26(6) without the applicant-screening use case`);
+  }
+  const issue = f12EuIssue(4);
+  assert.ok(issue, 'default Era 4 world raises e4-euai');
+  assert.ok(/high-risk/i.test(issue.why) && /Annex III/.test(issue.why) && /deployer/i.test(issue.why) && F12_SCREENING.test(issue.why + issue.symptom), 'e4-euai why names the high-risk Annex III deployer case');
+  const npc = f12Block('js/world-npcs.js', /id: 'k-eu-ai-act'/);
+  assert.ok(/high-risk/i.test(npc) && F12_SCREENING.test(npc) && /internal policy/i.test(npc), 'Lukas explains the high-risk tenant and the platform-wide policy');
+  const runbook = f12Block('data/world-eras.js', /# FinOps, Multi-Window SRE Burn Alerts/);
+  assert.ok(/Annex III/.test(runbook) && F12_SCREENING.test(runbook), 'Era 4 runbook names the Annex III screening tenant');
+  assert.ok(f12EuIssue(4, '5', 'true'), '5 months still raises e4-euai');
+  assert.ok(f12EuIssue(4, '6', 'false'), 'art25_provider_check false still raises e4-euai');
+  assert.equal(f12EuIssue(4, '6', 'true'), undefined, '6 months + check clears e4-euai');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

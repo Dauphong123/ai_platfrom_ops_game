@@ -161,7 +161,7 @@
       ],
       phoneBrief: [
         'Priya flagged a 34,560 EUR/mo bill and Lukas brought EU AI Act external auditors into Kestrel.',
-        'Patch platform/ops/governance.yaml: OpenCost night scaling, multi-window SRE burn alerts (14.4x/6x PAGE, 3x/24h TICKET), Kyverno + Cosign + safetensors, and 6-month Art. 26(6)/Art. 25 audit logs.',
+        'Patch platform/ops/governance.yaml: OpenCost night scaling, multi-window SRE burn alerts (14.4x/6x PAGE, 3x/24h TICKET), Kyverno + Cosign + safetensors, and 6-month audit logs: the People team now screens job applicants with a vendor CV-screening system through our gateway, a high-risk use (Annex III), so Art. 26(6) applies to us as deployer.',
         'Watch your Phone closely—any unfixed earlier tech debt compounds Spend and Audit Risk fast.'
       ],
       targetSummary: 'Monthly <= 18,000 EUR · Security 100 · EU AI Act >= 6m Logs · Correct Burn Rules',
@@ -303,7 +303,8 @@
       '# Night scaling floor: min_replicas_night (1-3, e.g. 2) + cost_attribution: opencost',
       '# Burn rules: page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m | ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h',
       '# Supply chain: weight_format: safetensors | admission_policy: kyverno-cosign',
-      '# EU AI Act: audit_retention_months >= 6 (Art. 26(6)) | art25_provider_check: true',
+      '# EU AI Act: the People team\'s vendor CV-screening system is high-risk (Annex III pt 4), so as deployer we keep its logs >= 6 months (Art. 26(6));',
+      '#   audit_retention_months >= 6 applies to all gateway logs as internal policy | art25_provider_check: true',
       'min_replicas_night: 8',
       'cost_attribution: none',
       'page_burn_rule: 1m-spike',
@@ -405,7 +406,7 @@
       '- Multi-window SLO burn alerts: `14.4x` (1h) & `6x` (6h) -> **PAGE**; `3x` (24h) & `1x` (72h) -> **TICKET** (never misclassify 6x as ticket-only!).',
       '- Graceful degradation: shed `70B -> 8B` quantized fallback when traffic overwhelms budget.',
       '- Supply chain: `Syft` SBOM + `Cosign` immutable digest + `Kyverno` admission + `safetensors` ONLY (`.bin` pickle deserialization executes arbitrary RCE code) + egress `NetworkPolicy`.',
-      '- EU AI Act: **Article 26(6)** requires `>= 6-month` immutable request/model-digest/guardrail lineage logs; **Article 25** triggers Provider obligations if an enterprise rebrands or materially modifies weights/purpose.'
+      '- EU AI Act: the People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is **high-risk (Annex III point 4)** and Kestrel is its **deployer**, so **Article 26(6)** requires keeping its automatically generated logs `>= 6 months` (unless other EU/national law, e.g. GDPR, says otherwise). Lukas applies the same `>= 6-month` request/model-digest/guardrail lineage floor to all gateway logs as **internal policy**; **Article 25** triggers Provider obligations if an enterprise rebrands or materially modifies weights/purpose.'
     ].join('\n'),
 
     'runbooks/triage-capstone.md': [
@@ -437,7 +438,7 @@
     [
       { title: 'FinOps 5 Levers', body: 'Schedule `min_replicas_night=2` (not `8`), `OpenCost` attribution, model tiering, INT4/prefix cache, KV-aware packing to slash `34,560 EUR/mo` spend.' },
       { title: 'SRE Burn Alert Math', body: '`14.4x` (1h, empties `720h` budget in `50h`) & `6x` (6h) -> **PAGE**. `3x` (24h) & `1x` (72h) -> **TICKET**.' },
-      { title: 'Cosign & EU AI Act', body: 'Enforce `safetensors` only (no `.bin` pickle RCE) + `kyverno-cosign`. Retain `>= 6` months immutable logs (`Art. 26(6)`) + check `Art. 25` provider shifts.' }
+      { title: 'Cosign & EU AI Act', body: 'Enforce `safetensors` only (no `.bin` pickle RCE) + `kyverno-cosign`. High-risk CV-screening tenant: retain `>= 6` months immutable logs (`Art. 26(6)`, deployer) + check `Art. 25` provider shifts.' }
     ],
     [
       { title: '0.9% ECONNRESET Race', body: 'Never `kubectl delete pod` before capturing `tcpdump`! Keep `gateway_idle_timeout_sec < uvicorn_keepalive_sec` (`4 < 5s`) + `regression_test_10s: true`.' },

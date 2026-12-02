@@ -1047,7 +1047,7 @@
           id: 'ev-eu-audit-gap',
           title: 'EU AI Act Art. 26(6) & Art. 25 Gap',
           source: cmd,
-          summary: 'Audit retention (' + (gov.audit_retention_months || 1) + 'm) < 6 months required by Art. 26(6).'
+          summary: 'Audit retention (' + (gov.audit_retention_months || 1) + 'm) < 6 months that Art. 26(6) requires of deployers of the high-risk CV-screening system.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };

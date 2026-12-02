@@ -229,7 +229,7 @@
       file: 'platform/ops/governance.yaml',
       shellCmd: 'cat runbooks/security-compliance.md',
       station: 'desk',
-      answer: 'EU AI Act `Art. 26(6)` requires deployers to retain high-risk automatically generated logs >= `6 months` (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), rebranding, modifying intended purpose, or substantially fine-tuning a GPAI system shifts provider obligations onto Kestrel AI.'
+      answer: 'Our People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is high-risk (Annex III point 4) and we are its deployer, so EU AI Act `Art. 26(6)` requires us to keep its automatically generated logs >= `6 months`. I apply the same floor to all gateway logs as internal policy (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), rebranding, modifying intended purpose, or substantially fine-tuning a GPAI system shifts provider obligations onto Kestrel AI.'
     },
     {
       id: 'k-econnreset-6step',
@@ -513,7 +513,7 @@
       'ev-mcp-loop': { npc: 'priya', msg: 'Solid proof of the runaway agent! Cap `mcp_max_steps` (`4-12`) and `team_budget_cap_eur` (`300`) in `platform/llmops/gateway.yaml` immediately.', file: 'platform/llmops/gateway.yaml' },
       'ev-opencost-waste': { npc: 'priya', msg: 'That breaks down our 34,560 EUR spike clearly. Set `min_replicas_night: 2` and `cost_attribution: opencost` in `platform/ops/governance.yaml`.', file: 'platform/ops/governance.yaml' },
       'ev-pickle-rce': { npc: 'lukas', msg: 'Blocking proof! Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign`, and `network_policy: cilium-default-deny`.', file: 'platform/ops/governance.yaml' },
-      'ev-eu-audit-gap': { npc: 'lukas', msg: 'External auditors require `audit_retention_months >= 6` (EU AI Act Art. 26(6)) plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
+      'ev-eu-audit-gap': { npc: 'lukas', msg: 'Auditors require `audit_retention_months >= 6`: the CV-screening tenant is high-risk, so Art. 26(6) applies to us as deployer, plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
       'ev-tcpdump-rst': { npc: 'maya', msg: 'Gold-standard packet evidence before touching pods! `gateway_idle_timeout_sec` (30s) > `uvicorn_keepalive_sec` (5s) causes FIN/RST. Lower gateway timeout to `4s` and set `regression_test_10s: true`!', file: 'platform/gateway/timeouts.yaml' }
     };
 
