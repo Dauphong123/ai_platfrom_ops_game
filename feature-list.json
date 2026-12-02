@@ -552,11 +552,13 @@
         {
           "n": 4,
           "title": "Banned-term sweep",
-          "status": "todo",
-          "tests": [],
-          "date": null,
+          "status": "done",
+          "tests": [
+            "F06: no player-facing text uses legacy names"
+          ],
+          "date": "2026-12-02",
           "commit": null,
-          "verification": null
+          "verification": "Single-file suite is the affected set (static scan of every index.html script + markup, STAGE0_STORY_BEATS, Codex render all there): 56/56 passed. Seen red listing exactly the 4 Chapter toasts + 2 Codex campaign lines. Scanner self-checks that it catches a banned word and skips tool ids."
         }
       ],
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F05 (main lacks F01-F05); push F05 first. Q2 player-visible text only; internal ids (tool=campaign, CampaignView, PagerLabs, #tool-drawer, css classes, chapter/chapterNum data fields) unchanged. Q3 Sandbox banned only as a game term; technical uses (sandbox GPUs/budget, CNCF Sandbox, question bank) allowlisted. Q4 drill drawer titles = \"Practice Drill · <name>\": campaign=Module Drills & Concept Checks, pager=Incident Labs, mathlab=Whiteboard Calculator & Simulators, architect=System Design Studio, interview=Mock Interviewer & 60s Blitz; Codex keeps own title; default drawer title Practice Drill; Phone Drills app -> Practice Drills. Q5 Pager only for Phone alert app (tab title Pager); pager drill strings -> Incident Lab(s); Open Fix Workbench -> Open Fix Editor; campaign Hands-On Labs heading -> Module Labs. Q6 Chapter 0.x toasts -> Foundation n/5; campaign -> career / Practice Drill question. Q7 Your Desk/YOUR DESK -> Desk/DESK, at Your Desk -> at the Desk. Q8 tests: static string-literal scan + VM-rendered checks. README is F07, out of scope.",

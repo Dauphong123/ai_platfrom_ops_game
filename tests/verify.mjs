@@ -2649,6 +2649,40 @@ check('F06: the Phone and Stations open drill tools under the Practice Drill nam
   assert.equal(els['tool-drawer-title'].textContent, 'Career Codex, Dossier & Field Manual', 'Career Codex is not a Practice Drill');
 });
 
+// F06 step 4. No player-facing text says Chapter, Campaign, Workbench, Sandbox or Hands-On Labs
+const F06_BANNED = /\b(chapters?|campaigns?|workbench(es)?|sandbox(es)?|hands-on labs?)\b/i;
+// Real infrastructure uses of "sandbox", not the game term (F06 Q3)
+const F06_SANDBOX_OK = /non-root sandbox|sandbox GPUs|sandbox budget|sandbox billing|sandbox spend|CNCF Sandbox|daemon sandbox/gi;
+function f06VisibleLiterals(rel, src) {
+  src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '');
+  const lits = rel.endsWith('.html')
+    ? [src.replace(/<script[\s\S]*?<\/script>/g, '')]
+    : [...src.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)].map((m) => m[0].slice(1, -1));
+  return lits
+    .filter((l) => !/^[a-z][\w-]*$/.test(l)) // ids, tool keys, actions
+    .map((l) => l.replace(/\s(class|id|data-[\w-]+|aria-[\w-]+|for|src|href)="[^"]*"/g, '').replace(F06_SANDBOX_OK, ''));
+}
+check('F06: no player-facing text uses legacy names', () => {
+  const hits = [];
+  for (const { rel, src } of F06_SOURCES) {
+    for (const l of f06VisibleLiterals(rel, src)) {
+      const m = l.match(new RegExp('.{0,40}' + F06_BANNED.source + '.{0,30}', 'i'));
+      if (m) hits.push(`${rel}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(hits, [], 'Legacy names in player-facing text:\n' + hits.join('\n'));
+  assert.ok(f06VisibleLiterals('x.js', "x = 'Open the Campaign'").some((l) => F06_BANNED.test(l)), 'Scanner catches a banned word');
+  assert.equal(f06VisibleLiterals('x.js', "openTool('campaign')").length, 0, 'Scanner skips tool ids');
+  const beats = BeginnerGuide.STAGE0_STORY_BEATS;
+  assert.equal(beats['after-s0-git'].title, 'Foundation 1/5 · Desk & Git Online');
+  assert.equal(beats['after-s0-docker'].title, 'Foundation 2/5 · Container Running');
+  assert.equal(beats['after-s0-k8s-cp'].title, 'Foundation 3/5 · Control Tower Awake');
+  assert.equal(beats['after-s0-k8s-worker'].title, 'Foundation 4/5 · First AI Pod Running');
+  const { A, els } = f06RenderedText();
+  A.App.openTool('codex', { tab: 'artifacts' });
+  assert.ok(els['view-codex'].innerHTML.includes('across your Kestrel AI career'), 'Codex speaks of a career, not a campaign');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

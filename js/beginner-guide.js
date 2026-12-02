@@ -794,7 +794,7 @@
       ]
     },
     'after-s0-git': {
-      id: 'after-s0-git', title: 'Chapter 0.1 · Desk & Git Online', nextPadId: 's0-docker',
+      id: 'after-s0-git', title: 'Foundation 1/5 · Desk & Git Online', nextPadId: 's0-docker',
       ctaLabel: 'Walk to Foundation 2 (Docker)', ctaAction: 'walk',
       lines: [
         { npc: 'maya', mood: 'pleased', text: 'Look at that, {player}. We have a desk, a Git notebook, and a rebuild recipe. Our base has its first living corner.' },
@@ -802,7 +802,7 @@
       ]
     },
     'after-s0-docker': {
-      id: 'after-s0-docker', title: 'Chapter 0.2 · Container Running', nextPadId: 's0-k8s-cp',
+      id: 'after-s0-docker', title: 'Foundation 2/5 · Container Running', nextPadId: 's0-k8s-cp',
       ctaLabel: 'Walk to Foundation 3 (K8s Brain)', ctaAction: 'walk',
       lines: [
         { npc: 'lukas', mood: 'pleased', text: 'kestrel/proxy:v1 is packed and runs cleanly. Now it will work the same on any server.' },
@@ -810,7 +810,7 @@
       ]
     },
     'after-s0-k8s-cp': {
-      id: 'after-s0-k8s-cp', title: 'Chapter 0.3 · Control Tower Awake', nextPadId: 's0-k8s-worker',
+      id: 'after-s0-k8s-cp', title: 'Foundation 3/5 · Control Tower Awake', nextPadId: 's0-k8s-worker',
       ctaLabel: 'Meet Devon at Foundation 4', ctaAction: 'walk',
       lines: [
         { npc: 'maya', mood: 'pleased', text: 'The control tower is awake. It remembers the plan, listens on port 6443, and runs the scheduler.' },
@@ -818,7 +818,7 @@
       ]
     },
     'after-s0-k8s-worker': {
-      id: 'after-s0-k8s-worker', title: 'Chapter 0.4 · First AI Pod Running', nextPadId: 's0-gateway',
+      id: 'after-s0-k8s-worker', title: 'Foundation 4/5 · First AI Pod Running', nextPadId: 's0-gateway',
       ctaLabel: 'Meet Elena & Priya at Foundation 5', ctaAction: 'walk',
       lines: [
         { npc: 'devon', mood: 'pleased', text: 'Our AI pod is Running on real GPU silicon, inside your Docker box, scheduled by your tower.' },

@@ -234,7 +234,7 @@
       '<div class="view-header">' +
       '<div>' +
       '<h1>Career Codex &amp; Role Dossier</h1>' +
-      '<p class="lead">Collected architecture badges and field-proven system artifacts earned across the Kestrel AI campaign.</p>' +
+      '<p class="lead">Collected architecture badges and field-proven system artifacts earned across your Kestrel AI career.</p>' +
       '</div></div>' +
       renderCodexTabs(spots, unlockedEntriesCount, (codex.entries || []).length || 11) +
       '<section class="panel mb-12">' +
@@ -289,7 +289,7 @@
       : '<div class="panel empty-panel">' +
         AIPE.Icons.svg('check', 24) +
         '<h3>Zero Weak Spots in Queue</h3>' +
-        '<p class="muted">Every missed Campaign question or Whiteboard Math problem automatically enters Leitner Box 1 here until you master it 3 times.</p>' +
+        '<p class="muted">Every missed Practice Drill question or Whiteboard Math problem automatically enters Leitner Box 1 here until you master it 3 times.</p>' +
         '</div>';
 
     container.innerHTML =
