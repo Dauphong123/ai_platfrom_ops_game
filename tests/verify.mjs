@@ -238,7 +238,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/views/world-stations.js',
     'js/views/world.js',
     'js/pager-labs.js',
-    'js/beginner-guide.js'
+    'js/beginner-guide.js',
+    'js/simulated-clis.js'
   ];
   for (const f of jsFiles) {
     const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -279,7 +280,7 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
 check('Browser VM boot loads all 40 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 36, `Expected 36 deferred scripts in index.html, got ${scriptMatches.length}`);
+  assert.equal(scriptMatches.length, 37, `Expected 37 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -3771,6 +3772,33 @@ check('F14: WorldShell accepts the real CLI names', () => {
   assert.ok(/Xid.*79/i.test(f14ShellOut(xid, null, 'dmesg | grep XID')), 'dmesg shows the XID 79 kernel line');
   assert.ok(xid.evidence.some((e) => e.id === 'ev-xid79'), 'dmesg captures the XID 79 evidence');
   for (const alias of ['dcgm dmon', 'kueue list', 'opencost report', 'cosign verify']) assert.equal(F14_REJECTED.test(f14ShellOut(w, null, alias)), false, `old name ${alias} stays an alias`);
+});
+
+check('F14: fictional CLIs are marked as simulated', () => {
+  const simPath = path.join(ROOT, 'js/simulated-clis.js');
+  assert.ok(fs.existsSync(simPath), 'js/simulated-clis.js holds the one SIMULATED_CLIS list');
+  assert.ok(scriptMatches.includes('js/simulated-clis.js'), 'index.html loads js/simulated-clis.js');
+  const Sim = require(simPath);
+  for (const cmd of ['gateway-cli usage --team fintech', 'langfuse-cli trace 44c9e --spans', 'mlflow eval compare --baseline a', 'diff -q a b && lm-eval-serving adapter-v7', 'mlflow inspect', 'litellm top-spenders', 'audit-log query']) {
+    assert.equal(Sim.isSimulated(cmd), true, `${cmd} is simulated`);
+  }
+  for (const cmd of ['kubectl get pods', 'nvidia-smi', 'promptfoo eval', 'mlflow models serve', 'diff -q a b']) assert.equal(Sim.isSimulated(cmd), false, `${cmd} is a real CLI`);
+
+  const w = f14World(4);
+  w.started = true;
+  const help = WorldShell.exec(w, 'help').output.join('\n');
+  for (const name of ['mlflow inspect', 'litellm top-spenders', 'audit-log query']) assert.ok(help.includes(name + ' (sim)'), `help marks ${name} (sim)`);
+  assert.equal(help.includes('nvidia-smi (sim)'), false, 'real CLIs are not marked');
+
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.App.openTool('pager');
+  A.PagerView.openIncident('inc-drill-11', false);
+  A.PagerView.handleAction('pager-fill-symptom', makeEl('fill'));
+  A.PagerView.handleAction('pager-commit-p1', makeEl('p1'));
+  const html = els['view-pager'] ? els['view-pager'].innerHTML : '';
+  assert.ok(/gateway-cli usage[^<]*<\/span>\s*<span class="sim-cli-tag"[^>]*>simulated<\/span>/.test(html), 'incident probe buttons tag gateway-cli as simulated');
+  assert.equal(/kubectl[^<]*<\/span>\s*<span class="sim-cli-tag"/.test(html), false, 'real probes carry no tag');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

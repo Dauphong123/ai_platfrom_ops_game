@@ -13,6 +13,15 @@
     return AIPE.esc ? AIPE.esc(s) : String(s || '');
   }
 
+  function isSimCmd(cmd) {
+    return !!(AIPE.SimulatedClis && AIPE.SimulatedClis.isSimulated(cmd));
+  }
+
+  // Small tag after an invented teaching CLI so players do not hunt for a binary that does not exist.
+  function simTag(cmd) {
+    return isSimCmd(cmd) ? ' <span class="sim-cli-tag" title="Simulated teaching CLI: no real-world binary">simulated</span>' : '';
+  }
+
   function rich(s) {
     return AIPE.Visuals && AIPE.Visuals.formatRich ? AIPE.Visuals.formatRich(s) : esc(s);
   }
@@ -428,7 +437,7 @@
             icon('terminal', 15) +
             ' <span>' +
             esc(c.cmd) +
-            '</span></button>'
+            '</span>' + simTag(c.cmd) + '</button>'
           );
         })
         .join('');
@@ -467,7 +476,7 @@
         (evEntries.length
           ? '<div class="pager-ev-row mt-8">' +
             evEntries.map(function (e) {
-              return '<span class="pager-ev-chip mono">' + icon('check', 13) + ' ' + esc(e.cmd) + '</span>';
+              return '<span class="pager-ev-chip mono">' + icon('check', 13) + ' ' + esc(e.cmd) + simTag(e.cmd) + '</span>';
             }).join('') +
             '</div>'
           : '<div class="muted mt-4">No evidence captured yet. Run at least 1 diagnostic command.</div>') +
@@ -503,7 +512,7 @@
               return (
                 '<button type="button" class="probe-cmd-btn mono' + (cited ? ' is-active' : '') +
                 '" data-action="pager-cite-ev" data-cid="' + esc(e.id) + '">' +
-                esc(e.cmd) +
+                esc(e.cmd) + simTag(e.cmd) +
                 '</button>'
               );
             }).join('') +
@@ -582,7 +591,7 @@
           '<button type="button" class="btn btn-secondary btn-sm" data-action="pager-run-verify">' +
           icon('terminal', 15) + ' Run Verification Check</button>' +
           '</div>' +
-          '<div class="code-strip mono mt-8">$ ' + esc(lab.verifyCmd || '') + '</div>' +
+          '<div class="code-strip mono mt-8">$ ' + esc(lab.verifyCmd || '') + simTag(lab.verifyCmd) + '</div>' +
           (act.verifyRan
             ? '<pre class="term-block mt-8">' + esc(act.verifyOutput) + '</pre>'
             : '<div class="muted mt-4">Click "Run Verification Check" to measure post-patch cluster health before closing remediation.</div>') +
@@ -753,7 +762,7 @@
       return;
     }
     if (m.kind === 'help') {
-      var listText = (act.inc.commands || []).map(function (c) { return '  ' + c.cmd; }).join('\n');
+      var listText = (act.inc.commands || []).map(function (c) { return '  ' + c.cmd + (isSimCmd(c.cmd) ? '  (simulated)' : ''); }).join('\n');
       act.runLog.push({
         cmd: trimmed,
         output: 'Available diagnostic probes for this incident:\n' + listText + '\n(You can type partial substrings like "describe", "nvidia-smi", "memory.events", or click a probe button.)'

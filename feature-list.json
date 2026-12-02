@@ -1398,9 +1398,13 @@
         {
           "n": 3,
           "title": "Simulated CLI tags",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F14: fictional CLIs are marked as simulated"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (pager view render in the browser VM, WorldShell help, index.html script inventory, emoji scan) is the full suite: 102/102 passed. Seen red first: js/simulated-clis.js missing. New js/simulated-clis.js holds SIMULATED_CLIS + isSimulated (splits on && || | ;). Pager probe buttons, evidence chips, cite buttons, verify strip and probe help tag them; WorldShell help marks (sim) and explains the mark. Script inventory test 36 -> 37 (new file, intended). Not tagged: Era command chips in the World terminal (outside the agreed scope)."
         },
         {
           "n": 4,

@@ -25,6 +25,20 @@
     return { ERAS: eras || [], RUNBOOKS: runbooks || {}, DEFAULTS: defaults || {}, Sim: sim, BG: bg };
   }
 
+  function simulatedClis() {
+    if (AIPE.SimulatedClis) return AIPE.SimulatedClis;
+    if (typeof require === 'function') {
+      try { return require('./simulated-clis.js'); } catch (e) {}
+    }
+    return { isSimulated: function () { return false; } };
+  }
+
+  // One help row: commands joined by ' | ', each invented CLI suffixed with ' (sim)'.
+  function helpRow(label, cmds) {
+    var sim = simulatedClis();
+    return '  ' + label + cmds.map(function (c) { return sim.isSimulated(c) ? c + ' (sim)' : c; }).join(' | ');
+  }
+
   var BASE_COMMANDS = [
     'help',
     'clear',
@@ -458,9 +472,10 @@
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
       out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
       out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
-      out.push('  GPU & LLM:      nvidia-smi | dcgmi dmon | dmesg | nccl-test | vllm metrics | guidellm bench');
-      out.push('  ML & LLMOps:    kubectl get workloads | mlflow inspect | promptfoo eval | litellm top-spenders');
-      out.push('  Governance:     kubectl cost namespace | cosign verify <image> | audit-log query | clear');
+      out.push(helpRow('GPU & LLM:      ', ['nvidia-smi', 'dcgmi dmon', 'dmesg', 'nccl-test', 'vllm metrics', 'guidellm bench']));
+      out.push(helpRow('ML & LLMOps:    ', ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders']));
+      out.push(helpRow('Governance:     ', ['kubectl cost namespace', 'cosign verify <image>', 'audit-log query', 'clear']));
+      out.push('  (sim) = simulated teaching CLI with no real-world binary.');
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 

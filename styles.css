@@ -5951,3 +5951,16 @@ html[data-theme='light'] .timeline-node {
     max-height: 210px;
   }
 }
+
+/* F14: tag for invented teaching CLIs */
+.sim-cli-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px dashed currentColor;
+  border-radius: 4px;
+  font-size: 0.72em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
