@@ -174,7 +174,7 @@ check('All 32 math drills match independent programmatic computations', () => {
 });
 
 // 6. Blueprints, Interviews, Lightning Cards
-check('All 4 blueprints, 36 interview prompts, and >= 50 lightning cards validate cleanly', () => {
+check('All 4 blueprints, 39 interview prompts, and >= 50 lightning cards validate cleanly', () => {
   assert.equal(BLUEPRINTS.length, 4);
   for (const bp of BLUEPRINTS) {
     assert.ok(bp.sections.length >= 2);
@@ -3833,6 +3833,24 @@ check('F14: a debt ship charges unresolved issues from earlier Eras once', () =>
   again.carryOver = { techDebt: earlier.length * 10, auditRisk: 0, shortcuts: earlier.slice(), eraOutcomes: { 'era-1': 'debt' } };
   assert.equal(WorldSim.shipEra(again, 'debt', { stateApi: State }).ok, true);
   assert.equal(again.carryOver.techDebt, left.length * 10, 'issues already charged at an earlier debt ship are not charged twice');
+});
+
+check('F14: stack matrix columns are correct and the interviews header counts 39', () => {
+  const roles = (Array.isArray(CAREER_CODEX) ? CAREER_CODEX : CAREER_CODEX.ROLES || Object.values(CAREER_CODEX)).filter((r) => r && Array.isArray(r.toolStack));
+  assert.ok(roles.length >= 1, 'a role carries the stack matrix');
+  const openSource = ['OpenTofu', 'Ansible', 'NVIDIA Dynamo', 'TensorRT-LLM', 'Run:ai Model Streamer', 'Slurm', 'OpenCost', 'safetensors', 'k6 '];
+  for (const role of roles) {
+    const oss = role.toolStack.map((r) => r.oss).join(' | ');
+    const cloud = role.toolStack.map((r) => r.cloud).join(' | ');
+    for (const name of openSource) {
+      assert.equal(cloud.includes(name), false, `${name} is open source, not a managed cloud offering`);
+      assert.ok(oss.includes(name.trim()), `${name} is listed in the open-source column`);
+    }
+    for (const r of role.toolStack) assert.ok(r.cloud && r.cloud.length > 3, `${r.layer} names a managed offering`);
+  }
+  const header = fs.readFileSync(path.join(ROOT, 'data/interviews.js'), 'utf8').match(/\/\/ (\d+) Official Interview Practice Questions/);
+  assert.ok(header, 'interviews.js header names the count');
+  assert.equal(Number(header[1]), INTERVIEWS.length, 'interviews.js header count matches the data');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

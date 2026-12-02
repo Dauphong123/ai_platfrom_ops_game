@@ -1431,9 +1431,13 @@
         {
           "n": 6,
           "title": "Stack matrix columns and interviews header",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F14: stack matrix columns are correct and the interviews header counts 39"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (career codex data, codex view render in the browser VM, interview data validation) is the full suite: 105/105 passed. Seen red first: Terraform sat in the cloud column. Open-source tools moved to the OSS column; the cloud column lists only managed offerings. Terraform is BSL since 2023, so OpenTofu is the OSS entry and HCP Terraform the managed one. Partner Chaos Drills was dropped (not a cloud offering). interviews.js header 36 -> 39; F01-era test label updated to 39."
         }
       ]
     },

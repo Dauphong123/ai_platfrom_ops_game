@@ -49,12 +49,12 @@
         { skill: '6-Step Method & DACH Launch', benchmark: 'Diagnose `0.9% ECONNRESET` via `tcpdump`, prepare 3 weekly stories, bridge via SRE/working-student, ship `1 PR`.' }
       ],
       toolStack: [
-        { layer: 'Foundations & K8s', oss: 'WSL2, Docker, kind/k3d, Cilium, Gateway API, Argo CD', cloud: 'AWS EKS (IRSA, VPC/NAT, S3), Terraform, Ansible' },
-        { layer: 'Serving & Routing', oss: 'vLLM, SGLang, KServe LLMInferenceService, llm-d', cloud: 'Run:ai Model Streamer, NVIDIA Dynamo, TensorRT-LLM' },
-        { layer: 'GPUs & Training', oss: 'GPU Operator, DRA, Kueue, Kubeflow TrainJob, KubeRay, MLflow', cloud: 'Slurm (sbatch/squeue/srun/scancel), Spot/Preemptible GPUs' },
-        { layer: 'Gateway & Observability', oss: 'LiteLLM, Agent Router, OpenTelemetry GenAI, Prometheus, Sloth', cloud: 'Langfuse, OpenCost, Grafana Cloud' },
-        { layer: 'Evals & Supply Chain', oss: 'Promptfoo, Presidio, Syft, Sigstore Cosign, Kyverno', cloud: 'safetensors, Vault/KMS, SLSA Provenance' },
-        { layer: 'Benchmarks & Chaos', oss: 'vllm bench serve, GuideLLM, inference-perf, nccl-tests, tcpdump', cloud: 'k6 / httpx load generators, Partner Chaos Drills' }
+        { layer: 'Foundations & K8s', oss: 'WSL2, Docker, kind/k3d, Cilium, Gateway API, Argo CD, OpenTofu, Ansible', cloud: 'AWS EKS (IRSA, VPC/NAT, S3), GKE / AKS, HCP Terraform' },
+        { layer: 'Serving & Routing', oss: 'vLLM, SGLang, KServe LLMInferenceService, llm-d, NVIDIA Dynamo, TensorRT-LLM, Run:ai Model Streamer', cloud: 'Amazon Bedrock / SageMaker AI, Google Vertex AI, Azure AI Foundry' },
+        { layer: 'GPUs & Training', oss: 'GPU Operator, DRA, Kueue, Kubeflow TrainJob, KubeRay, MLflow, Slurm (sbatch/squeue/srun/scancel)', cloud: 'EC2 / GCP Spot GPUs, SageMaker HyperPod, managed MLflow (SageMaker / Databricks)' },
+        { layer: 'Gateway & Observability', oss: 'LiteLLM, Agent Router, OpenTelemetry GenAI, Prometheus, Sloth, Langfuse (self-hosted), OpenCost', cloud: 'Langfuse Cloud, Grafana Cloud, Datadog LLM Observability' },
+        { layer: 'Evals & Supply Chain', oss: 'Promptfoo, Presidio, Syft, Sigstore Cosign, Kyverno, safetensors, SLSA provenance', cloud: 'AWS KMS / Google Cloud KMS, HCP Vault' },
+        { layer: 'Benchmarks & Chaos', oss: 'vllm bench serve, GuideLLM, inference-perf, nccl-tests, tcpdump, k6 / httpx load generators', cloud: 'Grafana Cloud k6, AWS Fault Injection Service' }
       ],
       teamTopology: [
         { partner: 'ML Researchers (Devon)', interface: 'Size VRAM/KV before training, run Kueue cohorts + MLflow chat-template pins, and gate quantization/prompt evals.' },
