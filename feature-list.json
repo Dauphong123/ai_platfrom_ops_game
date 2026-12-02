@@ -1216,9 +1216,13 @@
         {
           "n": 3,
           "title": "EU AI Act timeline incl. the adopted Digital Omnibus",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F12: EU AI Act dates incl. the adopted Digital Omnibus"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (runbook, codex, M8, e4-euai, F06 scan): 92/92 passed. Seen red first: runbook had no dates. Test helper f12Block now ends at the enclosing ] or } instead of a fixed 1800 chars (the runbook outgrew it); this narrows, not widens, what is scanned."
         }
       ]
     },

@@ -3380,7 +3380,9 @@ function f12Block(rel, startRe) {
   const src = f09Src(rel);
   const i = src.search(startRe);
   assert.ok(i >= 0, `${rel} has ${startRe}`);
-  return src.slice(i, i + 1800);
+  const tail = src.slice(i);
+  const end = tail.search(/\n\s*[\]}]/);
+  return end < 0 ? tail.slice(0, 4000) : tail.slice(0, end);
 }
 function f12EuIssue(eraIdx, retention, art25) {
   const w = WorldSim.createDefaultWorld();
@@ -3435,6 +3437,21 @@ check('F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53',
   for (const name of ['Lukas k-eu-ai-act', 'Era 4 runbook', 'e4-euai why']) assert.ok(/Art\. 25|Article 25/.test(sources[name]) && /high-risk/i.test(sources[name]), `${name} keeps Art. 25 for the high-risk system`);
   const q = ALL_QUESTIONS.find((x) => x.id === 'm8-q10');
   assert.ok(/put(s|ting)? (it )?into service/i.test(q.explanation) && /one third/i.test(q.explanation), 'm8-q10 explains own-use provider and the GPAI compute rule');
+});
+
+check('F12: EU AI Act dates incl. the adopted Digital Omnibus', () => {
+  const m8 = MODULES.find((m) => m.id === 'm8');
+  const sources = {
+    'Era 4 runbook': f12Block('data/world-eras.js', /# FinOps, Multi-Window SRE Burn Alerts/),
+    'Codex Era 4 bullets': f12Block('data/career-codex.js', /SRE Burn Rules, OpenCost FinOps, Supply Chain & EU AI Act/),
+    'M8 takeaways': JSON.stringify(m8.keyTakeaways)
+  };
+  for (const [name, txt] of Object.entries(sources)) {
+    for (const d of ['2 Aug 2025', '2 Aug 2027', '2 Dec 2027', '2 Aug 2028', 'Digital Omnibus']) assert.ok(txt.includes(d), `${name} states ${d}`);
+    assert.ok(/adopted/i.test(txt), `${name} says the Digital Omnibus was adopted`);
+  }
+  for (const rel of F08_TEXT_FILES) assert.equal(/proposed Digital Omnibus|Digital Omnibus proposal/i.test(f09Src(rel)), false, `${rel} still calls the Omnibus proposed`);
+  assert.ok(/2 Dec 2027/.test(f12EuIssue(4).why), 'e4-euai says when the high-risk duties apply');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
