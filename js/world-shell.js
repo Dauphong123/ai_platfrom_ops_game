@@ -124,6 +124,11 @@
           .map(function (c) { return 'set ' + c; });
       }
       var fToken = rest.slice(0, spIdx);
+      var imageArg = rest.slice(spIdx + 1).match(/^image\s+(\S*)$/i);
+      var pushedRef = world && world.deployState && world.deployState.lastPushedRef;
+      if (!s0Ctx && imageArg && pushedRef && pushedRef.indexOf(imageArg[1]) === 0) {
+        return ['set ' + fToken + ' image ' + pushedRef];
+      }
       var fSrc = '';
       if (s0Ctx) {
         fSrc = s0Ctx.resolveFileText(fToken);
@@ -165,6 +170,8 @@
     }
     return m;
   }
+
+  var DOCKERFILE_NEXT_HINT = 'Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2, then set platform/k8s/deployment.yaml image <ref docker push prints>  &&  kubectl apply -f platform/k8s/deployment.yaml';
 
   function recordEv(world, d, ev, listOut) {
     if (d.Sim && d.Sim.addEvidence && d.Sim.addEvidence(world, ev)) {
@@ -492,7 +499,7 @@
         d.Sim.editWorkingFileKey(world, matchedSetFile, sKey, sVal);
         out.push('Working Tree updated: ' + matchedSetFile + ' (' + sKey + '=' + sVal + ') [UNAPPLIED]');
         if (matchedSetFile === 'apps/proxy/Dockerfile') {
-          out.push('Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2  &&  kubectl apply -f apps/proxy/Dockerfile');
+          out.push(DOCKERFILE_NEXT_HINT);
         } else {
           out.push('Next: kubectl apply -f ' + matchedSetFile + '   (or: git add . && git commit -m "fix" && git push)');
         }
@@ -524,7 +531,7 @@
         d.Sim.editWorkingFileKey(world, matchedEchoFile, eKey, eVal);
         out.push('Working Tree updated: ' + matchedEchoFile + ' (' + eKey + '=' + eVal + ') [UNAPPLIED]');
         if (matchedEchoFile === 'apps/proxy/Dockerfile') {
-          out.push('Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2  &&  kubectl apply -f apps/proxy/Dockerfile');
+          out.push(DOCKERFILE_NEXT_HINT);
         } else {
           out.push('Next: kubectl apply -f ' + matchedEchoFile + '   (or: git add . && git commit -m "fix" && git push)');
         }
@@ -588,7 +595,7 @@
         out.push('Committed locally (ahead of origin/main): ' + ds.gitCommitted.join(', '));
       }
       if (d.Sim && d.Sim.isImageDirty && d.Sim.isImageDirty(world)) {
-        out.push('Container Image: ' + (ds.imagePushed ? 'BUILT & PUSHED to ghcr.io' : (ds.imageBuilt ? 'BUILT locally (needs docker push)' : 'DIRTY (needs docker build + docker push)')));
+        out.push('Container Image: ' + (ds.imagePushed ? 'PUSHED ' + ds.lastPushedRef + ' (bump image: in platform/k8s/deployment.yaml)' : (ds.imageBuilt ? 'BUILT locally (needs docker push)' : 'DIRTY (needs docker build + docker push)')));
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
@@ -662,13 +669,15 @@
     }
 
     if (low.indexOf('docker build') === 0) {
-      if (d.Sim && d.Sim.buildWorkingImage) d.Sim.buildWorkingImage(world);
+      var tagMatch = cmd.match(/\s-t\s+(\S+)/);
+      var built = d.Sim && d.Sim.buildWorkingImage ? d.Sim.buildWorkingImage(world, tagMatch ? tagMatch[1] : null) : { tag: 'ghcr.io/kestrel/proxy:v2' };
+      var wdf = d.Sim && d.Sim.parseKeyValues ? d.Sim.parseKeyValues((world.workingFiles && world.workingFiles['apps/proxy/Dockerfile']) || '') : {};
       var dbStream = [
-        '[1/4] FROM python:3.12-slim',
+        '[1/4] FROM ' + (wdf.BASE_IMAGE || 'python:3.12-slim'),
         '[2/4] WORKDIR /app && COPY apps/proxy/ .',
         '[3/4] RUN pip install --no-cache-dir -r requirements.txt',
-        '[4/4] Configured entrypoint & runtime limits -> exporting layers',
-        'Successfully tagged ghcr.io/kestrel/proxy:v2 (Next: docker push ghcr.io/kestrel/proxy:v2)'
+        '[4/4] COPY entrypoint.sh (ulimit -n, exec uvicorn) -> exporting layers',
+        'Successfully tagged ' + built.tag + ' (Next: docker push ' + built.tag + ')'
       ];
       return { output: dbStream, streamLines: dbStream, capturedEvidence: captured, stateChanged: true };
     }
@@ -683,7 +692,9 @@
         'The push refers to repository [ghcr.io/kestrel/proxy]',
         'Layer 1/3: Pushed [=====>] 100%',
         'Layer 2/3: Pushed [=====>] 100%',
-        'v2: digest: sha256:9f2a88c1e4... size: 1842 (Ready for kubectl apply)'
+        dpRes.tag.split(':').pop() + ': digest: sha256:' + dpRes.digest + ' size: 1842',
+        'Next: set platform/k8s/deployment.yaml image ' + dpRes.ref,
+        '      then kubectl apply -f platform/k8s/deployment.yaml (or git add/commit/push with Argo CD)'
       ];
       return { output: dpStream, streamLines: dpStream, capturedEvidence: captured, stateChanged: true };
     }
@@ -699,21 +710,11 @@
     }
 
     if (low.indexOf('kubectl rollout restart') === 0) {
-      var rrRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, 'rollout', hooks) : { ok: false, reason: 'Unavailable' };
-      if (!rrRes.ok) {
-        out.push('Error from server (' + (rrRes.errCode || 'RolloutFailed') + '): ' + rrRes.reason);
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      if (!rrRes.applied || !rrRes.applied.length) {
-        out.push('deployment.apps/llm-proxy restarted cleanly.');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      var rrStream = [
-        'deployment.apps/llm-proxy restarted (' + rrRes.applied.join(', ') + ')',
-        'pod/llm-proxy-new ContainerCreating -> pulling image...',
-        'pod/llm-proxy-new 1/1 Running -> Live Cluster updated!'
-      ];
-      return { output: rrStream, streamLines: rrStream, capturedEvidence: captured, stateChanged: true };
+      // A restart recreates pods from the live spec; it never applies Working Tree edits.
+      var pending = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      out.push('deployment.apps/llm-proxy restarted (same live spec and image).');
+      if (pending.length) out.push('Working Tree edits are not live (' + pending.join(', ') + '): kubectl apply -f . or git push with Argo CD.');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
     if (low.indexOf('git checkout -- ') === 0) {
@@ -889,7 +890,7 @@
       var ap = cmd.slice('kubectl apply -f '.length).trim();
       var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
       if (!apRes.ok) {
-        out.push('Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
+        out.push(apRes.errCode === 'NotAManifest' ? apRes.reason : 'Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       if (!apRes.applied || !apRes.applied.length) {
@@ -898,10 +899,11 @@
       }
       var apStream = [
         'Applying ' + apRes.applied.join(', ') + ' to Live Cluster...',
-        'pod/llm-proxy-new ContainerCreating -> pulling image & mounting config...',
+        'pod/llm-proxy-new ContainerCreating -> ' + (apRes.imageChanged ? 'pulling the new image digest...' : 'mounting config...'),
         'pod/llm-proxy-new 1/1 Running (readiness probe passed)',
         'Live Cluster updated! Remaining open checks: ' + ((apRes.metrics && apRes.metrics.issues && apRes.metrics.issues.length) || 0)
       ];
+      if (apRes.note) apStream.push(apRes.note);
       return { output: apStream, streamLines: apStream, capturedEvidence: captured, stateChanged: true };
     }
 

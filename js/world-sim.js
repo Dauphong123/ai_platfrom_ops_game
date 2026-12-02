@@ -234,6 +234,12 @@
   // An image digest is only a pin when it is the full 64 lowercase hex characters.
   var SHA256_DIGEST_RE = /@sha256:[0-9a-f]{64}$/;
   var PINNED_BASE_IMAGE = 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3';
+  var DOCKERFILE_PATH = 'apps/proxy/Dockerfile';
+  var DEPLOYMENT_PATH = 'platform/k8s/deployment.yaml';
+  var PROXY_IMAGE_REPO = 'ghcr.io/kestrel/proxy';
+  var DEFAULT_BUILD_REF = PROXY_IMAGE_REPO + ':v2';
+  // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
+  var INITIAL_PROXY_IMAGE = PROXY_IMAGE_REPO + ':v1@sha256:7d1e5a0c3b9f42e8a6d0c1b7e3f95a28d4c6b0e1f7a3925c8e0d4b6a1f3c7e92';
 
   // The Timeline Tree: world.timeline = { activeId, branches: [...] }. The active branch's live
   // state IS the world (its nodes are world.timelineNodes, head null); an inactive branch keeps
@@ -1665,6 +1671,55 @@
     }
     if (!Array.isArray(world.deployState.gitStaged)) world.deployState.gitStaged = [];
     if (!Array.isArray(world.deployState.gitCommitted)) world.deployState.gitCommitted = [];
+    if (!world.deployState.registry || typeof world.deployState.registry !== 'object') {
+      // The Container Registry already holds the image the Live Cluster runs.
+      world.deployState.registry = {};
+      var liveRef = parseImageRef(parseKeyValues(world.files[DEPLOYMENT_PATH] || '').image);
+      if (liveRef && liveRef.digest) {
+        world.deployState.registry[liveRef.digest] = { tag: liveRef.tag, dockerfile: world.files[DOCKERFILE_PATH] || '' };
+      }
+    }
+  }
+
+  // Deterministic 64-hex stand-in for the sha256 of a built image (no crypto needed in a file:/// game).
+  function contentDigest(text) {
+    var src = String(text || '');
+    var out = '';
+    for (var seed = 0; seed < 8; seed++) {
+      var h = (0x811c9dc5 ^ Math.imul(seed + 1, 0x9e3779b1)) >>> 0;
+      for (var i = 0; i < src.length; i++) {
+        h ^= src.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      out += ('0000000' + h.toString(16)).slice(-8);
+    }
+    return out;
+  }
+
+  // 'ghcr.io/kestrel/proxy:v2@sha256:<hex>' -> { repo, tag, digest }; tag or digest may be missing.
+  function parseImageRef(ref) {
+    var r = String(ref || '').trim();
+    if (!r) return null;
+    var at = r.indexOf('@sha256:');
+    var digest = at === -1 ? null : r.slice(at + 8);
+    var name = at === -1 ? r : r.slice(0, at);
+    var colon = name.lastIndexOf(':');
+    var hasTag = colon > name.lastIndexOf('/');
+    return {
+      repo: hasTag ? name.slice(0, colon) : name,
+      tag: hasTag ? name.slice(colon + 1) : 'latest',
+      digest: digest && /^[0-9a-f]{64}$/.test(digest) ? digest : null
+    };
+  }
+
+  function findRegistryImage(world, ref) {
+    var parsed = parseImageRef(ref);
+    var reg = world.deployState.registry;
+    if (!parsed || parsed.repo !== PROXY_IMAGE_REPO) return null;
+    if (parsed.digest) return reg[parsed.digest] || null;
+    var hit = null;
+    Object.keys(reg).forEach(function (d) { if (reg[d].tag === parsed.tag) hit = reg[d]; });
+    return hit;
   }
 
   function getUnappliedFiles(world) {
@@ -1732,56 +1787,105 @@
     return { ok: true, sha: sha, message: message || 'platform update', files: files };
   }
 
-  function buildWorkingImage(world) {
+  function buildWorkingImage(world, ref) {
     ensureWorkingTree(world);
+    var target = parseImageRef(ref || DEFAULT_BUILD_REF);
+    var dockerfile = world.workingFiles[DOCKERFILE_PATH] || '';
+    var build = {
+      ref: target.repo + ':' + target.tag,
+      repo: target.repo,
+      tag: target.tag,
+      digest: contentDigest(dockerfile),
+      dockerfile: dockerfile
+    };
+    world.deployState.lastBuild = build;
     world.deployState.imageBuilt = true;
     world.deployState.imagePushed = false;
-    return { ok: true, tag: 'ghcr.io/kestrel/proxy:v2', dirty: isImageDirty(world) };
+    return { ok: true, tag: build.ref, digest: build.digest, dirty: isImageDirty(world) };
   }
 
   function pushWorkingImage(world) {
     ensureWorkingTree(world);
-    if (isImageDirty(world) && !world.deployState.imageBuilt) {
-      return { ok: false, reason: 'Dockerfile edits are not built yet! Run docker build -t ghcr.io/kestrel/proxy:v2 . first.' };
+    var build = world.deployState.lastBuild;
+    if (!build) {
+      return { ok: false, reason: 'An image does not exist locally with the tag ' + DEFAULT_BUILD_REF + '. Run docker build -t ' + DEFAULT_BUILD_REF + ' . first.' };
     }
+    if (build.dockerfile !== world.workingFiles[DOCKERFILE_PATH]) {
+      return { ok: false, reason: 'apps/proxy/Dockerfile changed after the last build. Run docker build -t ' + build.ref + ' . again first.' };
+    }
+    if (build.repo !== PROXY_IMAGE_REPO) {
+      return { ok: false, reason: 'requested access to ' + build.repo + ' is denied (push to ' + PROXY_IMAGE_REPO + ').' };
+    }
+    world.deployState.registry[build.digest] = { tag: build.tag, dockerfile: build.dockerfile };
     world.deployState.imagePushed = true;
-    return { ok: true, tag: 'ghcr.io/kestrel/proxy:v2' };
+    var pinned = build.ref + '@sha256:' + build.digest;
+    world.deployState.lastPushedRef = pinned;
+    return { ok: true, tag: build.ref, digest: build.digest, ref: pinned };
+  }
+
+  // Rolls manifests out to the Live Cluster. A Dockerfile is never applied; the container only changes when
+  // deployment.yaml's image: points at another image, which must already be in the Container Registry.
+  function rolloutManifests(world, targets, hooks) {
+    var manifests = targets.filter(function (f) { return f !== DOCKERFILE_PATH; });
+    var nextImage = null;
+    if (manifests.indexOf(DEPLOYMENT_PATH) !== -1) {
+      var wantRef = parseKeyValues(world.workingFiles[DEPLOYMENT_PATH] || '').image;
+      var liveRef = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').image;
+      if (wantRef && wantRef !== liveRef) {
+        nextImage = findRegistryImage(world, wantRef);
+        if (!nextImage) {
+          return {
+            ok: false,
+            errCode: 'ImagePullBackOff',
+            reason: 'Failed to pull image "' + wantRef + '": not found in the Container Registry. docker push it first, then bump image: to the digest docker push printed.'
+          };
+        }
+      }
+    }
+    manifests.forEach(function (f) {
+      applyConfigEdit(world, f, world.workingFiles[f], hooks);
+      world.deployState.gitStaged = world.deployState.gitStaged.filter(function (x) { return x !== f; });
+      world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (x) { return x !== f; });
+    });
+    if (nextImage) {
+      var workingDockerfile = world.workingFiles[DOCKERFILE_PATH];
+      applyConfigEdit(world, DOCKERFILE_PATH, nextImage.dockerfile, hooks);
+      world.workingFiles[DOCKERFILE_PATH] = workingDockerfile;
+      if (!isImageDirty(world)) {
+        world.deployState.imageBuilt = false;
+        world.deployState.imagePushed = false;
+      }
+    }
+    return { ok: true, applied: manifests, imageChanged: !!nextImage };
+  }
+
+  function dockerfileNote(world) {
+    return isImageDirty(world)
+      ? 'apps/proxy/Dockerfile is not a manifest: ship it with docker build, docker push and a new image: digest in platform/k8s/deployment.yaml.'
+      : '';
   }
 
   function applyWorkingFiles(world, targetSpec, hooks) {
     ensureWorkingTree(world);
-    var unapplied = getUnappliedFiles(world);
-    if (!unapplied.length) {
-      return { ok: true, applied: [], note: 'Live Cluster already matches Working Tree.' };
-    }
     var spec = String(targetSpec || '.').trim();
-    var targets = (spec === '.' || spec === 'all' || spec === 'rollout' || !spec)
-      ? unapplied
-      : unapplied.filter(function (f) { return f === spec || f.split('/').pop() === spec || f.indexOf(spec) === 0; });
-    if ((spec.indexOf('deployment.yaml') !== -1 || spec === 'rollout') && isImageDirty(world) && targets.indexOf('apps/proxy/Dockerfile') === -1) {
-      targets = targets.concat(['apps/proxy/Dockerfile']);
-    }
-    if (!targets.length) {
-      return { ok: true, applied: [], note: 'No unapplied changes match "' + spec + '".' };
-    }
-    var includesContainer = targets.indexOf('apps/proxy/Dockerfile') !== -1 || targets.indexOf('platform/k8s/deployment.yaml') !== -1 || spec === '.' || spec === 'all' || spec === 'rollout';
-    if (includesContainer && isImageDirty(world) && !world.deployState.imagePushed) {
+    if (/Dockerfile$/.test(spec)) {
       return {
         ok: false,
-        errCode: 'ImagePullBackOff',
-        reason: 'ImagePullBackOff: apps/proxy/Dockerfile has unpushed edits! Run docker build and docker push before kubectl apply.'
+        errCode: 'NotAManifest',
+        reason: 'error: unable to decode "' + spec + '": Object \'Kind\' is missing. A Dockerfile is not a Kubernetes manifest: docker build, docker push, then bump image: in platform/k8s/deployment.yaml.'
       };
     }
-    targets.forEach(function (f) {
-      applyConfigEdit(world, f, world.workingFiles[f], hooks);
-      world.deployState.gitStaged = world.deployState.gitStaged.filter(function (x) { return x !== f; });
-      world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (x) { return x !== f; });
-      if (f === 'apps/proxy/Dockerfile') {
-        world.deployState.imageBuilt = false;
-        world.deployState.imagePushed = false;
-      }
-    });
-    return { ok: true, applied: targets, metrics: world.metrics };
+    var unapplied = getUnappliedFiles(world).filter(function (f) { return f !== DOCKERFILE_PATH; });
+    var targets = (spec === '.' || spec === 'all' || !spec)
+      ? unapplied
+      : unapplied.filter(function (f) { return f === spec || f.split('/').pop() === spec || f.indexOf(spec) === 0; });
+    if (!targets.length) {
+      var idle = isImageDirty(world) ? dockerfileNote(world) : (unapplied.length ? 'No unapplied changes match "' + spec + '".' : 'Live Cluster already matches Working Tree.');
+      return { ok: true, applied: [], note: idle };
+    }
+    var res = rolloutManifests(world, targets, hooks);
+    if (!res.ok) return res;
+    return { ok: true, applied: res.applied, imageChanged: res.imageChanged, note: dockerfileNote(world), metrics: world.metrics };
   }
 
   function pushGitOps(world, hooks) {
@@ -1803,23 +1907,13 @@
         note: 'Pushed to origin/main. Run kubectl apply -f <file> to roll out (or enable gitops_sync: argocd for auto-sync).'
       };
     }
-    if (isImageDirty(world) && !world.deployState.imagePushed) {
-      return {
-        ok: false,
-        errCode: 'ImagePullBackOff',
-        reason: 'Argo CD Sync failed (ImagePullBackOff): apps/proxy/Dockerfile changed — run docker build and docker push before git push!'
-      };
-    }
     var toSync = world.deployState.gitCommitted.slice();
-    toSync.forEach(function (f) {
-      applyConfigEdit(world, f, world.workingFiles[f], hooks);
-      if (f === 'apps/proxy/Dockerfile') {
-        world.deployState.imageBuilt = false;
-        world.deployState.imagePushed = false;
-      }
-    });
+    var synced = rolloutManifests(world, toSync, hooks);
+    if (!synced.ok) {
+      return { ok: false, errCode: synced.errCode, reason: 'Argo CD sync failed (' + synced.errCode + '): ' + synced.reason };
+    }
     world.deployState.gitCommitted = [];
-    return { ok: true, synced: true, applied: toSync, metrics: world.metrics };
+    return { ok: true, synced: true, applied: synced.applied, metrics: world.metrics };
   }
 
   function revertWorkingFile(world, filePath, hooks) {
@@ -2039,7 +2133,6 @@
     ['CPU_QUOTA_CORES', 'platform/k8s/deployment.yaml', 'cpu_limit_cores'],
     ['OMP_NUM_THREADS', 'platform/k8s/deployment.yaml', 'proxy_workers']
   ];
-  var DOCKERFILE_PATH = 'apps/proxy/Dockerfile';
   var MAX_MIGRATION_DEPTH = 8;
 
   function dropKeyLine(text, key) {
@@ -2052,6 +2145,9 @@
     var df = files[DOCKERFILE_PATH];
     if (typeof df !== 'string') return;
     var old = parseKeyValues(df);
+    if (typeof files[DEPLOYMENT_PATH] === 'string' && parseKeyValues(files[DEPLOYMENT_PATH]).image === undefined) {
+      files[DEPLOYMENT_PATH] = setKeyInFile(files[DEPLOYMENT_PATH], 'image', INITIAL_PROXY_IMAGE);
+    }
     LEGACY_CONTAINER_KEYS.forEach(function (m) {
       if (old[m[0]] === undefined) return;
       if (m[1] === DOCKERFILE_PATH) {

@@ -995,14 +995,13 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   assert.equal(WorldShell.exec(wSh, 'kubectl apply -f Makefile').stateChanged, true);
   assert.equal(WorldSim.parseKeyValues(wSh.files['Makefile']).REBUILD_CMD, 'make-down-up', 'kubectl apply must promote Working Tree to Live Cluster');
 
-  // Dockerfile edits require docker build + docker push before kubectl apply (otherwise ImagePullBackOff)
+  // Dockerfile edits ship as docker build + docker push + an image: digest bump in deployment.yaml (F13)
   WorldShell.exec(wSh, 'echo "RUN_USER=10001" >> apps/proxy/Dockerfile');
   assert.equal(WorldSim.parseKeyValues(wSh.workingFiles['apps/proxy/Dockerfile']).RUN_USER, '10001');
-  const pullErr = WorldShell.exec(wSh, 'kubectl apply -f .');
-  assert.equal(pullErr.stateChanged, false);
-  assert.ok(pullErr.output.join('\n').includes('ImagePullBackOff'), 'Applying dirty Dockerfile without push must fail with ImagePullBackOff');
+  assert.equal(WorldShell.exec(wSh, 'kubectl apply -f .').stateChanged, false, 'a Dockerfile edit alone changes nothing live');
   assert.equal(WorldShell.exec(wSh, 'docker build -t ghcr.io/kestrel/proxy:v2 .').stateChanged, true);
   assert.equal(WorldShell.exec(wSh, 'docker push ghcr.io/kestrel/proxy:v2').stateChanged, true);
+  WorldShell.exec(wSh, 'set platform/k8s/deployment.yaml image ' + wSh.deployState.lastPushedRef);
   assert.equal(WorldShell.exec(wSh, 'kubectl apply -f .').stateChanged, true);
   assert.equal(WorldSim.parseKeyValues(wSh.files['apps/proxy/Dockerfile']).RUN_USER, '10001');
 
@@ -1186,7 +1185,7 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   wChain.eraIdx = 1;
   const chainRes = WorldShell.exec(
     wChain,
-    'set apps/proxy/Dockerfile RUN_USER 10001 && docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && kubectl apply -f platform/k8s/deployment.yaml'
+    'set apps/proxy/Dockerfile RUN_USER 10001 && docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && set platform/k8s/deployment.yaml image ghcr.io/kestrel/proxy:v2 && kubectl apply -f platform/k8s/deployment.yaml'
   );
   assert.equal(chainRes.stateChanged, true);
   assert.equal(WorldSim.parseKeyValues(wChain.files['apps/proxy/Dockerfile']).RUN_USER, '10001', 'deployment.yaml rollout must promote pushed Dockerfile to Live Cluster');
@@ -3523,6 +3522,62 @@ check('F13: runtime settings live where they live in a real cluster', () => {
     if (allowed.has(rel)) continue;
     const src = f09Src(rel).replace(/LEGACY_CONTAINER_KEYS[\s\S]*?\];/, '');
     assert.equal(/CPU_QUOTA_CORES|OMP_NUM_THREADS|ULIMIT_NOFILE/.test(src), false, `${rel} still names a moved Dockerfile setting`);
+  }
+});
+
+function f13Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
+const F13_DEPLOY = 'platform/k8s/deployment.yaml';
+const F13_DF = 'apps/proxy/Dockerfile';
+
+check('F13: Dockerfile edits ship by build, push and a digest bump in deployment.yaml', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const w = f13World();
+  const liveImage = kv(w.files[F13_DEPLOY]).image;
+  assert.ok(/^ghcr\.io\/kestrel\/proxy:v1@sha256:[0-9a-f]{64}$/.test(liveImage), 'deployment.yaml pins the running image by digest');
+
+  const setOut = f13Sh(w, 'set apps/proxy/Dockerfile RUN_USER 10001');
+  assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile/.test(setOut), false, 'the hint never suggests applying a Dockerfile');
+  assert.ok(/docker build/.test(setOut) && /docker push/.test(setOut) && /image/.test(setOut), 'the hint names build, push and the image bump');
+  const echoOut = f13Sh(w, 'echo "SSE_KEEPALIVE_SEC=15" >> apps/proxy/Dockerfile');
+  assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile/.test(echoOut), false);
+
+  const dfApply = f13Sh(w, 'kubectl apply -f apps/proxy/Dockerfile');
+  assert.ok(/not a Kubernetes manifest/i.test(dfApply) && /Kind/.test(dfApply), 'applying a Dockerfile fails like kubectl does');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, 'root', 'nothing reached the Live Cluster');
+
+  f13Sh(w, 'docker build -t ghcr.io/kestrel/proxy:v2 .');
+  const pushOut = f13Sh(w, 'docker push ghcr.io/kestrel/proxy:v2');
+  const digest = (pushOut.match(/digest: sha256:([0-9a-f]{64})/) || [])[1];
+  assert.ok(digest, 'docker push prints a full 64-hex digest');
+  const ref = 'ghcr.io/kestrel/proxy:v2@sha256:' + digest;
+  assert.ok(pushOut.includes('set platform/k8s/deployment.yaml image ' + ref), 'docker push prints the bump command');
+  assert.ok(WorldShell.autocomplete('set platform/k8s/deployment.yaml image ', w).some((c) => c.includes(ref)), 'tab completion offers the pushed ref');
+
+  const noBump = f13Sh(w, 'kubectl apply -f .');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, 'root', 'applying without the bump does not change the running image');
+  assert.ok(/image:/.test(noBump), 'apply explains the Dockerfile ships through image:');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml image ghcr.io/kestrel/proxy:v9@sha256:' + 'e'.repeat(64));
+  const pullFail = f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.ok(/ImagePullBackOff/.test(pullFail), 'an image that is not in the registry fails to pull');
+  assert.equal(kv(w.files[F13_DEPLOY]).image, liveImage, 'a failed pull leaves the live image');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml image ' + ref);
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(kv(w.files[F13_DEPLOY]).image, ref, 'the bumped image is live');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, '10001', 'the running container now has the Dockerfile edits');
+  assert.equal(kv(w.files[F13_DF]).SSE_KEEPALIVE_SEC, '15');
+  assert.deepEqual(WorldSim.getUnappliedFiles(w), [], 'Working Tree matches the Live Cluster');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml image ' + liveImage);
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, 'root', 'rolling back the digest runs the old image again');
+
+  const b1 = WorldSim.buildWorkingImage(f13World(), 'ghcr.io/kestrel/proxy:v2').digest;
+  const b2 = WorldSim.buildWorkingImage(f13World(), 'ghcr.io/kestrel/proxy:v2').digest;
+  assert.equal(b1, b2, 'the same Dockerfile builds the same digest');
+  for (const rel of ['js/world-shell.js', 'js/world-sim.js']) {
+    assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile|sha256:9f2a88c1e4\.\.\./.test(f09Src(rel)), false, `${rel} still suggests applying a Dockerfile or prints a truncated digest`);
   }
 });
 

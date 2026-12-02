@@ -307,7 +307,7 @@
       shellCmd: 'git status',
       station: 'desk',
       simple: 'Editing a file with set only changes your local Working Tree. To put it live, run docker build + docker push (for Dockerfile) and kubectl apply -f . (or git add/commit/push with Argo CD).',
-      answer: '`set` and `echo >>` edit your local **Working Tree** without touching the **Live Cluster**. If `apps/proxy/Dockerfile` changed, run `docker build` + `docker push` before `kubectl apply -f .` (otherwise `ImagePullBackOff`). For YAML/Makefile changes, run `kubectl apply -f <file>` or `git add . && git commit -m "fix" && git push`.'
+      answer: '`set` and `echo >>` edit your local **Working Tree** without touching the **Live Cluster**. A Dockerfile is never applied: run `docker build` + `docker push`, set `image:` in `platform/k8s/deployment.yaml` to the digest `docker push` printed, then apply the deployment (a digest that is not in the registry gives `ImagePullBackOff`). For YAML/Makefile changes, run `kubectl apply -f <file>` or `git add . && git commit -m "fix" && git push`.'
     },
     {
       id: 'k-llm-fundamentals',
@@ -635,7 +635,7 @@
       msg = 'Kubernetes cannot schedule GPU pods yet because the NVIDIA Device Plugin has not advertised `nvidia.com/gpu` capacity.';
       cmd = 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml';
     } else if (outLow.indexOf('imagepullbackoff') !== -1) {
-      msg = '`ImagePullBackOff` happened because `apps/proxy/Dockerfile` has unpushed Working Tree edits. Build and push the new image to `ghcr.io` before applying.';
+      msg = '`ImagePullBackOff` happened because `image:` in `platform/k8s/deployment.yaml` points at an image that is not in `ghcr.io`. Build and push it first, then use the exact digest `docker push` printed.';
       cmd = 'docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && kubectl apply -f .';
       file = 'apps/proxy/Dockerfile';
     } else if (outLow.indexOf('pending') !== -1) {

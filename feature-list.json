@@ -1291,9 +1291,13 @@
         {
           "n": 3,
           "title": "Image digest deploy loop",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F13: Dockerfile edits ship by build, push and a digest bump in deployment.yaml"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (Working Tree loop, && chaining, Era 0 script, Argo push, NPC ImagePullBackOff text, autocomplete): 95/95 passed. Seen red first: deployment.yaml had no image key. Two older tests encoded applying a pushed Dockerfile and now bump image: first. kubectl rollout restart no longer applies Working Tree edits. Noted: git checkout -- on a clean Dockerfile still resets Live to defaults directly (pre-existing, left as is)."
         },
         {
           "n": 4,
