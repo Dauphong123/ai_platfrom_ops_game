@@ -3310,6 +3310,29 @@ check('F11: one GPU taint value', () => {
   assert.ok(/nvidia\.com\/gpu=present:NoSchedule/.test(JSON.stringify(INCIDENTS.find((i) => i.drillNumber === 'Drill 7'))), 'Drill 7 shows the present taint');
 });
 
+check('F11: XID 79 auto-taint credited to DCGM health checks / node-problem-detector', () => {
+  const credit = /DCGM health checks?.{0,40}node-problem-detector|node-problem-detector.{0,40}DCGM health/i;
+  const xid = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 2 })).issues.find((i) => i.id === 'e2-xid79');
+  assert.ok(credit.test(xid.why), 'e2-xid79 credits DCGM health checks + node-problem-detector');
+  const runbook = Object.values(WORLD_DATA.WORLD_RUNBOOKS).join('\n').split('\n').find((l) => /Watch `XID 79`/.test(l));
+  assert.ok(runbook && credit.test(runbook), 'GPU runbook credits DCGM health checks + node-problem-detector');
+  const codex = f09Src('data/career-codex.js');
+  assert.ok(/XID 79 Auto-Taint \(DCGM health \/ node-problem-detector\)/.test(codex), 'codex artifact credits the auto-taint');
+  assert.equal(/GPU Operator[^'\n]*auto-taint|cordon node immediately on XID 79/i.test(f09Src('js/visuals.js')), false, 'visuals do not fold XID 79 auto-taint into the GPU Operator box');
+});
+
+check('F11: InferencePool credited to Gateway API Inference Extension', () => {
+  for (const rel of F08_TEXT_FILES) {
+    const src = f09Src(rel);
+    assert.equal(/llm-d`? `?InferencePool|llm-d InferencePool|\(`llm-d`, CNCF/.test(src), false, `${rel} still credits InferencePool to llm-d`);
+  }
+  const ext = /Gateway API Inference Extension/;
+  const issue = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 2 })).issues.find((i) => i.id === 'e2-llmd');
+  assert.ok(ext.test(issue.detail + issue.why) && /llm-d/.test(issue.why), 'e2-llmd credits the Inference Extension and llm-d on top');
+  assert.ok(ext.test(f09Src('data/career-codex.js')), 'codex credits the Inference Extension');
+  assert.ok(ext.test(Object.values(WORLD_DATA.WORLD_RUNBOOKS).join('\n')), 'serving runbook credits the Inference Extension');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

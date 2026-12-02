@@ -826,7 +826,7 @@
       title: 'XID 79 bus faults are ignored by scheduler',
       detail: 'Set xid79_action: auto-taint in platform/gpu/fleet.yaml.',
       symptom: 'Kubernetes keeps scheduling fresh pods onto broken GPU-2, failing every request immediately.',
-      why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware.',
+      why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware. The GPU Operator does not taint on its own: DCGM health checks feed node-problem-detector (or similar automation), which applies the taint.',
       check: function (ctx) { return ctx.gpu.xid79_action !== 'auto-taint'; },
       impact: function (m) { m.errorRatePct += 0.9; }
     },
@@ -850,9 +850,9 @@
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'Round-robin router misses warm KV blocks',
-      detail: 'Switch routing_pool: llmd-kv-aware (llm-d InferencePool).',
+      detail: 'Switch routing_pool: llmd-kv-aware (InferencePool from the Gateway API Inference Extension, scored by llm-d).',
       symptom: 'Round-robin routing sends repeated system prompts to cold pods, throwing away cached KV state.',
-      why: 'llm-d KV-aware InferencePool routing steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
+      why: 'An InferencePool (Gateway API Inference Extension) with llm-d\'s KV-aware scheduler on top steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
       check: function (ctx) { return ctx.gpu.routing_pool !== 'llmd-kv-aware'; },
       impact: function (m) { m.ttftMs += 240; }
     },

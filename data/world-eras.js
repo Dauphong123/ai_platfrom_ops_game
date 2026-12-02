@@ -370,14 +370,14 @@
       '- Never use time-slicing in production when a single CUDA OOM/hang crashes sibling tenants: use Whole GPUs or hardware `MIG` slices (A100/H100+); reserve DRA `ResourceClaim` for explicit hardware requests.',
       '- Pin GPU Operator + GFD CUDA/driver versions alongside Kubernetes node AMI releases.',
       '- `DCGM_FI_DEV_GPU_UTIL` only measures whether ANY kernel ran (even 1 SM or polling loop); alert on `DCGM_FI_DEV_SM_ACTIVE` + GPU power draw to catch idle 1,728 EUR weekend nodes.',
-      '- Watch `XID 79` (GPU fell off bus) and NCCL collectives over `NVLink`: auto-cordon and apply `NoSchedule` taint immediately.'
+      '- Watch `XID 79` (GPU fell off bus) and NCCL collectives over `NVLink`: auto-cordon and apply `NoSchedule` taint immediately (DCGM health checks + node-problem-detector automation do this; the GPU Operator itself does not).'
     ].join('\n'),
 
     'runbooks/serving-vllm.md': [
       '# Production LLM Serving, llm-d & OCI ModelCar',
       '- vLLM V1 runs PagedAttention, chunked prefill and prefix caching by default. Tune `--max-num-batched-tokens` and `--max-num-partial-prefills` so long prefills never starve short prompts.',
       '- Prefix-cache gotcha: dynamic request timestamps at token 0 bust prefix caches every call (`320ms` prefill vs `20ms` cached!). Put static system prompt at token 0.',
-      '- Use `llm-d` `InferencePool` + Endpoint Picker (`KV-aware` routing + disaggregated prefill/decode) instead of blind round-robin.',
+      '- Use an `InferencePool` (Gateway API Inference Extension) + Endpoint Picker, with `llm-d` building on it for `KV-aware` routing + disaggregated prefill/decode, instead of blind round-robin.',
       '- Little Law: `L = lambda * W` and concurrency `<= KV_pool / avg_KV`.',
       '- Replace 210-360s Hub cold starts with `OCI ModelCar` `DaemonSet` pre-pulled local node weights + warm headroom.',
       '- Measure goodput under SLO with `GuideLLM`, and design 10-team multi-LoRA sharing (`300` 70B + `200` 8B) without per-team model copies.'

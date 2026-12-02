@@ -21,7 +21,7 @@
         },
         {
           title: 'Paper Capacity & High-Speed Serving',
-          detail: 'Compute VRAM/KV bounds (`GiB` vs `GB`, `128`/`320 KiB/tok`, decode ceilings, `0.67` vs `2.22 EUR/1M`) before renting; operate `vLLM` + `llm-d` `InferencePool` + DaemonSet pre-pulled ModelCar caches.'
+          detail: 'Compute VRAM/KV bounds (`GiB` vs `GB`, `128`/`320 KiB/tok`, decode ceilings, `0.67` vs `2.22 EUR/1M`) before renting; operate `vLLM` + `InferencePool` (Gateway API Inference Extension) + `llm-d` + DaemonSet pre-pulled ModelCar caches.'
         },
         {
           title: 'GPU Orchestration & Training Queues',
@@ -104,7 +104,7 @@
       { id: 'gitops-architect', name: 'GitOps Cluster Architect', eraLabel: 'Era 1', chapter: 'Episode 2', desc: 'Deployed Gateway API (replacing Ingress NGINX), startupProbe + preStop, Cilium isolation, and Argo CD.' },
       { id: 'capacity-mathematician', name: 'Capacity Mathematician', eraLabel: 'Era 2', chapter: 'Episode 3', desc: 'Derived GiB KV concurrency, INT4/FP8 tradeoffs, decode ceilings, and 30% utilization cost penalties on paper.' },
       { id: 'gpu-orchestrator', name: 'GPU Fleet Orchestrator', eraLabel: 'Era 2', chapter: 'Episode 4', desc: 'Configured Whole/MIG isolation, DRA awareness, SM_ACTIVE idle/throttle alerts, NCCL, and XID 79 taints.' },
-      { id: 'serving-architect', name: 'Serving Scale Architect', eraLabel: 'Era 2', chapter: 'Episode 5', desc: 'Operated vLLM + llm-d InferencePool KV routing, DaemonSet pre-pulled ModelCar, and Little law 10-team sizing.' },
+      { id: 'serving-architect', name: 'Serving Scale Architect', eraLabel: 'Era 2', chapter: 'Episode 5', desc: 'Operated vLLM + InferencePool / llm-d KV routing, DaemonSet pre-pulled ModelCar, and Little law 10-team sizing.' },
       { id: 'training-orchestrator', name: 'Training Queue Engineer', eraLabel: 'Era 3', chapter: 'Episode 6', desc: 'Eliminated deadlocks with Kueue cohorts, size-aware FSDP/QLoRA, Young 54m checkpoints, and MLflow templates.' },
       { id: 'llmops-guardian', name: 'LLMOps Gateway Guardian', eraLabel: 'Era 3', chapter: 'Episode 7', desc: 'Ran LiteLLM/Agent Router (Sep 2026), ~690 paired CI gates, <400ms streaming chunk rails, and MCP loop caps.' },
       { id: 'platform-governor', name: 'Platform Economics & Compliance Governor', eraLabel: 'Era 4', chapter: 'Episode 8', desc: 'Enforced 14.4x/6x PAGE alerts, OpenCost 5 levers, Syft/Cosign/Kyverno/safetensors, and EU Art. 26(6)/25 logs.' },
@@ -182,7 +182,7 @@
           'Isolate production via **Whole GPU** or **MIG** (80 GB `A100`/`H100`: `1g.10gb` x7, `1g.20gb` x4, `2g.20gb` x3, `3g.40gb` x2, `4g.40gb` x1, `7g.80gb` x1; `H200` and Blackwell (`B200`) are MIG-capable but their profile sizes differ—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
           'Catch weekend idle reservations (`8*3*72 = 1,728 EUR`) with `DCGM_FI_PROF_SM_ACTIVE < 0.05` & `FB_USED > 0`, watch `SW Power Cap` clock throttles (`nvidia-smi -q`), trace TP inside **NVLink** (`InfiniBand`/`RoCE` across hosts, `NCCL_DEBUG=INFO` `all_reduce_perf`), and auto-taint **`XID 79`**.'
         ],
-        artifactTemplate: 'GPU Operator + GFD CUDA Pin -> Whole/MIG Prod + DRA -> avg(SM_ACTIVE[1h]) < 0.05 & XID 79 Auto-Taint + NVLink NCCL'
+        artifactTemplate: 'GPU Operator + GFD CUDA Pin -> Whole/MIG Prod + DRA -> avg(SM_ACTIVE[1h]) < 0.05 & XID 79 Auto-Taint (DCGM health / node-problem-detector) + NVLink NCCL'
       },
       {
         id: 'entry-ch5-serving',
@@ -193,7 +193,7 @@
         summary: 'Maximize Goodput and cache locality while eliminating 6-minute cold scale-ups.',
         bullets: [
           'Tune `vLLM` flags (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--tensor-parallel-size`, `--quantization`, `--max-num-batched-tokens`), tune the always-on `chunked prefill` budget and keep the default-on prefix cache warm, add `LMCache`, and compare `SGLang`, `Ray Serve`, `NVIDIA Dynamo`, and `TensorRT-LLM`.',
-          'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + Gateway API `InferencePool` (`llm-d`, CNCF Mar 2026)** on KV locality + queue depth (+ P/D disaggregation).',
+          'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + `InferencePool` from the Gateway API Inference Extension, with `llm-d` building on it** on KV locality + queue depth (+ P/D disaggregation).',
           'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `ceil(200 / users * 1.25) + 1` = `37` vs `10` vs `6` GPUs once evals pass; 10 teams = `35,040 EUR` 70B (`16` H100s) + `4,380 EUR` 8B (`6` L4s)), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
         ],
         artifactTemplate: 'KServe -> InferencePool (llm-d KV + Load Picker) -> vLLM (Chunked Prefill, Prefix Cache, DaemonSet Pre-Pulled ModelCar) | GuideLLM Goodput'

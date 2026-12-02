@@ -1096,16 +1096,21 @@
             "F11: MIG lists include 4g.40gb and 1g.20gb and say Blackwell differs",
             "F11: one GPU taint value"
           ],
-          "commit": null,
+          "commit": "0ab5b90",
           "date": "2026-12-02",
           "verification": "tests/verify.mjs (only test file; scans all data/ and js/ for the old taint): 84/84 passed. Seen red first: MIG lists lacked 4g.40gb/1g.20gb."
         },
         {
           "n": 6,
           "title": "Attribution fixes (XID 79, InferencePool)",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F11: XID 79 auto-taint credited to DCGM health checks / node-problem-detector",
+            "F11: InferencePool credited to Gateway API Inference Extension"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; scans all data/ and js/ for llm-d-owned InferencePool phrasing): 86/86 passed. Seen red first: e2-xid79 lacked the DCGM/NPD credit. Test fix: runbooks live in WORLD_RUNBOOKS, not WORLD_REPO_DEFAULTS."
         },
         {
           "n": 7,

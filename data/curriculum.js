@@ -189,7 +189,7 @@
       level: 'Level 6 · Prod Serving',
       title: 'LLM Serving: The Core of the Job',
       goal: 'Serve open LLMs on Kubernetes behind KV-aware routing at a stated latency SLO and cost, proven by rerunnable benchmarks.',
-      capstonePiece: 'apps/serving/ + bench/: vLLM behind KServe/llm-d InferencePool, KEDA queue scaling, weight cache, serving report',
+      capstonePiece: 'apps/serving/ + bench/: vLLM behind KServe + InferencePool (Gateway API Inference Extension) with llm-d routing, KEDA queue scaling, weight cache, serving report',
       repoFolder: 'apps/serving/ · bench/ · docs/serving-report.md',
       keyTakeaways: [
         'Engines & 6 vLLM flags: vLLM & SGLang use continuous batching, PagedAttention, prefix caching, chunked prefill, LMCache offload. Key flags: --max-model-len, --gpu-memory-utilization, --max-num-seqs, --tensor-parallel-size, --quantization, --max-num-batched-tokens. In vLLM V1 prefix caching and chunked prefill are on by default (opt out with --no-enable-prefix-caching); tune the prefill budget instead.',

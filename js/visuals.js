@@ -216,7 +216,7 @@
         svgNode(344, 32, 136, 56, 'DCGM Metrics', 'SM Active vs Util', 'warn') +
         svgArrow(480, 60, 506, 60, true) +
         svgNode(506, 32, 114, 56, 'NVLink + XID', 'NCCL + Auto-Taint', 'ok') +
-        svgNode(20, 114, 600, 52, 'GPU Operator + DRA Scheduling', 'Watch SM Active & power (not misleading GPU-Util); cordon node immediately on XID 79', 'info'),
+        svgNode(20, 114, 600, 52, 'GPU Operator + DRA Scheduling', 'Watch SM Active & power (not misleading GPU-Util); DCGM health + NPD taint XID 79 nodes', 'info'),
         'EPISODE 4: MIG hardware isolation, GPU Operator/GFD, DCGM SM-active alerts & XID recovery'
       );
     }
