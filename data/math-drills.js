@@ -275,12 +275,12 @@
       id: 'math-17',
       moduleId: 'm7',
       title: 'Sample Size to Catch a 5-Point Drop',
-      prompt: 'Around 90% pass rate, roughly how many independent cases per version are needed to reliably detect a 5-point drop (95% confidence, 80% power)?',
-      formula: 'Lecture 7 two-proportion sample size around 90% -> 85%',
+      prompt: 'Around 90% pass rate, roughly how many independent (unpaired) cases per version are needed to reliably detect a 5-point drop (95% confidence, 80% power)?',
+      formula: 'Unpaired two-proportion n = (1.96*sqrt(2*p*(1-p)) + 0.84*sqrt(p1*q1 + p2*q2))^2 / d^2, p1 0.90, p2 0.85, p 0.875',
       unit: 'cases',
       expected: 690,
       tolerance: 15,
-      steps: 'Lecture 7 worked example: ~690 cases per version (run ~200 on PR for big breaks, 700+ paired before release).'
+      steps: '(1.96*sqrt(0.21875) + 0.84*sqrt(0.2175))^2 / 0.05^2 = (0.917 + 0.393)^2 / 0.0025 ~ 686 -> ~690 unpaired cases per version. Paired on the same prompts (McNemar), only discordant pairs (cases that flip between versions) add noise: n = (1.96*sqrt(p_d) + 0.84*sqrt(p_d - d^2))^2 / d^2, so the paired n depends on the discordant rate p_d (5-pt drop with 10% flipping ~ 310).'
     },
     {
       id: 'math-18',

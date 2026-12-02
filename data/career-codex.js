@@ -45,7 +45,7 @@
         { skill: 'Kubernetes, CNI & GitOps Rebuild', benchmark: 'Configure `startupProbe`, `preStop` + `PDB`, KEDA `inflight_requests`, Cilium policies, and <30m Argo rebuilds.' },
         { skill: 'Capacity Math, GPUs & Kueue', benchmark: 'Derive KV concurrency, decode ceilings, MIG slicing, `SM_ACTIVE`, Young `54m` interval, and `13.6M` LoRA sizing on paper.' },
         { skill: 'vLLM, llm-d & MLflow Lineage', benchmark: 'Fix token-0 prefix drops (`320ms->20ms`), 6m cold starts, `GuideLLM` Goodput, and MLflow chat-template skew.' },
-        { skill: 'AI Gateway, Evals & Compliance', benchmark: 'Spot `±4.2%` eval noise vs `~690` paired power, build streaming chunk rails, and query 6m `Art. 26(6)` logs.' },
+        { skill: 'AI Gateway, Evals & Compliance', benchmark: 'Spot `±4.2%` eval noise, size `~690` unpaired vs McNemar paired evals, build streaming chunk rails, and query 6m `Art. 26(6)` logs.' },
         { skill: '6-Step Method & DACH Launch', benchmark: 'Diagnose `0.9% ECONNRESET` via `tcpdump`, prepare 3 weekly stories, bridge via SRE/working-student, ship `1 PR`.' }
       ],
       toolStack: [
@@ -221,7 +221,7 @@
         summary: 'Centralize keys, budgets, OTel traces, statistical gates, streaming guardrails, and MCP caps.',
         bullets: [
           'Operate `LiteLLM` or **Agent Router** (renamed Sep 2026) with virtual keys, model aliases, input/output/cached token caps (`180 EUR/mo` baseline -> `1.5-2x`, `80%` alert, `100%` block/downgrade), `429`/`5xx` fallbacks, PII-safe OTel/**Langfuse** spans, and **buffer usage DB faults async**.',
-          'Pair exact rules + reference checks + human-calibrated LLM judges; never trust `120`-case (`88%->85%`) or `200`-case (`±4.2 pts` CI) noise alone—run **`~686–690 (700+)`** paired cases pre-release + 5% canary.',
+          'Pair exact rules + reference checks + human-calibrated LLM judges; never trust `120`-case (`±6 pts`, hides `88%->85%`) or `200`-case (`±4.2 pts` CI) noise alone—**`~686–690`** unpaired cases catch a 5-pt drop; run them **paired** pre-release (catches 3 pts if <= ~8% of cases flip, the discordant rate) + 5% canary.',
           'Fit inline regex/classifiers inside the remaining `400ms` (`1s - 600ms` model), run heavy judges async, scan outputs via **streaming lookahead chunks** (fixing `TTFT == total time`), and enforce per-session step/token caps + `tokens/req` alerts on `40-call` **MCP agent** loops.'
         ],
         artifactTemplate: 'LiteLLM / Agent Router -> Regex/Clf (35ms Inline) -> Paired 690+ CI Gate + 5% Canary -> Chunk Stream Scan + MCP Session Caps'

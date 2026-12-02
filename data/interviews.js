@@ -361,10 +361,10 @@
       moduleId: 'm7',
       roundType: 'Concept',
       question: 'How do you know objectively whether a prompt change made answers worse?',
-      modelAnswer: 'Run an automated eval suite (rules, reference, calibrated LLM judge) comparing old vs new versions paired case-by-case in CI, sized large enough (~700+ before release vs ~200 fast PR gate) to detect the drop size you care about (since 200 cases at 90% have ±4.2% 95% CI noise!), and follow up with a 5% traffic canary monitoring production quality metrics.',
+      modelAnswer: 'Run an automated eval suite (rules, reference, calibrated LLM judge) comparing old vs new versions paired case-by-case in CI, sized for the drop you care about (~690 unpaired cases per version for a 5-pt drop; pairing cuts that when few cases flip between versions, ~200 for a fast PR gate, since 200 cases at 90% have ±4.2% 95% CI noise!), and follow up with a 5% traffic canary monitoring production quality metrics.',
       rubric: [
         'Automated eval suite run in CI on every prompt/model change',
-        'Paired case-by-case comparison sized to catch target drop (~700 vs ±4.2% noise at 200)',
+        'Paired case-by-case comparison sized to catch target drop (~690 unpaired for 5 pts; paired n depends on the discordant rate)',
         'Report confidence intervals, not bare point percentages',
         '5% canary rollout with production quality tracking'
       ]
@@ -556,7 +556,7 @@
     { id: 'lt-38', moduleId: 'm6', q: 'Four MLflow tags required for LoRA adapter lineage?', options: ['Base model, dataset version, chat template, eval score', 'Pod IP, UID, port, curl ms', 'CPU%, RAM, Disk, DNS', 'Owner email, password, slack, git branch'], answer: 0 },
     { id: 'lt-39', moduleId: 'm7', q: 'Kubernetes-native AI gateway formerly named Envoy AI Gateway (Sep 2026)?', options: ['Agent Router', 'Ingress NGINX', 'Kueue', 'OpenCost'], answer: 0 },
     { id: 'lt-40', moduleId: 'm7', q: 'Standard error & 95% CI noise on 200 eval cases at 90% pass?', options: ['SE ~2.1 pts -> 95% CI +-4.2 pts', 'SE 0.1 pts -> +-0.2 pts', 'SE 15 pts -> +-30 pts', 'Zero noise'], answer: 0 },
-    { id: 'lt-41', moduleId: 'm7', q: 'Cases needed per version to reliably spot a 5-point drop around 90%?', options: ['~690 cases (700+ paired pre-release)', '50 cases', '200 cases', '20 cases'], answer: 0 },
+    { id: 'lt-41', moduleId: 'm7', q: 'Cases needed per version to reliably spot a 5-point drop around 90%?', options: ['~690 unpaired cases per version (fewer if paired and few cases flip)', '50 cases', '200 cases', '20 cases'], answer: 0 },
     { id: 'lt-42', moduleId: 'm7', q: 'TTFT equals total response time right after adding an output guardrail. Cause?', options: ['Guardrail buffers entire response instead of checking chunks', 'Model switched to FP32', 'GPU throttled', 'Missing startup probe'], answer: 0 },
     { id: 'lt-43', moduleId: 'm7', q: 'Where must an expensive hundreds-of-ms LLM-as-judge guardrail run?', options: ['Asynchronously on a sample', 'Inline blocking every TTFT', 'Inside the client browser', 'In Kubernetes etcd'], answer: 0 },
     { id: 'lt-44', moduleId: 'm8', q: 'Allowed failure minutes in 30 days (43,200 min) for a 99.9% SLO?', options: ['43.2 minutes', '4.32 minutes', '432 minutes', '216 minutes'], answer: 0 },

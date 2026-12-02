@@ -264,13 +264,14 @@
         'AI Gateway: per-team virtual keys, aliases (chat-small), separate input/output/cached budgets, fallbacks (429/5xx), and buffering usage events if the usage database goes down.',
         'Tools: LiteLLM (Python, quick start) and Agent Router (renamed from Envoy AI Gateway in Sep 2026; Kubernetes-native on Envoy Gateway, handles MCP).',
         'Tracing: OpenTelemetry GenAI semantic conventions + Langfuse/Jaeger (written async off hot path). NEVER log PII prompts unless allowed & documented.',
-        '3 Eval Modes & CI Math: Exact/rule, Reference comparison, Calibrated judge. 120-case 88%->85% & n=200 (SE 2.1%, ±4.2 pts) hide 5-pt drops! Release gate needs ~690 (700+) paired cases + 5% canary.',
+        '3 Eval Modes & CI Math: Exact/rule, Reference comparison, Calibrated judge. n=120 (±6 pts) & n=200 (SE 2.1%, ±4.2 pts) hide 3-5 pt drops! ~690 unpaired cases per version catch a 5-pt drop; pairing the same prompts (McNemar) shrinks n when few cases flip between versions (low discordant rate). Gate releases on paired evals + 5% canary.',
         'Guardrail Latency Budget: 1s SLO - 600ms model = 400ms remaining -> PII regex (few ms, inline), small classifier (tens of ms, inline), LLM-as-judge (hundreds of ms, async sample ONLY).',
         'Streaming Safety & Agent Loops: Check streaming outputs in lookahead chunks (fixing TTFT == total time). Cap MCP agent retry storms (40 calls/req, 60->190 EUR/d) via per-session step/token limits & alerts on tokens/req.'
       ],
       formulasOrCommands: [
         'SE = sqrt(p * (1 - p) / n)   # n=200, p=0.9 -> SE ≈ 2.1% -> 95% CI ±4.2%',
-        '5-pt drop detection (95% conf, 80% power) ≈ 690 cases per version',
+        '5-pt drop detection (95% conf, 80% power) ≈ 690 unpaired cases per version (90% -> 85%); a 3-pt drop needs ~2,000 unpaired',
+        'Paired (McNemar): n ≈ (1.96*sqrt(p_d) + 0.84*sqrt(p_d - d^2))^2 / d^2   # p_d = discordant rate; 690 paired catches a 3-pt drop only if <= ~8% of cases flip',
         'Team budget = 1.5-2x monthly baseline (alert @ 80%, block/downgrade @ 100%)'
       ],
       labs: [
@@ -280,7 +281,7 @@
         { name: '4. Guardrails measured', proves: 'Caught attacks, false positives, p95 added latency table, streaming preserved', time: '2 h' }
       ],
       checkpoint: [
-        'Explain why 200 eval cases miss a 5-point drop and what paired/700-case/canary fixes do.',
+        'Explain why 200 eval cases miss a 5-point drop, why ~690 is the unpaired size, and how the discordant rate sets the paired (McNemar) size.',
         'Give the 30-team gateway system design out loud in 35 minutes.',
         'Pass all 4 Milestone 7 tests (Budget, Fallback, Trace, Gate).'
       ]

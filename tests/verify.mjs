@@ -3179,6 +3179,33 @@ check('F10: Mathlab eval sim pairs with McNemar and agrees with the text', () =>
   assert.ok(/within noise/i.test(html), 'default 200-case 90->85 is within noise');
 });
 
+const F10_TEXT_FILES = [...F08_TEXT_FILES, ...fs.readdirSync(path.join(ROOT, 'js/views')).filter((f) => f.endsWith('.js')).map((f) => 'js/views/' + f)];
+const f10Literals = (rel) => f09Src(rel).match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|"(?:[^"\\\n]|\\.)*"/g) || [];
+
+check('F10: eval sample sizes say whether they are paired or unpaired', () => {
+  const m17 = MATH_DRILLS.find((d) => d.id === 'math-17');
+  assert.ok(/unpaired|independent/i.test(m17.prompt) && /unpaired/i.test(m17.formula), 'math-17 is the unpaired two-proportion estimate');
+  assert.ok(/McNemar/.test(m17.steps) && /discordant/i.test(m17.steps), 'math-17 explains the paired case');
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const m7text = JSON.stringify([m7.keyTakeaways, m7.formulasOrCommands, m7.checkpoint]);
+  assert.ok(/McNemar/.test(m7text) && /discordant/i.test(m7text) && /unpaired/i.test(m7text), 'M7 teaches unpaired vs paired sizing');
+  const lt41 = LIGHTNING_CARDS.find((c) => c.id === 'lt-41');
+  assert.ok(/unpaired/i.test(lt41.options[lt41.answer]), 'lt-41 answer is labelled unpaired');
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 3;
+  const e3 = WorldSim.evaluateWorld(w).issues.find((i) => /ci eval/i.test(i.title));
+  assert.ok(/unpaired/i.test(e3.why) && /5-p(oin)?t/i.test(e3.why) && /discordant|flip/i.test(e3.why), 'e3 eval issue explains unpaired 5-pt vs paired dependence');
+  // Any single string tying ~686/690/700 cases to a 3-point (88->85) drop must state the discordant-rate condition or that unpaired needs ~2,000.
+  const threePt = /(-?\b3 ?%|\b3[- ]p(oin)?ts?\b|\b3[- ]point|88 ?% ?-+> ?85)/i;
+  for (const rel of F10_TEXT_FILES) {
+    for (const lit of f10Literals(rel)) {
+      if (/\b(686|690|700)\b/.test(lit) && threePt.test(lit)) {
+        assert.ok(/discordant|flip|2,000|2000/i.test(lit), `${rel}: ties ~690 cases to a 3-pt drop without the discordant-rate condition (or the ~2,000 unpaired size): ${lit.slice(0, 120)}`);
+      }
+    }
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -962,9 +962,13 @@
         {
           "n": 4,
           "title": "Eval text paired vs unpaired",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F10: eval sample sizes say whether they are paired or unpaired"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 76/76 passed. Seen red first (math-17 not labelled unpaired). Scan over string literals in data/, js/, js/views/: any literal tying 686/690/700 cases to a 3-pt drop must state the discordant-rate condition or the ~2,000 unpaired size; mutation (planting 'Gate with >= 686 paired evals to catch -3% drops.' in world-eras) failed it, then reverted. Test fix: first draft rejected the correct '690 unpaired ... 3-pt needs ~2,000' sentence; now accepts the 2,000 figure."
         },
         {
           "n": 5,

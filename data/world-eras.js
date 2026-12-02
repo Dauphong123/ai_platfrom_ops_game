@@ -392,7 +392,7 @@
     'runbooks/llmops-gateway.md': [
       '# 30-Team AI Gateway, Statistical Evals, Streaming Rails & MCP',
       '- Run `LiteLLM` + `Agent Router` (`Sep 2026` two-stage router) with async ring-buffered usage writes (DB contention must never block streaming inference).',
-      '- Eval power: `200` unpaired cases give `+-4.2%` confidence noise and miss `88% -> 85%` regressions! Use `~686-690 (700+)` paired cases before release (200 for fast PR smoke checks).',
+      '- Eval power: `200` unpaired cases give `+-4.2%` confidence noise and miss `88% -> 85%` regressions! `~686-690` unpaired cases catch a 5-pt drop; paired on the same prompts, 690 catch a 3-pt drop only if <= ~8% of cases flip (discordant rate). Gate releases on paired evals (200 for fast PR smoke checks).',
       '- Guardrails budget: `1,000ms SLO - 600ms model = 400ms` total budget! Keep regex PII + small classifier `< 60ms` inline, run output scan on `chunk` lookahead windows (never full-response buffering!), and run slow LLM-as-Judge async.',
       '- Trace with OpenTelemetry GenAI semantic conventions (redacted prompts) and cap MCP agent loops (`<= 12` steps, `1.5-2x` = `~300 EUR` monthly cap vs `180 EUR` spend).'
     ].join('\n'),
@@ -429,7 +429,7 @@
     ],
     [
       { title: 'Kueue + QLoRA + Young', body: '`kueue-gang` stops NCCL deadlocks. `fsdp-qlora` r=16 uses `13.6M` params. Young `sqrt(2*2*720) = 54m` + `atomic-last3` + `mlflow-sha-pin` `chat_template`.' },
-      { title: '690 Paired Eval Power', body: '`200` unpaired evals have `+-4.2%` noise and miss `-3%` drops! Gate releases with `>= 686` (`690`) paired evals.' },
+      { title: '690 Paired Eval Power', body: '`200` unpaired evals have `+-4.2%` noise and miss `-3%` drops! `686` is the unpaired size for a 5-pt drop; `>= 686` paired evals catch `-3%` while <= ~8% of cases flip (discordant rate).' },
       { title: '400ms Rail & MCP Caps', body: '`1000ms SLO - 600ms model = 400ms` budget (`chunk-400ms` streaming, `<60ms` inline, async judge). Async DB ring buffer + `mcp_max_steps` (`4-12`) + `300 EUR` team cap.' }
     ],
     [

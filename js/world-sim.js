@@ -945,7 +945,7 @@
       title: 'Low-power unpaired CI evals miss -3% prompt regressions',
       detail: 'Require >= 686 (690) paired CI eval cases in platform/llmops/gateway.yaml.',
       symptom: 'Unpaired 200-sample CI eval runs hide real -3% model regressions inside +/-4.2% statistical noise.',
-      why: 'Statistical power math shows you need at least ~686 paired before-vs-after comparisons on identical prompts to detect a 3% quality drop reliably.',
+      why: 'Power math: ~686 unpaired cases per version detect a 5-pt drop (90% -> 85%); a 3-pt drop needs ~2,000 unpaired. Pairing both versions on identical prompts (McNemar) lets 690 cases catch a 3-pt drop only if <= ~8% of cases flip between versions (the discordant rate).',
       check: function (ctx) {
         var evalCases = parseInt(ctx.gw.ci_eval_cases, 10) || 0;
         return evalCases < 686 || ctx.gw.ci_eval_mode !== 'paired';

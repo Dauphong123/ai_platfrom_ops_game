@@ -193,7 +193,7 @@
       file: 'platform/llmops/gateway.yaml',
       shellCmd: 'cat runbooks/llmops-gateway.md',
       station: 'desk',
-      answer: 'Synchronous SQL writes on token completion freeze gateway threads (`gateway_usage_db: async-buffer` fixes it). Meanwhile, 200 unpaired eval samples suffer `+/-4.2%` noise that hides real `-3%` regressions—require `ci_eval_cases >= 686` (`690`) with `ci_eval_mode: paired`.'
+      answer: 'Synchronous SQL writes on token completion freeze gateway threads (`gateway_usage_db: async-buffer` fixes it). Meanwhile, 200 unpaired eval samples suffer `+/-4.2%` noise that hides real `-3%` regressions. `686` is the unpaired size for a 5-pt drop; set `ci_eval_cases >= 686` with `ci_eval_mode: paired` so 690 paired cases also catch `-3%` while <= ~8% of cases flip between versions (discordant rate).'
     },
     {
       id: 'k-guardrail-mcp',
@@ -509,7 +509,7 @@
       'ev-xid79': { npc: 'maya', msg: 'Confirmed XID 79 bus fault on GPU-2. Make sure BOTH `gpu2Cordoned` (tainted) AND `xid79_action: auto-taint` are active!', file: 'platform/gpu/fleet.yaml', station: 'rack' },
       'ev-prefix-miss': { npc: 'elena', msg: 'Dynamic token-0 prompts + round-robin crushed our speed. Put the static prompt first (`prompt_layout: static-first`) and set `routing_pool: llmd-kv-aware`.', file: 'platform/gpu/fleet.yaml' },
       'ev-kueue-deadlock': { npc: 'devon', msg: 'This explains the NCCL hang and answer skew. Switch to `queue_scheduler: kueue-gang`, Young `54m` `atomic-last3`, and `mlflow-sha-pin`.', file: 'platform/train/kueue-mlflow.yaml' },
-      'ev-eval-power': { npc: 'devon', msg: '200 unpaired evals hide -3% regressions in +/-4.2% noise! Raise CI to `>= 686` (`690`) `paired` cases.', file: 'platform/llmops/gateway.yaml' },
+      'ev-eval-power': { npc: 'devon', msg: '200 unpaired evals hide -3% regressions in +/-4.2% noise! Raise CI to `>= 686` `paired` cases: 690 paired catch -3% if <= ~8% of cases flip (discordant rate).', file: 'platform/llmops/gateway.yaml' },
       'ev-mcp-loop': { npc: 'priya', msg: 'Solid proof of the runaway agent! Cap `mcp_max_steps` (`4-12`) and `team_budget_cap_eur` (`300`) in `platform/llmops/gateway.yaml` immediately.', file: 'platform/llmops/gateway.yaml' },
       'ev-opencost-waste': { npc: 'priya', msg: 'That breaks down our 34,560 EUR spike clearly. Set `min_replicas_night: 2` and `cost_attribution: opencost` in `platform/ops/governance.yaml`.', file: 'platform/ops/governance.yaml' },
       'ev-pickle-rce': { npc: 'lukas', msg: 'Blocking proof! Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign`, and `network_policy: cilium-default-deny`.', file: 'platform/ops/governance.yaml' },
