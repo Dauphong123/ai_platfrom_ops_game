@@ -27,7 +27,7 @@
       getMod: function () { return AIPE.CampaignView; }
     },
     pager: {
-      title: '3 A.M. Pager Response Tool',
+      title: 'Incident Labs',
       getMod: function () { return AIPE.PagerView; }
     },
     mathlab: {

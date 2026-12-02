@@ -664,7 +664,7 @@
         '<div class="station-quest-card"><span>Whiteboard Blueprint</span>' +
         '<span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-muted') + ' mono">' + (qst.blueprintDone ? 'ACTIVE (-10% Spend)' : 'OPEN') + '</span>' +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="world-open-era-blueprint">Open Blueprint</button></div>' +
-        '<div class="station-quest-card"><span>War Room Pager Lab</span>' +
+        '<div class="station-quest-card"><span>War Room Incident Lab</span>' +
         '<span class="pill ' + (qst.pagerDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.pagerSolvedCount + '/' + qst.spec.incidentIds.length + ' Mastered</span>' +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="world-open-era-incident" data-inc="' + esc(qst.spec.incidentIds[0]) + '">Open War Room Lab</button></div>' +
         '<div class="station-quest-card"><span>Era Concept Drills</span>' +

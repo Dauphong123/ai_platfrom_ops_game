@@ -2594,6 +2594,36 @@ check('F06: Your Desk is shown as Desk everywhere', () => {
   assert.ok(text.includes('<span class="phone-app-label">Desk</span>'), 'Phone app tile says Desk');
 });
 
+// F06 step 2. The pager drill tool is Incident Labs; only the Phone's alert app is called Pager
+function f06StripCode(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/AIPE\.Pager\w*/g, '');
+}
+check('F06: the drill tool is Incident Labs and only the Phone alert app is Pager', () => {
+  for (const { rel, src } of F06_SOURCES) {
+    if (rel === 'js/views/phone.js') continue;
+    const m = f06StripCode(src).match(/.{0,40}\bPager\b.{0,40}/);
+    assert.equal(m, null, `Player-facing "Pager" outside the Phone app in ${rel}: ${m && m[0]}`);
+    assert.equal(/hands-on labs?/i.test(src), false, `"Hands-On Labs" still in ${rel}`);
+    assert.equal(/Fix Workbench/.test(src), false, `"Fix Workbench" still in ${rel}`);
+  }
+  const { A, els, text } = f06RenderedText();
+  assert.ok(text.includes('War Room Incident Lab'), 'War Room quest card names the Incident Lab');
+  assert.ok(text.includes('Browse All 21 Incident Labs'), 'War Room links to all Incident Labs');
+  assert.ok(text.includes("This Era's Incident Labs"), 'War Room lists this Era\'s Incident Labs');
+  const war = A.WORLD_STATIONS.find((s) => s.id === 'warroom');
+  assert.equal(war.sub, 'Incident Labs & Chaos Drills');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-alerts', { 'data-tab': 'alerts' }));
+  assert.ok(els['phone-root'].innerHTML.includes('<strong class="phone-app-title">Pager</strong>'), 'Phone alert app is titled Pager');
+  A.App.openTool('pager');
+  const pv = els['view-pager'] ? els['view-pager'].innerHTML : '';
+  assert.ok(pv.includes('<h1>Incident Labs</h1>'), 'Pager drill view is headed Incident Labs');
+  const st = A.State.get();
+  st.world.activeFaults = [];
+  A.State.recordIncidentResult(INCIDENTS[0].id, 9, false);
+  const note = (st.world.notifications || []).find((n) => n.from === 'WAR ROOM');
+  assert.ok(note && note.text.startsWith('Incident Lab mastered (9/10)'), 'Mastery toast says Incident Lab');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

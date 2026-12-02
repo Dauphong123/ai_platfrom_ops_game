@@ -60,7 +60,7 @@
   }
 
   function getAppTitle(tab, evCount, inboxCount) {
-    if (tab === 'alerts') return 'On-Call Pager';
+    if (tab === 'alerts') return 'Pager';
     if (tab === 'inbox') return 'Dialog Inbox (' + (inboxCount || 0) + ')';
     if (tab === 'timeline') return 'Era Timeline';
     if (tab === 'evidence') return 'Evidence (' + evCount + ')';

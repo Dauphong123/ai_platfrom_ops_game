@@ -114,11 +114,11 @@
             );
           }).join('')
         : '<div class="muted mt-8">No uncontained recurring chaos faults active.</div>') +
-      '<h3 class="mt-16">Integrated Era 3 A.M. Pager Labs</h3>' +
+      '<h3 class="mt-16">This Era\'s Incident Labs</h3>' +
       '<p class="muted">Mastering any War Room lab (&gt;=8/10) restores +15% live Error Budget, and clears 1 active chaos fault.</p>' +
       '<div class="station-quest-grid mt-8">' + eraLabsHtml + '</div>' +
       '<div class="pane-actions mt-12">' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All 21 Hands-On Labs</button>' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All 21 Incident Labs</button>' +
       '</div>'
     );
   }
@@ -150,7 +150,7 @@
       '<div class="station-quest-grid mt-12">' +
       '<div class="station-quest-card"><div class="summary-top"><strong>Whiteboard Blueprint</strong><span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-muted') + ' mono">' + (qst.blueprintDone ? 'APPROVED' : 'OPEN') + '</span></div>' +
       '<button type="button" class="btn btn-secondary btn-xs mt-8" data-action="world-open-era-blueprint">Open Blueprint</button></div>' +
-      '<div class="station-quest-card"><div class="summary-top"><strong>War Room Pager Lab</strong><span class="pill ' + (qst.pagerDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.pagerSolvedCount + '/' + qst.spec.incidentIds.length + '</span></div>' +
+      '<div class="station-quest-card"><div class="summary-top"><strong>War Room Incident Lab</strong><span class="pill ' + (qst.pagerDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.pagerSolvedCount + '/' + qst.spec.incidentIds.length + '</span></div>' +
       '<button type="button" class="btn btn-secondary btn-xs mt-8" data-action="world-open-era-incident" data-inc="' + esc(qst.spec.incidentIds[0]) + '">Open War Room Lab</button></div>' +
       '<div class="station-quest-card"><div class="summary-top"><strong>Desk Concept Drills</strong><span class="pill ' + (qst.drillDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.drillCorrectCount + ' Correct</span></div>' +
       '<button type="button" class="btn btn-secondary btn-xs mt-8" data-action="world-open-era-module" data-mod="' + esc(qst.spec.moduleIds[0]) + '">Open Drills</button></div>' +

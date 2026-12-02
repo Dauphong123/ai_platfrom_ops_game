@@ -661,7 +661,7 @@
               severity: 'ok',
               from: 'WAR ROOM',
               station: 'warroom',
-              text: 'Pager Lab mastered (' + score + '/10): +15% Error Budget restored & chaos fault stabilized!'
+              text: 'Incident Lab mastered (' + score + '/10): +15% Error Budget restored & chaos fault stabilized!'
             });
           }
           if (typeof AIPE.WorldSim.evaluateWorld === 'function') {

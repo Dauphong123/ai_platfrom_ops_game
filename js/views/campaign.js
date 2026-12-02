@@ -432,7 +432,7 @@
       '</pre>' +
       '</section>' +
       '<section class="panel">' +
-      '<h3>Hands-On Labs (' +
+      '<h3>Module Labs (' +
       AIPE.esc(mod.level || mod.weeks) +
       ')</h3>' +
       '<table class="data-table">' +

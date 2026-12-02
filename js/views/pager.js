@@ -200,9 +200,9 @@
     container.innerHTML =
       '<div class="view-header">' +
       '<div>' +
-      '<h1>3 A.M. Pager War Room</h1>' +
+      '<h1>Incident Labs</h1>' +
       '<p class="lead">Triage live telemetry, run CLI probes in the terminal, isolate the failing hop, diagnose the mechanism in your own words, patch configs, and verify recovery across all ' +
-      all.length + ' hands-on labs.</p>' +
+      all.length + ' Incident Labs.</p>' +
       '</div>' +
       '<div class="header-actions">' +
       '<div class="stat-chip mono">' +
@@ -531,7 +531,7 @@
         '<div class="pane-actions mt-16">' +
         '<button type="button" id="pager-confirm-p3" class="btn btn-primary" data-action="confirm-p3"' +
         (canConfirmP3 ? '' : ' disabled') +
-        '>Confirm Diagnosis &amp; Open Fix Workbench &rarr;</button>' +
+        '>Confirm Diagnosis &amp; Open Fix Editor &rarr;</button>' +
         '</div></div>';
     } else if (act.phase === 4) {
       var previewEval = AIPE.PagerLabs

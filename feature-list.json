@@ -530,11 +530,13 @@
         {
           "n": 2,
           "title": "Incident Labs vs Pager",
-          "status": "todo",
-          "tests": [],
-          "date": null,
+          "status": "done",
+          "tests": [
+            "F06: the drill tool is Incident Labs and only the Phone alert app is Pager"
+          ],
+          "date": "2026-12-02",
           "commit": null,
-          "verification": null
+          "verification": "Single-file suite is the affected set (pager view render, War Room station render, Phone alerts tab, recordIncidentResult toast, campaign module view all exercised there): 54/54 passed. Seen red on world-eras.js before implementing. Technical lowercase 'pager' (SRE pager rule/fatigue, incident pagerAlert field) and the all-caps 'SEV-1 PAGER' Era alert are real paging, kept."
         },
         {
           "n": 3,
