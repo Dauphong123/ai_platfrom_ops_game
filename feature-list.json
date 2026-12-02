@@ -627,7 +627,12 @@
         {
           "n": 2,
           "title": "Glossary terms only; Practice Drills with live counts",
-          "status": "todo"
+          "status": "done",
+          "tests": [
+            "F07: README uses glossary terms and live Practice Drill counts"
+          ],
+          "verification": "Single-file suite is the affected set (README-only change; check reads README + data arrays already loaded by the suite): 58/58 passed. Seen red first: Legacy name in README (Deep Ops Sandbox / Workbench).",
+          "date": "2026-12-02"
         },
         {
           "n": 3,

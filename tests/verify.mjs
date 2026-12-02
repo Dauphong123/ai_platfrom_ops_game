@@ -2703,6 +2703,27 @@ check('F07: README describes six Eras on the Floor', () => {
   }
 });
 
+// F07 step 2. README uses only glossary terms; Practice Drill counts match the data
+check('F07: README uses glossary terms and live Practice Drill counts', () => {
+  const m = README.match(new RegExp('.{0,40}' + F06_BANNED.source + '.{0,30}', 'i'));
+  assert.equal(m, null, `Legacy name in README: ${m && m[0]}`);
+  for (const term of ['Floor', 'Station', 'Phone', 'Timeline Tree', 'Practice Drill', 'Rank', 'Level', 'Era', 'Incident Lab', 'Career Codex']) {
+    assert.ok(README.includes(term), `README uses the glossary term ${term}`);
+  }
+  assert.ok(/^## Practice Drills & Career Codex$/m.test(README), 'README has a Practice Drills section');
+  const counts = [
+    [ALL_QUESTIONS.length, 'drill questions'],
+    [INCIDENTS.length, 'Incident Labs'],
+    [MATH_DRILLS.length, 'worked whiteboard math problems'],
+    [BLUEPRINTS.length, 'system-design blueprints'],
+    [INTERVIEWS.length, 'mock interview prompts'],
+    [LIGHTNING_CARDS.length, 'Lightning Triage cards']
+  ];
+  for (const [n, what] of counts) {
+    assert.ok(README.includes(`${n} ${what}`), `README says "${n} ${what}"`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -1,6 +1,6 @@
 # RUNBOOK // AI Platform Engineer Career Simulator
 
-An interactive, offline-capable, story-driven **AI Platform Engineer Career Simulator** at **Kestrel AI** (plus an 11-layer **Deep Ops Sandbox** and 6 integrated **Workbench Tools**).
+An interactive, offline-capable **AI Platform Engineer Career Simulator** at the fictional company **Kestrel AI**. Walk a live Floor, build the platform from bare concrete through six Eras, and grow from Junior to Staff.
 
 ## How to Play
 
@@ -51,21 +51,23 @@ The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox o
 - **Level**: rises with XP from Missions and Practice Drills. It never affects Rank or the Career Ending.
 - **Career Ending**: one final outcome per Timeline Branch, awarded when Era 5 resolves or after an unrecovered Red Alert Lockdown.
 
-## Career Codex, Checkpoints & Adaptive Audio
+## Practice Drills & Career Codex
 
-- **Career Codex & Role Dossier (`Dossier` / `6`)**: Full role overview, weekly time allocation, responsibilities, core skills, OSS/cloud stack matrix, cross-team org map, career ladder, 8 SVG badges, collectible chapter RFCs, Leitner Weak Spots queue, and searchable Field Manual.
-- **Checkpoints & Replay (`Checkpoints`)**: Automatic milestone snapshots + manual checkpoints with non-destructive restore and chapter replay (earned Badges & Codex stay unlocked).
-- **Audio Engine**: Web Audio SFX (UI clicks, Slack pings, terminal ticks, SEV-1 alarms, checkpoint fanfares) plus optional adaptive **Normal / Incident Ambient** soundscape with mute and volume slider.
+**Practice Drills** are optional practice outside the live Floor. They earn XP toward Level but are never required to finish an Era. Open them from the Phone's **Practice Drills** app or from a Station (Glass Whiteboard, SEV-1 War Room, Boardroom). Press `Esc` to close one.
 
-## Deep Ops Sandbox (`Ops Sandbox`) & Workbench Tools (`1`–`6`, `Esc` to close)
+- **Module Drills & Concept Checks**: 150 drill questions and no-notes checkpoint exams across 11 modules.
+- **Incident Labs**: 21 Incident Labs that replay scripted 3 A.M. production incidents, with Blind Mode.
+- **Whiteboard Calculator & Simulators**: 5 interactive engineering simulators and 32 worked whiteboard math problems.
+- **System Design Studio**: 4 system-design blueprints with repo trade-offs.
+- **Mock Interviewer & 60s Blitz**: 39 mock interview prompts and 52 Lightning Triage cards.
 
-Switch anytime to the 11-layer **Ops Sandbox** (`#view-simulator`) with `35` course-grounded switches and Blind Ops crises, or open any Workbench Drawer:
-1. **Drills & Checkpoints (`1`)** — `150` mixed-format drills + No-Notes Checkpoint Exams across all 11 modules.
-2. **Pager (`2`)** — `18` 3 A.M. incident drills with Blind Mode and SVG hop picker.
-3. **Calculator & Sims (`3`)** — `5` interactive engineering simulators + `24` worked whiteboard math problems.
-4. **Whiteboard (`4`)** — `4` interactive system-design and repo trade-off blueprints.
-5. **Interviews & Blitz (`5`)** — `39` timed mock interview prompts + `60-second` Lightning Triage (`52` cards).
-6. **Career Codex & Manual (`6`, `/` search)** — Role Dossier, Badges, Weak Spots, and searchable Field Manual.
+The **Career Codex** (Phone **Codex** app, or `/` to search) holds the Career Dossier, badges and earned artifacts, the Weak Spots queue and the searchable Field Manual.
+
+## Checkpoints, Audio & Optional NPC LLM
+
+- **Checkpoints** (Phone **Saves** app): automatic milestone snapshots plus manual ones. Restoring a Checkpoint forks a new Timeline Branch.
+- **Audio**: Web Audio sound effects (UI clicks, chat pings, terminal ticks, SEV-1 alarms) and an optional adaptive ambient soundscape with mute and volume.
+- **Optional NPC LLM**: teammates answer from built-in, offline dialogue by default. In **Watch & AI** you can connect a local Ollama model, Google Gemini or any OpenAI-compatible endpoint; the game plays fully without one.
 
 ## Verification
 
