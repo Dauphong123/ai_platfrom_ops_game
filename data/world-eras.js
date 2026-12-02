@@ -54,7 +54,7 @@
         // Crit fixes only. CPU limit 2 clears e1-cgroup but keeps the Era 2 exit-137 fault able to return.
         files: {
           'apps/proxy/Dockerfile': { ENTRYPOINT_FORM: 'exec', NOFILE_SOFT_LIMIT: '65536' },
-          'platform/k8s/deployment.yaml': { cpu_limit_cores: '2', proxy_workers: '2', startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
+          'platform/k8s/deployment.yaml': { cpu_limit_cores: '4', proxy_workers: '2', startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
         },
         topology: {},
         deploy: {}
@@ -452,6 +452,22 @@
     ]
   ];
 
+  // One canonical range per config key: issue rules, recurring-fault resolvers and hint text all read it.
+  var WORLD_THRESHOLDS = {
+    checkpoint_interval_min: { min: 45, max: 65, target: 54 },
+    mcp_max_steps: { min: 4, max: 12, target: 8 },
+    team_budget_cap_eur: { min: 250, max: 400, target: 300 },
+    cpu_limit_cores: { min: 4, target: 4 },
+    preStop_sleep_sec: { min: 10, target: 15 }
+  };
+
+  function withinThreshold(key, value) {
+    var t = WORLD_THRESHOLDS[key];
+    var n = Number(value);
+    if (!t || !isFinite(n)) return false;
+    return n >= t.min && (t.max == null || n <= t.max);
+  }
+
   var RECURRING_FAULTS = [
     {
       id: 'fault-oom137',
@@ -465,7 +481,7 @@
       isResolved: function (p) {
         var df = p['apps/proxy/Dockerfile'] || {};
         var k8s = p['platform/k8s/deployment.yaml'] || {};
-        return Number(df.NOFILE_SOFT_LIMIT) >= 65536 && Number(k8s.cpu_limit_cores) >= 4 && Number(k8s.proxy_workers) <= Number(k8s.cpu_limit_cores) && df.ENTRYPOINT_FORM === 'exec';
+        return Number(df.NOFILE_SOFT_LIMIT) >= 65536 && withinThreshold('cpu_limit_cores', k8s.cpu_limit_cores) && Number(k8s.proxy_workers) <= Number(k8s.cpu_limit_cores) && df.ENTRYPOINT_FORM === 'exec';
       }
     },
     {
@@ -504,11 +520,10 @@
       fileHint: 'platform/train/kueue-mlflow.yaml',
       phoneAlert: 'SLACK [Devon · ML]: Spot node reclaimed mid-run and corrupt `checkpoint_write: overwrite` lost 5h of LoRA progress!',
       shellSymptom: 'TrainJob qlora-8b evicted before 360m checkpoint finished — partial safetensors file unreadable.',
-      fixHint: 'In `platform/train/kueue-mlflow.yaml`, tune `checkpoint_interval_min` to Young optimum (`45-65`, `54`) and `checkpoint_write: atomic-last3`.',
+      fixHint: 'In `platform/train/kueue-mlflow.yaml`, tune `checkpoint_interval_min` to the Young optimum (`54`, range `45-65`) and `checkpoint_write: atomic-last3`.',
       isResolved: function (p) {
         var tr = p['platform/train/kueue-mlflow.yaml'] || {};
-        var iv = Number(tr.checkpoint_interval_min);
-        return iv >= 45 && iv <= 65 && tr.checkpoint_write === 'atomic-last3';
+        return withinThreshold('checkpoint_interval_min', tr.checkpoint_interval_min) && tr.checkpoint_write === 'atomic-last3';
       }
     },
     {
@@ -519,12 +534,10 @@
       fileHint: 'platform/llmops/gateway.yaml',
       phoneAlert: 'BILLING [Priya · FinOps]: Team `support-agent` hit 3x daily spend in an unbounded MCP loop (`mcp_max_steps=0`, `team_budget_cap_eur=0`)!',
       shellSymptom: 'litellm trace: trace_id=tr-991a looped 84 sequential MCP tool calls without budget termination ($190/day burn).',
-      fixHint: 'Set `mcp_max_steps: 8` (1-12) and `team_budget_cap_eur: 300` (150-400) in `platform/llmops/gateway.yaml`.',
+      fixHint: 'Set `mcp_max_steps: 8` (`4-12`) and `team_budget_cap_eur: 300` (`250-400`) in `platform/llmops/gateway.yaml`.',
       isResolved: function (p) {
         var gw = p['platform/llmops/gateway.yaml'] || {};
-        var ms = Number(gw.mcp_max_steps);
-        var cap = Number(gw.team_budget_cap_eur);
-        return ms >= 1 && ms <= 12 && cap >= 150 && cap <= 400;
+        return withinThreshold('mcp_max_steps', gw.mcp_max_steps) && withinThreshold('team_budget_cap_eur', gw.team_budget_cap_eur);
       }
     },
     {
@@ -581,6 +594,8 @@
   AIPE.WORLD_REPO_DEFAULTS = WORLD_REPO_DEFAULTS;
   AIPE.WORLD_RUNBOOKS = WORLD_RUNBOOKS;
   AIPE.WHITEBOARD_NOTES = WHITEBOARD_NOTES;
+  AIPE.WORLD_THRESHOLDS = WORLD_THRESHOLDS;
+  AIPE.withinThreshold = withinThreshold;
   AIPE.RECURRING_FAULTS = RECURRING_FAULTS;
   AIPE.CAREER_ENDINGS = CAREER_ENDINGS;
 
@@ -591,6 +606,8 @@
       WORLD_REPO_DEFAULTS: WORLD_REPO_DEFAULTS,
       WORLD_RUNBOOKS: WORLD_RUNBOOKS,
       WHITEBOARD_NOTES: WHITEBOARD_NOTES,
+      WORLD_THRESHOLDS: WORLD_THRESHOLDS,
+      withinThreshold: withinThreshold,
       RECURRING_FAULTS: RECURRING_FAULTS,
       CAREER_ENDINGS: CAREER_ENDINGS
     };

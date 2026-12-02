@@ -86,7 +86,7 @@
         'Core objects: Pod, Deployment, StatefulSet, Job, Service, Gateway API (Gateway + HTTPRoute replaces retired Ingress NGINX).',
         'Requests decide placement (against Node Allocatable, not kubectl top actual use); Limits decide throttling and OOM kills.',
         'Probes: Startup (slow model load, budget = period * failureThreshold), Readiness (removes from Service endpoints when busy), Liveness (restarts stuck container — never use short liveness on slow model loads).',
-        'Zero-error rollouts: terminationGracePeriodSeconds > longest stream + preStop: sleep 5 (closes endpoint race) + PodDisruptionBudget (minAvailable).',
+        'Zero-error rollouts: terminationGracePeriodSeconds > longest stream + preStop: sleep 15 (closes endpoint race) + PodDisruptionBudget (minAvailable).',
         'Multi-tenancy: Namespace + ResourceQuota (blocks pod creation at ReplicaSet) + LimitRange + RBAC (kubectl auth can-i) + default-deny NetworkPolicy (needs an enforcing CNI: Calico, Cilium, or kindnet in kind >= v0.24; Flannel alone ignores it).',
         'GitOps: Terraform for cloud (EKS, IRSA, VPC, S3), Helm for charts, Argo CD reconciles & reverts manual kubectl scale drift.',
         'Observability & Scaling: Counter, Gauge (inflight_requests), Histogram (p99 TTFT). CPU HPA scales DOWN I/O-bound proxies mid-spike; KEDA scales on sum(inflight_requests).'

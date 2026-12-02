@@ -545,14 +545,14 @@
           { value: 'shell-form', label: 'CMD uvicorn app:app  (/bin/sh -c PID 1 traps SIGTERM)' },
           { value: 'exec-form', label: 'CMD ["uvicorn", "app:app", "--timeout-graceful-shutdown", "90"]' }
         ], 'Dockerfile.CMD', true),
-        numCtrl('term_grace_sec', 'terminationGracePeriodSeconds (+ preStop: sleep 5)', 30, 120, 10, 300, 15, 's',
+        numCtrl('term_grace_sec', 'terminationGracePeriodSeconds (+ preStop: sleep 15)', 30, 120, 10, 300, 15, 's',
           function (v) { return Number(v) >= 90; }, 'spec.terminationGracePeriodSeconds', true),
         togCtrl('strip_sigterm_handler', 'Ignore drain wait (kill immediately in 1s, harmful)', false, false, 'ops.fastKill1s', false),
         togCtrl('change_port_9000', 'Change containerPort to 9000 (unrelated)', false, false, 'container.port9000', false)
       ],
       recoveredMetrics: ['0.0% dropped on deploy', '4.2 s graceful drain', '0 (Clean Exit)', 'Exec form JSON array'],
       verifyCmd: 'kubectl rollout restart deploy/proxy && kubectl get events --field-selector reason=Killing',
-      verifyOutput: 'PreStop sleep 5 -> uvicorn drained 14 active streams -> exitCode=0 (0 dropped)',
+      verifyOutput: 'PreStop sleep 15 -> uvicorn drained 14 active streams -> exitCode=0 (0 dropped)',
       preventionItems: makePrev(
         'c4',
         'Document Dockerfile PID 1 exec-form & preStop drain rule in docs/runbook.md',

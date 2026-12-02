@@ -11,6 +11,7 @@
         ERAS: AIPE.WORLD_ERAS,
         DEFAULTS: AIPE.WORLD_REPO_DEFAULTS,
         FAULTS: AIPE.RECURRING_FAULTS || [],
+        WITHIN: AIPE.withinThreshold,
         ENDINGS: AIPE.CAREER_ENDINGS || {}
       };
     }
@@ -21,13 +22,14 @@
           ERAS: mod.WORLD_ERAS || [],
           DEFAULTS: mod.WORLD_REPO_DEFAULTS || {},
           FAULTS: mod.RECURRING_FAULTS || [],
+          WITHIN: mod.withinThreshold,
           ENDINGS: mod.CAREER_ENDINGS || {}
         };
       } catch (e) {
         // ignore in browser
       }
     }
-    return { ERAS: [], DEFAULTS: {}, FAULTS: [], ENDINGS: {} };
+    return { ERAS: [], DEFAULTS: {}, FAULTS: [], WITHIN: null, ENDINGS: {} };
   }
 
   function clone(v) {
@@ -432,6 +434,12 @@
     return true;
   }
 
+  // True when value sits inside the canonical range for key (data/world-eras.js WORLD_THRESHOLDS).
+  function withinThreshold(key, value) {
+    var within = getErasData().WITHIN;
+    return typeof within === 'function' && within(key, value);
+  }
+
   var ISSUE_RULES = [
     // ---- ERA 1 RULES (Foundations, Linux Proxy, K8s GitOps) ----
     {
@@ -629,7 +637,7 @@
       detail: 'Raise cpu_limit_cores >= 4 and keep proxy_workers <= cpu_limit_cores in platform/k8s/deployment.yaml.',
       symptom: 'Token proxy responses stall even though total host CPU looks underutilized.',
       why: 'When 8 uvicorn workers (WEB_CONCURRENCY) share a 1-core resources.limits.cpu (cgroup cpu.max), they burn the quota early in each 100ms period and the kernel CFS bandwidth limiter throttles them.',
-      check: function (ctx) { return ctx.cpuLimitCores < 2 || ctx.proxyWorkers > ctx.cpuLimitCores; },
+      check: function (ctx) { return !withinThreshold('cpu_limit_cores', ctx.cpuLimitCores) || ctx.proxyWorkers > ctx.cpuLimitCores; },
       impact: function (m) { m.ttftMs += 310; },
       guidedFix: {
         conceptTag: 'CPU Cgroup Quota vs Threads',
@@ -671,7 +679,7 @@
       symptom: 'Rolling updates return brief 502 Bad Gateway spikes while kube-proxy still routes to terminating pods.',
       why: 'Endpoints removal propagates asynchronously across nodes; a preStop sleep (10-15s) plus PodDisruptionBudget (minAvailable >= 1) keeps old pods serving until traffic shifts.',
       check: function (ctx) {
-        return (parseInt(ctx.k8s.preStop_sleep_sec, 10) || 0) < 10 || (parseInt(ctx.k8s.pdb_min_available, 10) || 0) < 1;
+        return !withinThreshold('preStop_sleep_sec', ctx.k8s.preStop_sleep_sec) || (parseInt(ctx.k8s.pdb_min_available, 10) || 0) < 1;
       },
       impact: function (m) { m.errorRatePct += 0.7; },
       guidedFix: {
@@ -917,12 +925,11 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Non-Young / unsafe checkpoints lose hours on spot reclaim',
-      detail: 'Set checkpoint_interval_min near Young 54m (45-65) and checkpoint_write: atomic-last3.',
+      detail: 'Set checkpoint_interval_min to the Young optimum 54m (range 45-65) and checkpoint_write: atomic-last3.',
       symptom: 'Preemptible spot reclaims wipe out 4 to 6 hours of training progress or leave corrupt checkpoints.',
       why: 'Young optimal checkpoint interval (~54m from sqrt(2*t*M)) balances save overhead against lost work, while atomic writes prevent half-written files on sudden termination.',
       check: function (ctx) {
-        var ckInt = parseInt(ctx.trn.checkpoint_interval_min, 10) || 360;
-        return ckInt < 40 || ckInt > 70 || ctx.trn.checkpoint_write !== 'atomic-last3';
+        return !withinThreshold('checkpoint_interval_min', ctx.trn.checkpoint_interval_min) || ctx.trn.checkpoint_write !== 'atomic-last3';
       },
       impact: function (m) { m.monthlyBurnEur += 1200; }
     },
@@ -992,9 +999,7 @@
       symptom: 'Runaway MCP tool-calling loops retry 40 times per prompt, tripling daily token spend.',
       why: 'Agentic workflows can enter infinite retry cycles; hard mcp_max_steps limits plus per-team EUR monthly budget caps contain blast radius per team.',
       check: function (ctx) {
-        var mcpSteps = parseInt(ctx.gw.mcp_max_steps, 10) || 0;
-        var budgetCap = parseInt(ctx.gw.team_budget_cap_eur, 10) || 0;
-        return mcpSteps < 1 || mcpSteps > 12 || budgetCap < 100 || budgetCap > 500;
+        return !withinThreshold('mcp_max_steps', ctx.gw.mcp_max_steps) || !withinThreshold('team_budget_cap_eur', ctx.gw.team_budget_cap_eur);
       },
       impact: function (m) { m.monthlyBurnEur += 4800; }
     },

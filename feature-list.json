@@ -1365,7 +1365,60 @@
         "Stack matrix OSS/cloud columns are correct (career-codex.js:53-56); interviews.js header count says 39",
         "A test asserts every NPC command parses in WorldShell and every fault threshold equals its issue threshold"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "branch": "feature/F14-integrity-cleanup",
+      "notes": "Agreed 2026-12-02 (all recommendations accepted): (Q1) branch stacked on feature/F13-deploy-loop. (Q2) canonical thresholds: checkpoint_interval_min 45-65 (54), mcp_max_steps 4-12 (8), team_budget_cap_eur 250-400 (300), cpu_limit_cores >= 4 with proxy_workers <= cpu_limit_cores (Era 1 Canonical Stack -> 4), preStop_sleep_sec >= 10 (15); every sleep 5 text becomes sleep 15. (Q3) one WORLD_THRESHOLDS table in data/world-eras.js read by world-sim rules and RECURRING_FAULTS; integrity test probes boundaries on both. (Q4) WorldShell accepts real names: dcgmi dmon (dcgm dmon alias), dmesg [| grep ...], kubectl get workloads (kueue list alias), cosign verify <image> prefix, kubectl cost namespace (opencost report alias); NPC kubectl get nodes swapped for an Era-valid command; runbook refs point to gpu-operator.md, serving-vllm.md, governance-eu.md. (Q5) one SIMULATED_CLIS list (gateway-cli, langfuse-cli, mlflow eval compare, lm-eval-serving, mlflow inspect, litellm top-spenders, audit-log query); pager/incident views tag them simulated, shell help marks (sim). (Q6) keep runtime shuffle, spread stored answer indices so none > 40%. (Q7) debt ship charges unresolved issues of every Era <= current not already in carryOver.shortcuts. (Q8) stack matrix: OSS tools to OSS column, cloud column only managed offerings; interviews header 39. Journey: As a player, I want every NPC hint, fix hint and rule to agree and every command I am told to type to work, so that I learn real practice and cannot game the checks. Acceptance: a value inside the canonical range clears both rule and fault, one just outside triggers both; every NPC shellCmd runs without Unknown command / No such runbook; simulated CLIs visibly tagged; no lightning answer index > 40%; debt ship charges earlier-Era leftovers once; stack matrix columns correct.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Canonical thresholds shared by rules, faults and text",
+          "status": "done",
+          "tests": [
+            "F14: every fault threshold equals its issue threshold",
+            "F14: Canonical Stacks and text use the canonical thresholds"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, recurring faults, Canonical Stacks, text scans) is the full suite: 99/99 passed. Seen red first: WORLD_THRESHOLDS missing. One F03 assertion encoded the rule/fault gap (Era 2 CPU 2 kept oom137 open) and now expects oom137 resolved; xid79 still keeps an Era 2 fault open. Era 1 Canonical Stack cpu_limit_cores 2 -> 4. Every preStop sleep 5 -> sleep 15. world-sim reuses the data module withinThreshold (no duplicate)."
+        },
+        {
+          "n": 2,
+          "title": "NPC commands and runbooks work in WorldShell",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Simulated CLI tags",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Lightning answer spread",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "Debt ship counts earlier-Era issues once",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Stack matrix columns and interviews header",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F15",

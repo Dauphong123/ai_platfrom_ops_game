@@ -533,7 +533,7 @@
     { id: 'lt-15', moduleId: 'm2', q: 'Pod status when an `envFrom` Secret does not exist?', options: ['CreateContainerConfigError', 'ImagePullBackOff', 'OOMKilled', 'Completed'], answer: 0 },
     { id: 'lt-16', moduleId: 'm2', q: 'Why does `team-a` curl reach `team-b` on a Flannel-only cluster despite NetworkPolicy?', options: ['Flannel does not enforce NetworkPolicy (need Calico/Cilium)', 'RBAC overrides network', 'CoreDNS disables policies', 'LimitRange allows all'], answer: 0 },
     { id: 'lt-17', moduleId: 'm2', q: 'Which probe handles a 3-minute model weight load without restarting the pod?', options: ['startupProbe', 'livenessProbe', 'readinessProbe', 'preStop hook'], answer: 0 },
-    { id: 'lt-18', moduleId: 'm2', q: 'Why add `preStop: sleep 5` before uvicorn drains?', options: ['Closes race while Service endpoints update', 'Saves weights to S3', 'Downloads CUDA drivers', 'Bypasses PDB'], answer: 0 },
+    { id: 'lt-18', moduleId: 'm2', q: 'Why add `preStop: sleep 15` before uvicorn drains?', options: ['Closes race while Service endpoints update', 'Saves weights to S3', 'Downloads CUDA drivers', 'Bypasses PDB'], answer: 0 },
     { id: 'lt-19', moduleId: 'm2', q: 'Correct autoscaling signal for an LLM proxy?', options: ['KEDA on inflight_requests', 'CPU utilization', 'Disk space', 'Node uptime'], answer: 0 },
     { id: 'lt-20', moduleId: 'm3', q: '70B model weights size in FP8 (1 byte/param)?', options: ['70 GB', '140 GB', '35 GB', '280 GB'], answer: 0 },
     { id: 'lt-21', moduleId: 'm3', q: '8B BF16 KV cache size per token (32L, 8 KV heads, dim 128)?', options: ['128 KiB', '320 KiB', '32 KiB', '1 MiB'], answer: 0 },

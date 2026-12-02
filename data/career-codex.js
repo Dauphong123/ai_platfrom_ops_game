@@ -151,10 +151,10 @@
         summary: 'Zero-error rollouts, real-signal KEDA scaling, and declarative rebuilds.',
         bullets: [
           'Expose via **Gateway API** (`Gateway` + `HTTPRoute`, replacing retired Ingress NGINX as of Mar 2026). Note scheduler places on **requests** (`7,000m / 500m = 14` pods), not real `20%` CPU.',
-          'Protect slow loads with `startupProbe` (`10s * 30 = 300s`), cut traffic cleanly with `preStop: sleep 5` + `terminationGracePeriodSeconds` + `PDB`, and alert p99 via `histogram_quantile(0.99, ...)`.',
+          'Protect slow loads with `startupProbe` (`10s * 30 = 300s`), cut traffic cleanly with `preStop: sleep 15` + `terminationGracePeriodSeconds` + `PDB`, and alert p99 via `histogram_quantile(0.99, ...)`.',
           'Enforce isolation with `Calico`/`Cilium` CNI (`NetworkPolicy`), `ResourceQuota`, `RBAC` (`can-i -> no`), scale proxies with **KEDA** (`sum(inflight_requests)` -> `4*75/50=6`), and reconcile **Terraform (EKS/IRSA/NAT/S3 or on-prem Ansible) + Helm + Argo CD**.'
         ],
-        artifactTemplate: 'Gateway API HTTPRoute -> KEDA sum(inflight_requests) -> preStop sleep 5 + startupProbe 300s -> Cilium NetPol + Argo CD app-of-apps'
+        artifactTemplate: 'Gateway API HTTPRoute -> KEDA sum(inflight_requests) -> preStop sleep 15 + startupProbe 300s -> Cilium NetPol + Argo CD app-of-apps'
       },
       {
         id: 'entry-ch3-math',

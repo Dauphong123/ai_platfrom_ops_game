@@ -2064,7 +2064,7 @@ check('F03: each Era owning Recurring Faults leaves at least one unresolved', ()
   const w2 = canonicalWorld(2);
   const p2 = WorldSim.parseAllFiles(w2.files);
   const byId = Object.fromEntries(faults.map((f) => [f.id, f]));
-  assert.equal(byId['fault-oom137'].isResolved(p2, w2), false, 'Era 2: CPU quota 2 keeps oom137 open');
+  assert.equal(byId['fault-oom137'].isResolved(p2, w2), true, 'Era 2: the Era 1 stack (cpu_limit_cores 4) clears e1-cgroup, so oom137 agrees (F14)');
   assert.equal(byId['fault-xid79'].isResolved(p2, w2), false, 'Era 2: GPU-2 never cordoned keeps xid79 open');
 });
 
@@ -3667,6 +3667,75 @@ check('F13: rack inspector edits go to the Working Tree', () => {
   assert.equal(/unapplied/i.test(WorldTopology.renderInspectorHtml(f13World(), 'proxy')), false, 'a clean Working Tree shows no unapplied note');
   f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
   assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'applying rolls the inspector edit out');
+});
+
+// ---- F14: consistency and integrity cleanup ----
+function f14World(eraIdx) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
+function f14Issue(w, id) { return WorldSim.evaluateWorld(w).issues.find((i) => i.id === id); }
+function f14Fault(id) { return WORLD_DATA.RECURRING_FAULTS.find((f) => f.id === id); }
+const F14_THRESHOLD_CASES = [
+  { key: 'checkpoint_interval_min', era: 3, file: 'platform/train/kueue-mlflow.yaml', rule: 'e3-young', fault: 'fault-spot-preempt',
+    base: { 'platform/train/kueue-mlflow.yaml': { checkpoint_write: 'atomic-last3' } } },
+  { key: 'mcp_max_steps', era: 3, file: 'platform/llmops/gateway.yaml', rule: 'e3-mcp', fault: 'fault-mcp-loop',
+    base: { 'platform/llmops/gateway.yaml': { team_budget_cap_eur: '300' } } },
+  { key: 'team_budget_cap_eur', era: 3, file: 'platform/llmops/gateway.yaml', rule: 'e3-mcp', fault: 'fault-mcp-loop',
+    base: { 'platform/llmops/gateway.yaml': { mcp_max_steps: '8' } } },
+  { key: 'cpu_limit_cores', era: 2, file: 'platform/k8s/deployment.yaml', rule: 'e1-cgroup', fault: 'fault-oom137',
+    base: { 'platform/k8s/deployment.yaml': { proxy_workers: '2' }, 'apps/proxy/Dockerfile': { NOFILE_SOFT_LIMIT: '65536', ENTRYPOINT_FORM: 'exec' } } },
+  { key: 'preStop_sleep_sec', era: 1, file: 'platform/k8s/deployment.yaml', rule: 'e1-drain', fault: null,
+    base: { 'platform/k8s/deployment.yaml': { pdb_min_available: '1' } } }
+];
+function f14Probe(c, value) {
+  const w = f14World(c.era);
+  for (const [file, kvs] of Object.entries(c.base)) for (const [k, v] of Object.entries(kvs)) WorldSim.patchFileKey(w, file, k, v);
+  WorldSim.patchFileKey(w, c.file, c.key, String(value));
+  const ruleFires = !!f14Issue(w, c.rule);
+  const faultOpen = c.fault ? !f14Fault(c.fault).isResolved(WorldSim.parseAllFiles(w.files), w) : null;
+  return { ruleFires, faultOpen };
+}
+
+check('F14: every fault threshold equals its issue threshold', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.ok(T, 'data/world-eras.js exports WORLD_THRESHOLDS');
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(T).map(([k, v]) => [k, [v.min, v.max ?? null, v.target]])),
+    { checkpoint_interval_min: [45, 65, 54], mcp_max_steps: [4, 12, 8], team_budget_cap_eur: [250, 400, 300], cpu_limit_cores: [4, null, 4], preStop_sleep_sec: [10, null, 15] },
+    'canonical ranges agreed in grilling'
+  );
+  for (const c of F14_THRESHOLD_CASES) {
+    const t = T[c.key];
+    const inside = [t.min, t.target].concat(t.max != null ? [t.max] : []);
+    const outside = [t.min - 1].concat(t.max != null ? [t.max + 1] : []);
+    for (const v of inside) {
+      const r = f14Probe(c, v);
+      assert.equal(r.ruleFires, false, `${c.rule} must clear at ${c.key}=${v}`);
+      if (c.fault) assert.equal(r.faultOpen, false, `${c.fault} must resolve at ${c.key}=${v}`);
+    }
+    for (const v of outside) {
+      const r = f14Probe(c, v);
+      assert.equal(r.ruleFires, true, `${c.rule} must fire at ${c.key}=${v}`);
+      if (c.fault) assert.equal(r.faultOpen, true, `${c.fault} must stay open at ${c.key}=${v}`);
+    }
+  }
+});
+
+check('F14: Canonical Stacks and text use the canonical thresholds', () => {
+  for (const era of [2, 3, 4, 5]) {
+    const w = f14World(era);
+    WorldSim.fillCanonicalSpan(w, 0, era);
+    const ids = ['e1-cgroup', 'e1-drain', 'e3-mcp'].filter((id) => WorldSim.getIssueRule(id).eraIdx < era);
+    for (const id of ids) assert.equal(f14Issue(w, id), undefined, `Canonical Stacks before Era ${era} must clear ${id}`);
+  }
+  const files = ['js/world-sim.js', 'js/world-npcs.js', 'js/pager-labs.js', 'data/world-eras.js', 'data/incidents.js', 'data/curriculum.js', 'data/career-codex.js', 'data/questions-m0-m3.js'];
+  const stale = [/sleep 5\b/, /\(45-65\)/, /\b40-70\b/, /\(1-12\)/, /150-400/, /100-500/, /cpu_limit_cores >= 2\b/];
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const re of stale) assert.equal(re.test(src), false, `${rel} still says ${re}`);
+  }
+  const rule = (id) => WorldSim.getIssueRule(id);
+  assert.ok(/45-65/.test(rule('e3-young').detail) && /45-65/.test(f14Fault('fault-spot-preempt').fixHint));
+  assert.ok(/4-12/.test(rule('e3-mcp').detail) && /4-12/.test(f14Fault('fault-mcp-loop').fixHint));
+  assert.ok(/250-400/.test(rule('e3-mcp').detail) && /250-400/.test(f14Fault('fault-mcp-loop').fixHint));
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

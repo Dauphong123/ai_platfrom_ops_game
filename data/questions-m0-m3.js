@@ -379,7 +379,7 @@
       id: 'm2-q4',
       moduleId: 'm2',
       type: 'choice',
-      prompt: 'In Lab 3 (Zero-error rollout), removing `lifecycle.preStop: sleep 5` causes a few connection errors during rollout/drain even though `terminationGracePeriodSeconds: 60` is set. Why?',
+      prompt: 'In Lab 3 (Zero-error rollout), removing `lifecycle.preStop: sleep 15` causes a few connection errors during rollout/drain even though `terminationGracePeriodSeconds: 60` is set. Why?',
       options: [
         'Without preStop sleep, the pod closes its listening socket immediately upon SIGTERM before kube-proxy/Gateway endpoints finish removing it from load-balancing',
         'preStop is required by Kubernetes to allocate a PodDisruptionBudget',
@@ -387,7 +387,7 @@
         'uvicorn refuses to bind port 8080 without a preStop hook'
       ],
       answer: 0,
-      explanation: 'Deleting a pod runs endpoint removal and SIGTERM delivery in parallel. A `preStop: sleep 5` lets the pod stay alive while all upstream load balancers drop its IP from endpoints.'
+      explanation: 'Deleting a pod runs endpoint removal and SIGTERM delivery in parallel. A `preStop: sleep 15` lets the pod stay alive while all upstream load balancers drop its IP from endpoints.'
     },
     {
       id: 'm2-q5',

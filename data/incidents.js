@@ -1715,7 +1715,7 @@
       },
       phase4Fix: [
         {
-          text: 'Switch Dockerfile to exec-form `CMD ["uvicorn", ...]` (with `--timeout-graceful-shutdown` & `terminationGracePeriodSeconds` > longest stream + `preStop: sleep 5`), verify zero dropped streams on rollout and exit code 0.',
+          text: 'Switch Dockerfile to exec-form `CMD ["uvicorn", ...]` (with `--timeout-graceful-shutdown` & `terminationGracePeriodSeconds` > longest stream + `preStop: sleep 15`), verify zero dropped streams on rollout and exit code 0.',
           pts: 2,
           feedback: 'Exec-form PID 1 + graceful timeout + preStop + zero-error load test confirmation.'
         },
@@ -1725,7 +1725,7 @@
           feedback: 'Kills active streams even faster!'
         },
         {
-          text: 'Use exec-form CMD without adding `preStop: sleep 5`.',
+          text: 'Use exec-form CMD without adding `preStop: sleep 15`.',
           pts: 1,
           feedback: 'Fixes PID 1 SIGTERM handling, though endpoint race can still drop a handful of requests during rollout without preStop.'
         }
