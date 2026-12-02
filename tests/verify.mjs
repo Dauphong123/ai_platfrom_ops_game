@@ -3333,6 +3333,26 @@ check('F11: InferencePool credited to Gateway API Inference Extension', () => {
   assert.ok(ext.test(Object.values(WORLD_DATA.WORLD_RUNBOOKS).join('\n')), 'serving runbook credits the Inference Extension');
 });
 
+check('F11: kubeadm join shows --discovery-token-ca-cert-hash', () => {
+  const src = f09Src('js/beginner-guide.js') + f09Src('js/world-npcs.js');
+  const shown = src.match(/kubeadm join 10\.0\.0\.1:6443[^'"]*/g) || [];
+  assert.ok(shown.length >= 4, 'guide shows the join command in several places');
+  for (const cmd of shown) assert.ok(/--discovery-token-ca-cert-hash sha256:/.test(cmd), `shown join lacks the CA hash: ${cmd}`);
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 0;
+  BeginnerGuide.evaluateStage0Interaction(w, 's0-k8s-cp', 0, { cmd: 'kubeadm init' });
+  const res = BeginnerGuide.evaluateStage0Interaction(w, 's0-k8s-worker', 1, { cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel' });
+  assert.notEqual(res && res.ok, false, 'a bare kubeadm join is still accepted (lenient matcher)');
+});
+
+check('F11: pickle incident shows weights_only=False and the 2.6 default', () => {
+  const inc = INCIDENTS.find((i) => i.id === 'inc-case-pickle');
+  assert.ok(inc.commands.some((c) => /weights_only=False/.test(c.output)), 'a clue shows the loader opted out with weights_only=False');
+  const txt = inc.phase3Cause.explanation + JSON.stringify(inc.phase5Prevention);
+  assert.ok(/PyTorch 2\.6/.test(txt) && /weights_only=True/.test(txt), 'explains the PyTorch 2.6+ weights_only=True default');
+  assert.ok(/safetensors/.test(inc.phase5Prevention[0].text), 'safetensors-only stays the rule');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

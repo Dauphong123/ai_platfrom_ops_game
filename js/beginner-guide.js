@@ -223,7 +223,7 @@
         { title: 'Rent Full GPU VM & Run nvidia-smi', cmd: 'set worker-vm.yaml cloud_vm full-vm && nvidia-smi',
           detail: 'Set cloud_vm: full-vm in worker-vm.yaml, then verify host GPU driver with nvidia-smi.',
           output: 'NVIDIA H100 80GB | Driver 550.54 | CUDA 12.4 healthy (CLOUD_VM=full-vm).' },
-        { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel',
+        { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
           detail: 'Connect worker-gpu-1 to the Control Plane API server.',
           output: 'Node worker-gpu-1 joined cluster and reports Ready.' },
         { title: 'Install NVIDIA Device Plugin', cmd: 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
@@ -611,14 +611,15 @@
       },
       {
         type: 'terminal',
-        pattern: 'kubeadm join 10.0.0.1:6443 --token kestrel',
-        placeholder: 'kubeadm join 10.0.0.1:6443 --token kestrel',
+        pattern: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
+        placeholder: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
         anatomy: [
           { token: 'kubeadm join', role: 'attach GPU worker node' },
-          { token: '10.0.0.1:6443', role: 'control-plane endpoint' }
+          { token: '10.0.0.1:6443', role: 'control-plane endpoint' },
+          { token: '--discovery-token-ca-cert-hash', role: 'pins the control-plane CA so the node cannot join an impostor API server' }
         ],
         prompt: 'Join worker-gpu-1 to the Control Plane.',
-        hint: 'Run: kubeadm join 10.0.0.1:6443 --token kestrel',
+        hint: 'Run: kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
         streamLines: [
           '[preflight] Reading join configuration from 10.0.0.1:6443...',
           '[kubelet-start] Starting kubelet & containerd on worker-gpu-1...',
@@ -1525,7 +1526,7 @@
         'dockerd', 'docker build -t kestrel/proxy:v1 .', 'docker run -d -p 8000:8000 kestrel/proxy:v1',
         'curl http://localhost:8000/health', 'docker push ghcr.io/kestrel/proxy:v1',
         'kubeadm init', 'cp /etc/kubernetes/admin.conf ~/.kube/config', 'kubectl get nodes',
-        'cilium install', 'nvidia-smi', 'kubeadm join 10.0.0.1:6443 --token kestrel',
+        'cilium install', 'nvidia-smi', 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
         'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
         'kubectl apply -f platform/k8s/vllm-server.yaml',
         'kubectl apply -f platform/k8s/deployment.yaml',

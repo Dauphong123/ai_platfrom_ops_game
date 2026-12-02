@@ -1905,6 +1905,12 @@
           output: 'GLOBAL "os system"   # Embedded malicious __reduce__ payload opening reverse shell!'
         },
         {
+          id: 'd18-c5',
+          cmd: 'grep -n torch.load loader/load_weights.py',
+          tier: 'useful',
+          output: '31: state = torch.load(path, weights_only=False)  # opts OUT of the PyTorch 2.6+ weights_only=True default: full unpickling runs __reduce__!'
+        },
+        {
           id: 'd18-c3',
           cmd: 'kubectl get networkpolicy -n team-ml',
           tier: 'targeted',
@@ -1925,7 +1931,7 @@
           { text: 'Kyverno opens outbound shells to verify cosign', correct: false },
           { text: 'Kueue preemption triggered a curl call', correct: false }
         ],
-        explanation: '"An unscanned model file is a stranger\'s suitcase." Pickle files run arbitrary code via `os.system` / `__reduce__` when loaded.'
+        explanation: '"An unscanned model file is a stranger\'s suitcase." Pickle files run arbitrary code via `os.system` / `__reduce__` when loaded. Since PyTorch 2.6, `torch.load` defaults to `weights_only=True`, which would have refused this payload, but this loader passes `weights_only=False`, and raw `pickle` or older loaders still unpickle freely.'
       },
       phase4Fix: [
         {
@@ -1946,7 +1952,7 @@
       ],
       phase5Prevention: [
         {
-          text: 'Codify Kyverno policy rejecting unsigned images, enforce `safetensors`-only loader flag & checksum gate in CI, maintain SBOMs (Syft) + SLSA provenance, and write blameless postmortem.',
+          text: 'Codify Kyverno policy rejecting unsigned images, enforce `safetensors`-only loader flag & checksum gate in CI (the PyTorch 2.6+ `weights_only=True` default helps, so also block `weights_only=False` in review), maintain SBOMs (Syft) + SLSA provenance, and write blameless postmortem.',
           pts: 2,
           feedback: 'Complete Lecture 8 Milestone 8 supply-chain security hardening.'
         },

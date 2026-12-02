@@ -1108,16 +1108,21 @@
             "F11: XID 79 auto-taint credited to DCGM health checks / node-problem-detector",
             "F11: InferencePool credited to Gateway API Inference Extension"
           ],
-          "commit": null,
+          "commit": "025b09a",
           "date": "2026-12-02",
           "verification": "tests/verify.mjs (only test file; scans all data/ and js/ for llm-d-owned InferencePool phrasing): 86/86 passed. Seen red first: e2-xid79 lacked the DCGM/NPD credit. Test fix: runbooks live in WORLD_RUNBOOKS, not WORLD_REPO_DEFAULTS."
         },
         {
           "n": 7,
           "title": "kubeadm join hash and pickle weights_only",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F11: kubeadm join shows --discovery-token-ca-cert-hash",
+            "F11: pickle incident shows weights_only=False and the 2.6 default"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; includes the Stage 0 interaction tests that still type the bare join): 88/88 passed. Seen red first: shown join lacked the CA hash; no weights_only clue."
         },
         {
           "n": 8,

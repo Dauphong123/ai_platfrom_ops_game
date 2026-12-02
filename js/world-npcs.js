@@ -640,7 +640,7 @@
       file = 'apps/proxy/Dockerfile';
     } else if (outLow.indexOf('pending') !== -1) {
       msg = 'Your pod is `Pending` because no GPU worker node (`worker-gpu-1`) has joined the cluster yet.';
-      cmd = 'kubeadm join 10.0.0.1:6443 --token kestrel';
+      cmd = 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH';
     } else if (outLow.indexOf('503') !== -1) {
       msg = '`503 Service Unavailable` means `kestrel-gw` has no `HTTPRoute` pointing at `svc/llm-proxy` yet.';
       cmd = 'kubectl apply -f platform/k8s/gateway.yaml';
