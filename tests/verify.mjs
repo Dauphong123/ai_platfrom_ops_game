@@ -3801,6 +3801,17 @@ check('F14: fictional CLIs are marked as simulated', () => {
   assert.equal(/kubectl[^<]*<\/span>\s*<span class="sim-cli-tag"/.test(html), false, 'real probes carry no tag');
 });
 
+check('F14: Lightning card answers are not always the first option', () => {
+  const counts = {};
+  for (const c of LIGHTNING_CARDS) {
+    assert.ok(Number.isInteger(c.answer) && c.answer >= 0 && c.answer < c.options.length, `${c.id} answer index in range`);
+    counts[c.answer] = (counts[c.answer] || 0) + 1;
+  }
+  for (const [idx, n] of Object.entries(counts)) {
+    assert.ok(n / LIGHTNING_CARDS.length <= 0.4, `answer index ${idx} holds ${n}/${LIGHTNING_CARDS.length} cards (max 40%)`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

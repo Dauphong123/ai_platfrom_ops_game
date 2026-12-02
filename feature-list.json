@@ -1409,9 +1409,13 @@
         {
           "n": 4,
           "title": "Lightning answer spread",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F14: Lightning card answers are not always the first option"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (interview data validation, lightning round boot) is the full suite: 103/103 passed. Seen red first: index 0 held 52/52 cards. Card i rotates its options so the correct one sits at i % 4 (13 per index); a one-off script checked every card keeps the same correct text and option set. Runtime shuffle in interview.js kept."
         },
         {
           "n": 5,
