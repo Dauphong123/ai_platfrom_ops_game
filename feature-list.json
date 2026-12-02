@@ -509,12 +509,12 @@
         "The pager drill tool is labelled Incident Labs; only the Phone's alert app is called Pager",
         "'Your Desk' is shown as Desk everywhere"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-02",
-      "completed": null,
+      "completed": "2026-12-02",
       "branch": "feature/F06-canonical-names",
-      "commit": null,
+      "commit": "5b86cac",
       "stepStatus": [
         {
           "n": 1,
@@ -524,7 +524,7 @@
             "F06: Your Desk is shown as Desk everywhere"
           ],
           "date": "2026-12-02",
-          "commit": null,
+          "commit": "4a11f8d",
           "verification": "Single-file suite is the affected set (WORLD_STATIONS catalog, Phone render, Station renders and NPC copy all exercised there): 53/53 passed. Test confirmed red with phone.js change reverted."
         },
         {
@@ -535,7 +535,7 @@
             "F06: the drill tool is Incident Labs and only the Phone alert app is Pager"
           ],
           "date": "2026-12-02",
-          "commit": null,
+          "commit": "7330f41",
           "verification": "Single-file suite is the affected set (pager view render, War Room station render, Phone alerts tab, recordIncidentResult toast, campaign module view all exercised there): 54/54 passed. Seen red on world-eras.js before implementing. Technical lowercase 'pager' (SRE pager rule/fatigue, incident pagerAlert field) and the all-caps 'SEV-1 PAGER' Era alert are real paging, kept."
         },
         {
@@ -546,7 +546,7 @@
             "F06: the Phone and Stations open drill tools under the Practice Drill name"
           ],
           "date": "2026-12-02",
-          "commit": null,
+          "commit": "9edeb03",
           "verification": "Single-file suite is the affected set (App.openTool via PhoneView phone-open-tool and WorldStationsView world-open-tool for all 5 drill tools, Codex, index.html drawer markup): 55/55 passed. Seen red on the index.html default title first."
         },
         {
@@ -557,14 +557,40 @@
             "F06: no player-facing text uses legacy names"
           ],
           "date": "2026-12-02",
-          "commit": null,
+          "commit": "5b86cac",
           "verification": "Single-file suite is the affected set (static scan of every index.html script + markup, STAGE0_STORY_BEATS, Codex render all there): 56/56 passed. Seen red listing exactly the 4 Chapter toasts + 2 Codex campaign lines. Scanner self-checks that it catches a banned word and skips tool ids."
         }
       ],
       "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F05 (main lacks F01-F05); push F05 first. Q2 player-visible text only; internal ids (tool=campaign, CampaignView, PagerLabs, #tool-drawer, css classes, chapter/chapterNum data fields) unchanged. Q3 Sandbox banned only as a game term; technical uses (sandbox GPUs/budget, CNCF Sandbox, question bank) allowlisted. Q4 drill drawer titles = \"Practice Drill · <name>\": campaign=Module Drills & Concept Checks, pager=Incident Labs, mathlab=Whiteboard Calculator & Simulators, architect=System Design Studio, interview=Mock Interviewer & 60s Blitz; Codex keeps own title; default drawer title Practice Drill; Phone Drills app -> Practice Drills. Q5 Pager only for Phone alert app (tab title Pager); pager drill strings -> Incident Lab(s); Open Fix Workbench -> Open Fix Editor; campaign Hands-On Labs heading -> Module Labs. Q6 Chapter 0.x toasts -> Foundation n/5; campaign -> career / Practice Drill question. Q7 Your Desk/YOUR DESK -> Desk/DESK, at Your Desk -> at the Desk. Q8 tests: static string-literal scan + VM-rendered checks. README is F07, out of scope.",
-      "files": [],
-      "tests": [],
-      "verification": null
+      "files": [
+        "index.html",
+        "js/app.js",
+        "js/state.js",
+        "js/beginner-guide.js",
+        "js/world-npcs.js",
+        "js/views/phone.js",
+        "js/views/pager.js",
+        "js/views/world.js",
+        "js/views/world-stations.js",
+        "js/views/campaign.js",
+        "js/views/codex.js",
+        "data/world-eras.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F06: Your Desk is shown as Desk everywhere",
+        "F06: the drill tool is Incident Labs and only the Phone alert app is Pager",
+        "F06: the Phone and Stations open drill tools under the Practice Drill name",
+        "F06: no player-facing text uses legacy names"
+      ],
+      "verification": {
+        "escalation": "none - the single-file suite is the whole suite",
+        "selected": [
+          "node tests/verify.mjs"
+        ],
+        "why_sufficient": "Branch diff vs F05 touches only UI strings plus tests/verify.mjs; the one suite file covers every changed module (VM-booted app, Phone, Stations, drill drawer, Codex, state toasts) and the static scan reads every shipped script.",
+        "result": "56 passed, 0 failed"
+      }
     },
     {
       "id": "F07",
