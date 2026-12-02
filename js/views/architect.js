@@ -116,9 +116,9 @@
     if (pct >= 80) AIPE.Sound && AIPE.Sound.pass();
     else AIPE.Sound && AIPE.Sound.fail();
 
-    if (res.rankRes && res.rankRes.rankedUp && AIPE.toast) {
+    if (res.levelRes && res.levelRes.leveledUp && AIPE.toast) {
       AIPE.Sound && AIPE.Sound.rankUp();
-      AIPE.toast('Promoted to ' + res.rankRes.rank.title + '!', 'accent');
+      AIPE.toast('Level up! ' + res.levelRes.level.title, 'accent');
     }
     render();
   }

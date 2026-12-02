@@ -16,15 +16,18 @@
 
   var STORAGE_KEY = 'aipe_game_v1';
 
-  var RANKS = [
-    { minXp: 0, title: 'L1 · Lab Apprentice' },
-    { minXp: 350, title: 'L2 · Linux & Proxy Operator' },
-    { minXp: 900, title: 'L3 · GitOps Cluster Engineer' },
-    { minXp: 1650, title: 'L5 · GPU & Capacity Analyst' },
-    { minXp: 2700, title: 'L6 · Inference Serving Lead' },
-    { minXp: 3900, title: 'L8 · LLMOps & Gateway Architect' },
-    { minXp: 5400, title: 'L10 · On-Call Incident Commander' },
-    { minXp: 7200, title: 'L11 · Principal AI Platform Engineer' }
+  // Level: a progress counter driven by XP. It never affects Rank (ADR-0010).
+  var LEVEL_MIN_XP = [0, 350, 900, 1650, 2700, 3900, 5400, 7200];
+  var LEVELS = LEVEL_MIN_XP.map(function (minXp, i) {
+    return { num: i + 1, minXp: minXp, title: 'Level ' + (i + 1) };
+  });
+
+  // Rank: the career ladder, stored per Timeline Branch as world.rank (index into this list).
+  var RANK_TITLES = [
+    'Junior AI Platform Engineer',
+    'Mid-Level AI Platform Engineer',
+    'Senior AI Platform Engineer',
+    'Staff AI Platform Engineer'
   ];
 
   var DEFAULT_NPC_TRUST = {
@@ -308,22 +311,18 @@
     return currentState;
   }
 
-  function getRank(xpVal) {
+  function getLevel(xpVal) {
     var x = typeof xpVal === 'number' ? xpVal : get().xp;
-    var active = RANKS[0];
-    var next = RANKS[1] || null;
-    for (var i = 0; i < RANKS.length; i++) {
-      if (x >= RANKS[i].minXp) {
-        active = RANKS[i];
-        next = RANKS[i + 1] || null;
-      }
+    var active = LEVELS[0];
+    for (var i = 0; i < LEVELS.length; i++) {
+      if (x >= LEVELS[i].minXp) active = LEVELS[i];
     }
+    var next = LEVELS[active.num] || null;
     return {
+      num: active.num,
       title: active.title,
       minXp: active.minXp,
-      nextMinXp: next ? next.minXp : active.minXp,
-      nextTitle: next ? next.title : null,
-      index: RANKS.indexOf(active)
+      nextMinXp: next ? next.minXp : active.minXp
     };
   }
 
@@ -405,23 +404,23 @@
     return nextTrust;
   }
 
+  // Rank title of a world. Worlds without a stored rank (old branch heads) use the legacy rule.
   function getCareerTitle(stateArg) {
     var s = stateArg || get();
-    var eraOutcomes = (s.world && s.world.carryOver && s.world.carryOver.eraOutcomes) || {};
-    var eraCount = Object.keys(eraOutcomes).length;
-    if (eraCount >= 4) return 'Staff AI Platform Engineer';
-    if (eraCount >= 3) return 'Senior AI Platform Engineer';
-    if (eraCount >= 1) return 'Mid-Level AI Platform Engineer';
-    return 'Junior AI Platform Engineer';
+    var w = s.world || {};
+    var idx = typeof w.rank === 'number'
+      ? w.rank
+      : AIPE.WorldSim && typeof AIPE.WorldSim.legacyRank === 'function' ? AIPE.WorldSim.legacyRank(w) : 0;
+    return RANK_TITLES[Math.max(0, Math.min(RANK_TITLES.length - 1, idx))];
   }
 
   function addXp(amount) {
     var s = get();
-    var before = getRank(s.xp).index;
+    var before = getLevel(s.xp).num;
     s.xp = Math.max(0, Math.round(s.xp + amount));
-    var after = getRank(s.xp).index;
+    var level = getLevel(s.xp);
     save();
-    return { xp: s.xp, rankedUp: after > before, rank: getRank(s.xp) };
+    return { xp: s.xp, leveledUp: level.num > before, level: level };
   }
 
   function bumpStreak(isCorrect) {
@@ -608,8 +607,8 @@
     }
     bumpStreak(isCorrect);
     var xpGain = isCorrect ? 20 + Math.min(20, s.streak * 2) : 5;
-    var rankRes = addXp(xpGain);
-    return { xpGain: xpGain, rankRes: rankRes, stats: ms };
+    var levelRes = addXp(xpGain);
+    return { xpGain: xpGain, levelRes: levelRes, stats: ms };
   }
 
   function recordModuleCheckpoint(moduleId, pct) {
@@ -680,8 +679,8 @@
     } else {
       burnErrorBudget(Math.max(4, (8 - score) * 2));
     }
-    var rankRes = addXp(xpGain);
-    return { rec: rec, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordMathResult(problemId, isCorrect) {
@@ -698,11 +697,11 @@
         adjustTrust('devon', 2, 'pleased');
       }
       bumpStreak(true);
-      return { rec: rec, xpGain: 35, rankRes: addXp(35) };
+      return { rec: rec, xpGain: 35, levelRes: addXp(35) };
     }
     burnErrorBudget(4);
     bumpStreak(false);
-    return { rec: rec, xpGain: 5, rankRes: addXp(5) };
+    return { rec: rec, xpGain: 5, levelRes: addXp(5) };
   }
 
   function recordBlueprintResult(blueprintId, pct) {
@@ -736,8 +735,8 @@
       }
     }
     var xpGain = Math.round(pct * 1.5);
-    var rankRes = addXp(xpGain);
-    return { rec: rec, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordInterviewScore(questionId, pct) {
@@ -761,8 +760,8 @@
       }
     }
     var xpGain = Math.max(15, Math.round(pct * 0.8));
-    var rankRes = addXp(xpGain);
-    return { rec: rec, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordLightningScore(score) {
@@ -771,8 +770,8 @@
       s.lightningHighScore = score;
     }
     var xpGain = Math.max(20, score * 10);
-    var rankRes = addXp(xpGain);
-    return { highScore: s.lightningHighScore, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { highScore: s.lightningHighScore, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordWeakMiss(kind, refId, label) {
@@ -919,7 +918,8 @@
 
   AIPE.State = {
     STORAGE_KEY: STORAGE_KEY,
-    RANKS: RANKS,
+    LEVELS: LEVELS,
+    RANK_TITLES: RANK_TITLES,
     DEFAULT_KEYBINDS: DEFAULT_KEYBINDS,
     get: get,
     peek: function () { return currentState; },
@@ -930,7 +930,7 @@
     applyKeybindPreset: applyKeybindPreset,
     resetKeybinds: resetKeybinds,
     formatKeyCode: formatKeyCode,
-    getRank: getRank,
+    getLevel: getLevel,
     getTeamTrust: getTeamTrust,
     adjustTrust: adjustTrust,
     syncEraCodexUnlocks: syncEraCodexUnlocks,

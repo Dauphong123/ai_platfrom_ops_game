@@ -175,8 +175,13 @@
       "id": "F05",
       "title": "Split Rank from Level; Career Ending rules",
       "category": "progression",
-      "adr": ["0010"],
-      "dependsOn": ["F02", "F04"],
+      "adr": [
+        "0010"
+      ],
+      "dependsOn": [
+        "F02",
+        "F04"
+      ],
       "description": "Rank (Junior, Mid-Level, Senior, Staff) is decided only at Era boundaries from Carry-Over State. The XP tiers in `RANKS` become Level. Practice Drills raise Level only. A Jumped Career can't reach the top Career Ending.",
       "steps": [
         "The HUD shows Rank and Level separately; the XP tiers are labelled Level",
@@ -185,7 +190,68 @@
         "A Jumped Career gains at most one Rank step per skipped Era and never above Senior from jumping",
         "A Jumped Career can't get the top Career Ending; rewinding restores that branch's Rank"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-02",
+      "completed": null,
+      "branch": "feature/F05-rank-level-endings",
+      "commit": null,
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Level split, HUD shows Rank and Level, Rank stored on world.rank",
+          "status": "done",
+          "tests": [
+            "F05: XP tiers are Levels",
+            "F05: Rank lives on world.rank",
+            "F05: HUD shows Rank and Level separately"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (State, hydrateWorld, HUD via VM boot and all addXp callers exercised there): 45/45 passed. Updated fixtures: line-261 XP assertion now checks Level; F02 branch test sets w.rank explicitly; playthrough's final Staff assertion moved to step 3 (promotion rule)."
+        },
+        {
+          "n": 2,
+          "title": "Practice Drills change only Level",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Rank changes only when an Era resolves",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Jumped Career gains at most one step per skipped Era, capped at Senior",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "Jumped Career can't get the top Career Ending; rewind restores branch Rank",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "todo",
+          "tests": [],
+          "date": null,
+          "commit": null
+        }
+      ],
+      "notes": "Grilled 2026-12-02 (all recommendations accepted). Q1 stacked on feature/F04-jump-canonical-stack. Q2 Rank stored as world.rank (0 Junior..3 Staff), branch-owned via head snapshot; hydrate fills a missing rank from the legacy rule counting only clean/debt outcomes of Eras 1-5 (1->Mid, 3->Senior, 4->Staff). Q3 shipEra: at most one step per resolved Era, capped by ladder (resolved Eras 1-5: 1 Mid, 3 Senior, 4 Staff); step needs healthy Carry-Over after the Era (Mid/Senior: debt<=20, risk<=10, trust>=60; Staff: debt 0, risk 0, trust>=72); else hold; Era 0 completion never moves Rank. Q4 Rank never drops. Q5 forward jump: rank=max(rank, min(rank+skipped Eras 1-5, ladder cap, Senior)); Era 0 skip gives no step; no Carry-Over check. Q6 RANKS->LEVELS 'Level 1'..'Level 8' same thresholds; addXp returns {leveledUp, level}; drill views toast 'Level up! Level N'. Q7 HUD ROLE->RANK, XP->LEVEL 'Lv N · X XP'. Q8 drills drop only adjustTrust (+ Trust text); error budget, fault clear, blueprint burn cut stay. Q9 computeEnding: Jumped Career meeting staff-architect gets firefighter-survivor; Boardroom shows the locked note. Q10 rank stored in node snapshots (shipEra, saveEraSnapshot), restored by rewindToTimeline; missing -> legacy rule. Q11 shipEra returns rankChange {from,to}|null; Boardroom toasts promotion; Codex ladder reached from world.rank."
     },
     {
       "id": "F06",

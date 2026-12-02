@@ -258,8 +258,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
   assert.equal(s0.burnAlert, 'NOMINAL');
 
   const r1 = State.addXp(400);
-  assert.equal(r1.rankedUp, true);
-  assert.equal(r1.rank.title, 'L2 · Linux & Proxy Operator');
+  assert.equal(r1.leveledUp, true);
+  assert.equal(r1.level.title, 'Level 2');
 
   // 3 rapid misses trigger FAST_BURN
   State.burnErrorBudget(5);
@@ -506,7 +506,6 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   const finalShip = WorldSim.shipEra(cw, 'clean', { stateApi: State });
   assert.equal(finalShip.ok, true);
   assert.equal(finalShip.endingId, 'staff-architect');
-  assert.equal(State.getCareerTitle(), 'Staff AI Platform Engineer');
 
   // Verify Era 5 premature pod delete destroys evidence on an uncaptured world
   const ew = WorldSim.createDefaultWorld();
@@ -1846,6 +1845,7 @@ check('F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust'
   w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'clean', 'era-3': 'clean', 'era-4': 'clean' };
   w.carryOver.techDebt = 0;
   w.endingId = 'staff-architect';
+  w.rank = 3;
   w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: { Makefile: 'era1' }, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } } }];
 
   WorldSim.rewindToTimeline(w, 1, { profile });
@@ -1856,6 +1856,7 @@ check('F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust'
   w.carryOver.eraOutcomes = { 'era-1': 'debt' };
   w.carryOver.techDebt = 30;
   w.endingId = null;
+  w.rank = 1;
   profile.npcTrust.maya = 40;
   profile.npcMood.maya = 'annoyed';
   assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
@@ -2292,6 +2293,66 @@ check('F04: skipping Era 0 runs the 0->1 jump path', () => {
   WorldSim.enterEra0(done, { beginnerGuide: BeginnerGuide });
   WorldSim.graduateEra0(done, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
   assert.deepEqual(done.jumpedEras, [], 'An Era 0 already completed is never marked skipped');
+});
+
+// F05 step 1. XP tiers are Levels; Rank is a separate ladder stored on world.rank (ADR-0010)
+check('F05: XP tiers are Levels', () => {
+  assert.equal(State.RANKS, undefined, 'RANKS is renamed');
+  assert.equal(State.LEVELS.length, 8);
+  assert.equal(State.getLevel(0).num, 1);
+  assert.equal(State.getLevel(0).title, 'Level 1');
+  assert.equal(State.getLevel(400).title, 'Level 2');
+  assert.equal(State.getLevel(7200).num, 8);
+  State.resetAll();
+  const r = State.addXp(400);
+  assert.equal(r.leveledUp, true);
+  assert.equal(r.level.num, 2);
+  assert.equal(r.rankedUp, undefined, 'XP never reports a Rank change');
+  assert.equal(State.addXp(10).leveledUp, false);
+  State.resetAll();
+});
+
+check('F05: Rank lives on world.rank', () => {
+  const w = WorldSim.createDefaultWorld();
+  assert.equal(w.rank, 0);
+  assert.equal(State.getCareerTitle({ world: w }), 'Junior AI Platform Engineer');
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt', 'era-3': 'clean' };
+  w.rank = 1;
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer', 'Rank comes from world.rank, not the Era count');
+  w.rank = 3;
+  assert.equal(State.getCareerTitle({ world: w }), 'Staff AI Platform Engineer');
+
+  const old = WorldSim.createDefaultWorld();
+  delete old.rank;
+  old.carryOver.eraOutcomes = { 'era-0': 'skipped', 'era-1': 'clean', 'era-2': 'skipped', 'era-3': 'debt' };
+  assert.equal(WorldSim.hydrateWorld(old).rank, 1, 'Legacy rank counts only clean/debt Eras 1-5');
+  old.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'clean', 'era-3': 'debt', 'era-4': 'clean' };
+  assert.equal(WorldSim.hydrateWorld(old).rank, 3);
+  const kept = WorldSim.createDefaultWorld();
+  kept.rank = 2;
+  assert.equal(WorldSim.hydrateWorld(kept).rank, 2, 'A stored rank is kept');
+
+  const s = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(s, { beginner: false, beginnerGuide: BeginnerGuide });
+  assert.equal(State.getCareerTitle({ world: s }), 'Junior AI Platform Engineer', 'Skipping Era 0 is no promotion');
+});
+
+check('F05: HUD shows Rank and Level separately', () => {
+  assert.ok(indexHtml.includes('<span class="hud-lbl">RANK</span>'));
+  assert.ok(indexHtml.includes('<span class="hud-lbl">LEVEL</span>'));
+  assert.ok(!indexHtml.includes('<span class="hud-lbl">ROLE</span>'));
+  assert.ok(!indexHtml.includes('<span class="hud-lbl">XP</span>'));
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  A.State.addXp(400);
+  A.App.updateHud();
+  assert.equal(els['hud-xp'].textContent, 'Lv 2 · 400 XP');
+  assert.equal(els['hud-rank'].textContent, 'Junior AI Platform Engineer', 'XP never moves Rank');
+  A.State.get().world.rank = 2;
+  A.App.updateHud();
+  assert.equal(els['hud-rank'].textContent, 'Senior AI Platform Engineer');
+  A.State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

@@ -132,7 +132,7 @@
     if (rankEl) {
       rankEl.textContent = AIPE.State.getCareerTitle(st);
     }
-    if (xpEl) xpEl.textContent = st.xp + ' XP';
+    if (xpEl) xpEl.textContent = 'Lv ' + AIPE.State.getLevel(st.xp).num + ' · ' + st.xp + ' XP';
     if (trustEl) trustEl.textContent = AIPE.State.getTeamTrust(st) + '%';
     if (budgetEl) budgetEl.textContent = st.errorBudget.toFixed(1) + '%';
 

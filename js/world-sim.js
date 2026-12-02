@@ -368,6 +368,7 @@
       },
       timelineNodes: [],
       timeline: null,
+      rank: 0, // Rank index (0 Junior .. 3 Staff), owned by the Timeline Branch (ADR-0010)
       jumpedEras: [], // Era indexes skipped by a jump (Jumped Career, ADR-0009)
       jumpUnapplied: [], // Working Tree files left unapplied when the last jump happened
       lockdown: false,
@@ -2093,6 +2094,7 @@
       });
       out.proactiveEraCleanNotified = shiftedClean;
     }
+    out.rank = typeof rawWorld.rank === 'number' ? rawWorld.rank : legacyRank(out);
     out.jumpedEras = Array.isArray(rawWorld.jumpedEras) ? rawWorld.jumpedEras.filter(function (n) { return typeof n === 'number'; }) : [];
     out.jumpUnapplied = Array.isArray(rawWorld.jumpUnapplied) ? rawWorld.jumpUnapplied.filter(function (f) { return typeof f === 'string'; }) : [];
     out.timeline = (rawWorld.timeline && typeof rawWorld.timeline === 'object') ? clone(rawWorld.timeline) : null;
@@ -2218,6 +2220,27 @@
     if (!world || world.bootcampDone) return;
     fillCanonicalSpan(world, 0, 1);
     markSkippedSpan(world, 0, 1);
+  }
+
+  // Ladder cap (ADR-0010): the highest Rank reachable after this many resolved Eras 1-5.
+  function rankCapFor(resolvedCount) {
+    if (resolvedCount >= 4) return 3;
+    if (resolvedCount >= 3) return 2;
+    if (resolvedCount >= 1) return 1;
+    return 0;
+  }
+
+  // Eras 1-5 resolved as clean or debt (skipped Eras and Era 0 excluded).
+  function countPlayedEras(world) {
+    var outcomes = (world && world.carryOver && world.carryOver.eraOutcomes) || {};
+    return ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) {
+      return outcomes[id] === 'clean' || outcomes[id] === 'debt';
+    }).length;
+  }
+
+  // Rank for saves made before Rank was stored: the ladder cap of the Eras actually played.
+  function legacyRank(world) {
+    return rankCapFor(countPlayedEras(world));
   }
 
   function isJumpedCareer(world) {
@@ -2366,6 +2389,7 @@
     buildCanonicalStack: buildCanonicalStack,
     fillCanonicalSpan: fillCanonicalSpan,
     isJumpedCareer: isJumpedCareer,
+    legacyRank: legacyRank,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,
