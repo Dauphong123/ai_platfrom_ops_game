@@ -560,7 +560,7 @@
             id: 'ev-kv-math',
             title: 'VRAM & KV Math Runbook',
             source: 'cat runbooks/capacity-math.md',
-            summary: 'L4 8B INT4+FP8 KV fits ~60 users (128 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
+            summary: 'L4 8B INT4+FP8 KV fits ~60 users at 4k (64 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
           }, captured);
         }
         return { output: out, capturedEvidence: captured, stateChanged: false };

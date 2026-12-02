@@ -687,12 +687,18 @@
           "tests": [
             "F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)"
           ],
-          "verification": "Single-file suite is the affected set (data/label text + e5-14h100 check constant; tests/verify.mjs is the only test file): 60/60 passed. Seen red first: data/curriculum.js states 16 H100. The check also caught an unlisted 30,660 EUR cost line in career-codex.js:197. Old asserts updated: math-24 independent value now the formula, Era 5 walkthrough sets 16, world token '16 h100', Priya NPC answer says 16."
+          "verification": "Single-file suite is the affected set (data/label text + e5-14h100 check constant; tests/verify.mjs is the only test file): 60/60 passed. Seen red first: data/curriculum.js states 16 H100. The check also caught an unlisted 30,660 EUR cost line in career-codex.js:197. Old asserts updated: math-24 independent value now the formula, Era 5 walkthrough sets 16, world token '16 h100', Priya NPC answer says 16.",
+          "commit": "43eaaca"
         },
         {
           "n": 2,
           "title": "8B INT4 + FP8 KV says ~60 @4k and ~30 @8k",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k"
+          ],
+          "verification": "Single-file suite is the affected set (text-only changes in data/ and js/ strings; check scans every data/*.js and js/*.js line): 61/61 passed. Seen red first: data/curriculum.js:127 quotes ~60 INT4+FP8 KV users without saying 4k. Fixed 10 files incl. ones the audit did not list (questions-m0-m3/m4-m6, interviews, world-shell). NPC answer and e2-quant why also moved to GiB (20.1 usable, 3.74 weights, 14.9 KV)."
         },
         {
           "n": 3,
@@ -714,7 +720,8 @@
           "title": "Every capacity worked example recomputes from its formula",
           "status": "todo"
         }
-      ]
+      ],
+      "commit": "43eaaca"
     },
     {
       "id": "F09",

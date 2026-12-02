@@ -257,7 +257,7 @@
 
     'platform/gpu/fleet.yaml': [
       '# Era 2: GPU Pool (24 GB L4 + 80 GB H100), DCGM, vLLM & llm-d Routing',
-      '# 8B on 24GB L4 (20.25 GiB usable - 1.5 GiB act): needs int4 weights + fp8 KV cache for ~30-60 users.',
+      '# 8B on 24GB L4 (20.25 GiB usable - 1.5 GiB act): needs int4 weights + fp8 KV cache for ~60 users at 4k (~30 at 8k).',
       '# Prod isolation: mig or whole; driver_pin: gfd-cuda-pinned; dcgm_alert_metric: sm-active; xid79_action: auto-taint',
       '# Engine & routing: vllm_prefix_cache: true, vllm_chunked_prefill: true, routing_pool: llmd-kv-aware, weight_loader: modelcar-daemonset',
       'l4_quantization: bf16',
@@ -357,7 +357,7 @@
       '# Memory, KV-Cache & Decode Economics Math',
       '- Binary GiB (`2^30`) vs Decimal GB (`10^9`): an 80 GB H100 holds ~74.5 GiB (~71.6 GiB usable). A 24 GB L4 holds ~22.35 GiB (~20.25 GiB usable minus 1.5 GiB work -> ~18.75 GiB weights+KV).',
       '- KV cost per token = `2 * layers * kv_heads * head_dim * bytes` -> ~128 KiB/tok (Llama-3.1-8B GQA FP16) or ~320 KiB/tok (70B GQA FP16).',
-      '- L4 8B INT4 (3.74 GiB weights -> 15.0 GiB KV): ~123k tokens -> ~30 concurrent 4k-tok users (~60 with FP8 KV).',
+      '- L4 8B INT4 (3.74 GiB weights -> 15.0 GiB KV): ~123k tokens -> ~30 concurrent 4k-tok users (~60 at 4k, ~30 at 8k with FP8 KV).',
       '- 70B FP8 (65.8 GiB) on 2x 80 GB H100 -> 73.5 GiB KV -> ~60 users (~241k tok) and single-request decode ceiling `2 * 3350 / 70.6 = ~95 tok/s` (batch-1 bounded by HBM bandwidth, typically 50-100 tok/s).',
       '- Inspect `config.json` before deployment (look for MoE expert params vs active params and DeepSeek MLA tiny KV vectors).',
       '- Cost math: 2x H100 at 6 EUR/h -> 0.67 EUR/1M tok at 100% (2,500 tok/s) vs 2.22 EUR/1M tok at 30% utilization. Idle 8-GPU weekend = 8 * 3 EUR * 72h = 1,728 EUR wasted.'
@@ -423,7 +423,7 @@
       { title: 'K8s Probes & CNI', body: '`startupProbe >= 180s` (300s safe), `preStop >= 10s` + `PDB >= 1`, `KEDA` in-flight scaling, `Gateway API`, `Cilium default-deny`, `Argo CD`.' }
     ],
     [
-      { title: 'GiB vs GB & L4 Fit', body: '`1 GiB = 2^30 B`. 8B INT4 (`3.74 GiB`) leaves `15.0 GiB` KV on L4 (`128 KiB/tok` -> `~30` users, `~60` with `fp8` KV).' },
+      { title: 'GiB vs GB & L4 Fit', body: '`1 GiB = 2^30 B`. 8B INT4 (`3.74 GiB`) leaves `15.0 GiB` KV on L4 (`128 KiB/tok` -> `~30` users @ `4k`; `fp8` KV: `~60` @ `4k`, `~30` @ `8k`).' },
       { title: '70B Decode & Waste', body: '2x H100 FP8 KV holds `~60` users; decode ceiling `2 * 3350 / 70.6 = ~95 tok/s`. `30%` util = `2.22` vs `0.67 EUR/1M`; idle 8xGPU wknd = `1,728 EUR`.' },
       { title: 'MIG, SM_ACTIVE, llm-d', body: 'Prod needs `mig`/`whole` + `gfd-cuda-pinned` + `sm-active` + `auto-taint` on `XID 79`. Keep static prompt at token 0 (`320ms->20ms`) + `llmd-kv-aware` + `modelcar-daemonset`.' }
     ],

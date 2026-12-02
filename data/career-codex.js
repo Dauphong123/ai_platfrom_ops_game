@@ -165,7 +165,7 @@
         summary: 'Prove concurrency, decode speed, and utilization unit costs on paper within <=20% of vLLM.',
         bullets: [
           'Convert decimal `GB` to binary `GiB` (`~7%` smaller: `24 GB = 22.5 GiB * 0.9 - 1.5 work`); separate **Prefill** (compute/TTFT) from **Decode** (memory bandwidth/ITL).',
-          'Compute `8B BF16` (`15 GiB`, `128 KiB/tok` GQA `32/8` -> `~7` @ `4k`, `~4` @ `8k`, `19 tok/s` L4 / `200` H100), `8B INT4` (`3.74 GiB` -> `15.0 GiB KV` -> `~30` users / `~60` FP8 KV), and `70B FP8 2xH100` (`65.8 GiB` -> `73.5 GiB KV`, `320 KiB/tok` -> `~60` users, `~95 tok/s`).',
+          'Compute `8B BF16` (`15 GiB`, `128 KiB/tok` GQA `32/8` -> `~7` @ `4k`, `~4` @ `8k`, `19 tok/s` L4 / `200` H100), `8B INT4` (`3.74 GiB` -> `15.0 GiB KV` -> `~30` users @ `4k`; `FP8` KV: `~60` @ `4k`, `~30` @ `8k`), and `70B FP8 2xH100` (`65.8 GiB` -> `73.5 GiB KV`, `320 KiB/tok` -> `~60` users, `~95 tok/s`).',
           'Explain why adding a 2nd GPU replica never speeds up 1 user (`speculative decoding` / TP / faster GPU needed), watch **MoE** total VRAM + **MLA**/sliding-window `config.json`, avoid `30%` idle penalties (`0.67` -> `2.22 EUR/1M`), and size full Adam training at `16 B/param` (`128 GB`).'
         ],
         artifactTemplate: 'M_weights = N*bytes | KV/tok = 2*L*kv_heads*d_head*bytes | Decode <= BW/M_weights | Cost/1M = (EUR/h / (tok/s * 3600)) * 1e6'

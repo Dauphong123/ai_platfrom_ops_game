@@ -103,7 +103,7 @@
       file: 'platform/gpu/fleet.yaml',
       shellCmd: 'cat runbooks/capacity-math.md',
       station: 'rack',
-      answer: 'Paper capacity rule: `2 * layers * kv_heads * head_dim * dtype_bytes`. At 8k context: Llama-3-8B KV = `128 KiB/tok` (~`1.05 GB`/user) and 70B GQA = `320 KiB/tok` (~`2.62 GB`/user). On a single `24 GB` L4 (`22.35 GiB`), `INT4` weights (~4.5 GB) + `FP8` KV leaves ~16 GiB KV (~`60` concurrent 8k users vs ~15 unoptimized). Remember `2.22 EUR` -> `0.67 EUR/1M` tokens with right-sized batching!'
+      answer: 'Paper capacity rule: `2 * layers * kv_heads * head_dim * dtype_bytes`. Llama-3-8B KV = `128 KiB/tok` (`1 GiB` per 8k-token user) and 70B GQA = `320 KiB/tok` (`2.5 GiB` per 8k-token user). On a single `24 GB` L4 (`22.35 GiB`, `20.1 GiB` usable at 0.9), `INT4` weights (`3.74 GiB`) leave ~`14.9 GiB` KV; with `FP8` KV (`64 KiB/tok`) that is ~`60` concurrent users at 4k or ~`30` at 8k (vs ~7 at 4k in BF16). Remember `2.22 EUR` -> `0.67 EUR/1M` tokens with right-sized batching!'
     },
     {
       id: 'k-70b-h100',
@@ -504,7 +504,7 @@
       'ev-fd-emfile': { npc: 'maya', msg: 'Yes—1024 descriptors triggers EMFILE under live SSE load. Set `ULIMIT_NOFILE=65536` right now.', file: 'apps/proxy/Dockerfile' },
       'ev-probe-crashloop': { npc: 'maya', msg: 'That confirms why pods keep restarting! Give `startupProbe_sec >= 180` (`300`) and pair `preStop_sleep_sec >= 10` with `pdb_min_available >= 1`.', file: 'platform/k8s/deployment.yaml' },
       'ev-sse-drop': { npc: 'elena', msg: 'Proof positive our UX drop was proxy buffering! Set `SSE_KEEPALIVE_SEC=15` in `apps/proxy/Dockerfile` so streams never stall.', file: 'apps/proxy/Dockerfile' },
-      'ev-kv-math': { npc: 'devon', msg: 'Exact capacity math! Apply `l4_quantization: int4` + `kv_cache_dtype: fp8` in `platform/gpu/fleet.yaml` (~60 users on L4) and remember 16 H100s for 70B @ 500.', file: 'platform/gpu/fleet.yaml' },
+      'ev-kv-math': { npc: 'devon', msg: 'Exact capacity math! Apply `l4_quantization: int4` + `kv_cache_dtype: fp8` in `platform/gpu/fleet.yaml` (~60 users at 4k on L4) and remember 16 H100s for 70B @ 500.', file: 'platform/gpu/fleet.yaml' },
       'ev-sm-active-idle': { npc: 'priya', msg: 'Showing SM_ACTIVE exposes the 1,728 EUR weekend leak `gpu-util` hid! Set `dcgm_alert_metric: sm-active` and lower `min_replicas_night` later in governance.', file: 'platform/gpu/fleet.yaml' },
       'ev-xid79': { npc: 'maya', msg: 'Confirmed XID 79 bus fault on GPU-2. Make sure BOTH `gpu2Cordoned` (tainted) AND `xid79_action: auto-taint` are active!', file: 'platform/gpu/fleet.yaml', station: 'rack' },
       'ev-prefix-miss': { npc: 'elena', msg: 'Dynamic token-0 prompts + round-robin crushed our speed. Enable `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware`.', file: 'platform/gpu/fleet.yaml' },

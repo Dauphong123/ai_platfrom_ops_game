@@ -2815,6 +2815,38 @@ check('F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/r
   assert.ok(rule.detail.includes('16') && !/\b8k\b/.test(rule.symptom + rule.why), 'e5 rule text says 16 and drops the 8k claim');
 });
 
+// F08 step 2. The 8B INT4 + FP8 KV figure says ~60 users at 4k and ~30 at 8k
+const F08_TEXT_FILES = [
+  ...fs.readdirSync(path.join(ROOT, 'data')).filter((f) => f.endsWith('.js')).map((f) => 'data/' + f),
+  ...fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f)
+];
+function f08L4(weightBytes, kvBytes) {
+  const usable = ((24e9 / F08_GIB) * 0.9);
+  const weights = (8.03e9 * weightBytes) / F08_GIB;
+  const kvGiB = usable - weights - 1.5;
+  const tokens = (kvGiB * F08_GIB) / (2 * 32 * 8 * 128 * kvBytes);
+  return { usable, weights, kvGiB, tokens, at4k: Math.floor(tokens / 4000), at8k: Math.floor(tokens / 8192) };
+}
+check('F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k', () => {
+  const fp8 = f08L4(0.5, 1);
+  assert.equal(fp8.at4k, 60);
+  assert.equal(fp8.at8k, 29); // "~30"
+  for (const rel of F08_TEXT_FILES) {
+    f08Src(rel).split('\n').forEach((line, i) => {
+      if (!/fp8/i.test(line) || !/int4|\bL4\b/i.test(line)) return;
+      if (!/~`?60`?\s*(users|concurrent|w\/|with)|\(~`?60`? users/i.test(line) && !/~`?60`?\)/.test(line)) return;
+      const where = `${rel}:${i + 1}`;
+      assert.equal(/60`?\s*(concurrent\s*)?8k/i.test(line), false, `${where} quotes ~60 users at 8k`);
+      assert.ok(/\b4k\b|4,000/i.test(line), `${where} quotes ~60 INT4+FP8 KV users without saying 4k`);
+    });
+  }
+  for (const [rel, needle] of [['js/world-sim.js', "id: 'e2-quant'"], ['js/world-npcs.js', 'Paper capacity rule']]) {
+    const src = f08Src(rel);
+    const chunk = src.slice(src.indexOf(needle), src.indexOf(needle) + 900);
+    assert.ok(/~`?30`?\s*(concurrent\s*)?(users\s*)?(at\s*|@\s*)`?8k/i.test(chunk), `${rel} ${needle} states ~30 users at 8k`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

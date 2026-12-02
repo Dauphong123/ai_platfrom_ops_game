@@ -365,7 +365,7 @@
       unit: 'users',
       expected: 30,
       tolerance: 2,
-      steps: '15.0 GiB / 128 KiB = ~123,000 tokens -> 123,000 / 4,000 = ~30 concurrent users (up from 7 in BF16; ~60 with FP8 KV cache!).'
+      steps: '15.0 GiB / 128 KiB = ~123,000 tokens -> 123,000 / 4,000 = ~30 concurrent users (up from 7 in BF16; ~60 at 4k / ~30 at 8k with FP8 KV cache!).'
     },
     {
       id: 'math-26',

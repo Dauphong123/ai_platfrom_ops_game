@@ -754,9 +754,9 @@
       ownerNpc: 'devon',
       severity: 'crit',
       title: '8B BF16 overflows 24 GB L4 concurrency budget',
-      detail: 'Quantize 8B L4 deployment to int4 (~30 users) + fp8 KV cache (~60 users).',
+      detail: 'Quantize 8B L4 deployment to int4 (~30 users at 4k) + fp8 KV cache (~60 users at 4k, ~30 at 8k).',
       symptom: 'Llama-3 BF16 weights leave almost zero VRAM for KV cache, bottlenecking an L4 card to a handful of concurrent users.',
-      why: 'A 24 GB L4 (22.35 GiB) loses ~16 GB to unquantized BF16 weights; INT4 quantization shrinks weights to ~4.5 GB, unlocking enough headroom for ~60 concurrent 8k users.',
+      why: 'A 24 GB L4 (22.35 GiB, ~20.1 GiB usable at 0.9) loses ~15 GiB to unquantized BF16 weights; INT4 shrinks weights to ~3.7 GiB, leaving ~14.9 GiB for KV: ~60 concurrent users at 4k (~30 at 8k) with FP8 KV.',
       check: function (ctx) { return ctx.gpu.l4_quantization !== 'int4' && ctx.gpu.l4_quantization !== 'fp8'; },
       impact: function (m) { m.kvCachePct += 42; m.ttftMs += 420; }
     },

@@ -139,11 +139,11 @@
       moduleId: 'm3',
       roundType: 'Math',
       question: 'Can we serve Llama-3.1-8B on one L4 (24 GB) for 200 concurrent users?',
-      modelAnswer: 'No. In BF16, 8B weights are ~15 GiB (~16 GB), leaving only ~4 GiB for KV cache on a 24 GB card (~22.5 GiB * 0.9 - 15 - 1.5). At 128 KiB/token that holds ~30,000 tokens — only ~7 users at 4,000 context tokens each (not 200). Even quantized to INT4 weights + FP8 KV cache, one L4 reaches roughly ~60 users. Serving 200 requires multiple replicas or larger GPUs, confirmed with a benchmark.',
+      modelAnswer: 'No. In BF16, 8B weights are ~15 GiB (~16 GB), leaving only ~4 GiB for KV cache on a 24 GB card (~22.5 GiB * 0.9 - 15 - 1.5). At 128 KiB/token that holds ~30,000 tokens — only ~7 users at 4,000 context tokens each (not 200). Even quantized to INT4 weights + FP8 KV cache, one L4 reaches roughly ~60 users at 4k (~30 at 8k). Serving 200 requires multiple replicas or larger GPUs, confirmed with a benchmark.',
       rubric: [
         'Computed ~15 GiB BF16 weights -> ~4 GiB KV room on 24 GB L4',
         'Used 128 KiB/tok -> ~30,000 tokens -> ~7 users @ 4k ctx',
-        'Showed INT4 + FP8 KV gets roughly ~60 (still <200)',
+        'Showed INT4 + FP8 KV gets roughly ~60 at 4k (still <200)',
         'Stated multiple replicas/bigger GPU needed + benchmark verification'
       ]
     },

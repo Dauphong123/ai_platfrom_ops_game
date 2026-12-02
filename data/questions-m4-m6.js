@@ -297,7 +297,7 @@
       prompt: 'What happens in Lab 5 when you switch an 8B BF16 vLLM deployment to INT4 weights with an FP8 KV cache under increasing concurrency?',
       options: [
         'The latency knee moves to a LOWER concurrency (worse capacity)',
-        'The latency knee moves to a MUCH HIGHER concurrency (closer to ~60 users on an L4 instead of ~7)',
+        'The latency knee moves to a MUCH HIGHER concurrency (closer to ~60 users at 4k on an L4 instead of ~7)',
         'Prefix caching stops working completely',
         'Cost per million tokens automatically quadruples'
       ],
