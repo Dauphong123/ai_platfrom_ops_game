@@ -720,12 +720,19 @@
           "tests": [
             "F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)"
           ],
-          "verification": "Single-file suite is the affected set (one curriculum string): 63/63 passed. Seen red first: data/curriculum.js:127 gives INT4 the BF16 decode ceilings (after narrowing the scan to lines with a tok/s figure; the first red hit a figure-free badge description, a test bug). BF16 19 / ~200-209 tok/s lines left as they are BF16."
+          "verification": "Single-file suite is the affected set (one curriculum string): 63/63 passed. Seen red first: data/curriculum.js:127 gives INT4 the BF16 decode ceilings (after narrowing the scan to lines with a tok/s figure; the first red hit a figure-free badge description, a test bug). BF16 19 / ~200-209 tok/s lines left as they are BF16.",
+          "commit": "7412cf3"
         },
         {
           "n": 5,
           "title": "calcCapacity uses GiB and its presets match the text",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: calcCapacity uses GiB and matches the text",
+            "Math drills check: preset asserts (verify.mjs:166-173) rewritten to GiB"
+          ],
+          "verification": "Single-file suite is the affected set (calcCapacity is used only by js/views/mathlab.js and tests/verify.mjs; the suite renders the Math Lab tool): 64/64 passed. Seen red first: '16.00' !== '14.96' (8B preset weights in decimal GB). Presets now give 7 / 60 / 105 users, weights 14.96 / 3.74 / 65.75 GiB; decode ceiling keeps decimal GB vs GB/s (95 / 75 tok/s). Math Lab header reads '24 GB = 22.4 GiB TOTAL · 20.1 GiB @ 90%'. Default Math Lab state (paramsB 8, integer slider) left as is: also 7 users."
         },
         {
           "n": 6,
@@ -733,7 +740,7 @@
           "status": "todo"
         }
       ],
-      "commit": "4b190c0"
+      "commit": "7412cf3"
     },
     {
       "id": "F09",

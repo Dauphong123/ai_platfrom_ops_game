@@ -165,12 +165,12 @@ check('All 32 math drills match independent programmatic computations', () => {
 
   const p8b = calcCapacity(SIMULATOR_PRESETS.capacity[0]);
   assert.equal(p8b.kvKiBPerTok, 128);
-  assert.equal(p8b.weightsGb, 16);
+  assert.equal(p8b.weightsGb.toFixed(2), '14.96'); // GiB (F08)
   const p70b = calcCapacity(SIMULATOR_PRESETS.capacity[2]);
   assert.equal(p70b.kvKiBPerTok, 320);
-  assert.equal(p70b.weightsGb, 70);
-  assert.equal(p70b.kvRoomGb, 70);
-  assert.ok(p70b.maxUsers >= 100 && p70b.maxUsers <= 115);
+  assert.equal(p70b.weightsGb.toFixed(1), '65.8');
+  assert.equal(p70b.kvRoomGb.toFixed(1), '64.4');
+  assert.equal(p70b.maxUsers, 105);
 });
 
 // 6. Blueprints, Interviews, Lightning Cards
@@ -2907,6 +2907,36 @@ check('F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)', ()
   }
   const m3 = MODULES.find((m) => m.id === 'm3');
   assert.ok(m3.keyTakeaways.some((t) => /8B INT4/.test(t) && t.includes(`~${l4} tok/s`)), 'curriculum m3 INT4 takeaway states the INT4 ceilings');
+});
+
+// F08 step 5. calcCapacity computes in GiB and its presets match the worked text
+check('F08: calcCapacity uses GiB and matches the text', () => {
+  const [b, q, h] = SIMULATOR_PRESETS.capacity;
+  assert.deepEqual([b.paramsB, q.paramsB, h.paramsB], [8.03, 8.03, 70.6], 'presets use 8.03B and 70.6B');
+  const bf16 = f08L4(2, 2);
+  const int4 = f08L4(0.5, 1);
+  const pair = f08H100Pair();
+  const rb = calcCapacity(b);
+  const rq = calcCapacity(q);
+  const rh = calcCapacity(h);
+  const near = (a, e, what) => assert.ok(Math.abs(a - e) < 0.01, `${what}: ${a} vs ${e}`);
+  near(rb.totalVram, 24e9 / F08_GIB, '8B BF16 total GiB');
+  near(rb.usableVram, bf16.usable, '8B BF16 usable GiB');
+  near(rb.weightsGb, bf16.weights, '8B BF16 weights GiB');
+  near(rb.kvRoomGb, bf16.kvGiB, '8B BF16 KV GiB');
+  assert.equal(rb.maxUsers, bf16.at4k);
+  near(rq.weightsGb, int4.weights, '8B INT4 weights GiB');
+  assert.equal(rq.kvKiBPerTok, 64);
+  assert.equal(rq.maxUsers, int4.at4k);
+  near(rh.usableVram, pair.usable, '70B usable GiB');
+  near(rh.kvRoomGb, pair.kvGiB, '70B KV GiB');
+  assert.equal(rh.maxUsers, pair.at2k);
+  assert.deepEqual([rb.maxUsers, rq.maxUsers, rh.maxUsers], [7, 60, 105]);
+  assert.equal(Math.round(rh.decodeCeiling), 95, 'decode ceiling still uses decimal GB weights vs GB/s bandwidth');
+  assert.equal(Math.round(rq.decodeCeiling), 75);
+  const ml = f08Src('js/views/mathlab.js');
+  assert.equal(/' GB<\/span>'/.test(ml), false, 'Math Lab legend labels weights / working / KV in GiB');
+  assert.ok(/GiB TOTAL/.test(ml) && /GiB @/.test(ml), 'Math Lab VRAM header shows GiB total and usable');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

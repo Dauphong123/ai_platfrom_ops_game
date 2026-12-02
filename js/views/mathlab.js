@@ -80,10 +80,12 @@
       '</div>' +
       '<div class="sim-readout">' +
       '<div class="block-label">VRAM ALLOCATION (' +
-      r.totalVram +
-      ' GB TOTAL · ' +
+      mState.cap.gpuMemGb * mState.cap.gpuCount +
+      ' GB = ' +
+      r.totalVram.toFixed(1) +
+      ' GiB TOTAL · ' +
       usable.toFixed(1) +
-      ' GB @ ' +
+      ' GiB @ ' +
       Math.round(mState.cap.memFrac * 100) +
       '%)</div>' +
       '<div class="vram-bar">' +
@@ -100,13 +102,13 @@
       '<div class="legend-row mono">' +
       '<span><i class="dot is-weights"></i> Weights: ' +
       r.weightsGb.toFixed(1) +
-      ' GB</span>' +
+      ' GiB</span>' +
       '<span><i class="dot is-act"></i> Working: ' +
       mState.cap.activationsGb.toFixed(1) +
-      ' GB</span>' +
+      ' GiB</span>' +
       '<span><i class="dot is-kv"></i> KV Room: ' +
       r.kvRoomGb.toFixed(1) +
-      ' GB</span>' +
+      ' GiB</span>' +
       '</div>' +
       (!fits ? '<div class="feedback-banner is-err mt-12"><strong>OOM! Weights exceed usable GPU VRAM. Raise GPUs or quantize.</strong></div>' : '') +
       '<div class="metric-tiles mt-16">' +

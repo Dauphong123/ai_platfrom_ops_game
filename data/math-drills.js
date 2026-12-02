@@ -7,7 +7,7 @@
       {
         id: 'cap-8b-l4',
         name: 'Llama-3.1-8B BF16 on 1x L4 (24 GB)',
-        paramsB: 8,
+        paramsB: 8.03,
         weightBytes: 2,
         kvBytes: 2,
         layers: 32,
@@ -24,7 +24,7 @@
       {
         id: 'cap-8b-int4-l4',
         name: 'Llama-3.1-8B INT4 + FP8 KV on 1x L4 (24 GB)',
-        paramsB: 8,
+        paramsB: 8.03,
         weightBytes: 0.5,
         kvBytes: 1,
         layers: 32,
@@ -41,7 +41,7 @@
       {
         id: 'cap-70b-fp8-h100',
         name: '70B FP8 + BF16 KV on 2x H100 (TP=2, L10)',
-        paramsB: 70,
+        paramsB: 70.6,
         weightBytes: 1,
         kvBytes: 2,
         layers: 80,
@@ -58,18 +58,23 @@
     ]
   };
 
-  // Pure math helper used by both simulator UI and verification tests
+  // Pure math helper used by both simulator UI and verification tests.
+  // Memory is in binary GiB throughout: GPU GB (decimal, as sold) -> GiB, then memFrac once,
+  // minus weights (GiB) and working memory (activationsGb, GiB). The *Gb key names are kept for callers.
+  var GIB = 1024 * 1024 * 1024;
   function calcCapacity(cfg) {
-    var totalVram = cfg.gpuMemGb * cfg.gpuCount;
+    var totalVram = (cfg.gpuMemGb * 1e9 * cfg.gpuCount) / GIB;
     var usableVram = totalVram * cfg.memFrac;
-    var weightsGb = cfg.paramsB * cfg.weightBytes;
+    var weightsDecimalGb = cfg.paramsB * cfg.weightBytes;
+    var weightsGb = (weightsDecimalGb * 1e9) / GIB;
     var kvRoomGb = Math.max(0, usableVram - weightsGb - (cfg.activationsGb || 0));
     var kvBytesPerTok = 2 * cfg.layers * cfg.kvHeads * cfg.headDim * cfg.kvBytes;
     var kvKiBPerTok = kvBytesPerTok / 1024;
-    var kvTokens = kvBytesPerTok > 0 ? Math.floor((kvRoomGb * 1024 * 1024 * 1024) / kvBytesPerTok) : 0;
+    var kvTokens = kvBytesPerTok > 0 ? Math.floor((kvRoomGb * GIB) / kvBytesPerTok) : 0;
     var maxUsers = cfg.ctxLen > 0 ? Math.floor(kvTokens / cfg.ctxLen) : 0;
     var totalBw = cfg.bwGbps * cfg.gpuCount;
-    var decodeCeiling = weightsGb > 0 ? totalBw / weightsGb : 0;
+    // Bandwidth is decimal GB/s, so the ceiling divides by decimal GB of weights.
+    var decodeCeiling = weightsDecimalGb > 0 ? totalBw / weightsDecimalGb : 0;
     return {
       totalVram: totalVram,
       usableVram: usableVram,
