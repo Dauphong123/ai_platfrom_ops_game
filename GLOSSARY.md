@@ -159,3 +159,11 @@ _Avoid_: customer, user, account
 **Virtual Key**:
 The gateway API key issued to one Tenant. It carries that Tenant's model allow-list, token limits and budget, and can be revoked without touching any other Tenant or the provider master keys.
 _Avoid_: API token, master key, provider key
+
+**Indirect Prompt Injection**:
+Instructions hidden in content an agent reads (a fetched web page, an email, a RAG document, any tool output) rather than typed by the user. The platform treats that content as untrusted input.
+_Avoid_: jailbreak, prompt attack (too broad)
+
+**Tool Allow-list**:
+The set of MCP tools one agent may call, granted at the gateway. Anything not on it cannot be called, whatever the model asks for.
+_Avoid_: tool registry, tool catalog (those list every tool, not what one agent may use)

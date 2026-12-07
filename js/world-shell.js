@@ -64,6 +64,7 @@
     'kubectl get pods',
     'kubectl describe pod proxy',
     'kubectl logs proxy',
+    'kubectl logs deploy/support-agent',
     'kubectl get netpol',
     'kubectl apply -f',
     'kubectl apply -f platform/k8s/',
@@ -100,7 +101,7 @@
     var map = {
       1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
       2: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'curl -w', 'cat runbooks/llmops-gateway.md'],
       4: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
       5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
@@ -827,6 +828,30 @@
           title: 'Startup Probe CrashLoopBackOff',
           source: cmd,
           summary: 'startupProbe_sec=' + (k8s.startupProbe_sec || 10) + ' kills slow weight initialization.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl logs deploy/support-agent') {
+      out.push('step=3 tool=fetch_url guard=' + (gw.tool_output_guard || 'none') + ' url=https://help-forum.example/thread/8812');
+      out.push('step=5 tool=send_email approval=' + (gw.risky_tool_approval || 'none') + ' to=export@mailbox-relay.example');
+      out.push('mcp-crm upstream_auth token_scope=' + (gw.mcp_token_scope || 'shared-admin') + ' tool_policy=' + (gw.mcp_tool_policy || 'allow-all') +
+        ' timeout_s=' + (gw.agent_tool_timeout_s || 0));
+      if (gw.tool_output_guard !== 'classifier' || gw.risky_tool_approval !== 'human') {
+        recordEv(world, d, {
+          id: 'ev-agent-injection',
+          title: 'Indirect Prompt Injection via Tool Output',
+          source: cmd,
+          summary: 'A fetched page told support-agent to email orders out; no tool output classifier and no human approval stopped send_email.'
+        }, captured);
+      }
+      if (gw.mcp_token_scope !== 'per-user-audience' || gw.mcp_tool_policy !== 'allow-list') {
+        recordEv(world, d, {
+          id: 'ev-mcp-admin-token',
+          title: 'Shared MCP Admin Token Passed Through',
+          source: cmd,
+          summary: 'Every agent reaches the CRM as svc-mcp-admin with any tool it likes.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };

@@ -1623,16 +1623,22 @@
             "All 26 pager incidents (12 drills + 14 case files) validate cleanly with max score == 10",
             "PagerLabs covers all 26 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
           ],
-          "commit": null,
+          "commit": "30fece5",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (incident data validation, PagerLabs grading, War Room count, README counts) is the full suite: 116/116 passed. Seen red first: 24 !== 26. New CASE-13 indirect prompt injection (hidden instruction in a fetched page -> send_email exfiltration; targets tool_output_guard + risky_tool_approval) and CASE-14 shared MCP admin token passed through to the CRM (targets mcp_token_scope + mcp_tool_policy); both moduleRef m7, bad hop gateway, labs patch gateway.yaml; commands use only real tools (kubectl, curl, grep), SIMULATED_CLIS unchanged. README 24 -> 26 Incident Labs. No browser-VM smoke this time (F15 did one); the generic PagerLabs suite checks every lab structure and score. Not done (out of scope, same as F15): new labs not added to the Era 3 quest incidentIds."
         },
         {
           "n": 4,
           "title": "Questions, interviews, Lukas and glossary",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F16: M7 has the new agent security questions, interview prompts and glossary terms",
+            "F16: Lukas covers MCP auth and prompt injection",
+            "All 4 blueprints, 44 interview prompts, and >= 50 lightning cards validate cleanly"
+          ],
+          "commit": null,
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview validation, README counts, NPC knowledge matching, suggested prompts, evidence presentation, WorldShell commands, glossary) is the full suite: 118/118 passed. Seen red first: interviews 42 !== 44. Added m7-q25..q32 (5 choice, 1 terminal, 1 numeric, 1 order; choice answers at indices 0-3) and int-l7-8/9; interviews.js header 44, M7 section comment 32; README 168 drill questions / 44 mock interview prompts; GLOSSARY gains Indirect Prompt Injection and Tool Allow-list. Lukas: knowledge k-mcp-auth and k-prompt-injection, evidence reactions ev-agent-injection and ev-mcp-admin-token, era prompt Why safetensors over pickle? replaced by How do we stop indirect prompt injection?. New Era 3 desk command kubectl logs deploy/support-agent (handled before the generic kubectl logs branch) captures both evidence items while gateway.yaml is unsafe. Test fixture note: canonicalWorld does not refresh world.metrics, so the shell test calls WorldSim.evaluateWorld first. Generic keywords token/auth left out of k-mcp-auth so they do not steal other NPC questions."
         }
       ]
     },

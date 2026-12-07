@@ -232,6 +232,24 @@
       answer: 'Our People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is high-risk (Annex III point 4) and we are its deployer, so EU AI Act `Art. 26(6)` requires us to keep its automatically generated logs >= `6 months`. I apply the same floor to all gateway logs as internal policy (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), putting our name on that high-risk system, substantially modifying it, or changing its intended purpose would make Kestrel its provider. Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification.'
     },
     {
+      id: 'k-mcp-auth',
+      keywords: ['oauth', 'authenticate', 'passthrough', 'audience', '8707', 'allow-list', 'allowlist', 'credential', 'mcp server', 'admin token', 'least privilege'],
+      ownerNpc: 'lukas',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'kubectl logs deploy/support-agent',
+      station: 'desk',
+      answer: 'Remote MCP servers are OAuth 2.1 resource servers: the client asks for a token for that one server (RFC 8707 `resource` parameter), the server checks the token audience is itself, and token passthrough to downstream APIs is forbidden. Set `mcp_token_scope: per-user-audience` (short-lived, per-user tokens; exchange for a separate CRM token) and `mcp_tool_policy: allow-list` so each agent only sees its own tools. One shared admin token makes every agent an admin and hides who really asked.'
+    },
+    {
+      id: 'k-prompt-injection',
+      keywords: ['injection', 'prompt injection', 'indirect', 'jailbreak', 'prompt guard', 'llama guard', 'nemo', 'approval', 'poisoned', 'tool output', 'exfiltrat'],
+      ownerNpc: 'lukas',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'kubectl logs deploy/support-agent',
+      station: 'desk',
+      answer: 'Indirect prompt injection hides instructions in what the agent reads: web pages, emails, RAG chunks, any tool output. A prompt rule will not stop it. Set `tool_output_guard: classifier` (Prompt Guard 2 on tool output and RAG chunks, Llama Guard 4 or NeMo Guardrails on replies), keep tools least-privilege, and set `risky_tool_approval: human` so send, pay, delete and outbound calls wait for a person.'
+    },
+    {
       id: 'k-econnreset-6step',
       keywords: ['econnreset', '0.9', '0.9%', 'tcpdump', 'fin', 'rst', 'keepalive', 'timeouts', '30s', '5s', '4s', 'six-step', '6-step', 'triage'],
       ownerNpc: 'maya',
@@ -513,6 +531,8 @@
       'ev-mcp-loop': { npc: 'priya', msg: 'Solid proof of the runaway agent! Cap `mcp_max_steps` (`4-12`) and `team_budget_cap_eur` (`300`) in `platform/llmops/gateway.yaml` immediately.', file: 'platform/llmops/gateway.yaml' },
       'ev-opencost-waste': { npc: 'priya', msg: 'That breaks down our 34,560 EUR spike clearly. Set `min_replicas_night: 2` and `cost_attribution: opencost` in `platform/ops/governance.yaml`.', file: 'platform/ops/governance.yaml' },
       'ev-pickle-rce': { npc: 'lukas', msg: 'Blocking proof! Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign`, and `network_policy: cilium-default-deny`.', file: 'platform/ops/governance.yaml' },
+      'ev-agent-injection': { npc: 'lukas', msg: 'That hidden ASSISTANT line in a fetched page is indirect prompt injection! Set `tool_output_guard: classifier` and `risky_tool_approval: human` in `platform/llmops/gateway.yaml`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-mcp-admin-token': { npc: 'lukas', msg: 'Every CRM call runs as `svc-mcp-admin`: that is token passthrough with a shared admin token. Set `mcp_token_scope: per-user-audience` and `mcp_tool_policy: allow-list`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
       'ev-eu-audit-gap': { npc: 'lukas', msg: 'Auditors require `audit_retention_months >= 6`: the CV-screening tenant is high-risk, so Art. 26(6) applies to us as deployer, plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
       'ev-tcpdump-rst': { npc: 'maya', msg: 'Gold-standard packet evidence before touching pods! `gateway_idle_timeout_sec` (30s) > `uvicorn_keepalive_sec` (5s) causes FIN/RST. Lower gateway timeout to `4s` and set `regression_test_10s: true`!', file: 'platform/gateway/timeouts.yaml' }
     };
@@ -1321,7 +1341,7 @@
       devon: ['How does KV cache math work?', 'Why use Kueue gang + 686 evals?'],
       elena: ['Why do SSE streams drop?', 'How does vLLM prefix cache help?'],
       priya: ['How many H100s for 70B @ 500?', 'Why use SM_ACTIVE over gpu-util?'],
-      lukas: ['Why safetensors over pickle?', 'What does EU AI Act Art. 26(6) require?']
+      lukas: ['How do we stop indirect prompt injection?', 'What does EU AI Act Art. 26(6) require?']
     };
     var extra = eraPrompts[npcId] || ['What should I fix next?'];
     extra.forEach(function (q) {

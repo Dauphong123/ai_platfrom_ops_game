@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  // 42 Official Interview Practice Questions across Lectures 1-10
+  // 44 Official Interview Practice Questions across Lectures 1-10
   var INTERVIEWS = [
     // Lecture 1 (5)
     {
@@ -343,7 +343,7 @@
       ]
     },
 
-    // Lecture 7 (7)
+    // Lecture 7 (9)
     {
       id: 'int-l7-1',
       moduleId: 'm7',
@@ -431,6 +431,33 @@
         'Cost break-even: per-token price vs GPU-hours at real utilisation',
         'Quotas: on-demand TPM vs provisioned throughput',
         'Model choice and on-call burden; both behind one gateway with fallback'
+      ]
+    },
+    {
+      id: 'int-l7-8',
+      moduleId: 'm7',
+      roundType: 'Design',
+      question: 'Your support agent reads web pages and customer emails and can send email. How do you defend it against prompt injection?',
+      modelAnswer: 'Assume it will be tried and layer the controls. Direct injection comes from the user; indirect prompt injection hides in tool output, fetched pages, emails and RAG chunks, so I treat all of that text as untrusted. Detect: run Prompt Guard 2 on every tool output and RAG chunk before the model sees it and Llama Guard 4 (or NeMo Guardrails rails) on replies. Limit: a per-agent tool allow-list with least privilege, so the support agent has read-only CRM tools and one send_email tool scoped to the current customer. Confirm: human approval before send, pay, delete or any outbound URL. Then measure: a red-team suite of poisoned pages in CI and an alert on email to new external domains.',
+      rubric: [
+        'Separates direct from indirect prompt injection (tool output, RAG, web, email)',
+        'Classifiers on untrusted text, not only on the user prompt',
+        'Tool allow-list and least privilege',
+        'Human approval for risky actions',
+        'Red-team test suite and alerting'
+      ]
+    },
+    {
+      id: 'int-l7-9',
+      moduleId: 'm7',
+      roundType: 'Concept',
+      question: 'How should agents authenticate to remote MCP servers, and what goes wrong with one shared admin token?',
+      modelAnswer: 'Remote MCP servers are OAuth 2.1 resource servers. The client asks for a token for that specific server using the RFC 8707 resource parameter, and the server checks the token audience is itself. It must never pass that token through to downstream APIs; it gets its own token for the user (token exchange), so the downstream API enforces that user\'s rights. Tokens are short-lived and per user, and a tool allow-list per agent limits what can be called at all. With one shared admin token every agent acts as admin, the downstream audit log shows one identity, and one leak or one injected agent exposes everything.',
+      rubric: [
+        'MCP server as OAuth 2.1 resource server with audience-bound tokens',
+        'No token passthrough; separate token for downstream APIs',
+        'Short-lived per-user credentials and a tool allow-list',
+        'Explains the shared-token blast radius and lost audit trail'
       ]
     },
 

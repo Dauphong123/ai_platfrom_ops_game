@@ -188,7 +188,7 @@ check('All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validat
     }
   }
   assert.ok(INTERVIEWS.length >= 36, `Expected >= 36 interview questions, got ${INTERVIEWS.length}`);
-  assert.equal(INTERVIEWS.length, 42);
+  assert.equal(INTERVIEWS.length, 44);
   const intIds = new Set();
   for (const q of INTERVIEWS) {
     assert.equal(intIds.has(q.id), false, `Duplicate interview ID ${q.id}`);
@@ -4091,6 +4091,49 @@ check('F16: agent security case files have complete labs', () => {
   }
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('26 Incident Labs'), 'README counts 26 Incident Labs');
+});
+
+check('F16: M7 has the new agent security questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `m7-q${25 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['indirect prompt injection', 'tool output', 'RAG', 'allow-list', 'audience', 'token passthrough', 'human approval', 'Prompt Guard 2', 'Llama Guard 4', 'durable execution', 'timeout']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  assert.ok(new Set(qs.map((q) => q.type)).size >= 3, 'new questions mix at least 3 types');
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-8', 'int-l7-9'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${8 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['indirect prompt injection', 'human approval', 'audience', 'allow-list']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes('44 mock interview prompts'), 'README counts questions and 44 prompts');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Indirect Prompt Injection**:', '**Tool Allow-list**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F16: Lukas covers MCP auth and prompt injection', () => {
+  const calm = canonicalWorld(3);
+  const inj = WorldNpcs.buildInteractiveReply(calm, 'lukas', 'How do we stop indirect prompt injection?');
+  for (const t of ['tool_output_guard', 'risky_tool_approval', 'Prompt Guard 2']) assert.ok(inj.text.includes(t), `Lukas injection answer names ${t}`);
+  const auth = WorldNpcs.buildInteractiveReply(calm, 'lukas', 'How should agents authenticate to MCP servers with OAuth?');
+  for (const t of ['mcp_token_scope', 'mcp_tool_policy', 'audience', 'passthrough']) assert.ok(auth.text.includes(t), `Lukas MCP auth answer names ${t}`);
+  assert.ok(WorldNpcs.getSuggestedQuestions(calm, 'lukas').includes('How do we stop indirect prompt injection?'), 'Lukas suggests the injection question');
+
+  const w = f14World(3);
+  w.metrics = WorldSim.evaluateWorld(w);
+  const out = WorldShell.exec(w, 'kubectl logs deploy/support-agent');
+  assert.ok(out.output.some((l) => l.includes('send_email')), 'support-agent log shows the risky tool call');
+  for (const id of ['ev-agent-injection', 'ev-mcp-admin-token']) {
+    assert.ok(w.evidence.some((e) => e.id === id), `${id} captured on unsafe gateway.yaml`);
+    assert.equal(WorldNpcs.presentEvidence(w, 'lukas', id, State).relevant, true, `Lukas owns ${id}`);
+  }
+  const safe = canonicalWorld(3);
+  safe.metrics = WorldSim.evaluateWorld(safe);
+  WorldShell.exec(safe, 'kubectl logs deploy/support-agent');
+  assert.equal((safe.evidence || []).some((e) => e.id === 'ev-agent-injection' || e.id === 'ev-mcp-admin-token'), false, 'no agent evidence once gateway.yaml is safe');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
