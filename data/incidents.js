@@ -2304,6 +2304,341 @@
           feedback: 'Training evals miss serving template & engine bugs.'
         }
       ]
+    },
+
+    // F15: multi-provider LLM gateway case files
+    {
+      id: 'inc-case-provider-outage',
+      drillNumber: 'L7 Case File 4',
+      category: 'casefile',
+      blindCode: 'CASE-10',
+      title: 'Managed Provider Outage Takes Down Every Chat App (No Fallback)',
+      moduleRef: 'm7',
+      severity: 'SEV-1',
+      pagerAlert: 'SEV-1 at 10:42 UTC: alias `chat-small` returns 503 for 100% of requests since the managed provider\'s EU region failed. The self-hosted vLLM pool sits idle.',
+      metricsSnapshot: [
+        { label: 'chat-small Error Rate', value: '100% (503)', alert: true },
+        { label: 'Managed API (EU)', value: '503 Service Unavailable', alert: true },
+        { label: 'Fallback Calls', value: '0', alert: true },
+        { label: 'vLLM Pool Load', value: '4% (idle)', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: 'Apps' },
+        { id: 'gateway', label: 'LLM Gateway', failHere: true },
+        { id: 'router', label: 'Managed API (EU)' },
+        { id: 'server', label: 'vLLM Pool' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'gateway',
+      phase1Symptom: [
+        {
+          text: 'Roll back the gateway routing change, and state: "Since 10:42 UTC, 100% of `chat-small` requests fail with 503 from the managed EU endpoint; 0 requests reached the healthy self-hosted vLLM pool."',
+          pts: 2,
+          feedback: 'Exact rate, start time, failing provider and the idle fallback in one sentence, plus mitigation first.'
+        },
+        {
+          text: 'State: "The AI is down."',
+          pts: 1,
+          feedback: 'True but names no rate, start time, provider or the unused fallback.'
+        },
+        {
+          text: 'Restart every gateway pod and wait.',
+          pts: 0,
+          feedback: 'The gateway pods are healthy; restarting them destroys evidence and changes nothing upstream.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd22-c1',
+          cmd: 'curl -s gateway:4000/health | jq \'.unhealthy_endpoints[].model, .healthy_endpoints[].model\'',
+          tier: 'targeted',
+          output: '"bedrock/eu.chat-small"    # unhealthy: 503 Service Unavailable\n"hosted_vllm/llama-3.1-8b-instruct"    # healthy, 0 requests routed'
+        },
+        {
+          id: 'd22-c2',
+          cmd: 'git log -p -1 -- platform/llmops/gateway.yaml',
+          tier: 'targeted',
+          output: 'PR #412 "simplify routing"\n- provider_fallback: ordered-before-first-byte\n+ provider_fallback: none'
+        },
+        {
+          id: 'd22-c3',
+          cmd: 'kubectl logs deploy/llm-gateway --since=10m | grep -c "No fallback model group found"',
+          tier: 'useful',
+          output: '4812'
+        },
+        {
+          id: 'd22-c4',
+          cmd: 'kubectl top pods -l app=vllm',
+          tier: 'noisy',
+          output: 'NAME            CPU(cores)   MEMORY(bytes)\nvllm-8b-0       120m         21Gi   # idle, healthy'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why did one managed-provider outage fail 100% of chat traffic?',
+        options: [
+          { text: 'PR #412 removed the ordered fallback list, so the gateway returned the provider 503 instead of retrying the healthy self-hosted pool before the first byte', correct: true },
+          { text: 'The vLLM pool ran out of GPU memory', correct: false },
+          { text: 'Client apps sent the wrong model alias', correct: false },
+          { text: 'The gateway pods were OOM-killed', correct: false }
+        ],
+        explanation: 'The managed endpoint is unhealthy and the self-hosted pool is healthy but idle. With `provider_fallback: none`, no request is ever retried on the next deployment.'
+      },
+      phase4Fix: [
+        {
+          text: 'Restore `provider_fallback: ordered-before-first-byte` (`chat-small`: managed EU -> self-hosted vLLM), retry 429/5xx/timeout only before the first byte, cool the failing deployment down (`allowed_fails: 3`, `cooldown_time: 30`), and confirm the error rate falls below 1%.',
+          pts: 2,
+          feedback: 'One change, real mechanism, verified on the live error rate.'
+        },
+        {
+          text: 'Retry the failed provider in a tight loop until it recovers.',
+          pts: 0,
+          feedback: 'Hammers a dead endpoint and adds a retry storm on top of the outage.'
+        },
+        {
+          text: 'Point every app directly at the self-hosted vLLM URL.',
+          pts: 1,
+          feedback: 'Restores traffic, but bypasses the gateway\'s keys, budgets and tracing for every team.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Add a CI test that kills the primary deployment and asserts requests fall back, alert on fallback rate and on any alias with a single healthy deployment, and require review for routing changes.',
+          pts: 2,
+          feedback: 'Test + alert + guarded config change.'
+        },
+        {
+          text: 'Ask the provider for a better SLA.',
+          pts: 1,
+          feedback: 'Every provider has outages; the gateway must survive them.'
+        },
+        {
+          text: 'Blame the author of PR #412.',
+          pts: 0,
+          feedback: 'Not blameless and adds no control.'
+        }
+      ]
+    },
+    {
+      id: 'inc-case-cache-leak',
+      drillNumber: 'L7 Case File 5',
+      category: 'casefile',
+      blindCode: 'CASE-11',
+      title: 'Semantic Cache Serves One Team\'s Answer to Another',
+      moduleRef: 'm7',
+      severity: 'SEV-1',
+      pagerAlert: 'SECURITY [Lukas · Audit]: team `hr-assist` got a reply quoting a `sales-copilot` customer contract. Both teams use the gateway semantic cache rolled out at 09:00.',
+      metricsSnapshot: [
+        { label: 'Cache Hit Rate', value: '61% (was 0%)', alert: true },
+        { label: 'Cross-Team Cache Hits', value: '214 since 09:00', alert: true },
+        { label: 'Error Rate', value: '0%', alert: false },
+        { label: 'p95 Latency', value: '0.3 s (faster)', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: 'Team Apps' },
+        { id: 'gateway', label: 'Gateway Cache', failHere: true },
+        { id: 'router', label: 'Router' },
+        { id: 'server', label: 'Model' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'gateway',
+      phase1Symptom: [
+        {
+          text: 'Turn the semantic cache off, and state: "Since the 09:00 cache rollout, 214 responses generated for one team were served to another (hr-assist received sales-copilot content); errors are 0% and latency improved, so only the cache is suspect."',
+          pts: 2,
+          feedback: 'Contains the leak first, then quantifies scope and start time.'
+        },
+        {
+          text: 'State: "Some answers look wrong."',
+          pts: 1,
+          feedback: 'Misses that this is a cross-tenant data leak with a known start time.'
+        },
+        {
+          text: 'Keep the cache on because latency is better.',
+          pts: 0,
+          feedback: 'Leaking another team\'s data is a security incident, not a performance trade-off.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd23-c1',
+          cmd: 'redis-cli --scan --pattern "llmcache:*" | head -3',
+          tier: 'targeted',
+          output: 'llmcache:sem:4f1a9c...\nllmcache:sem:9be20d...\nllmcache:sem:c03e71...   # no tenant or model in the key'
+        },
+        {
+          id: 'd23-c2',
+          cmd: 'kubectl logs deploy/llm-gateway --since=1h | grep cache_hit | jq \'{key_alias, cache_owner_team, similarity}\' | head -4',
+          tier: 'targeted',
+          output: '{"key_alias":"hr-assist","cache_owner_team":"sales-copilot","similarity":0.93}'
+        },
+        {
+          id: 'd23-c3',
+          cmd: 'git log -p -1 -- platform/llmops/gateway.yaml',
+          tier: 'useful',
+          output: '+ cache: semantic\n+ cache_key_scope: prompt-only   # one shared bucket for all teams'
+        },
+        {
+          id: 'd23-c4',
+          cmd: 'curl -s gateway:4000/health/liveliness',
+          tier: 'noisy',
+          output: '"I\'m alive!"'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why did hr-assist receive sales-copilot content?',
+        options: [
+          { text: 'The semantic cache key held only the prompt embedding, so a similar prompt from any tenant matched another tenant\'s cached answer', correct: true },
+          { text: 'The model memorised sales contracts during pre-training', correct: false },
+          { text: 'TLS was terminated at the gateway', correct: false },
+          { text: 'The similarity threshold of 0.93 was too high', correct: false }
+        ],
+        explanation: 'A semantic cache matches by meaning, so the tenant (virtual key / team) and model must be part of the cache key. In LiteLLM the semantic cache stays inside one key/team, and `semantic_cache_scope: end_user` separates end users behind one key.'
+      },
+      phase4Fix: [
+        {
+          text: 'Flush the shared namespace, set `cache_key_scope: tenant-model-prompt` (one virtual key per team, `semantic_cache_scope: end_user` where a key serves many customers), re-enable, and confirm cross-team hits stay at 0. Hand the 214 leaked responses to the DPO for the GDPR Art. 33 72-hour breach assessment.',
+          pts: 2,
+          feedback: 'Fixes the key, proves it, and treats the leak as a data incident.'
+        },
+        {
+          text: 'Raise `similarity_threshold` from 0.80 to 0.99.',
+          pts: 1,
+          feedback: 'Fewer matches, but identical prompts from two tenants still share one answer.'
+        },
+        {
+          text: 'Shorten the cache TTL to 60 seconds.',
+          pts: 0,
+          feedback: 'The leak just happens inside a smaller window.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Add a CI test that sends the same prompt with two tenant keys and asserts no cache hit crosses tenants, alert on any cache hit whose owner differs from the caller, and document cache scope rules in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Test + alert + runbook.'
+        },
+        {
+          text: 'Tell teams not to send sensitive data.',
+          pts: 1,
+          feedback: 'Teams will send it anyway; the platform must isolate tenants.'
+        },
+        {
+          text: 'Blame the team that enabled the cache.',
+          pts: 0,
+          feedback: 'Not blameless and adds no control.'
+        }
+      ]
+    },
+    {
+      id: 'inc-case-ratelimit-storm',
+      drillNumber: 'L7 Case File 6',
+      category: 'casefile',
+      blindCode: 'CASE-12',
+      title: 'One Batch Job Triggers a 429 Storm for All 30 Teams',
+      moduleRef: 'm7',
+      severity: 'SEV-2',
+      pagerAlert: 'SEV-2 at 02:05 UTC: 38% of chat requests across all 30 teams get 429 Too Many Requests from the managed provider. It started when team `data-labs` launched a nightly summarisation batch.',
+      metricsSnapshot: [
+        { label: '429 Rate (all teams)', value: '38%', alert: true },
+        { label: 'Provider TPM Used', value: '100% of 2M', alert: true },
+        { label: 'data-labs Token Share', value: '83%', alert: true },
+        { label: 'Gateway CPU', value: '22%', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: '30 Team Apps' },
+        { id: 'gateway', label: 'Gateway Limits', failHere: true },
+        { id: 'router', label: 'Managed API Quota' },
+        { id: 'server', label: 'Model' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'gateway',
+      phase1Symptom: [
+        {
+          text: 'Pause the data-labs batch key, and state: "Since 02:05 UTC, 38% of requests across all teams get 429; provider TPM is at 100% and one key (data-labs) uses 83% of tokens."',
+          pts: 2,
+          feedback: 'Stops the noisy tenant first and names rate, start time and the culprit key.'
+        },
+        {
+          text: 'State: "The provider is rate limiting us."',
+          pts: 1,
+          feedback: 'True, but misses that one tenant consumes the shared quota.'
+        },
+        {
+          text: 'Buy more gateway pods.',
+          pts: 0,
+          feedback: 'Gateway CPU is at 22%; the limit is the provider\'s token quota.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd24-c1',
+          cmd: 'curl -s "prometheus:9090/api/v1/query?query=topk(3,sum by (key_alias)(rate(gateway_tokens_total[5m])))" | jq -r \'.data.result[] | .metric.key_alias + " " + .value[1]\'',
+          tier: 'targeted',
+          output: 'data-labs 27600\nsupport-bot 2100\nsearch-qa 1400   # tokens/s'
+        },
+        {
+          id: 'd24-c2',
+          cmd: 'curl -s "gateway:4000/key/info?key=sk-data-labs" | jq \'.info | {tpm_limit, rpm_limit}\'',
+          tier: 'targeted',
+          output: '{"tpm_limit":null,"rpm_limit":600}   # requests capped, tokens unlimited'
+        },
+        {
+          id: 'd24-c3',
+          cmd: 'kubectl logs deploy/llm-gateway --since=5m | grep 429 | tail -2',
+          tier: 'useful',
+          output: '429 retry-after=20s -> retry #1 after 0ms\n429 retry-after=20s -> retry #2 after 0ms   # no backoff, no jitter'
+        },
+        {
+          id: 'd24-c4',
+          cmd: 'kubectl top nodes',
+          tier: 'noisy',
+          output: 'gateway-node-1   22%   31%'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why did one team\'s batch job break every team?',
+        options: [
+          { text: 'Keys were limited in requests, not tokens, so a few huge batch prompts drained the shared provider TPM, and instant retries that ignored Retry-After amplified the 429s', correct: true },
+          { text: 'The gateway pods ran out of CPU', correct: false },
+          { text: 'The provider\'s EU region went down', correct: false },
+          { text: 'The semantic cache returned stale answers', correct: false }
+        ],
+        explanation: 'RPM caps a 50,000-token prompt the same as a 50-token one. Per-key TPM limits that sum below the provider quota, plus backoff with jitter that honours Retry-After, stop one tenant from starving the rest.'
+      },
+      phase4Fix: [
+        {
+          text: 'Set `rate_limit_unit: tokens-per-key` (a `tpm_limit` per key, summing to <= 0.8 x the provider TPM), move data-labs to the provider batch API or an off-peak queue, retry with exponential backoff + full jitter that honours Retry-After, and confirm 429s fall below 1%.',
+          pts: 2,
+          feedback: 'Fair share in tokens, batch work off the shared path, and verified.'
+        },
+        {
+          text: 'Raise every key\'s RPM to 10,000.',
+          pts: 0,
+          feedback: 'Requests are not the bottleneck; this removes the last brake.'
+        },
+        {
+          text: 'Ask the provider for a higher quota and change nothing else.',
+          pts: 1,
+          feedback: 'Buys headroom until the next big batch drains it again.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Add a load test where one key bursts large prompts and assert other keys stay below 1% 429s, alert when one key uses > 50% of provider TPM, and document batch-vs-interactive routing in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Test + alert + runbook.'
+        },
+        {
+          text: 'Ask data-labs to run jobs on weekends.',
+          pts: 1,
+          feedback: 'A request, not a control.'
+        },
+        {
+          text: 'Blame data-labs for the outage.',
+          pts: 0,
+          feedback: 'Not blameless; the platform had no per-tenant token limit.'
+        }
+      ]
     }
   ];
 

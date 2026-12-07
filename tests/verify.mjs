@@ -91,11 +91,11 @@ check('>= 145 total campaign questions and >= 10 per module with valid answers',
   }
 });
 
-// 4. Incidents checks (12 official drills + 9 case files = 21)
-check('All 21 pager incidents (12 drills + 9 case files) validate cleanly with max score == 10', () => {
-  assert.equal(INCIDENTS.length, 21);
+// 4. Incidents checks (12 official drills + 12 case files = 24)
+check('All 24 pager incidents (12 drills + 12 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 24);
   assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
-  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 9);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 12);
   const ids = new Set();
   for (const inc of INCIDENTS) {
     assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
@@ -658,7 +658,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 });
 
 // 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
-check('PagerLabs covers all 21 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+check('PagerLabs covers all 24 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
   const bt = String.fromCharCode(96);
   for (const inc of INCIDENTS) {
     const lab = PagerLabs.getLab(inc.id);
@@ -2623,7 +2623,7 @@ check('F06: the drill tool is Incident Labs and only the Phone alert app is Page
   }
   const { A, els, text } = f06RenderedText();
   assert.ok(text.includes('War Room Incident Lab'), 'War Room quest card names the Incident Lab');
-  assert.ok(text.includes('Browse All 21 Incident Labs'), 'War Room links to all Incident Labs');
+  assert.ok(text.includes(`Browse All ${INCIDENTS.length} Incident Labs`), 'War Room links to all Incident Labs');
   assert.ok(text.includes("This Era's Incident Labs"), 'War Room lists this Era\'s Incident Labs');
   const war = A.WORLD_STATIONS.find((s) => s.id === 'warroom');
   assert.equal(war.sub, 'Incident Labs & Chaos Drills');
@@ -3935,6 +3935,38 @@ check('F15: Era 3 Canonical Stack clears the F15 issues', () => {
   }
   const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F15_GW];
   for (const k of Object.keys(F15_SAFE)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default gateway.yaml lists ${k}`);
+});
+
+const SimulatedClis = require(path.join(ROOT, 'js/simulated-clis.js'));
+const F15_CASES = [
+  { id: 'inc-case-provider-outage', code: 'CASE-10', diagnosis: 'primary provider 503 outage and no fallback configured, so every request failed instead of retrying the ordered fallback before the first byte' },
+  { id: 'inc-case-cache-leak', code: 'CASE-11', diagnosis: 'the semantic cache key was the prompt only, so team B got team A tenant answer; scope the cache key by tenant and model' },
+  { id: 'inc-case-ratelimit-storm', code: 'CASE-12', diagnosis: 'one batch key drained the shared provider TPM quota and synchronized retries without jitter caused a 429 storm; need per-key token limits' }
+];
+const F15_REAL_TOOLS = ['curl', 'kubectl', 'redis-cli', 'jq', 'git', 'grep', 'diff', 'cat'];
+
+check('F15: gateway case files have complete labs', () => {
+  for (const c of F15_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.badHopId, 'gateway', `${c.id} fails at the gateway hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(F15_REAL_TOOLS.includes(tool) || SimulatedClis.isSimulated(cmd.cmd), `${c.id} command "${cmd.cmd}" is a real tool or tagged simulated`);
+    }
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, 'platform/llmops/gateway.yaml', `${c.id} lab patches gateway.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the gateway is slow').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+  }
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

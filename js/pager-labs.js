@@ -702,6 +702,97 @@
         'Ask ML team to paste their notebook prompt cell into Jira',
         'Blame fine-tuning overfitting before diffing rendered prompt tokens'
       )
+    },
+
+    'inc-case-provider-outage': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['fallback', 'no fallback', 'single provider', 'provider_fallback'],
+        ['503', 'outage', 'provider', 'before the first byte', 'idle', 'healthy pool']
+      ],
+      causeHintTags: ['Managed EU endpoint 503 while vLLM pool is healthy and idle', 'PR #412 set provider_fallback: none', 'Retry the ordered fallback list only before the first byte'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('provider_fallback', 'Fallback policy for alias chat-small', 'none', 'ordered-before-first-byte', [
+          { value: 'none', label: 'none (return the provider error)' },
+          { value: 'ordered-before-first-byte', label: 'Ordered list, retried only before the first byte' },
+          { value: 'retry-mid-stream', label: 'Switch provider mid-stream (duplicates partial answers)' }
+        ], 'provider_fallback', true),
+        togCtrl('retry_forever', 'Retry the dead provider forever with no cooldown (decoy)', false, false, 'retry_forever', false),
+        togCtrl('scale_vllm', 'Scale vLLM to 16 replicas (unrelated: pool is idle)', false, false, 'vllm.replicas16', false),
+        togCtrl('disable_streaming', 'Turn streaming off for every app (decoy)', false, false, 'stream_disabled', false)
+      ],
+      recoveredMetrics: ['0.4% (fallback)', '503 (in cooldown)', '4,690 / 10 min', '71% (serving)'],
+      verifyCmd: 'curl -s gateway:4000/v1/chat/completions -H "Authorization: Bearer $TEAM_KEY" -d @sample.json | jq -r .model',
+      verifyOutput: 'llama-3.1-8b-instruct  # served by the self-hosted fallback while the managed EU region is down',
+      preventionItems: makePrev(
+        'c10',
+        'Document the fallback order and cooldown settings per alias in docs/runbook.md',
+        'Add a CI chaos test that kills the primary deployment and asserts requests fall back',
+        'Alert on fallback rate and on any alias left with a single healthy deployment',
+        'Ask the provider for a better SLA',
+        'Blame the author of PR #412'
+      )
+    },
+
+    'inc-case-cache-leak': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['semantic cache', 'cache key', 'cache_key_scope', 'prompt-only', 'prompt only'],
+        ['tenant', 'team', 'cross-team', 'virtual key', 'isolation', 'model']
+      ],
+      causeHintTags: ['Cache keys carry no tenant or model', 'hr-assist hit a sales-copilot entry at similarity 0.93', 'Scope the cache key by tenant + model + prompt'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('cache_key_scope', 'Semantic cache key scope', 'prompt-only', 'tenant-model-prompt', [
+          { value: 'prompt-only', label: 'prompt-only (one bucket for every team)' },
+          { value: 'tenant-model-prompt', label: 'tenant + model + prompt' }
+        ], 'cache_key_scope', true),
+        togCtrl('raise_similarity', 'Raise similarity_threshold 0.80 -> 0.99 (still cross-tenant)', false, false, 'similarity_threshold_099', false),
+        togCtrl('short_ttl', 'Cut cache TTL to 60s (the leak just happens faster)', false, false, 'cache_ttl_60s', false),
+        togCtrl('scale_redis', 'Scale Redis to 3 shards (unrelated)', false, false, 'redis.shards3', false)
+      ],
+      recoveredMetrics: ['38% (per tenant)', '0 cross-team', '0%', '0.3 s'],
+      verifyCmd: 'redis-cli --scan --pattern "llmcache:*" | head -2',
+      verifyOutput: 'llmcache:sem:hr-assist:chat-small:4f1a9c...\nllmcache:sem:sales-copilot:chat-small:9be20d...',
+      preventionItems: makePrev(
+        'c11',
+        'Document cache scope rules and the data-incident path to the DPO in docs/runbook.md',
+        'Add a CI test that sends one prompt with two tenant keys and asserts no shared cache hit',
+        'Alert on any cache hit whose owner team differs from the calling key',
+        'Tell teams not to send sensitive data',
+        'Blame the team that enabled the cache'
+      )
+    },
+
+    'inc-case-ratelimit-storm': {
+      stabilizeBest: 'cap',
+      causeKeywordGroups: [
+        ['tpm', 'token', 'tokens-per-key', 'quota', 'rate limit'],
+        ['batch', 'one key', 'data-labs', 'retry', 'jitter', 'retry-after', '429']
+      ],
+      causeHintTags: ['data-labs uses 83% of provider TPM', 'Keys limited in requests (rpm 600), tpm_limit null', 'Instant retries ignore Retry-After'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('rate_limit_unit', 'Per-key limit unit', 'requests', 'tokens-per-key', [
+          { value: 'requests', label: 'requests (RPM only)' },
+          { value: 'tokens-per-key', label: 'tokens per key (TPM summing <= 0.8 x provider quota)' }
+        ], 'rate_limit_unit', true),
+        togCtrl('raise_rpm', 'Raise every key to 10,000 RPM (decoy)', false, false, 'rpm_limit_10000', false),
+        togCtrl('instant_retry', 'Retry 429s immediately up to 10 times (decoy)', false, false, 'retry_immediate_x10', false),
+        togCtrl('scale_gateway', 'Scale gateway pods to 20 (unrelated: CPU 22%)', false, false, 'gateway.replicas20', false)
+      ],
+      recoveredMetrics: ['0.6%', '71% of 2M', '35% (capped)', '20%'],
+      verifyCmd: 'curl -s "prometheus:9090/api/v1/query?query=sum(rate(gateway_responses_total{code=\\"429\\"}[5m]))/sum(rate(gateway_responses_total[5m]))" | jq -r ".data.result[0].value[1]"',
+      verifyOutput: '0.006  # 429s below 1% for all teams',
+      preventionItems: makePrev(
+        'c12',
+        'Document batch vs interactive routing and per-key TPM sizing in docs/runbook.md',
+        'Add a load test where one key bursts large prompts and others stay below 1% 429s',
+        'Alert when a single key uses more than 50% of the provider TPM quota',
+        'Ask data-labs to run jobs on weekends',
+        'Blame data-labs for the outage'
+      )
     }
   };
 

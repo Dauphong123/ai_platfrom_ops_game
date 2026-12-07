@@ -1520,9 +1520,15 @@
         {
           "n": 3,
           "title": "Three gateway case files with Pager labs",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F15: gateway case files have complete labs",
+            "All 24 pager incidents (12 drills + 12 case files) validate cleanly with max score == 10",
+            "PagerLabs covers all 24 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
+          ],
+          "commit": null,
+          "verification": "tests/verify.mjs is the only test file, so the affected set (incident data validation, PagerLabs grading, War Room render, README counts) is the full suite: 110/110 passed; plus a one-off browser-VM smoke that opened each new incident in the Pager and committed phase 1. Seen red first: 21 !== 24. New CASE-10 provider outage (no fallback), CASE-11 cross-tenant semantic cache leak, CASE-12 rate-limit 429 storm; all moduleRef m7, bad hop gateway, labs patch platform/llmops/gateway.yaml. Commands use only real tools (curl to LiteLLM /health, /health/liveliness, /key/info; kubectl; redis-cli; git), so SIMULATED_CLIS is unchanged. README 21 -> 24 Incident Labs; War Room button now reads the live incident count. Not done (out of scope): new labs not added to the Era 3 quest incidentIds (would change quest requirements). Pre-existing: CASE-07..09 have drillNumber null and show 'null ·' outside Blind Mode.",
+          "date": "2026-12-07"
         },
         {
           "n": 4,

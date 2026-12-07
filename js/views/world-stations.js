@@ -118,7 +118,7 @@
       '<p class="muted">Mastering any War Room lab (&gt;=8/10) restores +15% live Error Budget, and clears 1 active chaos fault.</p>' +
       '<div class="station-quest-grid mt-8">' + eraLabsHtml + '</div>' +
       '<div class="pane-actions mt-12">' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All 21 Incident Labs</button>' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All ' + allIncs.length + ' Incident Labs</button>' +
       '</div>'
     );
   }
