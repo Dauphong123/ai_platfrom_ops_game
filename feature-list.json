@@ -1,6 +1,6 @@
 {
   "project": "Kestrel AI Platform Ops",
-  "updated": "2026-11-30",
+  "updated": "2026-12-07",
   "note": "F01-F07 come from the 2026-11-26 domain-model grilling. F08-F22 come from the 2026-11-30 knowledge audit (fix wrong or outdated facts, add content missing compared with 2026 AI-platform job postings). Terms follow GLOSSARY.md. Set \"passes\": true only after every step is verified and `node tests/verify.mjs` passes.",
   "features": [
     {
@@ -1683,8 +1683,8 @@
         "Agent/tool-use evals (task success, tool-call correctness) are covered",
         "Online signals: user feedback, drift, cost per successful task"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-07",
       "branch": "feature/F17-evals-observability",
       "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F17-evals-observability stacked on feature/F16-agent-security. (Q2) M7 takeaways for OTel GenAI semantic conventions with real attribute names (gen_ai.operation.name, gen_ai.provider.name, gen_ai.request.model/response.model, gen_ai.usage.input_tokens/output_tokens; chat / execute_tool / invoke_agent spans; message content opt-in) and W3C traceparent app->gateway->vLLM; eval CI gate (dataset pinned by content hash, frozen holdout, contamination check, paired comparison with CI on the difference, judge calibrated vs ~100-200 human labels with Cohen kappa >= 0.6, recalibrate on judge change); agent evals (task success, tool-call correctness, trajectory, pass^k); online signals (feedback rate, input drift, cost per successful task); formula lines, Lab 7 Eval gate & trace audit, checkpoint; mirrored in the llmops runbook (runbook count unchanged); names verified against primary docs. (Q3) Era 3 gateway.yaml keys trace_context none->w3c-traceparent, eval_dataset_ref latest->pinned-hash, judge_min_kappa 0->0.6-1.0 (WORLD_THRESHOLDS); Era 4 governance.yaml quality_kpi none->cost-per-successful-task; rules e3-trace-context (maya warn), e3-eval-gate (devon warn), e4-quality-signals (priya warn); Canonical Stacks set them; agent evals content only. (Q4) CASE-15 gateway drops traceparent so trace splits and latency is blamed on wrong hop; CASE-16 uncalibrated judge (kappa ~0.3) passes a prompt change, thumbs-down and cost per successful task rise; incidents 26->28, casefiles 14->16; real commands only. (Q5) m7-q33..q40 and int-l7-10 (eval CI gate design), int-l7-11 (trace slow agent request); interviews 44->46; README counts. (Q6) Devon knowledge k-eval-gate, k-agent-evals; Maya k-genai-tracing; evidence reactions for CASE-15/16; Devon Era 3 prompt How do we gate a prompt change in CI?, Maya Era 3 prompt Why did the trace split at the gateway?. (Q7) GLOSSARY gains Judge Calibration and Cost per Successful Task; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to trace LLM and agent calls and gate releases on sound evals in the game, so that I can explain GenAI tracing, eval CI gates, judge calibration and online quality signals in interviews and on the job. Acceptance: M7 names all topics; default Era 3 raises e3-trace-context and e3-eval-gate, Era 4 raises e4-quality-signals; kappa 0.6 and 1.0 ok, 0.59 and 0 fire; Canonical Stacks clean; 28 incidents (16 casefiles) with complete labs; >= 8 new M7 questions; 46 interviews; Devon/Maya answer the new topics; glossary terms present; verify.mjs green.",
@@ -1732,11 +1732,37 @@
             "F17: M7 has the new eval and tracing questions, interview prompts and glossary terms",
             "F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing"
           ],
-          "commit": null,
+          "commit": "2a35899",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview data, NPC knowledge, shell evidence, glossary, README) is the full suite: 125/125 passed. Seen red first: m7-q33 missing. Added m7-q33..q40 (choice/terminal/numeric/order), int-l7-10 and int-l7-11, Devon knowledge k-eval-gate and k-agent-evals, Maya k-genai-tracing, evidence ev-split-trace (new shell command kubectl logs deploy/llm-gateway) and ev-judge-uncalibrated (promptfoo eval), Era 3 suggested prompts for Devon and Maya (Era 1 prompts unchanged), GLOSSARY Judge Calibration and Cost per Successful Task, README counts 176 questions / 46 prompts. Older interview count asserts 44->46 and the interviews.js header; F16 README prompt count now uses INTERVIEWS.length."
         }
-      ]
+      ],
+      "completed": "2026-12-07",
+      "commit": "2a35899",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "data/incidents.js",
+        "js/pager-labs.js",
+        "data/questions-m7-m10.js",
+        "data/interviews.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F17: M7 covers GenAI tracing, eval gate, agent evals and online signals",
+        "F17: default config raises the trace, eval gate and quality signal issues",
+        "F17: judge kappa holds at its boundaries",
+        "F17: Canonical Stacks clear the F17 issues",
+        "F17: tracing and eval gate case files have complete labs",
+        "F17: M7 has the new eval and tracing questions, interview prompts and glossary terms",
+        "F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing"
+      ],
+      "verification": "Whole branch diff vs feature/F16-agent-security: tests/verify.mjs is the only test file, so the affected set is the full suite: 125/125 passed (7 new F17 checks; intended count updates: ISSUE_RULES 50, incidents 28/16 casefiles, interviews 46 + interviews.js header, README 176 questions / 28 Incident Labs / 46 prompts; F05 clean Era 3/4 ship patches the new keys; F16 README count checks now read the live data). No build, typecheck or linter configured. Secrets/debug scan of the diff: clean. Known limits: new gateway/governance keys are not in the Topology inspector; new case files are not in the Era 3 quest list; no browser-VM smoke of the two new Pager labs."
     },
     {
       "id": "F18",
