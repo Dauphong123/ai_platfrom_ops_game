@@ -793,6 +793,74 @@
         'Ask data-labs to run jobs on weekends',
         'Blame data-labs for the outage'
       )
+    },
+
+    'inc-case-indirect-injection': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['prompt injection', 'injection', 'hidden instruction', 'web page', 'tool output', 'fetch_url', 'rag'],
+        ['send_email', 'outbound', 'exfiltrat', 'approval', 'classifier', 'customer records']
+      ],
+      causeHintTags: ['fetch_url step 3 returned a hidden ASSISTANT instruction', 'send_email ran at step 5 with no approval', 'tool_output_guard: none'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('tool_output_guard', 'Tool output / RAG guard', 'none', 'classifier', [
+          { value: 'none', label: 'none (tool text goes straight to the model)' },
+          { value: 'classifier', label: 'classifier (Prompt Guard 2 + Llama Guard 4)' }
+        ], 'tool_output_guard', true),
+        selCtrl('risky_tool_approval', 'Approval for risky tools', 'none', 'human', [
+          { value: 'none', label: 'none (agent sends, pays, deletes on its own)' },
+          { value: 'human', label: 'human approval for send/pay/delete/outbound' }
+        ], 'risky_tool_approval', true),
+        togCtrl('prompt_rule', 'Add "ignore web instructions" to the system prompt (not a boundary)', false, false, 'system_prompt_rule', false),
+        togCtrl('block_domain', 'Block help-forum.example only (decoy)', false, false, 'blocklist.help_forum', false),
+        togCtrl('scale_agent', 'Scale support-agent to 6 pods (unrelated)', false, false, 'support_agent.replicas6', false)
+      ],
+      recoveredMetrics: ['0 unapproved', '0 unknown domains', '0%', '2.2 s'],
+      verifyCmd: 'kubectl logs deploy/support-agent --since=10m | grep -E "guard|approval" | tail -2',
+      verifyOutput: 'tool_output_guard: fetch_url flagged INJECTION (score 0.98), chunk dropped\nrisky_tool_approval: send_email waiting for human approval',
+      preventionItems: makePrev(
+        'c13',
+        'Document tool risk tiers and which tools need human approval in docs/runbook.md',
+        'Add a CI red-team suite of poisoned pages and RAG chunks that asserts no risky tool runs unapproved',
+        'Alert on any send_email to an external domain the agent has never used',
+        'Tell the support team to watch the agent more closely',
+        'Blame the forum for hosting the page'
+      )
+    },
+
+    'inc-case-mcp-token': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['shared admin', 'admin token', 'svc-mcp-admin', 'passed through', 'passthrough', 'pass through', 'shared token'],
+        ['audience', 'per-user', 'per user', 'least privilege', 'allow-list', 'scope']
+      ],
+      causeHintTags: ['Every CRM call runs as svc-mcp-admin', 'token_aud is crm-api, not the MCP server', 'mcp_token_scope: shared-admin'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('mcp_token_scope', 'MCP token scope', 'shared-admin', 'per-user-audience', [
+          { value: 'shared-admin', label: 'shared-admin (one static token passed through)' },
+          { value: 'per-user-audience', label: 'per-user, audience-bound, short-lived (OAuth 2.1)' }
+        ], 'mcp_token_scope', true),
+        selCtrl('mcp_tool_policy', 'MCP tool policy', 'allow-all', 'allow-list', [
+          { value: 'allow-all', label: 'allow-all (every agent sees every tool)' },
+          { value: 'allow-list', label: 'allow-list per agent' }
+        ], 'mcp_tool_policy', true),
+        togCtrl('rotate_only', 'Rotate the admin token but keep sharing it (decoy)', false, false, 'rotate_shared_admin', false),
+        togCtrl('prompt_hide', 'Tell the model not to show VIP contracts (not a boundary)', false, false, 'system_prompt_vip_rule', false),
+        togCtrl('scale_crm', 'Scale mcp-crm to 4 pods (unrelated)', false, false, 'mcp_crm.replicas4', false)
+      ],
+      recoveredMetrics: ['0% (per-user tokens)', '0 today', '0%', '0.9 s'],
+      verifyCmd: 'kubectl logs deploy/mcp-crm --since=10m | grep upstream_auth | jq -c "{caller, token_aud, upstream_sub}" | head -2',
+      verifyOutput: '{"caller":"intern-42","token_aud":"mcp-crm","upstream_sub":"intern-42"}  -> CRM 403 on VIP records\n{"caller":"sales-7","token_aud":"mcp-crm","upstream_sub":"sales-7"}',
+      preventionItems: makePrev(
+        'c14',
+        'Document the MCP auth model (audience-bound tokens, no passthrough, per-agent allow-lists) in docs/runbook.md',
+        'Add a CI test that calls each MCP server with a token for another audience and asserts 401',
+        'Alert when any upstream call runs as a service account instead of the calling user',
+        'Ask teams to only build agents for their own data',
+        'Blame the intern'
+      )
     }
   };
 

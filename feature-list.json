@@ -1610,21 +1610,27 @@
             "F16: agent tool timeout holds at its boundaries",
             "F16: Era 3 Canonical Stack clears the F16 issues"
           ],
-          "commit": null,
+          "commit": "d195bf1",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, WORLD_THRESHOLDS, Canonical Stacks, clean-ship runs, rule inventory) is the full suite: 115/115 passed. Seen red first: ISSUE_RULES 44 !== 47. gateway.yaml gains mcp_tool_policy, mcp_token_scope, risky_tool_approval, tool_output_guard, agent_tool_timeout_s (10-120); rules e3-mcp-auth (lukas crit), e3-injection (lukas crit), e3-agent-runtime (elena warn); Era 3 Canonical Stack sets the safe values. Intended test updates: ISSUE_RULES 44 -> 47, the F05 clean Era 3 ship patches the five new keys. Not done (out of scope, same as F15): Topology inspector rows for the new keys."
         },
         {
           "n": 3,
           "title": "Two agent security case files with Pager labs",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F16: agent security case files have complete labs",
+            "All 26 pager incidents (12 drills + 14 case files) validate cleanly with max score == 10",
+            "PagerLabs covers all 26 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
+          ],
+          "commit": null,
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (incident data validation, PagerLabs grading, War Room count, README counts) is the full suite: 116/116 passed. Seen red first: 24 !== 26. New CASE-13 indirect prompt injection (hidden instruction in a fetched page -> send_email exfiltration; targets tool_output_guard + risky_tool_approval) and CASE-14 shared MCP admin token passed through to the CRM (targets mcp_token_scope + mcp_tool_policy); both moduleRef m7, bad hop gateway, labs patch gateway.yaml; commands use only real tools (kubectl, curl, grep), SIMULATED_CLIS unchanged. README 24 -> 26 Incident Labs. No browser-VM smoke this time (F15 did one); the generic PagerLabs suite checks every lab structure and score. Not done (out of scope, same as F15): new labs not added to the Era 3 quest incidentIds."
         },
         {
           "n": 4,
           "title": "Questions, interviews, Lukas and glossary",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         }

@@ -91,11 +91,11 @@ check('>= 145 total campaign questions and >= 10 per module with valid answers',
   }
 });
 
-// 4. Incidents checks (12 official drills + 12 case files = 24)
-check('All 24 pager incidents (12 drills + 12 case files) validate cleanly with max score == 10', () => {
-  assert.equal(INCIDENTS.length, 24);
+// 4. Incidents checks (12 official drills + 14 case files = 26)
+check('All 26 pager incidents (12 drills + 14 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 26);
   assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
-  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 12);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 14);
   const ids = new Set();
   for (const inc of INCIDENTS) {
     assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
@@ -663,7 +663,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 });
 
 // 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
-check('PagerLabs covers all 24 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+check('PagerLabs covers all 26 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
   const bt = String.fromCharCode(96);
   for (const inc of INCIDENTS) {
     const lab = PagerLabs.getLab(inc.id);
@@ -4060,6 +4060,37 @@ check('F16: Era 3 Canonical Stack clears the F16 issues', () => {
   }
   const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F15_GW];
   for (const k of Object.keys(F16_SAFE)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default gateway.yaml lists ${k}`);
+});
+
+const F16_CASES = [
+  { id: 'inc-case-indirect-injection', code: 'CASE-13', diagnosis: 'indirect prompt injection hidden in a fetched web page (tool output) told the agent to send customer records with the outbound send_email tool; no tool output classifier and no human approval' },
+  { id: 'inc-case-mcp-token', code: 'CASE-14', diagnosis: 'the MCP server passed through one shared admin token to the downstream CRM API instead of a per-user audience-bound token, so the agent could read every customer' }
+];
+
+check('F16: agent security case files have complete labs', () => {
+  for (const c of F16_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.badHopId, 'gateway', `${c.id} fails at the gateway hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(F15_REAL_TOOLS.includes(tool), `${c.id} command "${cmd.cmd}" uses a real tool`);
+    }
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, 'platform/llmops/gateway.yaml', `${c.id} lab patches gateway.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the agent is broken').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+  }
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('26 Incident Labs'), 'README counts 26 Incident Labs');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
