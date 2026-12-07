@@ -1044,6 +1044,45 @@
       check: function (ctx) { return ctx.gw.provider_fallback !== 'ordered-before-first-byte' || ctx.gw.rate_limit_unit !== 'tokens-per-key'; },
       impact: function (m) { m.errorRatePct += 1.5; }
     },
+    {
+      id: 'e3-mcp-auth',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Agents call any MCP tool with one shared admin token',
+      detail: 'Set mcp_tool_policy: allow-list and mcp_token_scope: per-user-audience in platform/llmops/gateway.yaml.',
+      symptom: 'The support agent can call every registered MCP tool, and each MCP server forwards the same shared admin token to downstream APIs.',
+      why: 'Remote MCP servers are OAuth 2.1 resource servers: each must accept only tokens issued for its own audience (RFC 8707) and never pass the client token through. A per-agent tool allow-list plus short-lived per-user tokens keeps a hijacked agent inside one user\'s rights.',
+      check: function (ctx) { return ctx.gw.mcp_tool_policy !== 'allow-list' || ctx.gw.mcp_token_scope !== 'per-user-audience'; },
+      impact: function (m) { m.auditScore -= 15; }
+    },
+    {
+      id: 'e3-injection',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Tool output and RAG chunks reach the agent unchecked',
+      detail: 'Set tool_output_guard: classifier and risky_tool_approval: human in platform/llmops/gateway.yaml.',
+      symptom: 'Hidden instructions in a fetched web page make the agent email customer records to an outside address without anyone approving it.',
+      why: 'Indirect prompt injection rides in on tool output and retrieved documents, not the user prompt. Scan that text with a classifier (Prompt Guard 2 / Llama Guard 4) before the model sees it, and require human approval for send, pay, delete and outbound calls.',
+      check: function (ctx) { return ctx.gw.tool_output_guard !== 'classifier' || ctx.gw.risky_tool_approval !== 'human'; },
+      impact: function (m) { m.auditScore -= 15; }
+    },
+    {
+      id: 'e3-agent-runtime',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'elena',
+      severity: 'warn',
+      title: 'One hung tool call holds an agent run forever',
+      detail: 'Set agent_tool_timeout_s 10-120 in platform/llmops/gateway.yaml.',
+      symptom: 'A slow CRM tool never answers, so agent runs sit open for hours holding sessions and KV cache.',
+      why: 'Every tool call needs its own timeout so a run can retry or fail cleanly; durable execution then resumes from the last finished step instead of re-running paid tool calls.',
+      check: function (ctx) { return !withinThreshold('agent_tool_timeout_s', ctx.gw.agent_tool_timeout_s); },
+      impact: function (m) { m.errorRatePct += 0.5; }
+    },
 
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {

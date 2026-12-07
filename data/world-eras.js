@@ -138,7 +138,12 @@
             provider_fallback: 'ordered-before-first-byte',
             rate_limit_unit: 'tokens-per-key',
             key_revoke_max_hours: '4',
-            key_rotation_days: '60'
+            key_rotation_days: '60',
+            mcp_tool_policy: 'allow-list',
+            mcp_token_scope: 'per-user-audience',
+            risky_tool_approval: 'human',
+            tool_output_guard: 'classifier',
+            agent_tool_timeout_s: '30'
           }
         },
         topology: {},
@@ -301,6 +306,8 @@
       '# chunk-400ms streaming guardrail (<60ms inline), bounded mcp_max_steps (4-12), team_budget_cap_eur (250-400).',
       '# Multi-provider: cache_key_scope: tenant-model-prompt, provider_fallback: ordered-before-first-byte, rate_limit_unit: tokens-per-key,',
       '# key_revoke_max_hours <= 8 (one working day), key_rotation_days 30-90 with overlapping keys.',
+      '# Agents: mcp_tool_policy: allow-list, mcp_token_scope: per-user-audience, tool_output_guard: classifier,',
+      '# risky_tool_approval: human, agent_tool_timeout_s 10-120.',
       'gateway_usage_db: blocking-sync',
       'ci_eval_cases: 120',
       'ci_eval_mode: unpaired',
@@ -311,7 +318,12 @@
       'provider_fallback: none',
       'rate_limit_unit: requests',
       'key_revoke_max_hours: 72',
-      'key_rotation_days: 0'
+      'key_rotation_days: 0',
+      'mcp_tool_policy: allow-all',
+      'mcp_token_scope: shared-admin',
+      'risky_tool_approval: none',
+      'tool_output_guard: none',
+      'agent_tool_timeout_s: 0'
     ].join('\n'),
 
     'platform/ops/governance.yaml': [
@@ -479,7 +491,8 @@
     cpu_limit_cores: { min: 4, target: 4 },
     preStop_sleep_sec: { min: 10, target: 15 },
     key_revoke_max_hours: { min: 1, max: 8, target: 4 },
-    key_rotation_days: { min: 30, max: 90, target: 60 }
+    key_rotation_days: { min: 30, max: 90, target: 60 },
+    agent_tool_timeout_s: { min: 10, max: 120, target: 30 }
   };
 
   function withinThreshold(key, value) {

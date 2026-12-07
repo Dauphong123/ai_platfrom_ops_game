@@ -489,6 +489,11 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'rate_limit_unit', 'tokens-per-key');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'key_revoke_max_hours', '4');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'key_rotation_days', '60');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_tool_policy', 'allow-list');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_token_scope', 'per-user-audience');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'risky_tool_approval', 'human');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'tool_output_guard', 'classifier');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'agent_tool_timeout_s', '30');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
   // Clean Era 4
@@ -1526,7 +1531,7 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   assert.deepEqual(WorldNpcs.findWaypointPath('maya_south', 'espresso'), wpPath);
 
   // Co-located ISSUE_RULES: all 44 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
-  assert.equal(WorldSim.ISSUE_RULES.length, 44);
+  assert.equal(WorldSim.ISSUE_RULES.length, 47);
   const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 1);
   assert.equal(era1Rules.length, 16);
   for (const r of WorldSim.ISSUE_RULES) {
@@ -4003,6 +4008,58 @@ check('F16: M7 covers MCP auth, prompt injection and agent runtime', () => {
   for (const t of ['mcp_tool_policy', 'mcp_token_scope', 'risky_tool_approval', 'tool_output_guard', 'agent_tool_timeout_s', 'token passthrough']) {
     assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
   }
+});
+
+const F16_SAFE = {
+  mcp_tool_policy: 'allow-list',
+  mcp_token_scope: 'per-user-audience',
+  risky_tool_approval: 'human',
+  tool_output_guard: 'classifier',
+  agent_tool_timeout_s: '30'
+};
+const F16_RULES = [
+  { id: 'e3-mcp-auth', owner: 'lukas', severity: 'crit', keys: ['mcp_tool_policy', 'mcp_token_scope'] },
+  { id: 'e3-injection', owner: 'lukas', severity: 'crit', keys: ['tool_output_guard', 'risky_tool_approval'] },
+  { id: 'e3-agent-runtime', owner: 'elena', severity: 'warn', keys: ['agent_tool_timeout_s'] }
+];
+
+check('F16: unsafe agent defaults raise the MCP auth, injection and runtime issues', () => {
+  const w = f14World(3);
+  for (const r of F16_RULES) {
+    const issue = f14Issue(w, r.id);
+    assert.ok(issue, `${r.id} fires on the default Era 3 gateway.yaml`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, r.severity, `${r.id} severity`);
+    assert.equal(issue.file, F15_GW, `${r.id} points at gateway.yaml`);
+    for (const k of r.keys) assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+  }
+  for (const r of F16_RULES) {
+    for (const k of r.keys) {
+      const part = f14World(3);
+      for (const [sk, sv] of Object.entries(F16_SAFE)) if (sk !== k) WorldSim.patchFileKey(part, F15_GW, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, F15_GW, k, F16_SAFE[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  assert.equal(f14Issue(f14World(2), 'e3-mcp-auth'), undefined, 'Era 3 rules stay quiet in Era 2');
+});
+
+check('F16: agent tool timeout holds at its boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.agent_tool_timeout_s.min, T.agent_tool_timeout_s.max], [10, 120], 'tool timeout 10-120 s');
+  const probe = { key: 'agent_tool_timeout_s', era: 3, file: F15_GW, rule: 'e3-agent-runtime', fault: null, base: { [F15_GW]: F16_SAFE } };
+  for (const v of [10, 30, 120]) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-agent-runtime clears at ${v}`);
+  for (const v of [0, 9, 121]) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-agent-runtime fires at ${v}`);
+});
+
+check('F16: Era 3 Canonical Stack clears the F16 issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F16_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F15_GW];
+  for (const k of Object.keys(F16_SAFE)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default gateway.yaml lists ${k}`);
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
