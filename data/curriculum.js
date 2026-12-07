@@ -272,7 +272,10 @@
         'Rate limits in tokens: give every virtual key and team a TPM/RPM limit (LiteLLM tpm_limit / rpm_limit) that sums below the shared provider quota, so one batch job cannot drain the TPM every team shares. Budgets (max_budget + budget_duration) cap spend the same way.',
         'Caching: an exact cache (hash of model + params + messages) is safe. A semantic cache answers similar prompts from embeddings and MUST stay inside one tenant: LiteLLM scopes it to the virtual key/team by default and needs semantic_cache_scope: end_user when one key serves many end customers. Never share one key across tenants; skip caching for tool calls and personalised answers.',
         'Managed APIs sit behind the same gateway: AWS Bedrock, Microsoft Foundry (Azure AI Foundry until Jan 2026) and Gemini Enterprise Agent Platform (Vertex AI until Apr 2026). Self-hosted vs managed: data residency (EU regions / EU data zones), cost per token vs GPU-hour break-even, on-demand quotas that throttle vs paid provisioned throughput, open-weight vs closed frontier models, and who carries the on-call pager.',
-        'Tenants & key lifecycle: a new team (tenant) gets its own virtual key within one working day; a leaver\'s or leaked key is revoked within <= 8h (key_revoke_max_hours: 8); provider master keys are rotated every 30-90 days (key_rotation_days) with two overlapping keys so no request fails mid-rotation.'
+        'Tenants & key lifecycle: a new team (tenant) gets its own virtual key within one working day; a leaver\'s or leaked key is revoked within <= 8h (key_revoke_max_hours: 8); provider master keys are rotated every 30-90 days (key_rotation_days) with two overlapping keys so no request fails mid-rotation.',
+        'MCP gateway & tool auth: agents reach tools only through an MCP gateway (Agent Router / LiteLLM MCP) that enforces a per-agent tool allow-list (mcp_tool_policy: allow-list) and least privilege (read-only tools by default). Remote MCP servers are OAuth 2.1 resource servers (MCP spec 2026-07-28): clients send the RFC 8707 resource parameter, servers MUST check the token audience is themselves, and token passthrough (forwarding the client token to a downstream API) is forbidden. Use short-lived per-user, audience-bound credentials (mcp_token_scope: per-user-audience), never one shared admin token.',
+        'Prompt injection: direct (the user types "ignore previous instructions") vs indirect prompt injection (instructions hidden in tool output, a fetched web page or a RAG document). Defenses in layers: input/output classifiers (Llama Guard 4 for unsafe content, Prompt Guard 2 for jailbreaks and injections, NeMo Guardrails rails) also run on tool output (tool_output_guard: classifier); least privilege so a hijacked agent cannot reach secrets; human approval for risky actions such as sending email, paying, deleting or calling outbound URLs (risky_tool_approval: human).',
+        'Agent runtime: long multi-step runs need durable execution (Temporal-style checkpoints so a crashed pod resumes at the last finished step instead of re-running paid tool calls), a timeout per tool call (agent_tool_timeout_s: 10-120) so one hung tool cannot hold a run forever, and one OTel tool call span per step (tool name, arguments hash, duration, result size) under the request trace.'
       ],
       formulasOrCommands: [
         'SE = sqrt(p * (1 - p) / n)   # n=200, p=0.9 -> SE ≈ 2.1% -> 95% CI ±4.2%',
@@ -280,20 +283,23 @@
         'Paired (McNemar): n ≈ (1.96*sqrt(p_d) + 0.84*sqrt(p_d - d^2))^2 / d^2   # p_d = discordant rate; 690 paired catches a 3-pt drop only if <= ~8% of cases flip',
         'Team budget = 1.5-2x monthly baseline (alert @ 80%, block/downgrade @ 100%)',
         'Sum of per-key TPM limits <= 0.8 x provider TPM quota   # 20% headroom so one key at its limit cannot starve the rest',
-        'Self-host break-even: tokens/month x managed EUR per token > GPU-hours x EUR per GPU-hour + on-call cost   # only at steady high utilisation'
+        'Self-host break-even: tokens/month x managed EUR per token > GPU-hours x EUR per GPU-hour + on-call cost   # only at steady high utilisation',
+        'Agent blast radius = tools allowed x token scope x actions without approval   # shrink every factor: allow-list, audience-bound per-user token, human approval'
       ],
       labs: [
         { name: '1. Gateway keys & budgets', proves: 'Model allow-lists, budget block, and fallback logs on self-hosted down', time: '2 h' },
         { name: '2. One trace end to end', proves: 'Single OTel trace across proxy/gateway/vLLM; dropping header splits trace', time: '2 h' },
         { name: '3. Eval gate in CI', proves: 'Deliberately worse prompt fails CI; report CI intervals not point numbers', time: '2 h' },
         { name: '4. Guardrails measured', proves: 'Caught attacks, false positives, p95 added latency table, streaming preserved', time: '2 h' },
-        { name: '5. Multi-provider routing & fallback', proves: 'Kill the self-hosted pool and requests fall back to a managed API before the first byte; one key over its TPM gets 429 while other teams stay green', time: '2 h' }
+        { name: '5. Multi-provider routing & fallback', proves: 'Kill the self-hosted pool and requests fall back to a managed API before the first byte; one key over its TPM gets 429 while other teams stay green', time: '2 h' },
+        { name: '6. Agent & MCP security', proves: 'A poisoned RAG document (indirect prompt injection) cannot make the agent send data out: the tool output classifier flags it, the outbound tool is off the allow-list, and send_email waits for human approval; the MCP server rejects a token issued for another audience', time: '2 h' }
       ],
       checkpoint: [
         'Explain why 200 eval cases miss a 5-point drop, why ~690 is the unpaired size, and how the discordant rate sets the paired (McNemar) size.',
         'Give the 30-team gateway system design out loud in 35 minutes.',
         'Pass all 4 Milestone 7 tests (Budget, Fallback, Trace, Gate).',
-        'Argue self-hosted vLLM vs AWS Bedrock / Microsoft Foundry / Gemini Enterprise Agent Platform for one workload: residency, break-even, quotas, on-call.'
+        'Argue self-hosted vLLM vs AWS Bedrock / Microsoft Foundry / Gemini Enterprise Agent Platform for one workload: residency, break-even, quotas, on-call.',
+        'Explain direct vs indirect prompt injection and the layered defense (classifiers on tool output, allow-list, audience-bound tokens, human approval) for one agent that reads email.'
       ]
     },
     {

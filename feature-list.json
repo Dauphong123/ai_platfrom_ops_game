@@ -1584,7 +1584,45 @@
         "At least 2 incidents (indirect prompt injection exfiltrating data via a tool, over-privileged MCP token) with labs",
         "Lukas's NPC topics cover the new material"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-07",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F16-agent-security stacked on feature/F15-llm-gateway. (Q2) expand M7: takeaways for MCP gateway (Agent Router), tool allow-lists, OAuth 2.1 for MCP servers (audience-bound tokens, no token passthrough, per-user scoped credentials); direct vs indirect prompt injection (tool output, RAG) and defenses (Llama Guard / Prompt Guard classifiers, NeMo Guardrails, least-privilege tools, human approval for risky actions); agent runtime (durable execution, per-tool timeouts, OTel spans per tool call); formula line, Lab 6 Agent & MCP security, checkpoint; mirrored in runbooks/llmops-gateway.md (runbook count unchanged); names verified against primary docs. (Q3) Era 3 gateway.yaml keys mcp_tool_policy allow-all->allow-list, mcp_token_scope shared-admin->per-user-audience, risky_tool_approval none->human, tool_output_guard none->classifier, agent_tool_timeout_s 0->10-120 (WORLD_THRESHOLDS); rules e3-mcp-auth (lukas crit: allow-list + scoped token), e3-injection (lukas crit: output guard + human approval), e3-agent-runtime (elena warn: timeout); Era 3 Canonical Stack sets all five; durable execution content only. (Q4) CASE-13 indirect prompt injection exfiltrating data via an outbound tool call, CASE-14 over-privileged shared MCP admin token passed through; incidents 24->26, casefiles 12->14; real commands only. (Q5) m7-q25..q32 (choice/terminal/numeric/order) and int-l7-8, int-l7-9; interviews 42->44; README counts. (Q6) Lukas knowledge entries k-mcp-auth and k-prompt-injection, evidence reactions for both case files, Lukas era prompts become [How do we stop indirect prompt injection?, What does EU AI Act Art. 26(6) require?]. (Q7) GLOSSARY gains Indirect Prompt Injection and Tool Allow-list; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to secure and operate tool-calling agents behind the gateway in the game, so that I can explain MCP auth, prompt-injection defenses and agent runtime concerns in interviews and on the job. Acceptance: M7 names all listed topics/tools; default Era 3 repo raises e3-mcp-auth, e3-injection, e3-agent-runtime; timeout 10 and 120 ok, 9 and 121 fire; Era 3 Canonical Stack has no F16 issues; 26 incidents (14 casefiles) with complete labs; >= 8 new M7 questions; 44 interviews; Lukas answers MCP-auth and injection questions.",
+      "branch": "feature/F16-agent-security",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "M7 content and runbook",
+          "status": "done",
+          "tests": [
+            "F16: M7 covers MCP auth, prompt injection and agent runtime"
+          ],
+          "commit": null,
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, runbook data) is the full suite: 112/112 passed. Seen red first: M7 lacked MCP gateway. M7 gains 3 takeaways (MCP gateway + OAuth 2.1 tool auth, prompt injection defenses, agent runtime), 1 formula line, Lab 6 Agent & MCP security and a checkpoint; runbooks/llmops-gateway.md gains 3 lines. Facts verified Dec 2026: MCP spec 2026-07-28 (OAuth 2.1, RFC 8707 resource parameter, RFC 9728, audience validation, token passthrough forbidden); Llama Guard 4 and Llama Prompt Guard 2 are the newest Meta guard models on Hugging Face; NeMo Guardrails current."
+        },
+        {
+          "n": 2,
+          "title": "gateway.yaml keys and issue rules",
+          "status": "in_progress",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Two agent security case files with Pager labs",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Questions, interviews, Lukas and glossary",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F17",

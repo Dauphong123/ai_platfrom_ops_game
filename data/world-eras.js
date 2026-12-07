@@ -417,7 +417,10 @@
       '- Multi-provider routing: one OpenAI-compatible alias -> self-hosted vLLM, AWS Bedrock, Microsoft Foundry (ex Azure AI Foundry) or Gemini Enterprise Agent Platform (ex Vertex AI). `provider_fallback: ordered-before-first-byte` retries 429/5xx/timeout with jitter + `Retry-After`, then falls back down the list; never after a byte has streamed.',
       '- Limits in tokens: `rate_limit_unit: tokens-per-key` gives every virtual key its own TPM/RPM (sum <= 0.8 x provider quota) so one batch job cannot 429 every team.',
       '- Tenant separation: `cache_key_scope: tenant-model-prompt` (LiteLLM: one virtual key per tenant, `semantic_cache_scope: end_user` when one key serves many customers). A prompt-only semantic cache serves team A\'s answer to team B.',
-      '- Key lifecycle: issue a team key within one working day, `key_revoke_max_hours <= 8` for leavers and leaks, `key_rotation_days` 30-90 for provider master keys with two overlapping keys.'
+      '- Key lifecycle: issue a team key within one working day, `key_revoke_max_hours <= 8` for leavers and leaks, `key_rotation_days` 30-90 for provider master keys with two overlapping keys.',
+      '- Agents & MCP: every tool call goes through the MCP gateway with `mcp_tool_policy: allow-list` and `mcp_token_scope: per-user-audience` (OAuth 2.1, RFC 8707 audience-bound tokens; token passthrough to downstream APIs is forbidden).',
+      '- Prompt injection: `tool_output_guard: classifier` (Prompt Guard 2 / Llama Guard 4) scans tool output and RAG chunks before they reach the model; `risky_tool_approval: human` for send/pay/delete/outbound calls.',
+      '- Agent runtime: `agent_tool_timeout_s` 10-120 per tool call, durable execution checkpoints, one OTel span per tool call.'
     ].join('\n'),
 
     'runbooks/governance-eu.md': [
