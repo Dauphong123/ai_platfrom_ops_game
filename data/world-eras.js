@@ -432,7 +432,10 @@
       '- Key lifecycle: issue a team key within one working day, `key_revoke_max_hours <= 8` for leavers and leaks, `key_rotation_days` 30-90 for provider master keys with two overlapping keys.',
       '- Agents & MCP: every tool call goes through the MCP gateway with `mcp_tool_policy: allow-list` and `mcp_token_scope: per-user-audience` (OAuth 2.1, RFC 8707 audience-bound tokens; token passthrough to downstream APIs is forbidden).',
       '- Prompt injection: `tool_output_guard: classifier` (Prompt Guard 2 / Llama Guard 4) scans tool output and RAG chunks before they reach the model; `risky_tool_approval: human` for send/pay/delete/outbound calls.',
-      '- Agent runtime: `agent_tool_timeout_s` 10-120 per tool call, durable execution checkpoints, one OTel span per tool call.'
+      '- Agent runtime: `agent_tool_timeout_s` 10-120 per tool call, durable execution checkpoints, one OTel span per tool call.',
+      '- Tracing: `trace_context: w3c-traceparent` passes one trace-id app -> gateway -> vLLM; spans carry `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` / `gen_ai.response.model`, `gen_ai.usage.input_tokens` / `output_tokens` (message content opt-in only).',
+      '- Eval gate: `eval_dataset_ref: pinned-hash` + frozen holdout, paired CI of the difference, and an LLM judge only when `judge_min_kappa` >= 0.6 against human labels. Agent evals: task success, tool-call correctness, pass^k.',
+      '- Online: thumbs-down rate, input drift and cost per successful task (`quality_kpi: cost-per-successful-task` in governance.yaml) catch what offline evals miss.'
     ].join('\n'),
 
     'runbooks/governance-eu.md': [

@@ -4136,6 +4136,26 @@ check('F16: Lukas covers MCP auth and prompt injection', () => {
   assert.equal((safe.evidence || []).some((e) => e.id === 'ev-agent-injection' || e.id === 'ev-mcp-admin-token'), false, 'no agent evidence once gateway.yaml is safe');
 });
 
+check('F17: M7 covers GenAI tracing, eval gate, agent evals and online signals', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    'gen_ai.operation.name', 'gen_ai.provider.name', 'gen_ai.request.model', 'gen_ai.response.model',
+    'gen_ai.usage.input_tokens', 'gen_ai.usage.output_tokens', 'execute_tool', 'invoke_agent', 'opt-in',
+    'traceparent', '00-', 'content hash', 'holdout', 'contamination', 'paired', 'Cohen', 'kappa', 'human labels',
+    'task success', 'tool-call correctness', 'trajectory', 'pass^k',
+    'thumbs', 'drift', 'cost per successful task'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab7 = m7.labs.find((l) => /^7\./.test(l.name));
+  assert.ok(lab7 && /eval/i.test(lab7.name) && /traceparent/.test(lab7.proves) && /kappa/.test(lab7.proves), 'M7 has Lab 7 on eval gate & trace audit');
+  assert.ok(m7.checkpoint.some((c) => /judge/i.test(c) && /kappa/.test(c)), 'M7 checkpoint asks about judge calibration');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['trace_context', 'w3c-traceparent', 'eval_dataset_ref', 'pinned-hash', 'judge_min_kappa', 'cost per successful task', 'gen_ai.']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
