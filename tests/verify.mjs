@@ -484,6 +484,11 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'output_guardrail', 'chunk-400ms');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_max_steps', '8');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'team_budget_cap_eur', '300');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'cache_key_scope', 'tenant-model-prompt');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'provider_fallback', 'ordered-before-first-byte');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'rate_limit_unit', 'tokens-per-key');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'key_revoke_max_hours', '4');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'key_rotation_days', '60');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
   // Clean Era 4
@@ -1520,8 +1525,8 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   assert.deepEqual(WorldCanvasMod.getActiveStations(w).map((s) => s.id), WorldNav.getActiveStations(w).map((s) => s.id));
   assert.deepEqual(WorldNpcs.findWaypointPath('maya_south', 'espresso'), wpPath);
 
-  // Co-located ISSUE_RULES: all 41 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
-  assert.equal(WorldSim.ISSUE_RULES.length, 41);
+  // Co-located ISSUE_RULES: all 44 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
+  assert.equal(WorldSim.ISSUE_RULES.length, 44);
   const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 1);
   assert.equal(era1Rules.length, 16);
   for (const r of WorldSim.ISSUE_RULES) {
@@ -3705,7 +3710,7 @@ check('F14: every fault threshold equals its issue threshold', () => {
   const T = WORLD_DATA.WORLD_THRESHOLDS;
   assert.ok(T, 'data/world-eras.js exports WORLD_THRESHOLDS');
   assert.deepEqual(
-    Object.fromEntries(Object.entries(T).map(([k, v]) => [k, [v.min, v.max ?? null, v.target]])),
+    Object.fromEntries(F14_THRESHOLD_CASES.map((c) => [c.key, [T[c.key].min, T[c.key].max ?? null, T[c.key].target]])),
     { checkpoint_interval_min: [45, 65, 54], mcp_max_steps: [4, 12, 8], team_budget_cap_eur: [250, 400, 300], cpu_limit_cores: [4, null, 4], preStop_sleep_sec: [10, null, 15] },
     'canonical ranges agreed in grilling'
   );
@@ -3869,6 +3874,67 @@ check('F15: M7 covers the multi-provider gateway and managed APIs', () => {
   for (const t of ['fallback', 'TPM', 'semantic_cache_scope', 'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'key_revoke_max_hours', 'key_rotation_days']) {
     assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
   }
+});
+
+const F15_GW = 'platform/llmops/gateway.yaml';
+const F15_SAFE = {
+  cache_key_scope: 'tenant-model-prompt',
+  provider_fallback: 'ordered-before-first-byte',
+  rate_limit_unit: 'tokens-per-key',
+  key_revoke_max_hours: '4',
+  key_rotation_days: '60'
+};
+const F15_RULES = [
+  { id: 'e3-tenant', owner: 'lukas', severity: 'crit', keys: ['cache_key_scope'] },
+  { id: 'e3-keys', owner: 'lukas', severity: 'warn', keys: ['key_revoke_max_hours', 'key_rotation_days'] },
+  { id: 'e3-routing', owner: 'elena', severity: 'crit', keys: ['provider_fallback', 'rate_limit_unit'] }
+];
+
+check('F15: unsafe gateway defaults raise the tenant, key and routing issues', () => {
+  const w = f14World(3);
+  for (const r of F15_RULES) {
+    const issue = f14Issue(w, r.id);
+    assert.ok(issue, `${r.id} fires on the default Era 3 gateway.yaml`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, r.severity, `${r.id} severity`);
+    assert.equal(issue.file, F15_GW, `${r.id} points at gateway.yaml`);
+    for (const k of r.keys) assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+  }
+  for (const r of F15_RULES) {
+    for (const k of r.keys) {
+      const part = f14World(3);
+      for (const [sk, sv] of Object.entries(F15_SAFE)) if (sk !== k) WorldSim.patchFileKey(part, F15_GW, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, F15_GW, k, F15_SAFE[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  assert.equal(f14Issue(f14World(2), 'e3-tenant'), undefined, 'Era 3 rules stay quiet in Era 2');
+});
+
+check('F15: key lifecycle thresholds hold at their boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.key_revoke_max_hours.min, T.key_revoke_max_hours.max], [1, 8], 'revoke within one working day');
+  assert.deepEqual([T.key_rotation_days.min, T.key_rotation_days.max], [30, 90], 'rotate every 30-90 days');
+  const base = { [F15_GW]: F15_SAFE };
+  const cases = [
+    { key: 'key_revoke_max_hours', ok: [1, 8], bad: [0, 9, 72] },
+    { key: 'key_rotation_days', ok: [30, 60, 90], bad: [0, 29, 91] }
+  ];
+  for (const c of cases) {
+    const probe = { key: c.key, era: 3, file: F15_GW, rule: 'e3-keys', fault: null, base };
+    for (const v of c.ok) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-keys clears at ${c.key}=${v}`);
+    for (const v of c.bad) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-keys fires at ${c.key}=${v}`);
+  }
+});
+
+check('F15: Era 3 Canonical Stack clears the F15 issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F15_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F15_GW];
+  for (const k of Object.keys(F15_SAFE)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default gateway.yaml lists ${k}`);
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

@@ -1003,6 +1003,47 @@
       },
       impact: function (m) { m.monthlyBurnEur += 4800; }
     },
+    {
+      id: 'e3-tenant',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Prompt-only semantic cache leaks answers across tenants',
+      detail: 'Set cache_key_scope: tenant-model-prompt in platform/llmops/gateway.yaml.',
+      symptom: 'Team B receives a cached answer generated for Team A because the semantic cache key ignores who asked.',
+      why: 'A semantic cache matches similar prompts by embedding, so the tenant (virtual key / team) and model must be part of the key; otherwise one team\'s private context is served to another.',
+      check: function (ctx) { return ctx.gw.cache_key_scope !== 'tenant-model-prompt'; },
+      impact: function (m) { m.auditScore -= 15; }
+    },
+    {
+      id: 'e3-keys',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Leaked or orphaned gateway keys stay valid for days',
+      detail: 'Set key_revoke_max_hours <= 8 (one working day) and key_rotation_days 30-90 in platform/llmops/gateway.yaml.',
+      symptom: 'A leaver\'s virtual key still works 3 days later and provider master keys have never been rotated.',
+      why: 'Virtual keys are revoked per team within one working day of a leak or leaver; provider master keys rotate every 30-90 days with two overlapping keys so no request fails mid-rotation.',
+      check: function (ctx) {
+        return !withinThreshold('key_revoke_max_hours', ctx.gw.key_revoke_max_hours) || !withinThreshold('key_rotation_days', ctx.gw.key_rotation_days);
+      },
+      impact: function (m) { m.auditScore -= 8; }
+    },
+    {
+      id: 'e3-routing',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'elena',
+      severity: 'crit',
+      title: 'Single-provider routing with request limits fails on outages and 429 storms',
+      detail: 'Set provider_fallback: ordered-before-first-byte and rate_limit_unit: tokens-per-key in platform/llmops/gateway.yaml.',
+      symptom: 'One provider 503 fails every chat request, and one team\'s batch job drains the shared TPM quota so every team gets 429.',
+      why: 'An ordered fallback list (retried only before the first byte streams) survives a provider outage; per-key token limits that sum below the provider quota stop one tenant from starving the rest.',
+      check: function (ctx) { return ctx.gw.provider_fallback !== 'ordered-before-first-byte' || ctx.gw.rate_limit_unit !== 'tokens-per-key'; },
+      impact: function (m) { m.errorRatePct += 1.5; }
+    },
 
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {

@@ -1507,9 +1507,15 @@
         {
           "n": 2,
           "title": "gateway.yaml keys and issue rules",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F15: unsafe gateway defaults raise the tenant, key and routing issues",
+            "F15: key lifecycle thresholds hold at their boundaries",
+            "F15: Era 3 Canonical Stack clears the F15 issues"
+          ],
+          "commit": null,
+          "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, WORLD_THRESHOLDS, Canonical Stacks, clean-ship runs, rule inventory) is the full suite: 109/109 passed. Seen red first: e3-tenant missing. gateway.yaml gains cache_key_scope, provider_fallback, rate_limit_unit, key_revoke_max_hours (1-8), key_rotation_days (30-90); rules e3-tenant (lukas crit), e3-keys (lukas warn), e3-routing (elena crit); Era 3 Canonical Stack sets the safe values. Intended test updates: ISSUE_RULES 41 -> 44, the F05-era clean Era 3 ship patches the five new keys, the F14 threshold deepEqual now checks only its own keys. Not done (out of scope): Topology inspector rows for the new keys; players edit gateway.yaml at the Desk.",
+          "date": "2026-12-07"
         },
         {
           "n": 3,

@@ -133,7 +133,12 @@
             gateway_usage_db: 'async-buffer',
             output_guardrail: 'chunk-400ms',
             mcp_max_steps: '8',
-            team_budget_cap_eur: '300'
+            team_budget_cap_eur: '300',
+            cache_key_scope: 'tenant-model-prompt',
+            provider_fallback: 'ordered-before-first-byte',
+            rate_limit_unit: 'tokens-per-key',
+            key_revoke_max_hours: '4',
+            key_rotation_days: '60'
           }
         },
         topology: {},
@@ -294,12 +299,19 @@
       '# Era 3: 30-Team AI Gateway, CI Evals, Streaming Rails & MCP Bounds',
       '# Async ring-buffered usage DB, >= 686 paired CI cases (690 recommended),',
       '# chunk-400ms streaming guardrail (<60ms inline), bounded mcp_max_steps (4-12), team_budget_cap_eur (250-400).',
+      '# Multi-provider: cache_key_scope: tenant-model-prompt, provider_fallback: ordered-before-first-byte, rate_limit_unit: tokens-per-key,',
+      '# key_revoke_max_hours <= 8 (one working day), key_rotation_days 30-90 with overlapping keys.',
       'gateway_usage_db: blocking-sync',
       'ci_eval_cases: 120',
       'ci_eval_mode: unpaired',
       'output_guardrail: full-buffer',
       'mcp_max_steps: 0',
-      'team_budget_cap_eur: 0'
+      'team_budget_cap_eur: 0',
+      'cache_key_scope: prompt-only',
+      'provider_fallback: none',
+      'rate_limit_unit: requests',
+      'key_revoke_max_hours: 72',
+      'key_rotation_days: 0'
     ].join('\n'),
 
     'platform/ops/governance.yaml': [
@@ -462,7 +474,9 @@
     mcp_max_steps: { min: 4, max: 12, target: 8 },
     team_budget_cap_eur: { min: 250, max: 400, target: 300 },
     cpu_limit_cores: { min: 4, target: 4 },
-    preStop_sleep_sec: { min: 10, target: 15 }
+    preStop_sleep_sec: { min: 10, target: 15 },
+    key_revoke_max_hours: { min: 1, max: 8, target: 4 },
+    key_rotation_days: { min: 30, max: 90, target: 60 }
   };
 
   function withinThreshold(key, value) {
