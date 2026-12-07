@@ -1083,6 +1083,32 @@
       check: function (ctx) { return !withinThreshold('agent_tool_timeout_s', ctx.gw.agent_tool_timeout_s); },
       impact: function (m) { m.errorRatePct += 0.5; }
     },
+    {
+      id: 'e3-trace-context',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Gateway drops traceparent, so one request becomes two traces',
+      detail: 'Set trace_context: w3c-traceparent in platform/llmops/gateway.yaml.',
+      symptom: 'A slow chat request shows an app trace that ends at the gateway and a separate vLLM trace with a new trace-id, so nobody can tell which hop added the latency.',
+      why: 'The W3C traceparent header (00-<trace-id>-<parent-id>-<flags>) must pass app -> gateway -> vLLM so every span, with its gen_ai.* attributes, lands under one trace-id; a gateway that drops or regenerates it splits the trace.',
+      check: function (ctx) { return ctx.gw.trace_context !== 'w3c-traceparent'; },
+      impact: function (m) { m.auditScore -= 5; }
+    },
+    {
+      id: 'e3-eval-gate',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Eval gate runs on a moving dataset with an uncalibrated judge',
+      detail: 'Set eval_dataset_ref: pinned-hash and judge_min_kappa 0.6-1.0 in platform/llmops/gateway.yaml.',
+      symptom: 'CI scores jump between runs of the same prompt because the eval set is "latest", and the LLM judge passes changes that human reviewers fail.',
+      why: 'Pin the eval dataset by content hash so a score change means the model or prompt changed, and trust an LLM judge only after it agrees with ~100-200 human labels at Cohen kappa >= 0.6; re-calibrate when the judge model or rubric changes.',
+      check: function (ctx) { return ctx.gw.eval_dataset_ref !== 'pinned-hash' || !withinThreshold('judge_min_kappa', ctx.gw.judge_min_kappa); },
+      impact: function (m) { m.auditScore -= 8; }
+    },
 
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {
@@ -1144,6 +1170,19 @@
         return retMonths < 6 || ctx.gov.art25_provider_check !== 'true';
       },
       impact: function (m) { m.auditScore -= 40; }
+    },
+    {
+      id: 'e4-quality-signals',
+      eraIdx: 4,
+      file: 'platform/ops/governance.yaml',
+      ownerNpc: 'priya',
+      severity: 'warn',
+      title: 'Cost per token looks fine while tasks quietly fail',
+      detail: 'Set quality_kpi: cost-per-successful-task in platform/ops/governance.yaml.',
+      symptom: 'A cheaper prompt cut cost per token 10%, but thumbs-down doubled and support tickets rose: nobody tracks how many tasks actually succeed.',
+      why: 'Offline evals miss production drift. Cost per successful task (spend / tasks that succeeded) moves when quality drops, so track it with the thumbs-down rate and input drift instead of cost per token alone.',
+      check: function (ctx) { return ctx.gov.quality_kpi !== 'cost-per-successful-task'; },
+      impact: function (m) { m.monthlyBurnEur += 1200; }
     },
 
     // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 16 H100s, Fresh Rebuild) ----

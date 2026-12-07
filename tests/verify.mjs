@@ -494,6 +494,9 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'risky_tool_approval', 'human');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'tool_output_guard', 'classifier');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'agent_tool_timeout_s', '30');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'trace_context', 'w3c-traceparent');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'eval_dataset_ref', 'pinned-hash');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'judge_min_kappa', '0.7');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
   // Clean Era 4
@@ -505,6 +508,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'admission_policy', 'kyverno-cosign');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'audit_retention_months', '6');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'art25_provider_check', 'true');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'quality_kpi', 'cost-per-successful-task');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
   // Clean Era 5: capture tcpdump FIRST (check premature pod delete warning in a fresh temp clone), fix keepalive & 16 H100, run make rebuild-fresh
@@ -1530,8 +1534,8 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   assert.deepEqual(WorldCanvasMod.getActiveStations(w).map((s) => s.id), WorldNav.getActiveStations(w).map((s) => s.id));
   assert.deepEqual(WorldNpcs.findWaypointPath('maya_south', 'espresso'), wpPath);
 
-  // Co-located ISSUE_RULES: all 44 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
-  assert.equal(WorldSim.ISSUE_RULES.length, 47);
+  // Co-located ISSUE_RULES: all 50 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
+  assert.equal(WorldSim.ISSUE_RULES.length, 50);
   const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 1);
   assert.equal(era1Rules.length, 16);
   for (const r of WorldSim.ISSUE_RULES) {
@@ -4153,6 +4157,57 @@ check('F17: M7 covers GenAI tracing, eval gate, agent evals and online signals',
   const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
   for (const t of ['trace_context', 'w3c-traceparent', 'eval_dataset_ref', 'pinned-hash', 'judge_min_kappa', 'cost per successful task', 'gen_ai.']) {
     assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
+const F17_GOV = 'platform/ops/governance.yaml';
+const F17_SAFE = {
+  [F15_GW]: { trace_context: 'w3c-traceparent', eval_dataset_ref: 'pinned-hash', judge_min_kappa: '0.7' },
+  [F17_GOV]: { quality_kpi: 'cost-per-successful-task' }
+};
+const F17_RULES = [
+  { id: 'e3-trace-context', era: 3, file: F15_GW, owner: 'maya', severity: 'warn', keys: ['trace_context'] },
+  { id: 'e3-eval-gate', era: 3, file: F15_GW, owner: 'devon', severity: 'warn', keys: ['eval_dataset_ref', 'judge_min_kappa'] },
+  { id: 'e4-quality-signals', era: 4, file: F17_GOV, owner: 'priya', severity: 'warn', keys: ['quality_kpi'] }
+];
+
+check('F17: default config raises the trace, eval gate and quality signal issues', () => {
+  for (const r of F17_RULES) {
+    const issue = f14Issue(f14World(r.era), r.id);
+    assert.ok(issue, `${r.id} fires on the default Era ${r.era} repo`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, r.severity, `${r.id} severity`);
+    assert.equal(issue.file, r.file, `${r.id} file`);
+    for (const k of r.keys) {
+      assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+      const part = f14World(r.era);
+      const safe = F17_SAFE[r.file];
+      for (const [sk, sv] of Object.entries(safe)) if (sk !== k) WorldSim.patchFileKey(part, r.file, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, r.file, k, safe[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  assert.equal(f14Issue(f14World(2), 'e3-trace-context'), undefined, 'Era 3 rules stay quiet in Era 2');
+  assert.equal(f14Issue(f14World(3), 'e4-quality-signals'), undefined, 'Era 4 rule stays quiet in Era 3');
+});
+
+check('F17: judge kappa holds at its boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.judge_min_kappa.min, T.judge_min_kappa.max], [0.6, 1], 'judge kappa 0.6-1.0');
+  const probe = { key: 'judge_min_kappa', era: 3, file: F15_GW, rule: 'e3-eval-gate', fault: null, base: { [F15_GW]: F17_SAFE[F15_GW] } };
+  for (const v of ['0.6', '0.7', '1.0']) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-eval-gate clears at ${v}`);
+  for (const v of ['0', '0.59', '1.1', 'high']) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-eval-gate fires at ${v}`);
+});
+
+check('F17: Canonical Stacks clear the F17 issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F17_RULES) if (r.era <= era) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+  for (const [file, kvs] of Object.entries(F17_SAFE)) {
+    const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[file];
+    for (const k of Object.keys(kvs)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default ${file} lists ${k}`);
   }
 });
 

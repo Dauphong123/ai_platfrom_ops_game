@@ -143,7 +143,10 @@
             mcp_token_scope: 'per-user-audience',
             risky_tool_approval: 'human',
             tool_output_guard: 'classifier',
-            agent_tool_timeout_s: '30'
+            agent_tool_timeout_s: '30',
+            trace_context: 'w3c-traceparent',
+            eval_dataset_ref: 'pinned-hash',
+            judge_min_kappa: '0.7'
           }
         },
         topology: {},
@@ -184,7 +187,8 @@
             weight_format: 'safetensors',
             admission_policy: 'kyverno-cosign',
             audit_retention_months: '6',
-            art25_provider_check: 'true'
+            art25_provider_check: 'true',
+            quality_kpi: 'cost-per-successful-task'
           }
         },
         topology: {},
@@ -308,6 +312,7 @@
       '# key_revoke_max_hours <= 8 (one working day), key_rotation_days 30-90 with overlapping keys.',
       '# Agents: mcp_tool_policy: allow-list, mcp_token_scope: per-user-audience, tool_output_guard: classifier,',
       '# risky_tool_approval: human, agent_tool_timeout_s 10-120.',
+      '# Observability & evals: trace_context: w3c-traceparent, eval_dataset_ref: pinned-hash, judge_min_kappa 0.6-1.0 (Cohen kappa vs human labels).',
       'gateway_usage_db: blocking-sync',
       'ci_eval_cases: 120',
       'ci_eval_mode: unpaired',
@@ -323,7 +328,10 @@
       'mcp_token_scope: shared-admin',
       'risky_tool_approval: none',
       'tool_output_guard: none',
-      'agent_tool_timeout_s: 0'
+      'agent_tool_timeout_s: 0',
+      'trace_context: none',
+      'eval_dataset_ref: latest',
+      'judge_min_kappa: 0'
     ].join('\n'),
 
     'platform/ops/governance.yaml': [
@@ -333,6 +341,7 @@
       '# Supply chain: weight_format: safetensors | admission_policy: kyverno-cosign',
       '# EU AI Act: the People team\'s vendor CV-screening system is high-risk (Annex III pt 4), so as deployer we keep its logs >= 6 months (Art. 26(6));',
       '#   audit_retention_months >= 6 applies to all gateway logs as internal policy | art25_provider_check: true',
+      '# Online quality: quality_kpi: cost-per-successful-task (spend / tasks that succeeded, next to thumbs-down rate and input drift).',
       'min_replicas_night: 8',
       'cost_attribution: none',
       'page_burn_rule: 1m-spike',
@@ -340,7 +349,8 @@
       'weight_format: pickle-bin',
       'admission_policy: none',
       'audit_retention_months: 1',
-      'art25_provider_check: false'
+      'art25_provider_check: false',
+      'quality_kpi: none'
     ].join('\n'),
 
     'platform/gateway/timeouts.yaml': [
@@ -495,7 +505,8 @@
     preStop_sleep_sec: { min: 10, target: 15 },
     key_revoke_max_hours: { min: 1, max: 8, target: 4 },
     key_rotation_days: { min: 30, max: 90, target: 60 },
-    agent_tool_timeout_s: { min: 10, max: 120, target: 30 }
+    agent_tool_timeout_s: { min: 10, max: 120, target: 30 },
+    judge_min_kappa: { min: 0.6, max: 1, target: 0.7 }
   };
 
   function withinThreshold(key, value) {

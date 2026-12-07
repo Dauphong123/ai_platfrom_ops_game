@@ -1696,16 +1696,22 @@
           "tests": [
             "F17: M7 covers GenAI tracing, eval gate, agent evals and online signals"
           ],
-          "commit": null,
+          "commit": "92820fb",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, runbook data) is the full suite: 119/119 passed. Seen red first: M7 lacked gen_ai.operation.name. M7 gains 6 takeaways (GenAI tracing names, W3C traceparent, eval CI gate, judge calibration, agent evals, online signals), 4 formula lines, Lab 7 Eval gate & trace audit and a checkpoint; runbooks/llmops-gateway.md gains 3 lines. OTel GenAI names verified against open-telemetry/semantic-conventions (Context7) Dec 2026."
         },
         {
           "n": 2,
           "title": "Config keys and rules",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F17: default config raises the trace, eval gate and quality signal issues",
+            "F17: judge kappa holds at its boundaries",
+            "F17: Canonical Stacks clear the F17 issues"
+          ],
+          "commit": null,
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (world-eras data, world-sim rules) is the full suite: 122/122 passed. Seen red first: e3-trace-context did not fire. Added gateway.yaml keys trace_context, eval_dataset_ref, judge_min_kappa (WORLD_THRESHOLDS 0.6-1.0, target 0.7) and governance.yaml quality_kpi; rules e3-trace-context (maya warn), e3-eval-gate (devon warn), e4-quality-signals (priya warn); Era 3/4 Canonical Stacks set them. Updated the clean-playthrough suite with the new keys and the ISSUE_RULES count 47->50 (stale comment 44 fixed)."
         },
         {
           "n": 3,
