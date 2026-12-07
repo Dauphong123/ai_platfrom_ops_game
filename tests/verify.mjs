@@ -3853,6 +3853,24 @@ check('F14: stack matrix columns are correct and the interviews header counts 39
   assert.equal(Number(header[1]), INTERVIEWS.length, 'interviews.js header count matches the data');
 });
 
+check('F15: M7 covers the multi-provider gateway and managed APIs', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    '/v1/chat/completions', '/v1/embeddings', '/v1/models',
+    'fallback', 'before the first byte', 'TPM', 'semantic cache', 'semantic_cache_scope',
+    'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'Vertex AI',
+    'provisioned throughput', 'data residency', 'break-even', 'one working day', 'rotat'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab5 = m7.labs.find((l) => /^5\./.test(l.name));
+  assert.ok(lab5 && /fallback/i.test(lab5.name + lab5.proves), 'M7 has Lab 5 on multi-provider routing & fallback');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['fallback', 'TPM', 'semantic_cache_scope', 'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'key_revoke_max_hours', 'key_rotation_days']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

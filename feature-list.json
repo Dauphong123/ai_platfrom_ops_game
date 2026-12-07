@@ -1487,7 +1487,45 @@
         "At least 3 new incidents (provider outage fallback, cache key leak across tenants, rate-limit storm) with labs",
         "At least 10 new questions and 3 interview prompts; verify.mjs inventory counts updated"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-03",
+      "branch": "feature/F15-llm-gateway",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch stacked on feature/F14-integrity-cleanup. (Q2) expand M7, no new module: takeaways for OpenAI-compatible API surface (/v1/chat/completions, /v1/embeddings, /v1/models, streaming), provider routing (aliases, weighted/latency/cost), ordered fallbacks on 429/5xx/timeout only before first byte, token rate limits (TPM/RPM per key/team), exact vs semantic caching, quotas and cost controls; new formula line; new Lab 5 Multi-provider routing & fallback; runbooks/llmops-gateway.md mirrors it (runbook count stays 10). (Q3) managed APIs AWS Bedrock, Azure AI Foundry, Vertex AI as providers behind the same gateway + self-hosted vs managed trade-offs (EU residency, per-token vs GPU-hour break-even, provisioned vs on-demand quotas, model choice, ops burden); content only. (Q4) Era 3 gateway.yaml keys cache_key_scope prompt-only->tenant-model-prompt, provider_fallback none->ordered-before-first-byte, rate_limit_unit requests->tokens-per-key, key_revoke_max_hours 72->max 8, key_rotation_days 0->30-90; rules e3-tenant (lukas, crit), e3-keys (lukas, warn), e3-routing (elena, crit); numeric ranges in WORLD_THRESHOLDS; Era 3 Canonical Stack sets all five. (Q5) no new Recurring Faults (stays 6). (Q6) 3 M7 case files with full Pager labs: CASE-10 provider outage without fallback, CASE-11 cross-tenant semantic cache leak, CASE-12 rate-limit retry storm; incidents 21->24, casefiles 9->12; fictional CLIs added to SIMULATED_CLIS. (Q7) 10 new M7 questions m7-q15..q24, 3 interview prompts int-l7-*, interviews 39->42 with header and counts. (Q8) issuance within one working day and revocation <= 8h for joiners/leavers/leaks; provider master-key rotation every 30-90 days with overlapping keys; only revoke + rotation are yaml keys. (Q9) GLOSSARY gains Virtual Key and Tenant; no ADR. Journey: As a learner preparing for DACH AI-platform roles, I want to run a multi-provider OpenAI-compatible gateway in the game, so that I can explain and operate routing, fallbacks, limits, caching, tenants and keys in interviews and on the job. Acceptance: M7 names all listed topics and the three managed APIs; default Era 3 repo raises e3-tenant, e3-keys, e3-routing; in-range values clear them and one-outside values trigger them (revoke 8 ok / 9 fires; rotation 30-90 ok, 29 and 91 fire); Era 3 Canonical Stack has no F15 issues; 24 incidents (12 casefiles) with complete labs and simulated CLIs tagged; >= 10 new M7 questions; 42 interviews.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "M7 content and runbook",
+          "status": "done",
+          "tests": [
+            "F15: M7 covers the multi-provider gateway and managed APIs"
+          ],
+          "commit": null,
+          "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, codex/campaign views, runbook data) is the full suite: 106/106 passed. Seen red first: M7 lacked /v1/chat/completions. M7 gains 6 takeaways (API surface, routing/fallback before first byte, token limits, tenant-scoped semantic cache, managed APIs + trade-offs, key lifecycle), 2 formula lines, Lab 5 and a checkpoint; runbooks/llmops-gateway.md gains 4 lines. Names verified Dec 2026: Azure AI Foundry -> Microsoft Foundry (Jan 2026), Vertex AI -> Gemini Enterprise Agent Platform (Apr 2026); LiteLLM semantic_cache_scope key|end_user from docs.",
+          "date": "2026-12-07"
+        },
+        {
+          "n": 2,
+          "title": "gateway.yaml keys and issue rules",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Three gateway case files with Pager labs",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Questions, interviews and glossary",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F16",

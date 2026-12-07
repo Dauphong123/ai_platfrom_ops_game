@@ -266,24 +266,34 @@
         'Tracing: OpenTelemetry GenAI semantic conventions + Langfuse/Jaeger (written async off hot path). NEVER log PII prompts unless allowed & documented.',
         '3 Eval Modes & CI Math: Exact/rule, Reference comparison, Calibrated judge. n=120 (±6 pts) & n=200 (SE 2.1%, ±4.2 pts) hide 3-5 pt drops! ~690 unpaired cases per version catch a 5-pt drop; pairing the same prompts (McNemar) shrinks n when few cases flip between versions (low discordant rate). Gate releases on paired evals + 5% canary.',
         'Guardrail Latency Budget: 1s SLO - 600ms model = 400ms remaining -> PII regex (few ms, inline), small classifier (tens of ms, inline), LLM-as-judge (hundreds of ms, async sample ONLY).',
-        'Streaming Safety & Agent Loops: Check streaming outputs in lookahead chunks (fixing TTFT == total time). Cap MCP agent retry storms (40 calls/req, 60->190 EUR/d) via per-session step/token limits & alerts on tokens/req.'
+        'Streaming Safety & Agent Loops: Check streaming outputs in lookahead chunks (fixing TTFT == total time). Cap MCP agent retry storms (40 calls/req, 60->190 EUR/d) via per-session step/token limits & alerts on tokens/req.',
+        'OpenAI-compatible API surface: apps only speak /v1/chat/completions (SSE when stream: true), /v1/embeddings and /v1/models. The gateway maps one public alias (chat-small) to many provider deployments, so swapping providers never touches app code.',
+        'Routing & fallbacks: route an alias by weight, latency or cost. On 429/5xx/timeout retry with backoff + jitter (honour Retry-After), then fall back down an ordered list (self-hosted vLLM -> managed API) ONLY before the first byte has streamed. Cool down a failing deployment (LiteLLM allowed_fails + cooldown_time) instead of hammering it.',
+        'Rate limits in tokens: give every virtual key and team a TPM/RPM limit (LiteLLM tpm_limit / rpm_limit) that sums below the shared provider quota, so one batch job cannot drain the TPM every team shares. Budgets (max_budget + budget_duration) cap spend the same way.',
+        'Caching: an exact cache (hash of model + params + messages) is safe. A semantic cache answers similar prompts from embeddings and MUST stay inside one tenant: LiteLLM scopes it to the virtual key/team by default and needs semantic_cache_scope: end_user when one key serves many end customers. Never share one key across tenants; skip caching for tool calls and personalised answers.',
+        'Managed APIs sit behind the same gateway: AWS Bedrock, Microsoft Foundry (Azure AI Foundry until Jan 2026) and Gemini Enterprise Agent Platform (Vertex AI until Apr 2026). Self-hosted vs managed: data residency (EU regions / EU data zones), cost per token vs GPU-hour break-even, on-demand quotas that throttle vs paid provisioned throughput, open-weight vs closed frontier models, and who carries the on-call pager.',
+        'Tenants & key lifecycle: a new team (tenant) gets its own virtual key within one working day; a leaver\'s or leaked key is revoked within <= 8h (key_revoke_max_hours: 8); provider master keys are rotated every 30-90 days (key_rotation_days) with two overlapping keys so no request fails mid-rotation.'
       ],
       formulasOrCommands: [
         'SE = sqrt(p * (1 - p) / n)   # n=200, p=0.9 -> SE ≈ 2.1% -> 95% CI ±4.2%',
         '5-pt drop detection (95% conf, 80% power) ≈ 690 unpaired cases per version (90% -> 85%); a 3-pt drop needs ~2,000 unpaired',
         'Paired (McNemar): n ≈ (1.96*sqrt(p_d) + 0.84*sqrt(p_d - d^2))^2 / d^2   # p_d = discordant rate; 690 paired catches a 3-pt drop only if <= ~8% of cases flip',
-        'Team budget = 1.5-2x monthly baseline (alert @ 80%, block/downgrade @ 100%)'
+        'Team budget = 1.5-2x monthly baseline (alert @ 80%, block/downgrade @ 100%)',
+        'Sum of per-key TPM limits <= 0.8 x provider TPM quota   # 20% headroom so one key at its limit cannot starve the rest',
+        'Self-host break-even: tokens/month x managed EUR per token > GPU-hours x EUR per GPU-hour + on-call cost   # only at steady high utilisation'
       ],
       labs: [
         { name: '1. Gateway keys & budgets', proves: 'Model allow-lists, budget block, and fallback logs on self-hosted down', time: '2 h' },
         { name: '2. One trace end to end', proves: 'Single OTel trace across proxy/gateway/vLLM; dropping header splits trace', time: '2 h' },
         { name: '3. Eval gate in CI', proves: 'Deliberately worse prompt fails CI; report CI intervals not point numbers', time: '2 h' },
-        { name: '4. Guardrails measured', proves: 'Caught attacks, false positives, p95 added latency table, streaming preserved', time: '2 h' }
+        { name: '4. Guardrails measured', proves: 'Caught attacks, false positives, p95 added latency table, streaming preserved', time: '2 h' },
+        { name: '5. Multi-provider routing & fallback', proves: 'Kill the self-hosted pool and requests fall back to a managed API before the first byte; one key over its TPM gets 429 while other teams stay green', time: '2 h' }
       ],
       checkpoint: [
         'Explain why 200 eval cases miss a 5-point drop, why ~690 is the unpaired size, and how the discordant rate sets the paired (McNemar) size.',
         'Give the 30-team gateway system design out loud in 35 minutes.',
-        'Pass all 4 Milestone 7 tests (Budget, Fallback, Trace, Gate).'
+        'Pass all 4 Milestone 7 tests (Budget, Fallback, Trace, Gate).',
+        'Argue self-hosted vLLM vs AWS Bedrock / Microsoft Foundry / Gemini Enterprise Agent Platform for one workload: residency, break-even, quotas, on-call.'
       ]
     },
     {

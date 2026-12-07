@@ -401,7 +401,11 @@
       '- Run `LiteLLM` + `Agent Router` (`Sep 2026` two-stage router) with async ring-buffered usage writes (DB contention must never block streaming inference).',
       '- Eval power: `200` unpaired cases give `+-4.2%` confidence noise and miss `88% -> 85%` regressions! `~686-690` unpaired cases catch a 5-pt drop; paired on the same prompts, 690 catch a 3-pt drop only if <= ~8% of cases flip (discordant rate). Gate releases on paired evals (200 for fast PR smoke checks).',
       '- Guardrails budget: `1,000ms SLO - 600ms model = 400ms` total budget! Keep regex PII + small classifier `< 60ms` inline, run output scan on `chunk` lookahead windows (never full-response buffering!), and run slow LLM-as-Judge async.',
-      '- Trace with OpenTelemetry GenAI semantic conventions (redacted prompts) and cap MCP agent loops (`<= 12` steps, `1.5-2x` = `~300 EUR` monthly cap vs `180 EUR` spend).'
+      '- Trace with OpenTelemetry GenAI semantic conventions (redacted prompts) and cap MCP agent loops (`<= 12` steps, `1.5-2x` = `~300 EUR` monthly cap vs `180 EUR` spend).',
+      '- Multi-provider routing: one OpenAI-compatible alias -> self-hosted vLLM, AWS Bedrock, Microsoft Foundry (ex Azure AI Foundry) or Gemini Enterprise Agent Platform (ex Vertex AI). `provider_fallback: ordered-before-first-byte` retries 429/5xx/timeout with jitter + `Retry-After`, then falls back down the list; never after a byte has streamed.',
+      '- Limits in tokens: `rate_limit_unit: tokens-per-key` gives every virtual key its own TPM/RPM (sum <= 0.8 x provider quota) so one batch job cannot 429 every team.',
+      '- Tenant separation: `cache_key_scope: tenant-model-prompt` (LiteLLM: one virtual key per tenant, `semantic_cache_scope: end_user` when one key serves many customers). A prompt-only semantic cache serves team A\'s answer to team B.',
+      '- Key lifecycle: issue a team key within one working day, `key_revoke_max_hours <= 8` for leavers and leaks, `key_rotation_days` 30-90 for provider master keys with two overlapping keys.'
     ].join('\n'),
 
     'runbooks/governance-eu.md': [
