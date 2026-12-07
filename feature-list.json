@@ -1720,16 +1720,21 @@
           "tests": [
             "F17: tracing and eval gate case files have complete labs"
           ],
-          "commit": null,
+          "commit": "33d790b",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (incidents data, pager labs, README) is the full suite: 123/123 passed. Seen red first: inc-case-split-trace missing. Added CASE-15 inc-case-split-trace (gateway drops traceparent, vLLM queue blamed on gateway) and CASE-16 inc-case-judge-drift (uncalibrated judge kappa 0.31 + latest dataset with contaminated few-shot cases) with labs; kappa control is a 0.6-1.0 range check. Incident counts 26->28 / casefiles 14->16 in the older suites; F16 README check now uses INCIDENTS.length instead of a hardcoded 26."
         },
         {
           "n": 4,
           "title": "Questions, interviews, NPC topics, glossary, README",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F17: M7 has the new eval and tracing questions, interview prompts and glossary terms",
+            "F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing"
+          ],
+          "commit": null,
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview data, NPC knowledge, shell evidence, glossary, README) is the full suite: 125/125 passed. Seen red first: m7-q33 missing. Added m7-q33..q40 (choice/terminal/numeric/order), int-l7-10 and int-l7-11, Devon knowledge k-eval-gate and k-agent-evals, Maya k-genai-tracing, evidence ev-split-trace (new shell command kubectl logs deploy/llm-gateway) and ev-judge-uncalibrated (promptfoo eval), Era 3 suggested prompts for Devon and Maya (Era 1 prompts unchanged), GLOSSARY Judge Calibration and Cost per Successful Task, README counts 176 questions / 46 prompts. Older interview count asserts 44->46 and the interviews.js header; F16 README prompt count now uses INTERVIEWS.length."
         }
       ]
     },

@@ -3,7 +3,7 @@
   var AIPE = (root.AIPE = root.AIPE || {});
 
   var QUESTIONS_M7_M10 = [
-    // ================= MODULE 7 (32 questions) =================
+    // ================= MODULE 7 (40 questions) =================
     {
       id: 'm7-q1',
       moduleId: 'm7',
@@ -428,6 +428,111 @@
         'Scan the tool output with a classifier before it reaches the model'
       ],
       explanation: 'Allowed? -> whose rights? -> risky? -> run bounded and traced -> treat the result as untrusted input.'
+    },
+    {
+      id: 'm7-q33',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'An app sends traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01 to the gateway. What must the gateway send on to vLLM?',
+      options: [
+        'A brand-new traceparent so each hop has its own trace',
+        'traceparent with the same 32-hex trace-id and a new 16-hex parent-id (the gateway span), so app, gateway and vLLM spans join one trace',
+        'Nothing: vLLM traces are collected separately',
+        'The same header unchanged, including the app\'s parent-id'
+      ],
+      answer: 1,
+      explanation: 'W3C traceparent is version-traceid-parentid-flags. Every hop keeps the trace-id and puts its own span-id in parent-id. A new trace-id splits the trace; forwarding the app parent-id unchanged makes vLLM a sibling of the gateway span instead of its child.'
+    },
+    {
+      id: 'm7-q34',
+      moduleId: 'm7',
+      type: 'terminal',
+      prompt: 'p95 TTFT is 2.8 s and everyone blames the gateway span. Maya pulls the gateway log. What is really wrong?',
+      terminal: '$ kubectl logs deploy/llm-gateway | grep req-7f3a\n{"in_traceparent":"00-4bf92f35...4736-00f067aa0ba902b7-01","out_traceparent":"00-9c1e07d2...6071-5a1d3c7e9b2f4a60-01"}\n$ grep trace_context platform/llmops/gateway.yaml\ntrace_context: none',
+      options: [
+        'The gateway is CPU throttled',
+        'The OTel collector drops spans',
+        'The gateway starts a new trace-id, so the vLLM span (with its queue time) lands in a separate trace and the gateway span hides the vLLM wait; set trace_context: w3c-traceparent',
+        'vLLM ignores the traceparent header'
+      ],
+      answer: 2,
+      explanation: 'Different trace-ids on the way in and out mean propagation is broken at the gateway. Fix it, replay the request, and read one trace from app to vLLM before blaming any hop.'
+    },
+    {
+      id: 'm7-q35',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'The gateway maps the alias chat-small to a self-hosted Llama deployment. Which OTel GenAI attributes show what was asked for and what actually answered?',
+      options: [
+        'http.route and http.status_code',
+        'service.name and service.version',
+        'gen_ai.input.messages and gen_ai.output.messages',
+        'gen_ai.request.model (chat-small, the alias asked for) and gen_ai.response.model (the deployment that answered), next to gen_ai.provider.name and gen_ai.usage.input_tokens / output_tokens'
+      ],
+      answer: 3,
+      explanation: 'Request vs response model is how traces show routing and fallbacks. gen_ai.input.messages / output.messages hold prompt and reply text and are opt-in only, because they carry PII.'
+    },
+    {
+      id: 'm7-q36',
+      moduleId: 'm7',
+      type: 'numeric',
+      prompt: 'An LLM judge agrees with human labels on 85% of 150 cases (p_o = 0.85). Chance agreement for their label mix is p_e = 0.5. What is Cohen kappa?',
+      unit: 'kappa',
+      expected: 0.7,
+      tolerance: 0.01,
+      explanation: 'kappa = (p_o - p_e) / (1 - p_e) = (0.85 - 0.5) / 0.5 = 0.7. That clears the judge_min_kappa 0.6 gate; raw 85% agreement alone says little when half of it would happen by chance.'
+    },
+    {
+      id: 'm7-q37',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'The CI eval gate passed a prompt that users then rated far worse. The judge model was upgraded last month, and the eval set is "latest" and now holds the new prompt\'s few-shot examples. What fixes the gate?',
+      options: [
+        'Pin the dataset by content hash with a frozen holdout and drop the contamination (the few-shot cases), re-calibrate the new judge against ~100-200 human labels until kappa >= 0.6, and gate on the paired CI of the difference',
+        'Double the eval set and keep the judge',
+        'Switch to a bigger judge model and skip human labels',
+        'Remove the gate and watch user feedback'
+      ],
+      answer: 0,
+      explanation: 'More cases cut noise, not bias. The gate needs a fixed set of questions and a judge proven to agree with humans, re-checked every time the judge or rubric changes.'
+    },
+    {
+      id: 'm7-q38',
+      moduleId: 'm7',
+      type: 'numeric',
+      prompt: 'An agent completes a task on 90% of single runs. Assuming independent runs, what is pass^k for k = 3 (all three repeated runs succeed)?',
+      unit: 'probability',
+      expected: 0.729,
+      tolerance: 0.005,
+      explanation: 'pass^k = p^k = 0.9^3 = 0.729. Report pass^k next to pass@1: users meet the agent many times, so a 90% agent fails someone often.'
+    },
+    {
+      id: 'm7-q39',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'Which eval best tells you a refund agent is ready to ship?',
+      options: [
+        'BLEU score of its final reply against a reference text',
+        'Average tokens per run',
+        'Score task success (the refund is in the right end state), tool-call correctness (right tool, arguments valid against the schema, right order), a trajectory check (no forbidden or needless steps), and pass^k over repeated runs',
+        'A judge rating of how friendly the reply sounds'
+      ],
+      answer: 2,
+      explanation: 'Agent evals score what the agent did, not only what it said: end state, each tool call and the path it took, repeated to measure reliability.'
+    },
+    {
+      id: 'm7-q40',
+      moduleId: 'm7',
+      type: 'order',
+      prompt: 'Order the checks for one prompt release, from CI to production:',
+      items: [
+        'Run the eval set pinned by content hash (frozen holdout, contamination checked)',
+        'Score candidate and baseline paired, with a judge calibrated to kappa >= 0.6 against human labels',
+        'Gate on the 95% CI of the paired difference',
+        'Ship to a 5% canary with one trace per request (traceparent end to end)',
+        'Watch thumbs-down rate, input drift and cost per successful task before full rollout'
+      ],
+      explanation: 'Fixed data -> trustworthy measurement -> decision on the difference -> limited exposure, traced -> online signals offline evals cannot see.'
     },
 
     // ================= MODULE 8 (14 questions) =================

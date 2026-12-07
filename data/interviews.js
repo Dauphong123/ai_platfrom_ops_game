@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  // 44 Official Interview Practice Questions across Lectures 1-10
+  // 46 Official Interview Practice Questions across Lectures 1-10
   var INTERVIEWS = [
     // Lecture 1 (5)
     {
@@ -343,7 +343,7 @@
       ]
     },
 
-    // Lecture 7 (9)
+    // Lecture 7 (11)
     {
       id: 'int-l7-1',
       moduleId: 'm7',
@@ -458,6 +458,32 @@
         'No token passthrough; separate token for downstream APIs',
         'Short-lived per-user credentials and a tool allow-list',
         'Explains the shared-token blast radius and lost audit trail'
+      ]
+    },
+    {
+      id: 'int-l7-10',
+      moduleId: 'm7',
+      roundType: 'Design',
+      question: 'Design the CI eval gate for prompt and model changes on a shared LLM platform. How do you know the gate itself can be trusted?',
+      modelAnswer: 'The eval set is pinned by content hash, versioned with the code, with a frozen holdout that is never used for prompt tuning and a contamination check against few-shot examples and fine-tuning data. Candidate and baseline run on the same cases, so the gate decides on the paired difference and its 95% CI (McNemar or paired bootstrap), not on two point scores; ~690 paired cases catch a 3-pt drop when few cases flip. Scoring mixes exact rules, reference checks and an LLM judge, and the judge is only trusted after ~100-200 human labels give Cohen kappa >= 0.6, re-calibrated whenever the judge model, prompt or rubric changes. Agents add task success, tool-call correctness and pass^k. After the gate, a 5% canary and online signals (thumbs-down, drift, cost per successful task) catch what offline evals miss.',
+      rubric: [
+        'Dataset pinned by hash with frozen holdout and contamination check',
+        'Paired comparison gated on the CI of the difference',
+        'Judge calibrated against human labels (kappa >= 0.6) and re-calibrated on change',
+        'Canary plus online signals after the gate'
+      ]
+    },
+    {
+      id: 'int-l7-11',
+      moduleId: 'm7',
+      roundType: 'Debugging',
+      question: 'An agent request takes 40 s. Walk through tracing it end to end and finding the slow step.',
+      modelAnswer: 'First check the trace is whole: the W3C traceparent must pass app -> gateway -> vLLM and to every MCP tool, so all spans share one trace-id; a gateway that starts a new trace splits it and blames the wrong hop. Then read the tree: an invoke_agent span, one chat {model} span per model call with gen_ai.request.model / gen_ai.response.model, gen_ai.usage.input_tokens / output_tokens and TTFT, and one execute_tool {tool} span per tool call with duration and status. Look for the long pole: one slow tool (needs a per-tool timeout), many repeated steps (loop, step cap), or long chat spans (queue time on vLLM). Prompt text is opt-in, so redacted spans still show where time and tokens went. Tie it to money with cost per successful task.',
+      rubric: [
+        'Confirms one trace-id end to end via traceparent before reading it',
+        'Names GenAI span types and attributes (invoke_agent, chat, execute_tool, gen_ai.*)',
+        'Finds the long pole: slow tool, loop, or model queue',
+        'Keeps prompt content opt-in and links latency to cost'
       ]
     },
 

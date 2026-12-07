@@ -167,3 +167,11 @@ _Avoid_: jailbreak, prompt attack (too broad)
 **Tool Allow-list**:
 The set of MCP tools one agent may call, granted at the gateway. Anything not on it cannot be called, whatever the model asks for.
 _Avoid_: tool registry, tool catalog (those list every tool, not what one agent may use)
+
+**Judge Calibration**:
+Checking an LLM judge against human labels on the same cases before its scores are trusted in an eval gate, and checking again whenever the judge, its prompt or the rubric changes. The gate accepts the judge only above a minimum agreement (Cohen kappa).
+_Avoid_: judge tuning, judge accuracy (agreement is measured against people, not ground truth)
+
+**Cost per Successful Task**:
+Total spend divided by the number of tasks that actually succeeded. It rises when quality drops even if cost per token falls, so it is the cost figure the platform reports next to user feedback.
+_Avoid_: cost per request, cost per token (both ignore whether the task worked)

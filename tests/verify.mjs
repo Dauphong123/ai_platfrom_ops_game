@@ -174,7 +174,7 @@ check('All 32 math drills match independent programmatic computations', () => {
 });
 
 // 6. Blueprints, Interviews, Lightning Cards
-check('All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validate cleanly', () => {
+check('All 4 blueprints, 46 interview prompts, and >= 50 lightning cards validate cleanly', () => {
   assert.equal(BLUEPRINTS.length, 4);
   for (const bp of BLUEPRINTS) {
     assert.ok(bp.sections.length >= 2);
@@ -188,7 +188,7 @@ check('All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validat
     }
   }
   assert.ok(INTERVIEWS.length >= 36, `Expected >= 36 interview questions, got ${INTERVIEWS.length}`);
-  assert.equal(INTERVIEWS.length, 44);
+  assert.equal(INTERVIEWS.length, 46);
   const intIds = new Set();
   for (const q of INTERVIEWS) {
     assert.equal(intIds.has(q.id), false, `Duplicate interview ID ${q.id}`);
@@ -4113,7 +4113,7 @@ check('F16: M7 has the new agent security questions, interview prompts and gloss
   const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
   for (const t of ['indirect prompt injection', 'human approval', 'audience', 'allow-list']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes('44 mock interview prompts'), 'README counts questions and 44 prompts');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes(`${INTERVIEWS.length} mock interview prompts`), 'README counts questions and every prompt');
   const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
   for (const term of ['**Indirect Prompt Injection**:', '**Tool Allow-list**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
 });
@@ -4251,6 +4251,58 @@ check('F17: tracing and eval gate case files have complete labs', () => {
   assert.equal(PagerLabs.evaluatePatch(judgeLab, vals).fixed, false, 'kappa 0.5 does not fix CASE-16');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('28 Incident Labs'), 'README counts 28 Incident Labs');
+});
+
+check('F17: M7 has the new eval and tracing questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `m7-q${33 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['traceparent', 'gen_ai.', 'kappa', 'human labels', 'pinned', 'contamination', 'paired', 'task success', 'tool-call', 'pass^k', 'cost per successful task', 'drift']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  assert.ok(new Set(qs.map((q) => q.type)).size >= 3, 'new questions mix at least 3 types');
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-10', 'int-l7-11'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${10 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['pinned', 'kappa', 'paired', 'traceparent', 'execute_tool', 'cost per successful task']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes('46 mock interview prompts'), 'README counts questions and 46 prompts');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Judge Calibration**:', '**Cost per Successful Task**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing', () => {
+  const calm = canonicalWorld(3);
+  const gate = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we gate a prompt change in CI?');
+  for (const t of ['eval_dataset_ref', 'judge_min_kappa', 'kappa', 'paired']) assert.ok(gate.text.includes(t), `Devon eval gate answer names ${t}`);
+  const agent = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we evaluate tool-calling agents?');
+  for (const t of ['task success', 'tool-call correctness', 'pass^k']) assert.ok(agent.text.includes(t), `Devon agent eval answer names ${t}`);
+  const trace = WorldNpcs.buildInteractiveReply(calm, 'maya', 'Why did the trace split at the gateway?');
+  for (const t of ['traceparent', 'trace_context', 'gen_ai.']) assert.ok(trace.text.includes(t), `Maya tracing answer names ${t}`);
+  assert.ok(WorldNpcs.getSuggestedQuestions(calm, 'devon').includes('How do we gate a prompt change in CI?'), 'Devon suggests the eval gate question in Era 3');
+  assert.ok(WorldNpcs.getSuggestedQuestions(calm, 'maya').includes('Why did the trace split at the gateway?'), 'Maya suggests the trace question in Era 3');
+  const era1 = canonicalWorld(1);
+  assert.equal(WorldNpcs.getSuggestedQuestions(era1, 'maya').includes('Why did the trace split at the gateway?'), false, 'Era 1 Maya keeps her Era 1 prompts');
+
+  const evid = [
+    { cmd: 'kubectl logs deploy/llm-gateway', id: 'ev-split-trace', npc: 'maya', line: 'traceparent' },
+    { cmd: 'promptfoo eval', id: 'ev-judge-uncalibrated', npc: 'devon', line: 'kappa' }
+  ];
+  for (const e of evid) {
+    const w = f14World(3);
+    w.metrics = WorldSim.evaluateWorld(w);
+    const out = WorldShell.exec(w, e.cmd);
+    assert.ok(out.output.some((l) => l.includes(e.line)), `${e.cmd} prints ${e.line}`);
+    assert.ok(w.evidence.some((x) => x.id === e.id), `${e.id} captured on unsafe gateway.yaml`);
+    assert.equal(WorldNpcs.presentEvidence(w, e.npc, e.id, State).relevant, true, `${e.npc} owns ${e.id}`);
+    const safe = canonicalWorld(3);
+    safe.metrics = WorldSim.evaluateWorld(safe);
+    WorldShell.exec(safe, e.cmd);
+    assert.equal((safe.evidence || []).some((x) => x.id === e.id), false, `no ${e.id} once gateway.yaml is safe`);
+  }
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

@@ -86,6 +86,7 @@
     'mlflow inspect',
     'litellm top-spenders',
     'promptfoo eval',
+    'kubectl logs deploy/llm-gateway',
     'kubectl cost namespace',
     'cosign verify ghcr.io/kestrel/proxy:prod',
     'audit-log query'
@@ -101,7 +102,7 @@
     var map = {
       1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
       2: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'kubectl logs deploy/llm-gateway', 'curl -w', 'cat runbooks/llmops-gateway.md'],
       4: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
       5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
@@ -833,6 +834,22 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
+    if (low === 'kubectl logs deploy/llm-gateway') {
+      var propagated = gw.trace_context === 'w3c-traceparent';
+      out.push('req=req-7f3a in_traceparent=00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
+      out.push('req=req-7f3a out_traceparent=00-' + (propagated ? '4bf92f3577b34da6a3ce929d0e0e4736' : '9c1e07d2a8b54f6e8d3a1b2c4e5f6071') + '-5a1d3c7e9b2f4a60-01 trace_context=' + (gw.trace_context || 'none'));
+      out.push('span="chat chat-small" gen_ai.provider.name=openai gen_ai.request.model=chat-small gen_ai.response.model=llama-3.1-8b-int4 gen_ai.usage.input_tokens=812 gen_ai.usage.output_tokens=214');
+      if (!propagated) {
+        recordEv(world, d, {
+          id: 'ev-split-trace',
+          title: 'Gateway Splits the Trace',
+          source: cmd,
+          summary: 'The gateway sends a new trace-id to vLLM, so the vLLM queue time sits in a separate trace and the gateway span looks slow.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
     if (low === 'kubectl logs deploy/support-agent') {
       out.push('step=3 tool=fetch_url guard=' + (gw.tool_output_guard || 'none') + ' url=https://help-forum.example/thread/8812');
       out.push('step=5 tool=send_email approval=' + (gw.risky_tool_approval || 'none') + ' to=export@mailbox-relay.example');
@@ -1067,6 +1084,16 @@
           title: 'Underpowered CI Eval Gate',
           source: cmd,
           summary: evalN + ' ' + (gw.ci_eval_mode || 'unpaired') + ' evals carry ±' + evalHalf + ' pts noise per version; need >= 686 paired.'
+        }, captured);
+      }
+      var kappa = Number(gw.judge_min_kappa) || 0;
+      out.push('Eval dataset=' + (gw.eval_dataset_ref || 'latest') + ' | Judge kappa vs human labels >= ' + kappa + ' (gate needs pinned-hash + kappa >= 0.6)');
+      if (gw.eval_dataset_ref !== 'pinned-hash' || kappa < 0.6 || kappa > 1) {
+        recordEv(world, d, {
+          id: 'ev-judge-uncalibrated',
+          title: 'Uncalibrated Judge on a Moving Eval Set',
+          source: cmd,
+          summary: 'Eval set ' + (gw.eval_dataset_ref || 'latest') + ', judge kappa floor ' + kappa + ': the gate can pass releases humans would fail.'
         }, captured);
       }
       if ((parseInt(gw.mcp_max_steps, 10) || 0) === 0 || (parseInt(gw.team_budget_cap_eur, 10) || 0) === 0) {

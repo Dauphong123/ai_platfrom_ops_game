@@ -250,6 +250,33 @@
       answer: 'Indirect prompt injection hides instructions in what the agent reads: web pages, emails, RAG chunks, any tool output. A prompt rule will not stop it. Set `tool_output_guard: classifier` (Prompt Guard 2 on tool output and RAG chunks, Llama Guard 4 or NeMo Guardrails on replies), keep tools least-privilege, and set `risky_tool_approval: human` so send, pay, delete and outbound calls wait for a person.'
     },
     {
+      id: 'k-eval-gate',
+      keywords: ['eval gate', 'prompt change', 'gate a', 'judge', 'kappa', 'calibrat', 'human label', 'pinned', 'holdout', 'contaminat', 'dataset'],
+      ownerNpc: 'devon',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'promptfoo eval',
+      station: 'desk',
+      answer: 'Pin the eval set by content hash (`eval_dataset_ref: pinned-hash`) with a frozen holdout and a contamination check, so a score change means the prompt changed and not the questions. Run candidate and baseline paired on the same cases and gate on the 95% CI of the difference. Trust an LLM judge only after ~100-200 human labels give Cohen kappa >= 0.6 (`judge_min_kappa: 0.6`), and re-calibrate it whenever the judge model or rubric changes.'
+    },
+    {
+      id: 'k-agent-evals',
+      keywords: ['agent eval', 'evaluate tool', 'tool-calling', 'tool calling', 'task success', 'tool-call', 'trajectory', 'pass^k', 'pass@'],
+      ownerNpc: 'devon',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'promptfoo eval',
+      station: 'desk',
+      answer: 'Score what the agent did: task success (is the end state right), tool-call correctness (right tool, arguments valid against the schema, right order) and the trajectory (no forbidden or needless steps within `mcp_max_steps`). Repeat each task and report pass^k next to pass@1: at 90% per run, pass^3 is only 73%.'
+    },
+    {
+      id: 'k-genai-tracing',
+      keywords: ['trace', 'traceparent', 'split', 'span', 'gen_ai', 'opentelemetry', 'otel', 'jaeger', 'langfuse'],
+      ownerNpc: 'maya',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'kubectl logs deploy/llm-gateway',
+      station: 'desk',
+      answer: 'A trace splits when one hop drops the W3C `traceparent` (00-<trace-id>-<parent-id>-<flags>) and starts a new trace-id. Set `trace_context: w3c-traceparent` so app, gateway and vLLM share one trace-id. Then every model call is a `chat {model}` span with `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` / `gen_ai.response.model` and `gen_ai.usage.input_tokens` / `output_tokens`, and every tool call an `execute_tool` span. Prompt text stays opt-in.'
+    },
+    {
       id: 'k-econnreset-6step',
       keywords: ['econnreset', '0.9', '0.9%', 'tcpdump', 'fin', 'rst', 'keepalive', 'timeouts', '30s', '5s', '4s', 'six-step', '6-step', 'triage'],
       ownerNpc: 'maya',
@@ -533,6 +560,8 @@
       'ev-pickle-rce': { npc: 'lukas', msg: 'Blocking proof! Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign`, and `network_policy: cilium-default-deny`.', file: 'platform/ops/governance.yaml' },
       'ev-agent-injection': { npc: 'lukas', msg: 'That hidden ASSISTANT line in a fetched page is indirect prompt injection! Set `tool_output_guard: classifier` and `risky_tool_approval: human` in `platform/llmops/gateway.yaml`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
       'ev-mcp-admin-token': { npc: 'lukas', msg: 'Every CRM call runs as `svc-mcp-admin`: that is token passthrough with a shared admin token. Set `mcp_token_scope: per-user-audience` and `mcp_tool_policy: allow-list`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-split-trace': { npc: 'maya', msg: 'In and out trace-ids differ, so the gateway starts a new trace and the vLLM queue time hides in another one. Set `trace_context: w3c-traceparent` before blaming any hop.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-judge-uncalibrated': { npc: 'devon', msg: 'Our judge was never re-checked against human labels and the eval set moves with every refresh. Set `eval_dataset_ref: pinned-hash` and `judge_min_kappa: 0.6`, then re-calibrate the judge.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
       'ev-eu-audit-gap': { npc: 'lukas', msg: 'Auditors require `audit_retention_months >= 6`: the CV-screening tenant is high-risk, so Art. 26(6) applies to us as deployer, plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
       'ev-tcpdump-rst': { npc: 'maya', msg: 'Gold-standard packet evidence before touching pods! `gateway_idle_timeout_sec` (30s) > `uvicorn_keepalive_sec` (5s) causes FIN/RST. Lower gateway timeout to `4s` and set `regression_test_10s: true`!', file: 'platform/gateway/timeouts.yaml' }
     };
@@ -1343,7 +1372,12 @@
       priya: ['How many H100s for 70B @ 500?', 'Why use SM_ACTIVE over gpu-util?'],
       lukas: ['How do we stop indirect prompt injection?', 'What does EU AI Act Art. 26(6) require?']
     };
-    var extra = eraPrompts[npcId] || ['What should I fix next?'];
+    var era3Prompts = {
+      maya: 'Why did the trace split at the gateway?',
+      devon: 'How do we gate a prompt change in CI?'
+    };
+    var extra = (eraPrompts[npcId] || ['What should I fix next?']).slice();
+    if (world.eraIdx === 3 && era3Prompts[npcId]) extra.unshift(era3Prompts[npcId]);
     extra.forEach(function (q) {
       if (prompts.indexOf(q) === -1) prompts.push(q);
     });
