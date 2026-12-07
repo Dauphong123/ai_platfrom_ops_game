@@ -1487,8 +1487,8 @@
         "At least 3 new incidents (provider outage fallback, cache key leak across tenants, rate-limit storm) with labs",
         "At least 10 new questions and 3 interview prompts; verify.mjs inventory counts updated"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-03",
       "branch": "feature/F15-llm-gateway",
       "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch stacked on feature/F14-integrity-cleanup. (Q2) expand M7, no new module: takeaways for OpenAI-compatible API surface (/v1/chat/completions, /v1/embeddings, /v1/models, streaming), provider routing (aliases, weighted/latency/cost), ordered fallbacks on 429/5xx/timeout only before first byte, token rate limits (TPM/RPM per key/team), exact vs semantic caching, quotas and cost controls; new formula line; new Lab 5 Multi-provider routing & fallback; runbooks/llmops-gateway.md mirrors it (runbook count stays 10). (Q3) managed APIs AWS Bedrock, Azure AI Foundry, Vertex AI as providers behind the same gateway + self-hosted vs managed trade-offs (EU residency, per-token vs GPU-hour break-even, provisioned vs on-demand quotas, model choice, ops burden); content only. (Q4) Era 3 gateway.yaml keys cache_key_scope prompt-only->tenant-model-prompt, provider_fallback none->ordered-before-first-byte, rate_limit_unit requests->tokens-per-key, key_revoke_max_hours 72->max 8, key_rotation_days 0->30-90; rules e3-tenant (lukas, crit), e3-keys (lukas, warn), e3-routing (elena, crit); numeric ranges in WORLD_THRESHOLDS; Era 3 Canonical Stack sets all five. (Q5) no new Recurring Faults (stays 6). (Q6) 3 M7 case files with full Pager labs: CASE-10 provider outage without fallback, CASE-11 cross-tenant semantic cache leak, CASE-12 rate-limit retry storm; incidents 21->24, casefiles 9->12; fictional CLIs added to SIMULATED_CLIS. (Q7) 10 new M7 questions m7-q15..q24, 3 interview prompts int-l7-*, interviews 39->42 with header and counts. (Q8) issuance within one working day and revocation <= 8h for joiners/leavers/leaks; provider master-key rotation every 30-90 days with overlapping keys; only revoke + rotation are yaml keys. (Q9) GLOSSARY gains Virtual Key and Tenant; no ADR. Journey: As a learner preparing for DACH AI-platform roles, I want to run a multi-provider OpenAI-compatible gateway in the game, so that I can explain and operate routing, fallbacks, limits, caching, tenants and keys in interviews and on the job. Acceptance: M7 names all listed topics and the three managed APIs; default Era 3 repo raises e3-tenant, e3-keys, e3-routing; in-range values clear them and one-outside values trigger them (revoke 8 ok / 9 fires; rotation 30-90 ok, 29 and 91 fire); Era 3 Canonical Stack has no F15 issues; 24 incidents (12 casefiles) with complete labs and simulated CLIs tagged; >= 10 new M7 questions; 42 interviews.",
@@ -1500,7 +1500,7 @@
           "tests": [
             "F15: M7 covers the multi-provider gateway and managed APIs"
           ],
-          "commit": null,
+          "commit": "a05f622",
           "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, codex/campaign views, runbook data) is the full suite: 106/106 passed. Seen red first: M7 lacked /v1/chat/completions. M7 gains 6 takeaways (API surface, routing/fallback before first byte, token limits, tenant-scoped semantic cache, managed APIs + trade-offs, key lifecycle), 2 formula lines, Lab 5 and a checkpoint; runbooks/llmops-gateway.md gains 4 lines. Names verified Dec 2026: Azure AI Foundry -> Microsoft Foundry (Jan 2026), Vertex AI -> Gemini Enterprise Agent Platform (Apr 2026); LiteLLM semantic_cache_scope key|end_user from docs.",
           "date": "2026-12-07"
         },
@@ -1513,7 +1513,7 @@
             "F15: key lifecycle thresholds hold at their boundaries",
             "F15: Era 3 Canonical Stack clears the F15 issues"
           ],
-          "commit": null,
+          "commit": "f73409f",
           "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, WORLD_THRESHOLDS, Canonical Stacks, clean-ship runs, rule inventory) is the full suite: 109/109 passed. Seen red first: e3-tenant missing. gateway.yaml gains cache_key_scope, provider_fallback, rate_limit_unit, key_revoke_max_hours (1-8), key_rotation_days (30-90); rules e3-tenant (lukas crit), e3-keys (lukas warn), e3-routing (elena crit); Era 3 Canonical Stack sets the safe values. Intended test updates: ISSUE_RULES 41 -> 44, the F05-era clean Era 3 ship patches the five new keys, the F14 threshold deepEqual now checks only its own keys. Not done (out of scope): Topology inspector rows for the new keys; players edit gateway.yaml at the Desk.",
           "date": "2026-12-07"
         },
@@ -1526,7 +1526,7 @@
             "All 24 pager incidents (12 drills + 12 case files) validate cleanly with max score == 10",
             "PagerLabs covers all 24 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
           ],
-          "commit": null,
+          "commit": "c9d2d74",
           "verification": "tests/verify.mjs is the only test file, so the affected set (incident data validation, PagerLabs grading, War Room render, README counts) is the full suite: 110/110 passed; plus a one-off browser-VM smoke that opened each new incident in the Pager and committed phase 1. Seen red first: 21 !== 24. New CASE-10 provider outage (no fallback), CASE-11 cross-tenant semantic cache leak, CASE-12 rate-limit 429 storm; all moduleRef m7, bad hop gateway, labs patch platform/llmops/gateway.yaml. Commands use only real tools (curl to LiteLLM /health, /health/liveliness, /key/info; kubectl; redis-cli; git), so SIMULATED_CLIS is unchanged. README 21 -> 24 Incident Labs; War Room button now reads the live incident count. Not done (out of scope): new labs not added to the Era 3 quest incidentIds (would change quest requirements). Pre-existing: CASE-07..09 have drillNumber null and show 'null ·' outside Blind Mode.",
           "date": "2026-12-07"
         },
@@ -1538,11 +1538,35 @@
             "F15: M7 has the new gateway questions, interview prompts and glossary terms",
             "All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validate cleanly"
           ],
-          "commit": null,
+          "commit": "c7fe6fc",
           "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview validation, campaign/interview data, README counts, F08 stale-figure guard, glossary) is the full suite: 111/111 passed. Seen red first: interviews 39 !== 42. Added m7-q15..q24 (5 choice, 1 terminal, 2 numeric, 1 order; choice answers at indices 0-3) and int-l7-5..7; interviews.js header 42, M7 section comment 24; README 160 drill questions / 42 mock interview prompts; GLOSSARY gains Tenant and Virtual Key. The break-even numeric uses 2.40 EUR/GPU-hour (3,504) because the F08 guard bans the old 3,650 EUR figure.",
           "date": "2026-12-07"
         }
-      ]
+      ],
+      "completed": "2026-12-07",
+      "commit": "c7fe6fc",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "data/incidents.js",
+        "js/pager-labs.js",
+        "js/views/world-stations.js",
+        "data/questions-m7-m10.js",
+        "data/interviews.js",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F15: M7 covers the multi-provider gateway and managed APIs",
+        "F15: unsafe gateway defaults raise the tenant, key and routing issues",
+        "F15: key lifecycle thresholds hold at their boundaries",
+        "F15: Era 3 Canonical Stack clears the F15 issues",
+        "F15: gateway case files have complete labs",
+        "F15: M7 has the new gateway questions, interview prompts and glossary terms"
+      ],
+      "verification": "Whole branch diff vs feature/F14-integrity-cleanup: tests/verify.mjs is the only test file, so the affected set is the full suite: 111/111 passed (6 new F15 checks; intended count updates: ISSUE_RULES 44, incidents 24/12 casefiles, interviews 42, README 160 questions / 24 Incident Labs / 42 prompts; F05 clean Era 3 ship patches the new keys; F14 threshold deepEqual scoped to its own keys). No build, typecheck or linter configured. Secrets/debug scan of the diff: clean (sk-data-labs is a fictional key alias in lesson text). Known limits: new gateway keys are not in the Topology inspector; new case files are not in the Era 3 quest list; pre-existing CASE-07..09 drillNumber null."
     },
     {
       "id": "F16",
