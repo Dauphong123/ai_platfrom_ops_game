@@ -151,3 +151,11 @@ _Avoid_: rank, seniority
 **Canonical Stack**:
 The reference Persistent Stack an Era is assumed to end with: just enough to clear that Era's exit targets, with optional hardening left undone so its Recurring Faults can still re-emerge. Used to fill skipped Eras in a Jumped Career; each Era's Canonical Stack builds cumulatively on the previous Era's.
 _Avoid_: default config, solved stack, golden config
+
+**Tenant**:
+One product team using the shared LLM gateway. Its keys, budgets, rate limits and cached answers are kept apart from every other tenant's.
+_Avoid_: customer, user, account
+
+**Virtual Key**:
+The gateway API key issued to one Tenant. It carries that Tenant's model allow-list, token limits and budget, and can be revoked without touching any other Tenant or the provider master keys.
+_Avoid_: API token, master key, provider key

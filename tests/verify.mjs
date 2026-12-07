@@ -174,7 +174,7 @@ check('All 32 math drills match independent programmatic computations', () => {
 });
 
 // 6. Blueprints, Interviews, Lightning Cards
-check('All 4 blueprints, 39 interview prompts, and >= 50 lightning cards validate cleanly', () => {
+check('All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validate cleanly', () => {
   assert.equal(BLUEPRINTS.length, 4);
   for (const bp of BLUEPRINTS) {
     assert.ok(bp.sections.length >= 2);
@@ -188,7 +188,7 @@ check('All 4 blueprints, 39 interview prompts, and >= 50 lightning cards validat
     }
   }
   assert.ok(INTERVIEWS.length >= 36, `Expected >= 36 interview questions, got ${INTERVIEWS.length}`);
-  assert.equal(INTERVIEWS.length, 39);
+  assert.equal(INTERVIEWS.length, 42);
   const intIds = new Set();
   for (const q of INTERVIEWS) {
     assert.equal(intIds.has(q.id), false, `Duplicate interview ID ${q.id}`);
@@ -3967,6 +3967,24 @@ check('F15: gateway case files have complete labs', () => {
     assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
     assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
   }
+});
+
+check('F15: M7 has the new gateway questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 10 }, (_, i) => `m7-q${15 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['fallback', 'first byte', 'TPM', 'semantic', 'tenant', 'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'provisioned throughput', 'Retry-After', 'rotat', 'working day', '/v1/chat/completions']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-5', 'int-l7-6', 'int-l7-7'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${5 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['fallback', 'tenant', 'Bedrock', 'TPM']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Virtual Key**:', '**Tenant**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  // 39 Official Interview Practice Questions across Lectures 1-10
+  // 42 Official Interview Practice Questions across Lectures 1-10
   var INTERVIEWS = [
     // Lecture 1 (5)
     {
@@ -343,7 +343,7 @@
       ]
     },
 
-    // Lecture 7 (4)
+    // Lecture 7 (7)
     {
       id: 'int-l7-1',
       moduleId: 'm7',
@@ -392,6 +392,45 @@
         'Look at tokens/request & calls per user session in traces',
         'Identify runaway retry loops with growing context',
         'Fix: step limits, per-run/session budgets, and tokens/request alerts'
+      ]
+    },
+    {
+      id: 'int-l7-5',
+      moduleId: 'm7',
+      roundType: 'Design',
+      question: 'Design an OpenAI-compatible gateway in front of self-hosted vLLM, AWS Bedrock and Microsoft Foundry for 30 teams. How do routing, fallback and limits work?',
+      modelAnswer: 'Apps call one alias (chat-small) on /v1/chat/completions. The gateway maps it to an ordered list: self-hosted vLLM first, then a managed deployment in an EU region. It retries 429/5xx/timeout with backoff + jitter, cools a failing deployment down, and falls back only before the first byte has streamed. Every tenant gets its own virtual key with a TPM/RPM limit (sum <= 0.8 x provider quota) and a monthly budget, and usage is metered asynchronously.',
+      rubric: [
+        'One alias on the OpenAI-compatible API mapped to an ordered deployment list',
+        'Retry with backoff + jitter, cooldown, fallback only before the first byte',
+        'Per-tenant virtual keys with TPM limits below the provider quota and budgets',
+        'EU residency considered when choosing managed regions'
+      ]
+    },
+    {
+      id: 'int-l7-6',
+      moduleId: 'm7',
+      roundType: 'Debugging',
+      question: 'After enabling a semantic cache, one tenant sees another tenant\'s data. What happened and what do you do?',
+      modelAnswer: 'The cache key held only the prompt embedding, so similar prompts from different tenants matched each other\'s cached answers. Turn the cache off, flush the shared namespace, key it by tenant + model + prompt (one virtual key per tenant; LiteLLM semantic_cache_scope: end_user when a key serves many customers), and prove zero cross-tenant hits with a CI test. Treat it as a data incident: involve the DPO for the GDPR Art. 33 72-hour assessment.',
+      rubric: [
+        'Named the missing tenant/model in the semantic cache key',
+        'Contained first (cache off, flush) before fixing',
+        'Fix: tenant + model scoped key, verified by a cross-tenant test',
+        'Treated as a data incident (DPO, GDPR 72h assessment)'
+      ]
+    },
+    {
+      id: 'int-l7-7',
+      moduleId: 'm7',
+      roundType: 'Concept',
+      question: 'When do you self-host a model and when do you use a managed API such as AWS Bedrock or Gemini Enterprise Agent Platform?',
+      modelAnswer: 'Compare data residency (EU regions, what leaves your account), cost (per-token price vs GPU-hours: self-hosting wins only at steady high utilisation), capacity (on-demand quotas throttle, provisioned throughput reserves capacity for a fixed price; watch TPM limits), model choice (open weights you can fine-tune vs closed frontier models) and operational burden (who carries the pager). Most platforms run both behind one gateway with fallback between them.',
+      rubric: [
+        'Data residency and what data leaves the account',
+        'Cost break-even: per-token price vs GPU-hours at real utilisation',
+        'Quotas: on-demand TPM vs provisioned throughput',
+        'Model choice and on-call burden; both behind one gateway with fallback'
       ]
     },
 

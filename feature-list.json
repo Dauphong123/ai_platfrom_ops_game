@@ -1533,9 +1533,14 @@
         {
           "n": 4,
           "title": "Questions, interviews and glossary",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F15: M7 has the new gateway questions, interview prompts and glossary terms",
+            "All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validate cleanly"
+          ],
+          "commit": null,
+          "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview validation, campaign/interview data, README counts, F08 stale-figure guard, glossary) is the full suite: 111/111 passed. Seen red first: interviews 39 !== 42. Added m7-q15..q24 (5 choice, 1 terminal, 2 numeric, 1 order; choice answers at indices 0-3) and int-l7-5..7; interviews.js header 42, M7 section comment 24; README 160 drill questions / 42 mock interview prompts; GLOSSARY gains Tenant and Virtual Key. The break-even numeric uses 2.40 EUR/GPU-hour (3,504) because the F08 guard bans the old 3,650 EUR figure.",
+          "date": "2026-12-07"
         }
       ]
     },

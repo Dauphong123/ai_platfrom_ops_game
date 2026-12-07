@@ -70,11 +70,11 @@ The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox o
 
 **Practice Drills** are optional practice outside the live Floor. They earn XP toward Level but are never required to finish an Era. Open them from the Phone's **Practice Drills** app or from a Station (Glass Whiteboard, SEV-1 War Room, Boardroom). Press `Esc` to close one.
 
-- **Module Drills & Concept Checks**: 150 drill questions and no-notes checkpoint exams across 11 modules.
+- **Module Drills & Concept Checks**: 160 drill questions and no-notes checkpoint exams across 11 modules.
 - **Incident Labs**: 24 Incident Labs that replay scripted 3 A.M. production incidents, with Blind Mode.
 - **Whiteboard Calculator & Simulators**: 5 interactive engineering simulators and 32 worked whiteboard math problems.
 - **System Design Studio**: 4 system-design blueprints with repo trade-offs.
-- **Mock Interviewer & 60s Blitz**: 39 mock interview prompts and 52 Lightning Triage cards.
+- **Mock Interviewer & 60s Blitz**: 42 mock interview prompts and 52 Lightning Triage cards.
 
 The **Career Codex** (Phone **Codex** app, or `/` to search) holds the Career Dossier, badges and earned artifacts, the Weak Spots queue and the searchable Field Manual.
 

@@ -3,7 +3,7 @@
   var AIPE = (root.AIPE = root.AIPE || {});
 
   var QUESTIONS_M7_M10 = [
-    // ================= MODULE 7 (14 questions) =================
+    // ================= MODULE 7 (24 questions) =================
     {
       id: 'm7-q1',
       moduleId: 'm7',
@@ -186,6 +186,139 @@
         'Gateway writes usage record and OTel trace span asynchronously off the hot path'
       ],
       explanation: 'Auth & Budget -> Inline Input Guardrails -> Route (residency/health/fallback) -> Stream + Chunk Checks -> Async Metering & Trace.'
+    },
+    {
+      id: 'm7-q15',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'Which endpoints make up the OpenAI-compatible surface that app teams call on the gateway?',
+      options: [
+        'One custom /ask endpoint per provider',
+        'Provider-native SDK calls, one per vendor',
+        '`/v1/chat/completions` (SSE when `stream: true`), `/v1/embeddings` and `/v1/models`',
+        'Only gRPC calls straight to vLLM'
+      ],
+      answer: 2,
+      explanation: 'Apps speak one OpenAI-compatible API; the gateway maps an alias such as `chat-small` to self-hosted or managed deployments, so a provider swap never touches app code.'
+    },
+    {
+      id: 'm7-q16',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'The primary provider returns 503. When may the gateway transparently retry the request on the next provider in its fallback list?',
+      options: [
+        'At any time, even halfway through a streamed answer',
+        'Never; fallbacks are unsafe',
+        'Only after asking the user to confirm',
+        'Only before the first byte has streamed to the client; after that, end the stream with an error the client can retry'
+      ],
+      answer: 3,
+      explanation: 'Once tokens reach the client, switching provider would splice two different answers together. Retry 429/5xx/timeout with backoff and fall back only before the first byte.'
+    },
+    {
+      id: 'm7-q17',
+      moduleId: 'm7',
+      type: 'numeric',
+      prompt: 'Your managed provider quota is 2,000,000 TPM (tokens per minute). You keep 20% headroom and split the rest evenly across 30 team keys. What `tpm_limit` does each key get?',
+      unit: 'tokens/min',
+      expected: 53333,
+      tolerance: 500,
+      explanation: '2,000,000 x 0.8 / 30 ≈ 53,333 TPM per key. The per-key limits sum below the provider quota, so one team at its limit cannot starve the others.'
+    },
+    {
+      id: 'm7-q18',
+      moduleId: 'm7',
+      type: 'terminal',
+      prompt: 'At 02:05, 38% of requests for all teams get 429. The gateway shows:',
+      terminal: 'key_alias=data-labs  tokens/s=27,600 (83% of provider TPM)  rpm_limit=600  tpm_limit=null\n429 retry-after=20s -> retry #1 after 0ms\n429 retry-after=20s -> retry #2 after 0ms',
+      options: [
+        'One key drains the shared provider TPM because keys are limited in requests, not tokens, and instant retries ignore Retry-After; add per-key TPM limits and backoff with jitter that honours Retry-After',
+        'The gateway pods need more CPU',
+        'The provider region is down; fail over to another region',
+        'Raise every key\'s RPM to 10,000'
+      ],
+      answer: 0,
+      explanation: 'RPM treats a 50,000-token prompt like a 50-token one. Token limits per key plus jittered backoff that respects Retry-After stop one batch job from causing a 429 storm for everyone.'
+    },
+    {
+      id: 'm7-q19',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'After a semantic cache rollout, team `hr-assist` receives an answer generated for team `sales-copilot`. What is wrong with the cache?',
+      options: [
+        'The TTL is too long',
+        'The cache key ignores the tenant: a semantic cache matches by meaning, so tenant (virtual key / team) and model must be part of the key',
+        'The similarity threshold is too low; raise it to 0.99',
+        'Redis needs more memory'
+      ],
+      answer: 1,
+      explanation: 'A semantic cache shared across tenants leaks data. LiteLLM scopes it to the virtual key/team by default and offers `semantic_cache_scope: end_user` when one key serves many end customers.'
+    },
+    {
+      id: 'm7-q20',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'Which managed model APIs (current names, Dec 2026) would a DACH gateway typically put behind the same OpenAI-compatible alias as self-hosted vLLM?',
+      options: [
+        'Hugging Face Hub, PyPI and Docker Hub',
+        'Kubernetes, Helm and Argo CD',
+        'AWS Bedrock, Microsoft Foundry (formerly Azure AI Foundry) and Gemini Enterprise Agent Platform (formerly Vertex AI)',
+        'Prometheus, Grafana and Langfuse'
+      ],
+      answer: 2,
+      explanation: 'Azure AI Foundry became Microsoft Foundry in January 2026 and Vertex AI became Gemini Enterprise Agent Platform in April 2026. All three sit behind the gateway as providers.'
+    },
+    {
+      id: 'm7-q21',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'A customer-facing chat on a managed API is throttled at peak even though average usage is low. What do managed providers sell to guarantee capacity?',
+      options: [
+        'Provisioned throughput (reserved capacity paid per hour or month) instead of on-demand quotas shared with other customers',
+        'A larger context window',
+        'A cheaper on-demand price tier',
+        'Disabling streaming'
+      ],
+      answer: 0,
+      explanation: 'On-demand quotas throttle under load; provisioned throughput reserves capacity for a fixed price. It is one of the self-hosted vs managed trade-offs next to residency, cost and model choice.'
+    },
+    {
+      id: 'm7-q22',
+      moduleId: 'm7',
+      type: 'numeric',
+      prompt: 'Self-hosting needs 2 H100s at 2.40 EUR/GPU-hour for 730 hours a month. The managed API costs 1.00 EUR per million tokens. Above how many million tokens per month does self-hosting become cheaper (ignore on-call cost)?',
+      unit: 'M tokens/month',
+      expected: 3504,
+      tolerance: 50,
+      explanation: '2 x 2.40 x 730 = 3,504 EUR/month. At 1.00 EUR per million tokens, break-even is 3,504 M tokens/month, and only if utilisation stays high; on-call cost pushes it higher.'
+    },
+    {
+      id: 'm7-q23',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'An engineer leaves and their team\'s virtual key appeared in a public repo. What does a sound gateway key lifecycle require?',
+      options: [
+        'Wait for the next quarterly key review',
+        'Rotate the provider master key once a year with downtime',
+        'Share one org-wide key so there is only one to revoke',
+        'Revoke the leaked virtual key within one working day (<= 8h), issue new team keys within one working day, and rotate provider master keys every 30-90 days with two overlapping keys'
+      ],
+      answer: 3,
+      explanation: 'Per-team virtual keys can be revoked without touching other teams; overlapping master keys let rotation happen with zero failed requests.'
+    },
+    {
+      id: 'm7-q24',
+      moduleId: 'm7',
+      type: 'order',
+      prompt: 'Order what the gateway does when a provider deployment starts failing:',
+      items: [
+        'Retry the same deployment with exponential backoff + jitter, honouring Retry-After',
+        'Put the deployment in cooldown after `allowed_fails` failures',
+        'Fall back to the next deployment in the ordered list, only before the first byte',
+        'If bytes already streamed, end the stream with an error event the client can retry',
+        'Record the fallback metric and alert when an alias has one healthy deployment left'
+      ],
+      explanation: 'Retry -> cooldown -> fallback before the first byte -> clean error after it -> measure and alert.'
     },
 
     // ================= MODULE 8 (14 questions) =================
