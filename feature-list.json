@@ -1584,8 +1584,8 @@
         "At least 2 incidents (indirect prompt injection exfiltrating data via a tool, over-privileged MCP token) with labs",
         "Lukas's NPC topics cover the new material"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-07",
       "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F16-agent-security stacked on feature/F15-llm-gateway. (Q2) expand M7: takeaways for MCP gateway (Agent Router), tool allow-lists, OAuth 2.1 for MCP servers (audience-bound tokens, no token passthrough, per-user scoped credentials); direct vs indirect prompt injection (tool output, RAG) and defenses (Llama Guard / Prompt Guard classifiers, NeMo Guardrails, least-privilege tools, human approval for risky actions); agent runtime (durable execution, per-tool timeouts, OTel spans per tool call); formula line, Lab 6 Agent & MCP security, checkpoint; mirrored in runbooks/llmops-gateway.md (runbook count unchanged); names verified against primary docs. (Q3) Era 3 gateway.yaml keys mcp_tool_policy allow-all->allow-list, mcp_token_scope shared-admin->per-user-audience, risky_tool_approval none->human, tool_output_guard none->classifier, agent_tool_timeout_s 0->10-120 (WORLD_THRESHOLDS); rules e3-mcp-auth (lukas crit: allow-list + scoped token), e3-injection (lukas crit: output guard + human approval), e3-agent-runtime (elena warn: timeout); Era 3 Canonical Stack sets all five; durable execution content only. (Q4) CASE-13 indirect prompt injection exfiltrating data via an outbound tool call, CASE-14 over-privileged shared MCP admin token passed through; incidents 24->26, casefiles 12->14; real commands only. (Q5) m7-q25..q32 (choice/terminal/numeric/order) and int-l7-8, int-l7-9; interviews 42->44; README counts. (Q6) Lukas knowledge entries k-mcp-auth and k-prompt-injection, evidence reactions for both case files, Lukas era prompts become [How do we stop indirect prompt injection?, What does EU AI Act Art. 26(6) require?]. (Q7) GLOSSARY gains Indirect Prompt Injection and Tool Allow-list; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to secure and operate tool-calling agents behind the gateway in the game, so that I can explain MCP auth, prompt-injection defenses and agent runtime concerns in interviews and on the job. Acceptance: M7 names all listed topics/tools; default Era 3 repo raises e3-mcp-auth, e3-injection, e3-agent-runtime; timeout 10 and 120 ok, 9 and 121 fire; Era 3 Canonical Stack has no F16 issues; 26 incidents (14 casefiles) with complete labs; >= 8 new M7 questions; 44 interviews; Lukas answers MCP-auth and injection questions.",
       "branch": "feature/F16-agent-security",
@@ -1636,11 +1636,37 @@
             "F16: Lukas covers MCP auth and prompt injection",
             "All 4 blueprints, 44 interview prompts, and >= 50 lightning cards validate cleanly"
           ],
-          "commit": null,
+          "commit": "f94d3e4",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview validation, README counts, NPC knowledge matching, suggested prompts, evidence presentation, WorldShell commands, glossary) is the full suite: 118/118 passed. Seen red first: interviews 42 !== 44. Added m7-q25..q32 (5 choice, 1 terminal, 1 numeric, 1 order; choice answers at indices 0-3) and int-l7-8/9; interviews.js header 44, M7 section comment 32; README 168 drill questions / 44 mock interview prompts; GLOSSARY gains Indirect Prompt Injection and Tool Allow-list. Lukas: knowledge k-mcp-auth and k-prompt-injection, evidence reactions ev-agent-injection and ev-mcp-admin-token, era prompt Why safetensors over pickle? replaced by How do we stop indirect prompt injection?. New Era 3 desk command kubectl logs deploy/support-agent (handled before the generic kubectl logs branch) captures both evidence items while gateway.yaml is unsafe. Test fixture note: canonicalWorld does not refresh world.metrics, so the shell test calls WorldSim.evaluateWorld first. Generic keywords token/auth left out of k-mcp-auth so they do not steal other NPC questions."
         }
-      ]
+      ],
+      "completed": "2026-12-07",
+      "commit": "f94d3e4",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "data/incidents.js",
+        "js/pager-labs.js",
+        "data/questions-m7-m10.js",
+        "data/interviews.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F16: M7 covers MCP auth, prompt injection and agent runtime",
+        "F16: unsafe agent defaults raise the MCP auth, injection and runtime issues",
+        "F16: agent tool timeout holds at its boundaries",
+        "F16: Era 3 Canonical Stack clears the F16 issues",
+        "F16: agent security case files have complete labs",
+        "F16: M7 has the new agent security questions, interview prompts and glossary terms",
+        "F16: Lukas covers MCP auth and prompt injection"
+      ],
+      "verification": "Whole branch diff vs feature/F15-llm-gateway: tests/verify.mjs is the only test file, so the affected set is the full suite: 118/118 passed (7 new F16 checks; intended count updates: ISSUE_RULES 47, incidents 26/14 casefiles, interviews 44, README 168 questions / 26 Incident Labs / 44 prompts; F05 clean Era 3 ship patches the new keys). No build, typecheck or linter configured. Secrets/debug scan of the diff: clean. Known limits: new gateway keys are not in the Topology inspector; new case files are not in the Era 3 quest list; no browser-VM smoke of the two new Pager labs."
     },
     {
       "id": "F17",
