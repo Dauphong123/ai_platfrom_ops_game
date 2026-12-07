@@ -1709,16 +1709,20 @@
             "F17: judge kappa holds at its boundaries",
             "F17: Canonical Stacks clear the F17 issues"
           ],
-          "commit": null,
+          "commit": "11ac9d1",
           "date": "2026-12-07",
           "verification": "tests/verify.mjs is the only test file, so the affected set (world-eras data, world-sim rules) is the full suite: 122/122 passed. Seen red first: e3-trace-context did not fire. Added gateway.yaml keys trace_context, eval_dataset_ref, judge_min_kappa (WORLD_THRESHOLDS 0.6-1.0, target 0.7) and governance.yaml quality_kpi; rules e3-trace-context (maya warn), e3-eval-gate (devon warn), e4-quality-signals (priya warn); Era 3/4 Canonical Stacks set them. Updated the clean-playthrough suite with the new keys and the ISSUE_RULES count 47->50 (stale comment 44 fixed)."
         },
         {
           "n": 3,
           "title": "Case files CASE-15 and CASE-16",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F17: tracing and eval gate case files have complete labs"
+          ],
+          "commit": null,
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (incidents data, pager labs, README) is the full suite: 123/123 passed. Seen red first: inc-case-split-trace missing. Added CASE-15 inc-case-split-trace (gateway drops traceparent, vLLM queue blamed on gateway) and CASE-16 inc-case-judge-drift (uncalibrated judge kappa 0.31 + latest dataset with contaminated few-shot cases) with labs; kappa control is a 0.6-1.0 range check. Incident counts 26->28 / casefiles 14->16 in the older suites; F16 README check now uses INCIDENTS.length instead of a hardcoded 26."
         },
         {
           "n": 4,

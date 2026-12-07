@@ -91,11 +91,11 @@ check('>= 145 total campaign questions and >= 10 per module with valid answers',
   }
 });
 
-// 4. Incidents checks (12 official drills + 14 case files = 26)
-check('All 26 pager incidents (12 drills + 14 case files) validate cleanly with max score == 10', () => {
-  assert.equal(INCIDENTS.length, 26);
+// 4. Incidents checks (12 official drills + 16 case files = 28)
+check('All 28 pager incidents (12 drills + 16 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 28);
   assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
-  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 14);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 16);
   const ids = new Set();
   for (const inc of INCIDENTS) {
     assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
@@ -667,7 +667,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 });
 
 // 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
-check('PagerLabs covers all 26 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+check('PagerLabs covers all 28 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
   const bt = String.fromCharCode(96);
   for (const inc of INCIDENTS) {
     const lab = PagerLabs.getLab(inc.id);
@@ -4094,7 +4094,7 @@ check('F16: agent security case files have complete labs', () => {
     assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
   }
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes('26 Incident Labs'), 'README counts 26 Incident Labs');
+  assert.ok(readme.includes(`${INCIDENTS.length} Incident Labs`), 'README counts every Incident Lab');
 });
 
 check('F16: M7 has the new agent security questions, interview prompts and glossary terms', () => {
@@ -4209,6 +4209,48 @@ check('F17: Canonical Stacks clear the F17 issues', () => {
     const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[file];
     for (const k of Object.keys(kvs)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default ${file} lists ${k}`);
   }
+});
+
+const F17_CASES = [
+  { id: 'inc-case-split-trace', code: 'CASE-15', diagnosis: 'the gateway dropped the W3C traceparent header and started a new trace-id, so the vLLM span landed in a separate trace and the slow TTFT was blamed on the wrong hop; trace_context was none' },
+  { id: 'inc-case-judge-drift', code: 'CASE-16', diagnosis: 'the LLM judge was never calibrated against human labels (Cohen kappa about 0.3) and the eval dataset was latest, not a pinned hash, so the gate passed a prompt regression that raised thumbs-down and cost per successful task' }
+];
+
+check('F17: tracing and eval gate case files have complete labs', () => {
+  for (const c of F17_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.badHopId, 'gateway', `${c.id} fails at the gateway hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(F15_REAL_TOOLS.includes(tool), `${c.id} command "${cmd.cmd}" uses a real tool`);
+    }
+    assert.equal(inc.phase3Cause.options.filter((o) => o.correct).length, 1, `${c.id} has one correct cause`);
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, 'platform/llmops/gateway.yaml', `${c.id} lab patches gateway.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the model got worse').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+    const initial = {};
+    for (const ctl of lab.controls) initial[ctl.key] = ctl.initial;
+    assert.equal(PagerLabs.evaluatePatch(lab, initial).fixed, false, `${c.id} is not fixed untouched`);
+  }
+  const judgeLab = PagerLabs.getLab('inc-case-judge-drift');
+  const kappa = judgeLab.controls.find((ctl) => ctl.key === 'judge_min_kappa');
+  const vals = {};
+  for (const ctl of judgeLab.controls) vals[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+  vals.judge_min_kappa = 0.5;
+  assert.ok(kappa, 'CASE-16 lab exposes judge_min_kappa');
+  assert.equal(PagerLabs.evaluatePatch(judgeLab, vals).fixed, false, 'kappa 0.5 does not fix CASE-16');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('28 Incident Labs'), 'README counts 28 Incident Labs');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

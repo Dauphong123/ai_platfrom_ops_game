@@ -861,6 +861,70 @@
         'Ask teams to only build agents for their own data',
         'Blame the intern'
       )
+    },
+
+    'inc-case-split-trace': {
+      stabilizeBest: 'scale',
+      causeKeywordGroups: [
+        ['traceparent', 'trace context', 'trace_context', 'trace-id', 'trace id', 'split trace', 'two traces', 'separate trace', 'propagat'],
+        ['gateway', 'wrong hop', 'vllm span', 'queue', 'dropped']
+      ],
+      causeHintTags: ['in_traceparent and out_traceparent have different trace-ids', 'vLLM span sits in trace 9c1e... with 2.41 s queue', 'trace_context: none'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('trace_context', 'Trace context propagation', 'none', 'w3c-traceparent', [
+          { value: 'none', label: 'none (gateway starts a new trace)' },
+          { value: 'w3c-traceparent', label: 'w3c-traceparent (forward and parent spans)' }
+        ], 'trace_context', true),
+        togCtrl('rollback_gw', 'Roll back the gateway release (wrong hop)', false, false, 'gateway.rollback', false),
+        togCtrl('sample_100', 'Raise trace sampling to 100% (does not join traces)', false, false, 'otel.sampling_100', false),
+        togCtrl('scale_gw', 'Scale llm-gateway to 6 pods (unrelated)', false, false, 'llm_gateway.replicas6', false)
+      ],
+      recoveredMetrics: ['0.8 s', '99%', '0.3 s', '22%'],
+      verifyCmd: 'kubectl logs deploy/llm-gateway --since=10m | grep req-7f3a | jq -c \'{in_traceparent, out_traceparent}\'',
+      verifyOutput: '{"in_traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01","out_traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"}  -> same trace-id, new parent span',
+      preventionItems: makePrev(
+        'c15',
+        'Document trace propagation (traceparent forwarded at every hop) in docs/runbook.md',
+        'Add a CI test that sends a known traceparent through app -> gateway -> vLLM and asserts one trace-id',
+        'Alert when chat traces with a vLLM child span drop below 95%',
+        'Ask engineers to check both traces next time',
+        'Blame the gateway team'
+      )
+    },
+
+    'inc-case-judge-drift': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['judge', 'kappa', 'calibrat', 'human label'],
+        ['dataset', 'latest', 'pinned', 'hash', 'contaminat', 'few-shot']
+      ],
+      causeHintTags: ['judge-large-v3 calibrated as v2, kappa 0.31 on 40 labels', 'support set refreshed and holds the new prompt\'s few-shot examples', 'eval_dataset_ref: latest, judge_min_kappa: 0'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('eval_dataset_ref', 'Eval dataset reference', 'latest', 'pinned-hash', [
+          { value: 'latest', label: 'latest (moves with every refresh)' },
+          { value: 'pinned-hash', label: 'pinned-hash (content hash + frozen holdout)' }
+        ], 'eval_dataset_ref', true),
+        numCtrl('judge_min_kappa', 'Minimum judge kappa vs human labels', 0, 0.6, 0, 1, 0.05, '', function (v) {
+          var n = Number(v);
+          return n >= 0.6 && n <= 1;
+        }, 'judge_min_kappa', true),
+        togCtrl('double_set', 'Double the eval set, same judge (noise, not bias)', false, false, 'evals.double_cases', false),
+        togCtrl('drop_gate', 'Turn the eval gate off (decoy)', false, false, 'ci.eval_gate_off', false),
+        togCtrl('scale_vllm', 'Scale vLLM to 4 replicas (unrelated)', false, false, 'vllm.replicas4', false)
+      ],
+      recoveredMetrics: ['4.0%', '0.25 EUR', '0.68', '-8%'],
+      verifyCmd: 'cat evals/gate-report.json | jq -c \'{dataset_sha, judge_kappa, diff_ci_95, verdict}\'',
+      verifyOutput: '{"dataset_sha":"sha256:3f9a...c41","judge_kappa":0.68,"diff_ci_95":[-6.1,-2.3],"verdict":"FAIL (Tuesday prompt is worse)"}',
+      preventionItems: makePrev(
+        'c16',
+        'Document dataset pinning, frozen holdout and judge calibration in docs/runbook.md',
+        'Add a CI check that blocks the gate when the judge changed since calibration or kappa < 0.6',
+        'Alert when thumbs-down or cost per successful task rises > 20% within 48 h of a release',
+        'Ask Devon to eyeball a few judge scores each week',
+        'Blame the prompt author'
+      )
     }
   };
 

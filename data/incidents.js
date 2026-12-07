@@ -2861,6 +2861,228 @@
           feedback: 'Not blameless; the platform gave every agent admin rights.'
         }
       ]
+    },
+    {
+      id: 'inc-case-split-trace',
+      drillNumber: 'L7 Case File 9',
+      category: 'casefile',
+      blindCode: 'CASE-15',
+      title: 'One Slow Chat Request, Two Unconnected Traces',
+      moduleRef: 'm7',
+      severity: 'SEV-2',
+      pagerAlert: 'ALERT [Maya · Latency]: chat-small p95 TTFT 2.8 s (SLO 1 s) for 25 min. The team is about to roll back the gateway because its span is the slow one.',
+      metricsSnapshot: [
+        { label: 'p95 TTFT', value: '2.8 s (SLO 1 s)', alert: true },
+        { label: 'Traces with a vLLM Child Span', value: '0%', alert: true },
+        { label: 'vLLM Queue Time (p95)', value: '2.4 s', alert: true },
+        { label: 'Gateway CPU', value: '22%', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: 'Apps' },
+        { id: 'gateway', label: 'LLM Gateway · Trace Context', failHere: true },
+        { id: 'router', label: 'Router' },
+        { id: 'server', label: 'vLLM' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'gateway',
+      phase1Symptom: [
+        {
+          text: 'Hold the gateway rollback and scale the vLLM pool by one replica, then state: "For 25 minutes p95 TTFT is 2.8 s against a 1 s SLO; no app trace has a vLLM child span, and vLLM queue time alone is 2.4 s, so the gateway span only looks slow because it hides the vLLM hop."',
+          pts: 2,
+          feedback: 'Stops a wrong rollback, relieves the real queue, and names the broken trace as the reason the hop was misjudged.'
+        },
+        {
+          text: 'State: "The gateway is slow, its span takes 2.7 s."',
+          pts: 1,
+          feedback: 'Reads the split trace at face value; the gateway span includes the whole untraced vLLM wait.'
+        },
+        {
+          text: 'Roll back the gateway release right away.',
+          pts: 0,
+          feedback: 'Acts on a broken trace: the gateway is not the slow hop, so TTFT stays at 2.8 s.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd27-c1',
+          cmd: 'kubectl logs deploy/llm-gateway --since=15m | grep req-7f3a | jq -c \'{in_traceparent, out_traceparent}\'',
+          tier: 'targeted',
+          output: '{"in_traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01","out_traceparent":"00-9c1e07d2a8b54f6e8d3a1b2c4e5f6071-5a1d3c7e9b2f4a60-01"}'
+        },
+        {
+          id: 'd27-c2',
+          cmd: 'kubectl logs deploy/vllm-chat --since=15m | grep 9c1e07d2a8b54f6e8d3a1b2c4e5f6071 | jq -c \'{span, queue_time_s, ttft_s}\'',
+          tier: 'targeted',
+          output: '{"span":"chat chat-small","queue_time_s":2.41,"ttft_s":2.63}'
+        },
+        {
+          id: 'd27-c3',
+          cmd: 'grep trace_context platform/llmops/gateway.yaml',
+          tier: 'useful',
+          output: 'trace_context: none'
+        },
+        {
+          id: 'd27-c4',
+          cmd: 'kubectl top pods -l app=llm-gateway',
+          tier: 'noisy',
+          output: 'llm-gateway-5d8f   310m   520Mi'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why did everyone blame the gateway for the slow TTFT?',
+        options: [
+          { text: 'The gateway dropped the incoming W3C traceparent and started a new trace-id, so the vLLM span (2.4 s queue) landed in a separate trace and the gateway span looked like the slow hop', correct: true },
+          { text: 'The gateway CPU limit throttles request parsing', correct: false },
+          { text: 'The OTel collector samples only 1% of traces', correct: false },
+          { text: 'vLLM does not support OpenTelemetry', correct: false }
+        ],
+        explanation: 'A trace is only end to end if every hop forwards the W3C traceparent (00-<trace-id>-<parent-id>-<flags>) and creates its spans as children of it. When the gateway starts a new trace, its own span covers the whole wait for vLLM, and the vLLM span with its gen_ai.* attributes and queue time sits in another trace that nobody joins. Fix propagation first, then read the trace again.'
+      },
+      phase4Fix: [
+        {
+          text: 'Set `trace_context: w3c-traceparent` so the gateway forwards traceparent and parents its `chat chat-small` span under the app span, replay req-7f3a and confirm one trace-id shows app -> gateway -> vLLM with the 2.4 s queue on the vLLM span; then size the vLLM pool for the queue.',
+          pts: 2,
+          feedback: 'Restores one trace, proves it on the same request, and fixes the hop the trace actually points at.'
+        },
+        {
+          text: 'Search both trace-ids by timestamp and join them by hand in Jaeger.',
+          pts: 1,
+          feedback: 'Works once; the next incident is just as blind.'
+        },
+        {
+          text: 'Roll back the gateway release.',
+          pts: 0,
+          feedback: 'The gateway is not the slow hop; TTFT does not move.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Add a CI test that sends a known traceparent through app -> gateway -> vLLM and asserts one trace-id on every span, alert when the share of chat traces with a vLLM child span drops below 95%, and document trace propagation in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Test + alert + runbook.'
+        },
+        {
+          text: 'Ask engineers to check both traces next time.',
+          pts: 1,
+          feedback: 'A request, not a control.'
+        },
+        {
+          text: 'Blame the gateway team.',
+          pts: 0,
+          feedback: 'Not blameless; the platform never tested trace propagation.'
+        }
+      ]
+    },
+    {
+      id: 'inc-case-judge-drift',
+      drillNumber: 'L7 Case File 10',
+      category: 'casefile',
+      blindCode: 'CASE-16',
+      title: 'The Eval Gate Was Green While Users Said No',
+      moduleRef: 'm7',
+      severity: 'SEV-2',
+      pagerAlert: 'ALERT [Devon · Quality]: thumbs-down rate 4.1% -> 9.6% since Tuesday\'s prompt release, and cost per successful task +31%. The CI eval gate passed that release.',
+      metricsSnapshot: [
+        { label: 'Thumbs-down Rate', value: '9.6% (was 4.1%)', alert: true },
+        { label: 'Cost per Successful Task', value: '0.34 EUR (was 0.26)', alert: true },
+        { label: 'Judge vs Human Kappa', value: '0.31', alert: true },
+        { label: 'Cost per 1M Tokens', value: '-8%', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: 'Apps' },
+        { id: 'gateway', label: 'LLM Gateway · Eval Gate', failHere: true },
+        { id: 'router', label: 'Router' },
+        { id: 'server', label: 'Model' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'gateway',
+      phase1Symptom: [
+        {
+          text: 'Roll back Tuesday\'s prompt release first, then state: "Since Tuesday thumbs-down rose from 4.1% to 9.6% and cost per successful task from 0.26 to 0.34 EUR while cost per token fell 8%; the eval gate passed the release, so the gate itself is suspect."',
+          pts: 2,
+          feedback: 'Protects users first and ties the online signals to the release the gate let through.'
+        },
+        {
+          text: 'State: "Users seem less happy this week."',
+          pts: 1,
+          feedback: 'No numbers, no link to the release, no mitigation.'
+        },
+        {
+          text: 'Trust the green eval gate and keep the release.',
+          pts: 0,
+          feedback: 'The gate is the thing that failed.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd28-c1',
+          cmd: 'cat evals/judge-calibration.json | jq \'{judge, human_labels, cohen_kappa, calibrated_at}\'',
+          tier: 'targeted',
+          output: '{"judge":"judge-large-v3","human_labels":40,"cohen_kappa":0.31,"calibrated_at":"judge-large-v2"}'
+        },
+        {
+          id: 'd28-c2',
+          cmd: 'git log --oneline -3 -- evals/datasets/support',
+          tier: 'targeted',
+          output: 'b71c2e0 refresh support set from last week\'s tickets (+600 cases)\n4f0a9d1 add Tuesday prompt few-shot examples to support set\n2e6b8c3 pin support set v14'
+        },
+        {
+          id: 'd28-c3',
+          cmd: 'grep -E "eval_dataset_ref|judge_min_kappa" platform/llmops/gateway.yaml',
+          tier: 'useful',
+          output: 'eval_dataset_ref: latest\njudge_min_kappa: 0'
+        },
+        {
+          id: 'd28-c4',
+          cmd: 'kubectl top pods -l app=vllm',
+          tier: 'noisy',
+          output: 'vllm-chat-0   3100m   61Gi'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why did the eval gate pass a release users rejected?',
+        options: [
+          { text: 'The LLM judge was swapped to a new model without re-calibration (Cohen kappa 0.31 against only 40 human labels) and the gate ran on the moving "latest" dataset, which now contained the new prompt\'s own few-shot examples', correct: true },
+          { text: 'The eval set was too large, so the CI interval was too wide', correct: false },
+          { text: 'The vLLM pool ran out of KV cache during the eval run', correct: false },
+          { text: 'Users always rate new prompts lower for a week', correct: false }
+        ],
+        explanation: 'An LLM judge is a measuring instrument: it must agree with human labels (Cohen kappa >= 0.6 on ~100-200 cases) and be re-calibrated whenever the judge model or rubric changes. The dataset must be pinned by content hash with a frozen holdout, otherwise the gate compares different questions and can even grade a prompt on its own few-shot examples (contamination). Online signals (thumbs-down, cost per successful task) caught what the gate missed.'
+      },
+      phase4Fix: [
+        {
+          text: 'Set `eval_dataset_ref: pinned-hash` (pin v14 plus a frozen holdout, drop the contaminated few-shot cases) and `judge_min_kappa: 0.6`; label 150 cases by hand, re-calibrate judge-large-v3 until kappa >= 0.6, then re-run the paired gate on Tuesday\'s prompt and confirm it now fails.',
+          pts: 2,
+          feedback: 'Fixes the instrument and the dataset, then proves the gate catches the known-bad release.'
+        },
+        {
+          text: 'Double the eval set size and keep the judge as is.',
+          pts: 1,
+          feedback: 'More cases shrink noise, not judge bias; a kappa 0.31 judge is still wrong.'
+        },
+        {
+          text: 'Remove the eval gate and rely on user feedback.',
+          pts: 0,
+          feedback: 'Users become the test suite.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Add a CI check that blocks the gate when the judge model changed since its last calibration or kappa < 0.6, alert when thumbs-down or cost per successful task rises > 20% within 48 h of a release, and document dataset pinning and judge calibration in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Test + alert + runbook.'
+        },
+        {
+          text: 'Ask Devon to eyeball a few judge scores each week.',
+          pts: 1,
+          feedback: 'A habit, not a control.'
+        },
+        {
+          text: 'Blame the prompt author.',
+          pts: 0,
+          feedback: 'Not blameless; the gate was built to catch exactly this.'
+        }
+      ]
     }
   ];
 
