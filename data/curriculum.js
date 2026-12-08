@@ -256,9 +256,9 @@
       num: 7,
       code: 'MOD 7',
       level: 'Level 8 · Enterprise Gateway',
-      title: 'LLMOps: Gateway, Tracing, Evals & Guardrails',
+      title: 'LLMOps: Gateway, RAG, Tracing, Evals & Guardrails',
       goal: 'Provide one OpenAI-compatible, budgeted, traced, guardrail-protected gateway for all models and block quality regressions in CI.',
-      capstonePiece: 'platform/llmops/: LiteLLM/Agent Router gateway, OTel/Langfuse tracing, CI eval gate, streaming-safe guardrails',
+      capstonePiece: 'platform/llmops/ + platform/rag/: LiteLLM/Agent Router gateway, hybrid-search retrieval tier, OTel/Langfuse tracing, CI eval gate, streaming-safe guardrails',
       repoFolder: 'platform/llmops/',
       keyTakeaways: [
         'AI Gateway: per-team virtual keys, aliases (chat-small), separate input/output/cached budgets, fallbacks (429/5xx), and buffering usage events if the usage database goes down.',
@@ -281,6 +281,12 @@
         'Eval CI gate: version the eval dataset by content hash (eval_dataset_ref: pinned-hash, never "latest") so a score change means the model or prompt changed, not the questions; keep a frozen holdout that never feeds prompt tuning; run a contamination check (n-gram or embedding overlap with training and few-shot data). Compare the candidate and baseline paired on the same cases and gate on the 95% CI of the difference (McNemar or paired bootstrap), not on two separate point scores.',
         'Judge calibration: an LLM-as-judge is a measuring instrument. Score ~100-200 cases with human labels too and gate only when agreement is Cohen kappa >= 0.6 (judge_min_kappa: 0.6; 0.41-0.60 is only "moderate" agreement). Re-calibrate whenever the judge model, its prompt or the rubric changes; a kappa ~0.3 judge passes regressions humans would fail.',
         'Agent evals: score task success (did the end state match the goal), tool-call correctness (right tool, valid arguments against the JSON schema, right order), and the trajectory (no needless or forbidden steps, step count within mcp_max_steps). Report pass^k (all k repeated runs succeed, tau-bench) next to pass@1, because an agent that succeeds 80% of the time on one run succeeds far less often on every one of k runs.',
+        'RAG retrieval tier: split documents into chunks (start ~512 tokens with 10-20% overlap, split on headings so a chunk keeps its section title and source URL for the citation), embed each chunk with one embedding model (e.g. BGE-M3, Qwen3-Embedding) served at /v1/embeddings, and store the vectors plus metadata (tenant_id, doc_id, version, embedding_model) in a vector store: pgvector (Postgres extension, hnsw index with vector_cosine_ops, tune hnsw.ef_search), Qdrant (collections with payload filters) or Milvus (partition key per tenant). Pick pgvector when the documents already live in Postgres and a dedicated store when the corpus or QPS outgrows one database.',
+        'Hybrid search & reranking: dense vectors miss exact terms (error codes, SKUs, names) that keyword search finds, so run BM25 (or a sparse vector) and vector search side by side and merge the two ranked lists with Reciprocal Rank Fusion (RRF, score = sum of 1 / (60 + rank)); this is hybrid search (retrieval_mode: hybrid-bm25-vector; Qdrant prefetch + fusion rrf, Milvus RRFRanker). Then a cross-encoder reranker (e.g. bge-reranker-v2-m3, served by vLLM /rerank) rescores the top ~50 and keeps the best 5-8 for the prompt (reranker: cross-encoder). It costs tens of ms but is where most citation quality comes from.',
+        'Index freshness: an index is a copy of the source documents and goes stale the moment they change. Stream changes with CDC (Debezium on the Postgres WAL, or the CMS webhook) into an upsert/delete pipeline (index_sync: cdc) instead of a nightly batch that can fail silently, and alert on index lag (newest source updated_at minus newest indexed updated_at) and on deleted docs still retrievable.',
+        'Re-embedding: vectors from two embedding models live in different spaces even when the dimensions match, so a query embedded with the new model against an index built with the old one returns no error, just bad neighbours. Pin the embedding model and store it on the index (embedding_model_pin: pinned-version); to change it, re-embed into a new collection/table alongside the old one, check recall on the new index, then switch an alias atomically (Qdrant POST /collections/aliases) and keep the old index until rollback is no longer needed.',
+        'Per-tenant ACL filtering: a shared index holds every tenant\'s chunks, so the retriever must filter by tenant_id and document ACL inside the query (acl_filter: pre-filter-tenant): a Qdrant payload filter, a Milvus partition key, or a pgvector WHERE clause with hnsw.iterative_scan = relaxed_order (pgvector 0.8+) so a selective filter still returns k results. Filtering after the LLM has seen the chunks, or only in the UI, leaks one tenant\'s documents into another tenant\'s answer.',
+        'Recall measurement: keep a labelled query set (~200 real questions, each with the doc_ids a human marked relevant) pinned like the eval dataset, and measure recall@k (relevant docs found in the top k / all relevant docs) and MRR on every index, chunking or embedding change. Gate the change on recall@10 >= 0.9 (recall_at_k_min: 0.9) before it reaches the LLM eval, because the generator cannot cite a chunk the retriever never returned; then check citation accuracy (does the cited chunk support the sentence) in the answer eval.',
         'Online signals: offline evals do not see production traffic. Track explicit feedback (thumbs up/down rate per release), input drift (topic or embedding distribution of new prompts vs the eval set), and cost per successful task (quality_kpi: cost-per-successful-task) instead of cost per token: a cheaper prompt that fails more tasks raises cost per successful task while cost per token looks fine.'
       ],
       formulasOrCommands: [
@@ -294,6 +300,10 @@
         'traceparent = 00-<trace-id 32 hex>-<parent-id 16 hex>-<flags 2 hex>   # same trace-id at app, gateway and vLLM, a new parent-id per hop',
         'Cohen kappa = (p_o - p_e) / (1 - p_e)   # p_o = observed judge-human agreement, p_e = chance agreement; 90% agreement on a 80/20 label split -> p_e = 0.68, kappa ≈ 0.69',
         'pass^k ≈ p^k   # p = 0.8 per run -> pass^4 ≈ 0.41: four repeated runs all succeed only 41% of the time',
+        'RRF score(doc) = sum over lists of 1 / (60 + rank)   # rank 1 in BM25 + rank 3 in vector = 1/61 + 1/63 ≈ 0.0323 beats rank 2 in only one list (1/62 ≈ 0.0161)',
+        'recall@k = relevant docs in top k / all relevant docs   # 180 of 200 labelled queries find their doc in the top 10 -> recall@10 = 0.90',
+        'Index lag = max(source.updated_at) - max(index.updated_at)   # alert when > 15 min with index_sync: cdc',
+        'SET hnsw.iterative_scan = relaxed_order; SELECT doc_id FROM chunks WHERE tenant_id = $1 ORDER BY embedding <=> $2 LIMIT 10;   # pgvector 0.8+: filter inside the query, still k results',
         'Cost per successful task = total spend / tasks that succeeded   # 1,000 EUR / 4,000 successes = 0.25 EUR; same spend at 3,200 successes = 0.31 EUR (+25%)'
       ],
       labs: [
@@ -303,7 +313,8 @@
         { name: '4. Guardrails measured', proves: 'Caught attacks, false positives, p95 added latency table, streaming preserved', time: '2 h' },
         { name: '5. Multi-provider routing & fallback', proves: 'Kill the self-hosted pool and requests fall back to a managed API before the first byte; one key over its TPM gets 429 while other teams stay green', time: '2 h' },
         { name: '6. Agent & MCP security', proves: 'A poisoned RAG document (indirect prompt injection) cannot make the agent send data out: the tool output classifier flags it, the outbound tool is off the allow-list, and send_email waits for human approval; the MCP server rejects a token issued for another audience', time: '2 h' },
-        { name: '7. Eval gate & trace audit', proves: 'One traceparent trace-id appears on the app, gateway and vLLM spans with gen_ai.* attributes; the eval gate runs on a pinned dataset hash, reports the paired CI of the difference, refuses a judge below kappa 0.6 against human labels, and a dashboard shows cost per successful task', time: '2 h' }
+        { name: '7. Eval gate & trace audit', proves: 'One traceparent trace-id appears on the app, gateway and vLLM spans with gen_ai.* attributes; the eval gate runs on a pinned dataset hash, reports the paired CI of the difference, refuses a judge below kappa 0.6 against human labels, and a dashboard shows cost per successful task', time: '2 h' },
+        { name: '8. Retrieval tier ops', proves: 'Hybrid search (BM25 + vector, RRF) plus a cross-encoder reranker beats vector-only on recall@10 for a labelled query set with error codes; a document edit shows up in answers within minutes through CDC; a re-embed builds a new index and switches the alias with no downtime; tenant B never retrieves a tenant A chunk', time: '3 h' }
       ],
       checkpoint: [
         'Explain why 200 eval cases miss a 5-point drop, why ~690 is the unpaired size, and how the discordant rate sets the paired (McNemar) size.',
@@ -311,7 +322,8 @@
         'Pass all 4 Milestone 7 tests (Budget, Fallback, Trace, Gate).',
         'Argue self-hosted vLLM vs AWS Bedrock / Microsoft Foundry / Gemini Enterprise Agent Platform for one workload: residency, break-even, quotas, on-call.',
         'Explain direct vs indirect prompt injection and the layered defense (classifiers on tool output, allow-list, audience-bound tokens, human approval) for one agent that reads email.',
-        'Explain how you would trust an LLM judge in a CI gate: human labels, Cohen kappa >= 0.6, a pinned dataset hash, and the paired CI of the difference.'
+        'Explain how you would trust an LLM judge in a CI gate: human labels, Cohen kappa >= 0.6, a pinned dataset hash, and the paired CI of the difference.',
+        'Explain how you re-embed a 30-tenant index onto a new embedding model without downtime (new index, recall@10 check on the labelled query set, alias switch, rollback) and why hybrid search plus a reranker raises citation quality.'
       ]
     },
     {

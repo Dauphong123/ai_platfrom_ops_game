@@ -445,7 +445,8 @@
       '- Agent runtime: `agent_tool_timeout_s` 10-120 per tool call, durable execution checkpoints, one OTel span per tool call.',
       '- Tracing: `trace_context: w3c-traceparent` passes one trace-id app -> gateway -> vLLM; spans carry `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` / `gen_ai.response.model`, `gen_ai.usage.input_tokens` / `output_tokens` (message content opt-in only).',
       '- Eval gate: `eval_dataset_ref: pinned-hash` + frozen holdout, paired CI of the difference, and an LLM judge only when `judge_min_kappa` >= 0.6 against human labels. Agent evals: task success, tool-call correctness, pass^k.',
-      '- Online: thumbs-down rate, input drift and cost per successful task (`quality_kpi: cost-per-successful-task` in governance.yaml) catch what offline evals miss.'
+      '- Online: thumbs-down rate, input drift and cost per successful task (`quality_kpi: cost-per-successful-task` in governance.yaml) catch what offline evals miss.',
+      '- RAG retrieval tier (`platform/rag/retrieval.yaml`): `retrieval_mode: hybrid-bm25-vector` (BM25 + vector fused with RRF) + `reranker: cross-encoder`; `index_sync: cdc` (Debezium / webhook upserts, alert on index lag) instead of a nightly batch; `embedding_model_pin: pinned-version` and re-embed into a new index, then switch the alias; `acl_filter: pre-filter-tenant` inside the vector query; `recall_at_k_min` 0.8-1.0 (recall@10 on a labelled query set) gates every index change.'
     ].join('\n'),
 
     'runbooks/governance-eu.md': [

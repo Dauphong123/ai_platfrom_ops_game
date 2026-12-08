@@ -1772,12 +1772,51 @@
       "dependsOn": [],
       "description": "Devon's priority is RAG citation quality, but the game never teaches RAG operations.",
       "steps": [
-        "Content covers chunking, embedding models, hybrid search (BM25 + vector), reranking, and vector stores (pgvector, Qdrant, Milvus)",
-        "Operational topics: index freshness via CDC, re-embedding on model change, per-tenant ACL filtering, recall measurement",
-        "At least 2 incidents (stale index, embedding model mismatch after upgrade) with labs",
-        "A Persistent Stack file or keys for the retrieval tier with issue rules"
+        {
+          "n": 1,
+          "title": "M7 RAG retrieval tier content, Lab 8, checkpoint, runbook",
+          "status": "done",
+          "tests": [
+            "F18: M7 covers RAG retrieval tier ops"
+          ],
+          "commit": null,
+          "date": "2026-12-08",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 126 checks)"
+            ],
+            "why_sufficient": "Content-only change to data/curriculum.js and the llmops runbook; verify.mjs is the single suite and covers every data file, so the run is the full suite in ~1s.",
+            "result": "126 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "platform/rag/retrieval.yaml, thresholds and 4 issue rules",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "CASE-17 stale index and CASE-18 embedding mismatch with labs",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "RAG questions, interviews, Devon/Lukas topics, glossary",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-07",
+      "branch": "feature/F18-rag-retrieval",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F18-rag-retrieval stacked on feature/F17-evals-observability. (Q2) M7 renamed LLMOps: Gateway, RAG, Tracing, Evals & Guardrails; takeaways on chunking (size/overlap), embedding models, hybrid search (BM25 + vector fused with RRF), cross-encoder reranking, vector stores (pgvector HNSW, Qdrant, Milvus); ops: index freshness via CDC, re-embedding on embedding model change (build new index alongside, switch alias), per-tenant ACL pre-filtering, recall@k on a labelled query set; formula lines, Lab 8 Retrieval tier ops, checkpoint, mirrored in llmops runbook; names verified against primary docs. (Q3) new Persistent Stack file platform/rag/retrieval.yaml unlocked Era 3 (kept Eras 4-5): retrieval_mode vector-only->hybrid-bm25-vector, reranker none->cross-encoder, index_sync nightly-batch->cdc, embedding_model_pin unpinned->pinned-version, acl_filter none->pre-filter-tenant, recall_at_k_min 0->0.8-1.0 target 0.9 (WORLD_THRESHOLDS); Era 5 text all 9 repo files; Canonical Stacks set them. (Q4) warn rules e3-rag-hybrid (devon), e3-index-freshness (devon), e3-embed-pin (maya), e3-rag-acl (lukas, larger audit hit). (Q5) CASE-17 stale index (nightly batch silently failed, old policy cited), CASE-18 embedding model mismatch (same dims, no error, recall@10 collapses); labs with real commands (psql/pgvector, Qdrant REST); incidents 28->30, casefiles 16->18; ACL leak is rule+content only. (Q6) m7-q41..q48, int-l7-12 (design retrieval tier for 30 tenants), int-l7-13 (recall drop after embedding upgrade); interviews 46->48; README counts. (Q7) Devon k-rag-embeddings extended + k-rag-ops, Lukas k-rag-acl; evidence reactions for CASE-17/18; Devon Era 3 prompt Why does the bot cite last month's policy?; GLOSSARY Hybrid Search and Index Freshness; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to build and operate a RAG retrieval tier in the game, so that I can explain hybrid search, reranking, index freshness, re-embedding, tenant ACL filtering and recall measurement in interviews and on the job."
     },
     {
       "id": "F19",

@@ -4305,6 +4305,25 @@ check('F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracin
   }
 });
 
+check('F18: M7 covers RAG retrieval tier ops', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  assert.ok(/RAG/.test(m7.title), 'M7 title names RAG');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    'chunk', 'overlap', 'embedding model', 'BM25', 'hybrid search', 'RRF', 'cross-encoder', 'rerank',
+    'pgvector', 'hnsw', 'Qdrant', 'Milvus', 'CDC', 'Debezium', 're-embed', 'alias',
+    'ACL', 'pre-filter', 'iterative_scan', 'recall@k', 'labelled query set', 'citation'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab8 = m7.labs.find((l) => /^8\./.test(l.name));
+  assert.ok(lab8 && /retrieval/i.test(lab8.name) && /recall@/.test(lab8.proves) && /alias/.test(lab8.proves), 'M7 has Lab 8 on retrieval tier ops');
+  assert.ok(m7.checkpoint.some((c) => /re-embed/i.test(c) && /recall/i.test(c)), 'M7 checkpoint asks about re-embedding and recall');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['retrieval_mode', 'index_sync', 'embedding_model_pin', 'acl_filter', 'recall_at_k_min', 'alias']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
