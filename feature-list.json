@@ -469,10 +469,28 @@
         "CampaignView shuffles MCQ and terminal-hint options per question while preserving accurate grading",
         "Era 1-5 pacing has a 45s Buzz grace period, staggered alerts, 95s Tier 2 interception, 120s recurring faults, gentler error budget drain (>5m to lockdown), compact HUD strip without NEXT RISK duplication, and plainEnglish guidance on Era 2-5 rules"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-09",
+      "completed": "2026-12-09",
       "branch": "feature/F23-runtime-bugs-and-pacing",
+      "commit": "bcfac29",
+      "files": [
+        "js/views/phone.js",
+        "js/views/world.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/views/campaign.js",
+        "js/world-sim.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F23: Phone errorBudget, shift clock, and openStation interception clear",
+        "F23: all NPC shellCmd actions succeed in WorldShell",
+        "F23: CampaignView shuffles MCQ options and grades by original index",
+        "F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"
+      ],
+      "verification": "Full node tests/verify.mjs: 46/46 suites passed.",
       "stepStatus": [
         { "n": 1, "title": "Fix live runtime UI bugs (phone.js & world.js)", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-09" },
         { "n": 2, "title": "Fix broken NPC shellCmd actions and runbook paths", "status": "done", "tests": ["F23: all NPC shellCmd actions succeed in WorldShell"], "date": "2026-12-09" },
