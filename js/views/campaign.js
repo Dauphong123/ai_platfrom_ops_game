@@ -40,6 +40,11 @@
     return copy;
   }
 
+  function initChoiceOrder(q) {
+    if (!q || (q.type !== 'choice' && q.type !== 'terminal') || !Array.isArray(q.options)) return [];
+    return shuffle(q.options.map(function (_, idx) { return idx; }));
+  }
+
   function initOrderQuestion(q) {
     var indexed = q.items.map(function (text, idx) {
       return { text: text, origIdx: idx };
@@ -75,6 +80,7 @@
       numericInput: '',
       termInput: '',
       showTerminalHints: false,
+      choiceOrder: initChoiceOrder(first),
       orderPool: orderState.pool,
       orderPicked: orderState.picked,
       results: []
@@ -224,6 +230,7 @@
       qz.termInput = '';
       qz.showTerminalHints = false;
       var q = qz.questions[qz.index];
+      qz.choiceOrder = initChoiceOrder(q);
       if (q.type === 'order') {
         var o = initOrderQuestion(q);
         qz.orderPool = o.pool;
@@ -560,25 +567,29 @@
           '<div class="summary-top mb-12"><span class="muted">Multiple-Choice Hint Mode</span>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-action="camp-toggle-hints">Back to Free-Text Terminal</button></div>';
       }
+      var choiceOrder = (qz.choiceOrder && qz.choiceOrder.length === q.options.length)
+        ? qz.choiceOrder
+        : q.options.map(function (_, idx) { return idx; });
       bodyHtml +=
         '<div class="options-stack">' +
-        q.options
-          .map(function (opt, i) {
+        choiceOrder
+          .map(function (origIdx, displayIdx) {
+            var opt = q.options[origIdx];
             var cls = 'opt-btn';
             if (qz.answered) {
-              if (i === q.answer) cls += ' is-correct';
-              else if (i === qz.selectedChoice) cls += ' is-wrong';
+              if (origIdx === q.answer) cls += ' is-correct';
+              else if (origIdx === qz.selectedChoice) cls += ' is-wrong';
             }
             return (
               '<button type="button" class="' +
               cls +
               '" data-action="pick-choice" data-idx="' +
-              i +
+              origIdx +
               '"' +
               (qz.answered ? ' disabled' : '') +
               '>' +
               '<span class="opt-key mono">' +
-              letters[i] +
+              letters[displayIdx] +
               '</span>' +
               '<span class="opt-text">' +
               rich(opt) +
@@ -835,7 +846,8 @@
       var map = { A: 0, '1': 0, B: 1, '2': 1, C: 2, '3': 2, D: 3, '4': 3 };
       if (Object.prototype.hasOwnProperty.call(map, k) && map[k] < q.options.length) {
         e.preventDefault();
-        submitChoice(map[k]);
+        var origPick = (qz.choiceOrder && qz.choiceOrder.length === q.options.length) ? qz.choiceOrder[map[k]] : map[k];
+        submitChoice(origPick);
         return true;
       }
     }

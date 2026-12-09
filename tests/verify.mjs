@@ -2336,6 +2336,33 @@ check('F23: all NPC shellCmd actions succeed in WorldShell', () => {
   assert.deepEqual(broken, [], 'Broken NPC shellCmds: ' + broken.join('; '));
 });
 
+// F23 step 3. CampaignView shuffles MCQ and terminal-hint options while preserving accurate grading
+check('F23: CampaignView shuffles MCQ options and grades by original index', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  const choiceQs = (A.QUESTIONS_M0_M3 || []).filter((q) => q.type === 'choice' && q.answer === 1);
+  assert.ok(choiceQs.length >= 10, 'Need >= 10 choice questions with answer=1 in M0-M3');
+
+  const correctDisplayPositions = new Set();
+  A.App.openTool('campaign', { modId: 'm1' });
+  for (let run = 0; run < 15; run++) {
+    const qObj = choiceQs[run % choiceQs.length];
+    A.CampaignView.startSingleQuestion(qObj);
+    const html = els['view-campaign'].innerHTML;
+    const btnMatches = [...html.matchAll(/data-action="pick-choice" data-idx="(\d+)"[^>]*><span class="opt-key mono">([A-D])<\/span>/g)];
+    assert.ok(btnMatches.length >= 2, 'Expected rendered choice buttons');
+    const correctBtn = btnMatches.find((m) => Number(m[1]) === qObj.answer);
+    assert.ok(correctBtn, 'Correct option button must exist with data-idx=' + qObj.answer);
+    correctDisplayPositions.add(correctBtn[2]);
+
+    A.CampaignView.handleAction('pick-choice', makeEl('pick', { 'data-idx': String(qObj.answer) }));
+    assert.ok(els['view-campaign'].innerHTML.includes('is-correct'), 'Picking correct data-idx must mark is-correct');
+  }
+  A.App.closeTool();
+  assert.ok(correctDisplayPositions.size >= 2, 'Shuffled options must place correct answer across multiple display letters, got: ' + [...correctDisplayPositions].join(','));
+  A.State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
