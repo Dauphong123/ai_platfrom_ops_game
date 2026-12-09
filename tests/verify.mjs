@@ -5010,6 +5010,71 @@ check('F20: no data or UI file claims disaggregation raises throughput or that s
   }
 });
 
+// F21 step 1: Code Labs data + offline checker engine
+const CODE_LABS = require(path.join(ROOT, 'data/code-labs.js'));
+const CodeLabEngine = require(path.join(ROOT, 'js/code-lab-engine.js'));
+const LAB_GOOD = {
+  'lab-shared-client': { created_in: 'lifespan', max_connections: '200', max_keepalive: '50', read_timeout: 'None', closer: 'aclose' },
+  'lab-retry-first-byte': { retry_if: 'not first_byte_sent', max_attempts: '3', backoff: 'base * 2 ** attempt', jitter: 'random.uniform(0, delay)' },
+  'lab-sse-drain': { media_type: 'text/event-stream', keepalive: '": keep-alive\\n\\n"', interval: '15', drain_timeout: '25' }
+};
+const labCheck = (id, patch) => CodeLabEngine.checkLab(CodeLabEngine.getLab(id), { ...LAB_GOOD[id], ...patch }, 1);
+
+check('F21 Code Labs data: 3 labs with slots, skeleton markers, reference answers that pass', () => {
+  assert.deepEqual(CODE_LABS.map((l) => l.id), Object.keys(LAB_GOOD));
+  for (const lab of CODE_LABS) {
+    assert.ok(lab.title && lab.goal && lab.hint && lab.xp > 0, `${lab.id} metadata`);
+    assert.ok(lab.slots.length >= 4, `${lab.id} slots`);
+    for (const sl of lab.slots) assert.ok(lab.skeleton.includes('{{' + sl.id + '}}'), `${lab.id} marker ${sl.id}`);
+    const res = CodeLabEngine.checkLab(lab, LAB_GOOD[lab.id], 1);
+    assert.equal(res.passed, true, `${lab.id} reference must pass: ${JSON.stringify(res.findings)}`);
+    assert.equal(CodeLabEngine.renderCode(lab, LAB_GOOD[lab.id]).includes('{{'), false);
+    assert.ok(CodeLabEngine.renderCode(lab, {}).includes('___'));
+  }
+});
+
+check('F21 shared client lab: equivalent spellings pass; wrong values give named findings', () => {
+  assert.equal(labCheck('lab-shared-client', { created_in: ' startup ', read_timeout: '60.0' }).passed, true);
+  const perReq = labCheck('lab-shared-client', { created_in: 'request' });
+  assert.equal(perReq.passed, false);
+  assert.ok(perReq.findings.some((f) => /reuse/i.test(f)));
+  assert.equal(labCheck('lab-shared-client', { max_keepalive: '300' }).slots.find((x) => x.id === 'max_keepalive').ok, false);
+  assert.ok(labCheck('lab-shared-client', { read_timeout: '5' }).findings.some((f) => /ReadTimeout/.test(f)));
+  assert.equal(labCheck('lab-shared-client', { closer: 'close' }).slots.find((x) => x.id === 'closer').ok, false);
+});
+
+check('F21 retry lab: only before first byte, backoff grows, jitter spreads', () => {
+  for (const eq of ['not  first_byte_sent', 'not first_byte_sent']) assert.equal(labCheck('lab-retry-first-byte', { retry_if: eq }).passed, true);
+  assert.equal(labCheck('lab-retry-first-byte', { backoff: 'base*(2**attempt)' }).passed, true);
+  assert.ok(labCheck('lab-retry-first-byte', { retry_if: 'True' }).findings.some((f) => /duplicate/i.test(f)));
+  assert.ok(labCheck('lab-retry-first-byte', { backoff: 'base' }).findings.some((f) => /backoff/i.test(f)));
+  assert.ok(labCheck('lab-retry-first-byte', { jitter: 'delay' }).findings.some((f) => /thundering herd/i.test(f)));
+  assert.equal(labCheck('lab-retry-first-byte', { max_attempts: '50' }).passed, false);
+});
+
+check('F21 SSE lab: keep-alive is a comment, interval beats idle timeout, drain fits grace period', () => {
+  assert.equal(labCheck('lab-sse-drain', { media_type: 'application/json' }).passed, false);
+  assert.equal(labCheck('lab-sse-drain', { keepalive: '"data: ping\\n\\n"' }).slots.find((x) => x.id === 'keepalive').ok, false);
+  assert.ok(labCheck('lab-sse-drain', { interval: '90' }).findings.some((f) => /idle/i.test(f)));
+  assert.ok(labCheck('lab-sse-drain', { drain_timeout: '5' }).findings.some((f) => /truncated/i.test(f)));
+  assert.ok(labCheck('lab-sse-drain', { drain_timeout: '120' }).findings.some((f) => /SIGKILL/.test(f)));
+});
+
+check('F21 engine is deterministic and survives empty, huge and non-string input', () => {
+  for (const lab of CODE_LABS) {
+    assert.deepEqual(CodeLabEngine.checkLab(lab, LAB_GOOD[lab.id], 7), CodeLabEngine.checkLab(lab, LAB_GOOD[lab.id], 7));
+    const bad = [undefined, null, '', '   ', 5, {}, 'x'.repeat(5000)];
+    for (const v of bad) {
+      const answers = Object.fromEntries(lab.slots.map((sl) => [sl.id, v]));
+      const res = CodeLabEngine.checkLab(lab, answers, 1);
+      assert.equal(res.passed, false);
+      assert.ok(res.slots.every((x) => !x.ok && typeof x.message === 'string' && x.message.length > 0));
+    }
+    assert.equal(CodeLabEngine.checkLab(lab, null, 1).passed, false);
+  }
+  assert.equal(CodeLabEngine.getLab('nope'), null);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
