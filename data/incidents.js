@@ -3305,6 +3305,123 @@
           feedback: 'Not blameless; nothing pinned the model or gated the change.'
         }
       ]
+    },
+    {
+      id: 'inc-case-gpu-pool-capacity',
+      drillNumber: null,
+      category: 'casefile',
+      blindCode: 'CASE-19',
+      title: 'GPU Pods Pending, the Node Pool Will Not Scale',
+      moduleRef: 'm4',
+      severity: 'SEV-2',
+      pagerAlert: 'ALERT [Priya · GPU capacity]: the product launch doubled traffic 15 minutes ago. 4 llm-serve pods are Pending, the GPU pool is stuck at 2 of 8 nodes, and p95 TTFT is climbing.',
+      metricsSnapshot: [
+        { label: 'Pending GPU Pods', value: '4 (0 before the launch)', alert: true },
+        { label: 'GPU Nodes', value: '2 of 8 max (no new node in 15 min)', alert: true },
+        { label: 'Karpenter Launch Errors', value: 'InsufficientInstanceCapacity x17 in 15 min', alert: true },
+        { label: 'GPU vCPU Quota Used', value: '48 of 192', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: 'Apps' },
+        { id: 'gateway', label: 'LLM Gateway' },
+        { id: 'router', label: 'Node Autoscaler · GPU NodePool', failHere: true },
+        { id: 'server', label: 'Model' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'router',
+      phase1Symptom: [
+        {
+          text: 'Shed the burst while capacity is missing (route overflow to the managed fallback and cap per-team concurrency), then state: "Since the launch 4 GPU pods are Pending, the pool is stuck at 2 of 8 nodes and Karpenter reports InsufficientInstanceCapacity, so p95 TTFT is climbing; quota is only 48 of 192 vCPUs."',
+          pts: 2,
+          feedback: 'Protects users first and reads the scale-up failure from the numbers, ruling quota out.'
+        },
+        {
+          text: 'State: "GPU pods are Pending and latency is high."',
+          pts: 1,
+          feedback: 'No numbers, no autoscaler evidence, no mitigation.'
+        },
+        {
+          text: 'Delete the Pending pods so they are recreated and try again.',
+          pts: 0,
+          feedback: 'A new pod needs the same missing node: it will be Pending too.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd31-c1',
+          cmd: 'kubectl describe pod llm-serve-7d9f | grep -A2 Events',
+          tier: 'targeted',
+          output: 'Events:\n  Warning  FailedScheduling  14m  default-scheduler  0/2 nodes are available: 2 Insufficient nvidia.com/gpu.\n  Normal   Nominated         14m  karpenter          Pod should schedule on: nodeclaim/gpu-pool-x4k2p'
+        },
+        {
+          id: 'd31-c2',
+          cmd: 'kubectl logs -n karpenter deploy/karpenter --since=15m | grep InsufficientInstanceCapacity',
+          tier: 'targeted',
+          output: 'ERROR  launching nodeclaim  InsufficientInstanceCapacity: We currently do not have sufficient g6.12xlarge capacity in the Availability Zone you requested (eu-central-1a)\nINFO   removing offering from offerings  reason=InsufficientInstanceCapacity instance-type=g6.12xlarge zone=eu-central-1a capacity-type=spot\nINFO   removing offering from offerings  reason=InsufficientInstanceCapacity instance-type=g6.12xlarge zone=eu-central-1a capacity-type=on-demand\nERROR  no instance type satisfied resources and requirements  (NodePool allows only g6.12xlarge in eu-central-1a)'
+        },
+        {
+          id: 'd31-c3',
+          cmd: 'grep -E "gpu_pool_(instance_type|max_size)" platform/terraform/main.tf',
+          tier: 'useful',
+          output: 'gpu_pool_instance_type: g6.12xlarge\ngpu_pool_max_size: 8'
+        },
+        {
+          id: 'd31-c4',
+          cmd: 'terraform plan',
+          tier: 'useful',
+          output: 'No changes. Your infrastructure matches the configuration.'
+        },
+        {
+          id: 'd31-c5',
+          cmd: 'kubectl top nodes -l pool=gpu',
+          tier: 'noisy',
+          output: 'gpu-pool-a1   71%   88%\ngpu-pool-a2   68%   84%'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why can the GPU node pool not grow although only 2 of 8 nodes exist and quota is free?',
+        options: [
+          { text: 'The NodePool allows only g6.12xlarge in one zone and EC2 has no capacity for it there (InsufficientInstanceCapacity for spot and on-demand), so the autoscaler has nothing else to launch and the GPU pods stay Pending', correct: true },
+          { text: 'The account GPU vCPU quota is exhausted', correct: false },
+          { text: 'Terraform drift shrank the pool maximum', correct: false },
+          { text: 'The pods request too much CPU for any node', correct: false }
+        ],
+        explanation: 'InsufficientInstanceCapacity means the cloud has no stock of that instance type in that zone right now, and retrying cannot create a machine. Quota would show a different error (VcpuLimitExceeded), and terraform plan shows no drift. The fix is to give the autoscaler somewhere else to go: allow another GPU instance type (and more zones) in the node pool, with on-demand capacity for the serving baseline.'
+      },
+      phase4Fix: [
+        {
+          text: 'Allow a second GPU instance type with stock (set `gpu_pool_instance_type` to g5.12xlarge in `platform/terraform/main.tf`), then `terraform plan` and `terraform apply`, and expect a node-ready cold start of about 5-10 minutes before the pods serve.',
+          pts: 2,
+          feedback: 'Removes the single point of failure in the pool and sets the cold-start expectation.'
+        },
+        {
+          text: 'Raise `gpu_pool_max_size` from 8 to 16.',
+          pts: 1,
+          feedback: 'The pool is not at its maximum; capacity, not the ceiling, is the limit.'
+        },
+        {
+          text: 'File a quota increase request and wait for it.',
+          pts: 0,
+          feedback: 'Quota is 48 of 192 and the error is stock, so the request changes nothing.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Define the GPU pool with several instance types and zones plus an on-demand baseline, add a test that plans a node-pool change, alert on Pending GPU pods older than 5 minutes and on InsufficientInstanceCapacity, and write the cold start and fallback in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Diversifies capacity, tests the change, alerts on the signal, documents the runbook.'
+        },
+        {
+          text: 'Ask the cloud account manager to promise GPU capacity.',
+          pts: 1,
+          feedback: 'A request, not a control; capacity reservations or diversity are the controls.'
+        },
+        {
+          text: 'Blame whoever sized the node pool.',
+          pts: 0,
+          feedback: 'Not blameless; nothing diversified the pool or alerted on Pending GPU pods.'
+        }
+      ]
     }
   ];
 

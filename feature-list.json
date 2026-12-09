@@ -1959,7 +1959,22 @@
         {
           "n": 4,
           "title": "Incident and lab",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: GPU pool capacity case file has a complete lab",
+            "All 31 pager incidents (12 drills + 19 case files) validate cleanly with max score == 10",
+            "PagerLabs covers all 31 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 154 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering incidents.js, pager-labs.js and the README counts; no CI exists.",
+            "result": "154 passed, 0 failed"
+          },
+          "notes": "CASE-19 inc-case-gpu-pool-capacity (m4): Pending GPU pods, Karpenter InsufficientInstanceCapacity for the only allowed instance type; terraform plan shows no drift, quota 48/192. Single target control gpu_pool_instance_type -> g5.12xlarge on main.tf; raise max_size, quota request and delete-pods are decoys because the evidence shows stock, not quota or the ceiling, is the limit. README Incident Labs 30 -> 31."
         }
       ]
     },

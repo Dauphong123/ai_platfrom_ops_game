@@ -53,6 +53,7 @@ const WORLD_DATA = require(path.join(ROOT, 'data/world-eras.js'));
 const BeginnerGuide = require(path.join(ROOT, 'js/beginner-guide.js'));
 const WorldSim = require(path.join(ROOT, 'js/world-sim.js'));
 const WorldShell = require(path.join(ROOT, 'js/world-shell.js'));
+const TerraformSim = require(path.join(ROOT, 'js/terraform-sim.js'));
 const WorldTopology = require(path.join(ROOT, 'js/world-topology.js'));
 const OptionalLLM = require(path.join(ROOT, 'js/optional-llm.js'));
 const WorldNpcs = require(path.join(ROOT, 'js/world-npcs.js'));
@@ -92,10 +93,10 @@ check('>= 145 total campaign questions and >= 10 per module with valid answers',
 });
 
 // 4. Incidents checks (12 official drills + 18 case files = 30)
-check('All 30 pager incidents (12 drills + 18 case files) validate cleanly with max score == 10', () => {
-  assert.equal(INCIDENTS.length, 30);
+check('All 31 pager incidents (12 drills + 19 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 31);
   assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
-  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 18);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 19);
   const ids = new Set();
   for (const inc of INCIDENTS) {
     assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
@@ -674,7 +675,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 });
 
 // 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
-check('PagerLabs covers all 30 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+check('PagerLabs covers all 31 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
   const bt = String.fromCharCode(96);
   for (const inc of INCIDENTS) {
     const lab = PagerLabs.getLab(inc.id);
@@ -4438,7 +4439,7 @@ check('F18: RAG case files have complete labs', () => {
   assert.ok(embedLab.controls.find((ctl) => ctl.key === 'recall_at_k_min'), 'CASE-18 lab exposes recall_at_k_min');
   assert.equal(PagerLabs.evaluatePatch(embedLab, vals).fixed, false, 'recall@k 0.5 does not fix CASE-18');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes('30 Incident Labs'), 'README counts 30 Incident Labs');
+  assert.ok(readme.includes(`${INCIDENTS.length} Incident Labs`), 'README counts every Incident Lab');
 });
 
 check('F18: M7 has the new RAG questions, interview prompts and glossary terms', () => {
@@ -4742,6 +4743,60 @@ check('F19: quiz questions cover node autoscaling, spot interruption and terrafo
 check('F19: glossary defines the cloud terms', () => {
   const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
   for (const term of ['Terraform State', 'Infrastructure Drift', 'GPU Node Pool', 'Node Cold Start']) assert.ok(glossary.includes(`**${term}**`), `GLOSSARY.md defines ${term}`);
+});
+
+// F19 step 4: the GPU node pool cannot scale (InsufficientInstanceCapacity) case file and lab
+const F19_CASE = {
+  id: 'inc-case-gpu-pool-capacity',
+  code: 'CASE-19',
+  diagnosis: 'the NodePool is pinned to one instance type g6.12xlarge and the cloud returned InsufficientInstanceCapacity for it in the zone, so the autoscaler cannot launch a node and the GPU pods stay Pending; there is no fallback instance type'
+};
+
+check('F19: GPU pool capacity case file has a complete lab', () => {
+  const inc = INCIDENTS.find((i) => i.id === F19_CASE.id);
+  assert.ok(inc, 'CASE-19 exists');
+  assert.equal(inc.category, 'casefile');
+  assert.equal(inc.blindCode, F19_CASE.code);
+  assert.equal(inc.moduleRef, 'm4');
+  assert.equal(inc.metricsSnapshot.length, 4, 'CASE-19 has 4 metrics');
+  assert.ok(inc.hops.some((h) => h.failHere && h.id === inc.badHopId), 'badHopId matches a failHere hop');
+  const tools = [...F15_REAL_TOOLS, 'terraform'];
+  for (const cmd of inc.commands) {
+    const tool = cmd.cmd.trim().split(/\s+/)[0];
+    assert.ok(tools.includes(tool), `CASE-19 command "${cmd.cmd}" uses a real tool`);
+  }
+  const text = inc.commands.map((c) => c.cmd + '\n' + c.output).join('\n');
+  for (const t of ['Insufficient nvidia.com/gpu', 'InsufficientInstanceCapacity', 'g6.12xlarge', 'No changes']) assert.ok(text.includes(t), `CASE-19 evidence shows ${t}`);
+  assert.ok(inc.commands.some((c) => /^terraform plan/.test(c.cmd)), 'CASE-19 rules out drift with terraform plan');
+  assert.equal(inc.phase3Cause.options.filter((o) => o.correct).length, 1, 'one correct cause');
+  const lab = PagerLabs.getLab(F19_CASE.id);
+  assert.equal(lab.file, F19_TF, 'the lab patches main.tf');
+  assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, F19_CASE.diagnosis).ok, true, 'accepts a correct diagnosis');
+  assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the model got worse').ok, false, 'rejects a vague diagnosis');
+  assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'we hit the account GPU quota').ok, false, 'rejects a quota diagnosis: quota is fine here');
+  const SC = TerraformSim.SCHEMA;
+  const targetOnly = {};
+  const initial = {};
+  for (const ctl of lab.controls) {
+    targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    initial[ctl.key] = ctl.initial;
+    if (SC[ctl.key] && ctl.kind === 'select') {
+      for (const o of ctl.options) assert.ok(SC[ctl.key].valid(o.value), `${ctl.key} option ${o.value} is a valid main.tf value`);
+    }
+  }
+  assert.equal(PagerLabs.evaluatePatch(lab, initial).fixed, false, 'untouched (retrying) does not fix it');
+  const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+  assert.equal(patch.fixed, true, 'a second instance type fixes it');
+  assert.equal(patch.cleanSingleFix, true, 'target-only patch is clean');
+  for (const decoy of lab.controls.filter((c) => !c.isTarget)) {
+    const vals = { ...targetOnly };
+    delete vals[lab.controls.find((c) => c.isTarget).key];
+    vals[lab.controls.find((c) => c.isTarget).key] = lab.controls.find((c) => c.isTarget).initial;
+    vals[decoy.key] = decoy.target === decoy.initial ? !decoy.initial : decoy.target;
+    assert.equal(PagerLabs.evaluatePatch(lab, vals).fixed, false, `decoy ${decoy.key} alone does not fix it`);
+  }
+  assert.ok(lab.controls.some((c) => c.key === 'gpu_pool_instance_type'), 'lab exposes gpu_pool_instance_type');
+  assert.ok(lab.controls.some((c) => /quota/i.test(c.key + c.label)), 'lab offers a quota decoy');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

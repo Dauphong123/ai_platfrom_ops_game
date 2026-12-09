@@ -989,6 +989,37 @@
         'Tell the platform team to announce embedding upgrades in Slack',
         'Blame whoever upgraded the model'
       )
+    },
+
+    'inc-case-gpu-pool-capacity': {
+      stabilizeBest: 'scale',
+      causeKeywordGroups: [
+        ['insufficientinstancecapacity', 'capacity', 'stock', 'instance type', 'g6.12xlarge', 'pinned', 'one instance'],
+        ['fallback', 'another', 'only', 'single', 'pending', 'cannot launch', 'no instance', 'autoscaler']
+      ],
+      causeHintTags: ['InsufficientInstanceCapacity for g6.12xlarge in eu-central-1a (spot and on-demand)', 'NodePool allows only one instance type and zone', 'quota 48 of 192 and terraform plan has no changes'],
+      file: 'platform/terraform/main.tf',
+      controls: [
+        selCtrl('gpu_pool_instance_type', 'GPU pool instance type', 'g6.12xlarge', 'g5.12xlarge', [
+          { value: 'g6.12xlarge', label: 'g6.12xlarge (no capacity in the zone)' },
+          { value: 'g5.12xlarge', label: 'g5.12xlarge (stock available)' },
+          { value: 'p5.48xlarge', label: 'p5.48xlarge (8 H100s, needs a quota you do not have)' }
+        ], 'gpu_pool_instance_type', true),
+        togCtrl('raise_max_size', 'Raise gpu_pool_max_size from 8 to 16 (pool is not at its limit)', false, false, 'gpu_pool_max_size.16', false),
+        togCtrl('quota_request', 'File a GPU quota increase request (quota is 48 of 192)', false, false, 'quota.request', false),
+        togCtrl('delete_pending', 'Delete the Pending pods so they retry', false, false, 'pods.delete_pending', false)
+      ],
+      recoveredMetrics: ['0', '5 of 8 max', '0 errors', '48 of 192'],
+      verifyCmd: 'kubectl get nodeclaims -l karpenter.sh/nodepool=gpu-pool',
+      verifyOutput: 'NAME            TYPE          ZONE           READY   AGE\ngpu-pool-7hq2d  g5.12xlarge   eu-central-1a  True    6m12s\n(node ready after a 6 min cold start; Pending pods scheduled)',
+      preventionItems: makePrev(
+        'c19',
+        'Document the GPU pool instance types, the on-demand baseline and the cold start in docs/runbook.md',
+        'Add a test that runs terraform plan on node pool changes and checks that at least two instance types are allowed',
+        'Alert on GPU pods Pending for more than 5 minutes and on InsufficientInstanceCapacity in the autoscaler log',
+        'Ask the cloud account manager to promise GPU capacity',
+        'Blame whoever sized the node pool'
+      )
     }
   };
 
