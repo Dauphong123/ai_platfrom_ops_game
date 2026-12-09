@@ -418,6 +418,48 @@
       explanation: 'KV offload to CPU or disk (LMCache, llm-d tiered prefix cache) extends prefix cache capacity beyond scarce GPU HBM.'
     },
     {
+      id: 'm5-q15',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'You enable EAGLE-3 speculative decoding and see no speedup. Which metric explains it first?',
+      options: [
+        'GPU fan speed',
+        'Mean acceptance length and draft acceptance rate: if drafts are rarely accepted, each step emits about one token and the drafter is overhead',
+        'The container image size',
+        'The number of Kubernetes namespaces'
+      ],
+      answer: 1,
+      explanation: 'Speedup tracks tokens emitted per verification step (1 to k+1). A drafter that does not match the traffic (different domain, high temperature) gets low acceptance, so you pay for drafting and gain nothing.'
+    },
+    {
+      id: 'm5-q16',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'Why can speculative decoding lower total throughput on a heavily loaded server?',
+      options: [
+        'Speculation only works on CPUs',
+        'At large batch decode is already compute-bound, so verifying and discarding rejected draft tokens spends compute that real requests needed',
+        'It disables continuous batching permanently',
+        'It doubles the KV cache for every user by definition'
+      ],
+      answer: 1,
+      explanation: 'Speculative decoding trades spare compute for fewer sequential steps. That spare compute exists at low concurrency (memory-bound decode) and disappears at large batch, so benchmark at your real concurrency before enabling it.'
+    },
+    {
+      id: 'm5-q17',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'You serve a large MoE model with vLLM and turn on `--enable-expert-parallel`. What changes and what do you watch?',
+      options: [
+        'Nothing; it is a logging flag',
+        'Experts are sharded across GPUs (expert parallel size = TP x DP) and each MoE layer does an all-to-all, so interconnect bandwidth becomes the thing to watch',
+        'It removes the need for KV cache',
+        'It converts the model to INT4'
+      ],
+      answer: 1,
+      explanation: 'Expert parallelism places different experts on different GPUs instead of tensor-sharding every expert. Tokens are routed to the GPUs holding their experts, which costs an all-to-all per layer, so NVLink or InfiniBand sets the ceiling.'
+    },
+    {
       id: 'm5-q14',
       moduleId: 'm5',
       type: 'choice',

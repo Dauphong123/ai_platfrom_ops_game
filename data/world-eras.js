@@ -462,6 +462,8 @@
       '- vLLM V1 runs PagedAttention, chunked prefill and prefix caching by default. Tune `--max-num-batched-tokens` and `--max-num-partial-prefills` so long prefills never starve short prompts.',
       '- Prefix-cache gotcha: dynamic request timestamps at token 0 bust prefix caches every call (`320ms` prefill vs `20ms` cached!). Put static system prompt at token 0.',
       '- Use an `InferencePool` (Gateway API Inference Extension) + Endpoint Picker, with `llm-d` building on it for `KV-aware` routing + disaggregated prefill/decode, instead of blind round-robin.',
+      '- Speculative decoding (`--speculative-config` with `eagle3`, `mtp`, `ngram` or `draft_model`): a drafter proposes `num_speculative_tokens` and the target verifies them in one pass. Judge it by mean acceptance length and draft acceptance rate; it helps low-concurrency latency and fades at large batch where decode is compute-bound.',
+      '- MoE models: memory follows total parameters, decode follows active parameters. Expert parallelism (`--enable-expert-parallel`) shards experts (EP = TP x DP) and adds an all-to-all per layer, so size the interconnect, not just HBM.',
       '- Little Law: `L = lambda * W` and concurrency `<= KV_pool / avg_KV`.',
       '- Replace 210-360s Hub cold starts with `OCI ModelCar` `DaemonSet` pre-pulled local node weights + warm headroom.',
       '- Measure goodput under SLO with `GuideLLM`, and design 10-team multi-LoRA sharing (`300` 70B + `200` 8B) without per-team model copies.'

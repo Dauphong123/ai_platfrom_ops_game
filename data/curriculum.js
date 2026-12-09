@@ -130,7 +130,8 @@
         '70B FP8 on 2x 80 GB H100 TP=2: 134.1 GiB usable - 65.8 GiB weights - 4 GiB working -> ~64.4 GiB KV (320 KiB/tok) -> ~211k tok (~52 users @ 4k) @ ~95 tok/s ceiling; 30% util triples unit cost (0.67 vs 2.22 EUR/1M).',
         'Adding a 2nd GPU replica scales concurrent users, NOT single-user tok/s speed (requires faster GPU, smaller/quantized weights, TP, or speculative decoding).',
         'Full fine-tune w/ Adam mixed precision uses ~16 bytes/param (weights + gradients + optimizer state) = 128 GB for 8B before activations.',
-        '2026 caveats: MoE keeps all experts in VRAM even if few are active per token; MLA and sliding-window attention shrink KV cache.'
+        '2026 caveats: MLA and sliding-window attention shrink KV cache.',
+        'MoE sizing: weight memory follows TOTAL parameters (every expert stays resident in VRAM), while compute and the per-token decode weight read follow ACTIVE parameters (only the routed experts). Check config.json for expert count and top-k before sizing: a MoE fits like its total size but decodes closer to its active size.'
       ],
       formulasOrCommands: [
         'M_weights = N_params * bytes_per_param',
@@ -206,6 +207,8 @@
         'Engines & 6 vLLM flags: vLLM & SGLang use continuous batching, PagedAttention, prefix caching, chunked prefill, LMCache offload. Key flags: --max-model-len, --gpu-memory-utilization, --max-num-seqs, --tensor-parallel-size, --quantization, --max-num-batched-tokens. In vLLM V1 prefix caching and chunked prefill are on by default (opt out with --no-enable-prefix-caching); tune the prefill budget instead.',
         'Prefix caching: 3,000-tok shared system prompt cuts prefill 320 ms -> 20 ms, unless broken by leading token-0 timestamps or afternoon 16,000-token callers without chunking/dedicated pools.',
         'Ecosystem & K8s routing: Gateway API Inference Extension (InferencePool + llm-d CNCF Sandbox Mar 2026) routes on queue + KV locality (+ P/D disaggregation). Know SGLang, Ray Serve, NVIDIA Dynamo, TensorRT-LLM.',
+        'Speculative decoding: a cheap drafter (EAGLE-3 head, MTP head built into the model, n-gram or a small draft model) proposes k tokens and the target verifies them in one pass. Speedup tracks mean acceptance length (1 to k+1 tokens per step; EAGLE-3 on an 8B target is around 2.8 at k=3 on chat prompts). It cuts latency while decode is memory-bound at low concurrency; at large batch the GPU is already compute-bound, so rejected drafts waste compute and can lower throughput. Watch the acceptance rate, not just tok/s.',
+        'MoE serving with expert parallelism: pass --enable-expert-parallel to shard experts across GPUs (EP size = TP x DP) instead of tensor-sharding every expert. Each MoE layer then does an all-to-all token exchange, so interconnect bandwidth (NVLink, InfiniBand) sets the ceiling. Attention stays data-parallel; every DP rank must step together even when idle.',
         'Sizing & Cold starts: Little\'s law (10 req/s * 20s = 200 in-flight at 7 / 30 / 60 users per L4 -> ceil(200 / users * 1.25) + 1 = 37 BF16 vs 10 INT4 vs 6 INT4+FP8 KV GPUs). Cut 6-min cold starts (2m pull + 3m weights + 1m load) via DaemonSet pre-pulled ModelCar / OCI volumes (watch cold unpack) or Run:ai Streamer + warm floor.',
         '10-team design: 70B FP8 (8 reps / 16 H100s = 35,040 EUR) + 8B INT4 + FP8 KV (6x L4 = 4,380 EUR) + Goodput benchmarks (vllm bench serve, GuideLLM, inference-perf).',
         'Optional track: ONNX + TensorRT + Jetson for defense/industrial/robotics edge inference.'

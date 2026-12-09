@@ -4799,6 +4799,55 @@ check('F19: GPU pool capacity case file has a complete lab', () => {
   assert.ok(lab.controls.some((c) => /quota/i.test(c.key + c.label)), 'lab offers a quota decoy');
 });
 
+// F20: modern serving techniques (step 1: MoE and speculative decoding)
+const f20Take = (id) => MODULES.find((m) => m.id === id).keyTakeaways.join('\n');
+const f20Q = (id) => ALL_QUESTIONS.find((q) => q.id === id);
+const f20Right = (q) => q.options[q.answer];
+
+check('F20: Module 3 teaches MoE total versus active parameters and that all experts stay in VRAM', () => {
+  const t = f20Take('m3');
+  assert.match(t, /MoE/);
+  assert.match(t, /total parameters/i, 'memory follows TOTAL parameters');
+  assert.match(t, /active parameters/i, 'compute and decode reads follow ACTIVE parameters');
+});
+
+check('F20: Module 5 teaches speculative decoding with EAGLE-3/MTP, acceptance rate and the cost case', () => {
+  const t = f20Take('m5');
+  assert.match(t, /speculative decoding/i);
+  assert.match(t, /EAGLE-3/);
+  assert.match(t, /MTP/);
+  assert.match(t, /acceptance/i, 'acceptance rate decides the speedup');
+  assert.match(t, /large batch|high concurrency|compute-bound/i, 'says when it stops helping');
+});
+
+check('F20: Module 5 teaches MoE serving with expert parallelism and all-to-all cost', () => {
+  const t = f20Take('m5');
+  assert.match(t, /expert parallel/i);
+  assert.match(t, /--enable-expert-parallel/);
+  assert.match(t, /all-to-all|interconnect/i);
+});
+
+check('F20: the Era 2 serving runbook carries speculative decoding and expert parallelism', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS['runbooks/serving-vllm.md'] || '';
+  assert.match(rb, /speculative decoding/i);
+  assert.match(rb, /expert parallel/i);
+});
+
+check('F20: new MoE and speculative-decoding questions exist with the right answers', () => {
+  const moe = f20Q('m3-q14');
+  assert.ok(moe, 'm3-q14 exists');
+  assert.match(f20Right(moe), /all experts|total parameters/i);
+  const spec = f20Q('m5-q15');
+  assert.ok(spec, 'm5-q15 exists');
+  assert.match(f20Right(spec), /acceptance rate/i);
+  const specLimit = f20Q('m5-q16');
+  assert.ok(specLimit, 'm5-q16 exists');
+  assert.match(f20Right(specLimit), /large batch|compute-bound|high concurrency/i);
+  const ep = f20Q('m5-q17');
+  assert.ok(ep, 'm5-q17 exists');
+  assert.match(f20Right(ep), /expert parallel/i);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

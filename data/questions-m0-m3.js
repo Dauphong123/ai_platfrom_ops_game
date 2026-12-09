@@ -682,6 +682,20 @@
       ],
       answer: 1,
       explanation: 'The Capstone Milestone 3 rubric explicitly notes: "it stands out if the report also explains one prediction that was wrong and why."'
+    },
+    {
+      id: 'm3-q14',
+      moduleId: 'm3',
+      type: 'choice',
+      prompt: 'A MoE model has 140B total parameters but only 20B active per token. How do you size it on GPUs?',
+      options: [
+        'Budget memory for 20B parameters because only the active experts are ever loaded',
+        'Budget weight memory for all experts (140B total parameters); decode reads roughly the 20B active parameters per token',
+        'Budget 140B for decode speed and 20B for memory',
+        'MoE models need no KV cache'
+      ],
+      answer: 1,
+      explanation: 'Every expert must be resident because the router can pick any of them, so weight memory follows total parameters. Compute and the per-token weight read follow active parameters, which is why a MoE decodes faster than a dense model of the same total size.'
     }
   ];
 

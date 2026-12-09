@@ -2022,7 +2022,60 @@
         "Blackwell (B200/GB200) and FP4/NVFP4, plus AMD MI300-series and ROCm basics",
         "Math drills added for spec-decode speedup and MoE memory"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-09",
+      "notes": "Agreed 2026-12-09 (all recommendations accepted): (1) branch feature/F20-modern-serving off feature/F19-cloud-gpu-autoscaling (stacked). (2) Content + math drills only, no incident/lab. (3) MoE/spec-decode/KV offload/P-D disagg in Era 2 serving curriculum + world-eras; Blackwell/FP4/AMD with GPU hardware content; 128k KV example beside KV drills. (4) One lesson block per topic (what/when helps/when hurts/number to remember) + 2-3 questions each + Career Codex refresh; no flag tutorials. (5) Version-sensitive facts verified via Context7/primary docs, else worded generically. (6) 3 plain drills: spec-decode speedup, MoE total vs active memory, 128k KV sizing; one 128k simulator preset only if no code change. (7) Tests are F20 checks in tests/verify.mjs; no save migration.",
+      "branch": "feature/F20-modern-serving",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "MoE and speculative decoding content",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Module 3 teaches MoE total versus active parameters",
+            "F20: Module 5 teaches speculative decoding",
+            "F20: Module 5 teaches MoE serving with expert parallelism",
+            "F20: Era 2 serving runbook carries speculative decoding and expert parallelism",
+            "F20: new MoE and speculative-decoding questions"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 159 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "159 passed, 0 failed"
+          },
+          "notes": "Facts from vLLM stable docs via Context7 (speculative-config methods, EAGLE-3 acceptance length ~2.8 at k=3, --enable-expert-parallel, EP=TP x DP). m3 MoE caveat moved into its own sizing takeaway. Question count 188 -> 192 (README updated)."
+        },
+        {
+          "n": 2,
+          "title": "KV offload/sharing and P/D disaggregation content",
+          "status": "todo"
+        },
+        {
+          "n": 3,
+          "title": "Long-context 128k KV drill",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Blackwell, FP4/NVFP4, AMD MI300 and ROCm content",
+          "status": "todo"
+        },
+        {
+          "n": 5,
+          "title": "Math drills: spec-decode speedup and MoE memory",
+          "status": "todo"
+        },
+        {
+          "n": 6,
+          "title": "Career Codex refresh and consistency",
+          "status": "todo"
+        }
+      ]
     },
     {
       "id": "F21",
