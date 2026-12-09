@@ -455,6 +455,30 @@
         "Hiring tips name real channels and role titles (AI Platform, LLM Platform, AI Inference Engineer)"
       ],
       "passes": false
+    },
+    {
+      "id": "F23",
+      "title": "Fix live runtime/UI/NPC bugs, shuffle quiz options, and rebalance Era 1-5 pacing",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": ["F04"],
+      "description": "Fix Phone errorBudget/clock and NPC interception clear bugs, fix all 9 broken NPC shellCmd actions and runbook paths, shuffle Campaign MCQ and terminal-hint options, and rebalance Era 1-5 pacing, alert staggering, HUD duplication, and Era 2-5 plain-English guidance.",
+      "steps": [
+        "Phone errorBudget reads State.get().errorBudget, shift clock reads world.simTimeSec, and openStation('npc:...') clears world.interceptNpc",
+        "All NPC shellCmd actions in world-npcs.js succeed in WorldShell without Unknown command or missing runbook errors",
+        "CampaignView shuffles MCQ and terminal-hint options per question while preserving accurate grading",
+        "Era 1-5 pacing has a 45s Buzz grace period, staggered alerts, 95s Tier 2 interception, 120s recurring faults, gentler error budget drain (>5m to lockdown), compact HUD strip without NEXT RISK duplication, and plainEnglish guidance on Era 2-5 rules"
+      ],
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-09",
+      "branch": "feature/F23-runtime-bugs-and-pacing",
+      "stepStatus": [
+        { "n": 1, "title": "Fix live runtime UI bugs (phone.js & world.js)", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-09" },
+        { "n": 2, "title": "Fix broken NPC shellCmd actions and runbook paths", "status": "todo", "tests": [], "commit": null },
+        { "n": 3, "title": "Shuffle Campaign MCQ and terminal-hint options", "status": "todo", "tests": [], "commit": null },
+        { "n": 4, "title": "Rebalance Era 1-5 pacing, alerts, and guidance", "status": "todo", "tests": [], "commit": null }
+      ]
     }
   ]
 }

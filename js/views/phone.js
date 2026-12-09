@@ -52,7 +52,7 @@
       { h: 3, m: 14 }
     ];
     var b = bases[eraIdx];
-    var extraMin = Math.floor((world.clockSec || 0) / 10);
+    var extraMin = Math.floor((world.simTimeSec || 0) / 10);
     var total = (b.h * 60 + b.m + extraMin) % 1440;
     var hh = Math.floor(total / 60);
     var mm = total % 60;
@@ -69,12 +69,13 @@
     return 'KESTREL OS';
   }
 
-  function renderHome(world, eras, carry, curEra, metrics) {
+  function renderHome(world, eras, carry, curEra, metrics, errorBudgetVal) {
     var evs = world.evidence || [];
     var unread = (world.unreadCount || 0) + (world.unreadInboxCount || 0);
     var notifs = world.notifications || [];
     var latest = notifs[0] || null;
-    var budget = Math.max(0, Math.min(100, Math.round(metrics.errorBudget != null ? metrics.errorBudget : 100)));
+    var rawBudget = typeof errorBudgetVal === 'number' ? errorBudgetVal : (metrics.errorBudget != null ? metrics.errorBudget : 100);
+    var budget = Math.max(0, Math.min(100, Math.round(rawBudget)));
     var budgetClass = budget < 25 ? 'is-crit' : budget < 60 ? 'is-warn' : '';
     var statusText = world.lockdown ? 'LOCKDOWN' : (metrics.burnRate > 1.8 ? 'INCIDENT' : 'NOMINAL');
     var statusPillClass = world.lockdown || metrics.burnRate > 1.8 ? 'pill-err' : 'pill-ok';
@@ -241,9 +242,10 @@
     var eras = AIPE.WORLD_ERAS || [];
     var carry = world.carryOver || { techDebt: 0, auditRisk: 0, eraOutcomes: {} };
     var curEra = eras[world.eraIdx || 0] || { num: 1, name: 'Day 1 Loft' };
-    var metrics = world.metrics || { errorBudget: 100, burnRate: 1 };
+    var metrics = world.metrics || { burnRate: 1 };
     var evs = world.evidence || [];
-    var budgetPct = Math.max(0, Math.min(100, Math.round(metrics.errorBudget != null ? metrics.errorBudget : 100)));
+    var liveBudget = typeof st.errorBudget === 'number' ? st.errorBudget : (metrics.errorBudget != null ? metrics.errorBudget : 100);
+    var budgetPct = Math.max(0, Math.min(100, Math.round(liveBudget)));
     var batCls = budgetPct < 25 ? 'is-crit' : budgetPct < 60 ? 'is-warn' : '';
 
     var statusBarHtml =
@@ -282,7 +284,7 @@
 
     var bodyHtml = '';
     if (phoneUi.tab === 'home') {
-      bodyHtml = renderHome(world, eras, carry, curEra, metrics);
+      bodyHtml = renderHome(world, eras, carry, curEra, metrics, liveBudget);
     } else if (phoneUi.tab === 'inbox') {
       var inbox = world.dialogInbox || [];
       bodyHtml = inbox.length
