@@ -50,6 +50,19 @@
         { skill: 'Terraform & Coding', benchmark: 'Provision GPU clusters and quotas as reviewed `Terraform` / `OpenTofu` code, and write the small Python tooling (async `httpx` clients, retries before first byte, SSE proxies) that postings test in a coding round.' },
         { skill: '6-Step Method & DACH Launch', benchmark: 'Diagnose `0.9% ECONNRESET` via `tcpdump`, prepare 3 weekly stories, bridge via SRE/working-student, ship `1 PR`.' }
       ],
+      market: {
+        salary: [
+          { role: 'Senior AI Platform Engineer', location: 'Hamburg, Germany', minEur: 65000, maxEur: 95000, source: 'Public job posting, Hamburg', date: '2026-11' }
+        ],
+        salaryCaveat: 'This is a single posting, indicative only: gross yearly range, not a market average. Check current postings for your level and city.',
+        roleTitles: ['AI Platform Engineer', 'LLM Platform Engineer', 'AI Inference Engineer'],
+        channels: ['LinkedIn Jobs', 'StepStone', 'Xing', 'company career pages', 'open-source community channels (vLLM, llm-d and Kubernetes Slack/Discord)'],
+        hiringTips: [
+          'Search all three role titles: the same job is called AI Platform, LLM Platform or AI Inference Engineer depending on the company.',
+          'Match your portfolio to the posting: gateway, MCP/agents, evals, managed APIs, Terraform and a coding round.',
+          'Apply through company career pages as well as job boards, and keep one merged upstream PR as proof you can work in a real codebase.'
+        ]
+      },
       toolStack: [
         { layer: 'Foundations & K8s', oss: 'WSL2, Docker, kind/k3d, Cilium, Gateway API, Argo CD, OpenTofu, Ansible', cloud: 'AWS EKS (IRSA, VPC/NAT, S3), GKE / AKS, HCP Terraform' },
         { layer: 'Serving & Routing', oss: 'vLLM, SGLang, KServe LLMInferenceService, llm-d, NVIDIA Dynamo, TensorRT-LLM, Run:ai Model Streamer', cloud: 'Amazon Bedrock / SageMaker AI, Google Vertex AI, Azure AI Foundry' },

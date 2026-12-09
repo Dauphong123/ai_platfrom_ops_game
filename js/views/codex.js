@@ -40,6 +40,37 @@
     );
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function formatMarketDate(iso) {
+    var m = /^(\d{4})-(\d{2})$/.exec(iso || '');
+    return m ? MONTHS[Number(m[2]) - 1] + ' ' + m[1] : String(iso || '');
+  }
+
+  function renderMarketPanel(market) {
+    if (!market) return '';
+    var list = function (items) {
+      return (items || []).map(function (x) { return '<li>' + rich(x) + '</li>'; }).join('');
+    };
+    var salaryRows = (market.salary || []).map(function (r) {
+      return (
+        '<div class="resp-item"><strong>' + AIPE.esc(r.role) + ' · ' + AIPE.esc(r.location) + '</strong>' +
+        '<p class="muted">' + Math.round(r.minEur / 1000) + '-' + Math.round(r.maxEur / 1000) + 'k EUR · ' +
+        AIPE.esc(r.source) + ' · ' + AIPE.esc(formatMarketDate(r.date)) + '</p></div>'
+      );
+    }).join('');
+    return (
+      '<section class="panel mt-12">' +
+      '<h3>2026 Market Snapshot (Germany)</h3>' +
+      '<div class="resp-list mt-12">' + salaryRows + '</div>' +
+      '<p class="muted mt-8">' + rich(market.salaryCaveat || '') + '</p>' +
+      '<h4 class="mt-12">Role titles to search</h4><ul>' + list(market.roleTitles) + '</ul>' +
+      '<h4 class="mt-12">Where to look</h4><ul>' + list(market.channels) + '</ul>' +
+      '<h4 class="mt-12">Hiring tips</h4><ul>' + list(market.hiringTips) + '</ul>' +
+      '</section>'
+    );
+  }
+
   function renderRoleTab(container, st) {
     var codex = AIPE.CAREER_CODEX || {};
     var role = codex.roleOverview || {
@@ -130,6 +161,8 @@
       })
       .join('');
 
+    var marketHtml = renderMarketPanel(role.market);
+
     container.innerHTML =
       '<div class="view-header">' +
       '<div>' +
@@ -175,6 +208,7 @@
       '<h3>Team Collaboration Topology</h3>' +
       '<div class="org-list mt-12">' + orgHtml + '</div>' +
       '</section>' +
+      marketHtml +
       '<section class="panel mt-12">' +
       '<h3>Industry Tools &amp; Stack Matrix</h3>' +
       '<table class="data-table mt-12"><thead><tr><th>Platform Layer</th><th>Open-Source Standard</th><th>Managed / Cloud Ecosystem</th></tr></thead><tbody>' +

@@ -5179,6 +5179,46 @@ check('F22 codex: coreSkills cover gateway, MCP/agents, evals, managed APIs, Ter
   for (const s of skills) assert.ok(s.skill && s.benchmark, 'every skill has a name and benchmark');
 });
 
+// F22 step 2: German salary snapshot with source and date
+check('F22 codex: salary snapshot gives the Hamburg 65-95k EUR posting with source, date and single-posting caveat, and renders in the Role tab', () => {
+  const m = CAREER_CODEX.roleOverview.market;
+  assert.ok(m && Array.isArray(m.salary) && m.salary.length === 1, 'exactly one cited salary posting');
+  const row = m.salary[0];
+  assert.match(row.role, /Senior AI Platform Engineer/);
+  assert.match(row.location, /Hamburg/);
+  assert.equal(row.minEur, 65000);
+  assert.equal(row.maxEur, 95000);
+  assert.ok(row.source && row.source.length > 3, 'source named');
+  assert.match(row.date, /^2026-11$/);
+  assert.match(m.salaryCaveat, /single posting/i);
+  assert.match(m.salaryCaveat, /indicative/i);
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  ctx.AIPE.State.resetAll();
+  ctx.AIPE.App.openTool('codex');
+  const html = els['view-codex'].innerHTML;
+  assert.ok(html.includes('65') && html.includes('95k EUR'), 'range shown');
+  assert.ok(html.includes('Nov 2026') && html.includes('single posting'), 'date and caveat shown');
+});
+
+// F22 step 3: hiring tips name real role titles and channels
+check('F22 codex: hiring tips name the role titles and channels, invent no companies, and keep the DACH bridge advice', () => {
+  const m = CAREER_CODEX.roleOverview.market;
+  for (const t of ['AI Platform Engineer', 'LLM Platform Engineer', 'AI Inference Engineer']) {
+    assert.ok(m.roleTitles.includes(t), `role title ${t}`);
+  }
+  for (const c of ['LinkedIn', 'StepStone', 'Xing', 'company career pages']) {
+    assert.ok(m.channels.some((x) => x.includes(c)), `channel ${c}`);
+  }
+  assert.ok(m.hiringTips.length >= 3);
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  ctx.AIPE.State.resetAll();
+  ctx.AIPE.App.openTool('codex');
+  const html = els['view-codex'].innerHTML;
+  for (const t of ['LLM Platform Engineer', 'AI Inference Engineer', 'StepStone', 'Xing']) assert.ok(html.includes(t), `Role tab shows ${t}`);
+  const ch10 = CAREER_CODEX.entries.find((e) => e.id === 'entry-ch10-capstone');
+  assert.ok(JSON.stringify(ch10.bullets).includes('2–10 yr'), 'DACH bridge advice kept');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
