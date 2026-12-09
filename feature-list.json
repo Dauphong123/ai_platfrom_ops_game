@@ -2165,7 +2165,7 @@
         "tests/verify.mjs"
       ],
       "tests": [
-        "tests/verify.mjs: 19 F20 checks (content, questions, drills, preset, codex, stale-claim scan)"
+        "tests/verify.mjs: 21 F20 checks (content, questions, drills, preset, codex, stale-claim scan)"
       ],
       "verification": {
         "escalation": "none",
