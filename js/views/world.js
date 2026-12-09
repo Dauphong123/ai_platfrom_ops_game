@@ -435,7 +435,7 @@
         '<div class="summary-top"><strong>' + esc(focusIssue.title) + '</strong>' +
         '<span class="pill ' + (focusIssue.severity === 'crit' ? 'pill-err' : 'pill-warn') + ' mono">' + (focusIssue.severity === 'crit' ? 'CRIT' : 'WARN') + '</span></div>' +
         '<div class="mt-4"><span class="pill pill-muted mono">' + esc(focusIssue.file) + '</span></div>' +
-        '<div class="muted mt-4">' + esc((gf && gf.plainEnglish) || focusIssue.why || focusIssue.symptom || '') + '</div>' +
+        '<div class="muted mt-4">' + esc((gf && gf.plainEnglish) || focusIssue.plainEnglish || focusIssue.why || focusIssue.symptom || '') + '</div>' +
         deployBanner +
         '<div class="mission-now-box mt-8">' +
         '<div><span class="muted">Inspect:</span> <code class="mono">cat ' + esc(shortFile) + '</code></div>' +
@@ -632,18 +632,12 @@
         '<button type="button" class="btn btn-primary btn-xs" data-action="world-goto-issue" data-file="' + esc(f0.fileHint || '') + '" data-station="' + esc(fStation) + '">Go Fix &rarr;</button>' +
         '</div>';
     } else if (nextIssue) {
-      var ownerLabel = nextIssue.ownerNpc ? nextIssue.ownerNpc.charAt(0).toUpperCase() + nextIssue.ownerNpc.slice(1) : 'Teammate';
       nextBarHtml =
         '<div class="walkthrough-next">' +
         '<div class="walkthrough-next-text">' +
-        '<span class="pill ' + (nextIssue.severity === 'crit' ? 'pill-err' : 'pill-warn') + ' mono">' + (nextIssue.severity === 'crit' ? 'CRIT' : 'WARN') + '</span>' +
-        '<strong>NEXT RISK: ' + esc(nextIssue.title) + '</strong>' +
-        '<span class="pill pill-muted mono">' + esc(nextIssue.file) + '</span>' +
-        '<span class="muted">&mdash; ' + rich(nextIssue.symptom || nextIssue.why || nextIssue.detail) + '</span>' +
-        '</div>' +
-        '<div class="walkthrough-actions">' +
-        '<button type="button" class="btn btn-secondary btn-xs" data-action="world-ask-npc-why" data-npc="' + esc(nextIssue.ownerNpc || 'maya') + '" data-issue="' + esc(nextIssue.id) + '">Ask ' + esc(ownerLabel) + ' Why</button>' +
-        '<button type="button" class="btn btn-primary btn-xs" data-action="world-goto-issue" data-file="' + esc(nextIssue.file) + '" data-station="desk">Go Fix &rarr;</button>' +
+        '<span class="pill pill-muted mono">FOCUS</span>' +
+        '<strong>Active task &amp; commands are in the left Mission Panel.</strong>' +
+        '<span class="muted">&mdash; Press [Space] anytime to pause the clock while reading.</span>' +
         '</div>' +
         '</div>';
     } else {

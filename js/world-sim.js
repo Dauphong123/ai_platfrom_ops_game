@@ -376,6 +376,8 @@
       issueTimers: {},
       lastAlertAt: {},
       lastEscalationAt: {},
+      lastGlobalBuzzAt: -999,
+      lastGlobalInterceptAt: -999,
       npcHistory: {},
       carryOver: {
         techDebt: 0,
@@ -778,6 +780,7 @@
       ownerNpc: 'devon',
       severity: 'crit',
       title: '8B BF16 overflows 24 GB L4 concurrency budget',
+      plainEnglish: 'Unquantized 16-bit weights take up most of the L4 card memory, leaving almost no room for user conversations. Quantize the L4 deployment to 4-bit weights so ~60 users at 4k context (~30 at 8k) fit comfortably.',
       detail: 'Quantize 8B L4 deployment to int4 (~30 users at 4k) + fp8 KV cache (~60 users at 4k, ~30 at 8k).',
       symptom: 'Llama-3 BF16 weights leave almost zero VRAM for KV cache, bottlenecking an L4 card to a handful of concurrent users.',
       why: 'A 24 GB L4 (22.35 GiB, ~20.1 GiB usable at 0.9) loses ~15 GiB to unquantized BF16 weights; INT4 shrinks weights to ~3.7 GiB, leaving ~14.9 GiB for KV: ~60 concurrent users at 4k (~30 at 8k) with FP8 KV.',
@@ -791,6 +794,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'FP16 KV cache halves L4 concurrent context capacity',
+      plainEnglish: 'Storing conversation history in 16-bit precision uses twice the GPU memory per token. Switch the KV cache format to 8-bit floating point to double concurrent users.',
       detail: 'Set kv_cache_dtype: fp8 to double concurrency on 24 GB L4.',
       symptom: 'Concurrent 8k context sessions exhaust GPU VRAM at half the L4 target capacity.',
       why: 'KV cache memory scales linearly with token count and dtype precision; switching kv_cache_dtype from FP16 to FP8 halves bytes per token and doubles user concurrency.',
@@ -804,6 +808,7 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Time-sliced GPUs propagate single-tenant OOM faults',
+      plainEnglish: 'Sharing a GPU without hardware partitioning lets one crashing tenant take down everyone else. Enable hardware MIG or whole-GPU isolation on the H100 pool, and give each tenant whole GPUs on the L4 pool.',
       detail: 'Isolate production pools in platform/gpu/fleet.yaml: gpu_isolation: mig or whole (H100 pool) AND l4_isolation: whole (L4 pool).',
       symptom: 'A memory spike in one research pod crashes co-located tenant inference workloads on the same GPU.',
       why: 'Time-slicing and basic MPS share one GPU fault domain; hardware MIG partitions SM compute and HBM memory per slice so one tenant cannot starve or crash another. L4 has no MIG (MIG needs A100/H100/H200/Blackwell), so the L4 pool must use whole GPUs per tenant.',
@@ -820,6 +825,7 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Unpinned CUDA/driver images drift on node upgrades',
+      plainEnglish: 'Letting GPU host drivers auto-update causes subtle runtime mismatches across cluster nodes. Pin both the driver discovery and CUDA versions to one tested release.',
       detail: 'Set driver_pin: gfd-cuda-pinned.',
       symptom: 'Mixed CUDA and driver minor versions across worker nodes cause sporadic kernel mismatch failures.',
       why: 'Auto-updating host drivers breaks running inference containers; pinning GFD and CUDA images ensures deterministic GPU runtime compatibility across nodes.',
@@ -832,6 +838,7 @@
       ownerNpc: 'priya',
       severity: 'warn',
       title: 'GPU-Util hides 1,728 EUR idle weekend nodes',
+      plainEnglish: 'Basic utilization metrics report a GPU as busy even when most compute cores sit idle. Alert on active streaming-multiprocessor usage and power draw instead to spot wasted spend.',
       detail: 'Monitor sm-active (DCGM_FI_DEV_SM_ACTIVE) + power instead of gpu-util.',
       symptom: 'Weekend monitoring reports 98% gpu-util while Finance pays 1,728 EUR for completely idle GPUs.',
       why: 'gpu-util only measures whether any single kernel touched the GPU, not how busy SMs are; DCGM SM_ACTIVE plus board power exposes idle wasted reservations.',
@@ -845,6 +852,7 @@
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'XID 79 bus faults are ignored by scheduler',
+      plainEnglish: 'When a GPU drops off the PCIe bus with XID 79, Kubernetes keeps sending pods to it unless health checks taint the node automatically. Enable auto-tainting on XID 79 faults.',
       detail: 'Set xid79_action: auto-taint in platform/gpu/fleet.yaml.',
       symptom: 'Kubernetes keeps scheduling fresh pods onto broken GPU-2, failing every request immediately.',
       why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware. The GPU Operator does not taint on its own: DCGM health checks feed node-problem-detector (or similar automation), which applies the taint.',
@@ -858,6 +866,7 @@
       ownerNpc: 'elena',
       severity: 'crit',
       title: 'Prefix cache busted by token-0 timestamp or prefill budget starved',
+      plainEnglish: 'A dynamic timestamp at the start of every prompt invalidates prefix caching, and a tiny prefill token budget stretches long prompts into many slow steps. Put static prompt text first and raise the batched prefill budget.',
       detail: 'Set prompt_layout: static-first and max_num_batched_tokens: 2048 (or more).',
       symptom: 'First-token latency spikes over 300ms: every request re-prefills the 3,000-token system prompt, and long prompts crawl through 256-token prefill steps.',
       why: 'vLLM V1 keeps prefix caching and chunked prefill on by default, but a cache hit needs an identical prefix from token 0, so a leading timestamp misses every time; and a 256-token max_num_batched_tokens budget splits a 3,000-token prefill into 12 steps.',
@@ -871,6 +880,7 @@
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'Round-robin router misses warm KV blocks',
+      plainEnglish: 'Blind round-robin routing sends repeated system prompts to pods with cold caches. Switch to KV-aware inference pool routing so requests hit pods already holding warm KV blocks.',
       detail: 'Switch routing_pool: llmd-kv-aware (InferencePool from the Gateway API Inference Extension, scored by llm-d).',
       symptom: 'Round-robin routing sends repeated system prompts to cold pods, throwing away cached KV state.',
       why: 'An InferencePool (Gateway API Inference Extension) with llm-d\'s KV-aware scheduler on top steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
@@ -884,6 +894,7 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Uncached Hub weight downloads take 210-360s cold starts',
+      plainEnglish: 'Downloading multi-gigabyte model weights from the internet on every pod scale-up causes 3-6 minute cold starts. Pre-stage weights on host NVMe via a ModelCar DaemonSet.',
       detail: 'Set weight_loader: modelcar-daemonset for <40s OCI pre-pull.',
       symptom: 'Autoscaling new GPU pods takes 3 to 6 minutes downloading multi-gigabyte weights over the network.',
       why: 'Cold hub pulls bottleneck on internet bandwidth during traffic spikes; ModelCar DaemonSets pre-stage OCI weight images on host NVMe so pods boot in under 40s.',
@@ -899,6 +910,7 @@
       ownerNpc: 'devon',
       severity: 'crit',
       title: 'Partial BestEffort workers deadlock NCCL over GPUs',
+      plainEnglish: 'Multi-GPU training hangs if only some workers get scheduled. Use Kueue gang scheduling so all workers start together or wait cleanly.',
       detail: 'Set queue_scheduler: kueue-gang with cohort preemption.',
       symptom: 'Multi-GPU training jobs reserve partial GPUs and hang indefinitely waiting for missing peer workers.',
       why: 'All-or-nothing NCCL collectives deadlock unless every gang worker starts together; Kueue gang scheduling admits full jobs atomically and preempts cleanly by cohort.',
@@ -912,6 +924,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Full-weight tuning wastes 128 GB Adam state vs 13.6M LoRA',
+      plainEnglish: 'Full fine-tuning burns huge optimizer memory for small domain tweaks. Use FSDP QLoRA so only lightweight LoRA adapters are trained.',
       detail: 'Use finetune_method: fsdp-qlora for multi-adapter serving.',
       symptom: 'Full-parameter fine-tuning burns 128 GB of optimizer VRAM state for a tiny domain adaptation.',
       why: 'FSDP QLoRA freezes quantized base weights and trains only ~13.6M LoRA adapter parameters, cutting optimizer memory sharply while letting serving pods hot-swap adapters.',
@@ -925,6 +938,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Non-Young / unsafe checkpoints lose hours on spot reclaim',
+      plainEnglish: 'Spot GPU reclaims can kill a training run at any moment. Checkpoint at the Young optimal interval (~54 min, 45-65 min) and write atomically so saves never corrupt.',
       detail: 'Set checkpoint_interval_min to the Young optimum 54m (range 45-65) and checkpoint_write: atomic-last3.',
       symptom: 'Preemptible spot reclaims wipe out 4 to 6 hours of training progress or leave corrupt checkpoints.',
       why: 'Young optimal checkpoint interval (~54m from sqrt(2*t*M)) balances save overhead against lost work, while atomic writes prevent half-written files on sudden termination.',
@@ -940,6 +954,7 @@
       ownerNpc: 'devon',
       severity: 'crit',
       title: 'Training/serving chat_template mismatch corrupts outputs',
+      plainEnglish: 'If serving uses a different chat template than training, the model emits broken role tokens. Pin the exact MLflow artifact template SHA.',
       detail: 'Pin chat_template_pin: mlflow-sha-pin before PR promotion.',
       symptom: 'Fine-tuned models output raw role tokens or ignore stop markers in production chat.',
       why: 'Training and serving with mismatched tokenizer chat templates breaks prompt framing; pinning the exact MLflow artifact SHA keeps tokenization identical end to end.',
@@ -953,6 +968,7 @@
       ownerNpc: 'elena',
       severity: 'crit',
       title: 'Synchronous usage DB locks stall streaming chat paths',
+      plainEnglish: 'Writing token usage synchronously to Postgres blocks live chat responses. Buffer telemetry writes asynchronously off the request path.',
       detail: 'Set gateway_usage_db: async-buffer in platform/llmops/gateway.yaml.',
       symptom: 'Token billing writes lock database connections, adding 260ms of jitter to live streaming replies.',
       why: 'Synchronous SQL inserts put Postgres contention on the critical response path; async-buffered telemetry decouples usage metering from user-facing latency.',
@@ -966,6 +982,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Low-power unpaired CI evals miss -3% prompt regressions',
+      plainEnglish: 'Small unpaired eval suites hide real 3-point drops in noise (~2,000 unpaired needed). Run at least 686 paired cases on identical prompts, which detects a 3-point drop when the discordant flip rate stays low.',
       detail: 'Require >= 686 (690) paired CI eval cases in platform/llmops/gateway.yaml.',
       symptom: 'Unpaired 200-sample CI eval runs hide real -3% model regressions inside +/-4.2% statistical noise.',
       why: 'Power math: ~686 unpaired cases per version detect a 5-pt drop (90% -> 85%); a 3-pt drop needs ~2,000 unpaired. Pairing both versions on identical prompts (McNemar) lets 690 cases catch a 3-pt drop only if <= ~8% of cases flip between versions (the discordant rate).',
@@ -982,6 +999,7 @@
       ownerNpc: 'elena',
       severity: 'crit',
       title: 'Full-response safety buffering destroys <1s streaming TTFT',
+      plainEnglish: 'Holding the entire answer before running safety checks adds seconds to first-token latency. Moderate incrementally in ~400ms streaming chunks.',
       detail: 'Switch output_guardrail: chunk-400ms (inline rails <= 60ms + async judge).',
       symptom: 'Full-response safety moderation holds every token hostage for ~3 seconds before the user sees a word.',
       why: 'Checking safety incrementally in ~400ms streaming chunks (with fast inline classifiers <= 60ms) preserves sub-second TTFT without giving up content moderation.',
@@ -995,6 +1013,7 @@
       ownerNpc: 'priya',
       severity: 'crit',
       title: 'Unbounded MCP agent loops triple daily token spend',
+      plainEnglish: 'Runaway agent tool loops can burn through your token budget in minutes. Cap maximum MCP steps per run and enforce a monthly EUR cap per team.',
       detail: 'Cap mcp_max_steps (4-12) and team_budget_cap_eur (250-400 EUR/mo).',
       symptom: 'Runaway MCP tool-calling loops retry 40 times per prompt, tripling daily token spend.',
       why: 'Agentic workflows can enter infinite retry cycles; hard mcp_max_steps limits plus per-team EUR monthly budget caps contain blast radius per team.',
@@ -1010,6 +1029,7 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Prompt-only semantic cache leaks answers across tenants',
+      plainEnglish: 'Caching solely by prompt text lets one team receive another team\'s private answers. Include both tenant and model in the cache key scope.',
       detail: 'Set cache_key_scope: tenant-model-prompt in platform/llmops/gateway.yaml.',
       symptom: 'Team B receives a cached answer generated for Team A because the semantic cache key ignores who asked.',
       why: 'A semantic cache matches similar prompts by embedding, so the tenant (virtual key / team) and model must be part of the key; otherwise one team\'s private context is served to another.',
@@ -1023,6 +1043,7 @@
       ownerNpc: 'lukas',
       severity: 'warn',
       title: 'Leaked or orphaned gateway keys stay valid for days',
+      plainEnglish: 'Leaked virtual keys and stale master keys leave the gateway exposed. Revoke virtual keys within one working day (<= 8h) and rotate master keys every 30-90 days.',
       detail: 'Set key_revoke_max_hours <= 8 (one working day) and key_rotation_days 30-90 in platform/llmops/gateway.yaml.',
       symptom: 'A leaver\'s virtual key still works 3 days later and provider master keys have never been rotated.',
       why: 'Virtual keys are revoked per team within one working day of a leak or leaver; provider master keys rotate every 30-90 days with two overlapping keys so no request fails mid-rotation.',
@@ -1038,6 +1059,7 @@
       ownerNpc: 'elena',
       severity: 'crit',
       title: 'Single-provider routing with request limits fails on outages and 429 storms',
+      plainEnglish: 'A single upstream provider outage or noisy neighbor batch job will drop all chat traffic. Configure ordered pre-first-byte fallbacks and per-key token rate limits.',
       detail: 'Set provider_fallback: ordered-before-first-byte and rate_limit_unit: tokens-per-key in platform/llmops/gateway.yaml.',
       symptom: 'One provider 503 fails every chat request, and one team\'s batch job drains the shared TPM quota so every team gets 429.',
       why: 'An ordered fallback list (retried only before the first byte streams) survives a provider outage; per-key token limits that sum below the provider quota stop one tenant from starving the rest.',
@@ -1051,6 +1073,7 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Agents call any MCP tool with one shared admin token',
+      plainEnglish: 'Giving an agent a shared admin token lets a hijacked prompt hit any downstream API. Enforce a per-agent tool allow-list and short-lived, audience-scoped per-user tokens.',
       detail: 'Set mcp_tool_policy: allow-list and mcp_token_scope: per-user-audience in platform/llmops/gateway.yaml.',
       symptom: 'The support agent can call every registered MCP tool, and each MCP server forwards the same shared admin token to downstream APIs.',
       why: 'Remote MCP servers are OAuth 2.1 resource servers: each must accept only tokens issued for its own audience (RFC 8707) and never pass the client token through. A per-agent tool allow-list plus short-lived per-user tokens keeps a hijacked agent inside one user\'s rights.',
@@ -1064,6 +1087,7 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Tool output and RAG chunks reach the agent unchecked',
+      plainEnglish: 'Hidden instructions inside fetched web pages or documents can trick agents into leaking data. Scan tool outputs with a classifier and require human approval for risky actions.',
       detail: 'Set tool_output_guard: classifier and risky_tool_approval: human in platform/llmops/gateway.yaml.',
       symptom: 'Hidden instructions in a fetched web page make the agent email customer records to an outside address without anyone approving it.',
       why: 'Indirect prompt injection rides in on tool output and retrieved documents, not the user prompt. Scan that text with a classifier (Prompt Guard 2 / Llama Guard 4) before the model sees it, and require human approval for send, pay, delete and outbound calls.',
@@ -1077,6 +1101,7 @@
       ownerNpc: 'elena',
       severity: 'warn',
       title: 'One hung tool call holds an agent run forever',
+      plainEnglish: 'A stalled external tool ties up agent sessions and GPU KV cache indefinitely. Set an explicit per-tool timeout (10-120s) so runs fail or retry cleanly.',
       detail: 'Set agent_tool_timeout_s 10-120 in platform/llmops/gateway.yaml.',
       symptom: 'A slow CRM tool never answers, so agent runs sit open for hours holding sessions and KV cache.',
       why: 'Every tool call needs its own timeout so a run can retry or fail cleanly; durable execution then resumes from the last finished step instead of re-running paid tool calls.',
@@ -1090,6 +1115,7 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Gateway drops traceparent, so one request becomes two traces',
+      plainEnglish: 'Dropping the W3C traceparent header splits one user request into disconnected app and vLLM traces. Propagate traceparent end to end through the gateway.',
       detail: 'Set trace_context: w3c-traceparent in platform/llmops/gateway.yaml.',
       symptom: 'A slow chat request shows an app trace that ends at the gateway and a separate vLLM trace with a new trace-id, so nobody can tell which hop added the latency.',
       why: 'The W3C traceparent header (00-<trace-id>-<parent-id>-<flags>) must pass app -> gateway -> vLLM so every span, with its gen_ai.* attributes, lands under one trace-id; a gateway that drops or regenerates it splits the trace.',
@@ -1103,6 +1129,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Eval gate runs on a moving dataset with an uncalibrated judge',
+      plainEnglish: 'Unpinned eval sets and uncalibrated LLM judges make CI pass/fail scores meaningless. Pin the eval dataset by content hash and require judge agreement (kappa >= 0.6) with human labels.',
       detail: 'Set eval_dataset_ref: pinned-hash and judge_min_kappa 0.6-1.0 in platform/llmops/gateway.yaml.',
       symptom: 'CI scores jump between runs of the same prompt because the eval set is "latest", and the LLM judge passes changes that human reviewers fail.',
       why: 'Pin the eval dataset by content hash so a score change means the model or prompt changed, and trust an LLM judge only after it agrees with ~100-200 human labels at Cohen kappa >= 0.6; re-calibrate when the judge model or rubric changes.',
@@ -1116,6 +1143,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Vector-only retrieval misses exact terms and ranks weakly',
+      plainEnglish: 'Pure vector search blurs exact IDs and error codes. Combine BM25 keyword search with vector search and rerank top candidates using a cross-encoder.',
       detail: 'Set retrieval_mode: hybrid-bm25-vector and reranker: cross-encoder in platform/rag/retrieval.yaml.',
       symptom: 'The bot cannot find "policy HR-114" or a product SKU, and the right chunk sits at rank 9 so the answer cites the wrong passage.',
       why: 'Embeddings blur exact tokens such as IDs and error codes, so fuse BM25 with vector search (RRF), then rerank the top 50-100 candidates with a cross-encoder before the top few reach the prompt.',
@@ -1129,6 +1157,7 @@
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Nightly batch index silently serves last month\'s policy',
+      plainEnglish: 'When a nightly batch re-index fails silently, users get outdated answers for weeks. Switch index synchronization to continuous CDC streaming.',
       detail: 'Set index_sync: cdc in platform/rag/retrieval.yaml.',
       symptom: 'The nightly re-index failed three weeks ago with no alert, so the bot keeps citing a policy that was replaced.',
       why: 'Stream changes into the index with CDC and alert on index freshness lag (newest document age vs source), instead of a batch job whose failure nobody sees.',
@@ -1142,6 +1171,7 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Embedding model can change under the index with no recall check',
+      plainEnglish: 'Unpinned embedding aliases silently mix incompatible vector spaces and tank retrieval recall. Pin the exact embedding model version and gate updates on recall@k.',
       detail: 'Set embedding_model_pin: pinned-version and recall_at_k_min 0.8-1.0 in platform/rag/retrieval.yaml.',
       symptom: 'A provider alias moved to a new embedding model with the same dimensions: no error, but queries and stored vectors no longer match and recall@10 collapses.',
       why: 'Pin the exact embedding model version, and on any change build a new index alongside, gate on recall@k over a labelled query set, then switch the alias. Mixed-model vectors fail silently.',
@@ -1155,6 +1185,7 @@
       ownerNpc: 'lukas',
       severity: 'warn',
       title: 'Retrieval can return another tenant\'s documents',
+      plainEnglish: 'Filtering permissions after top-k search can leak another tenant\'s documents or return empty results. Enforce tenant ACL pre-filtering inside the vector query.',
       detail: 'Set acl_filter: pre-filter-tenant in platform/rag/retrieval.yaml.',
       symptom: 'Tenant A asks a question and a chunk from tenant B\'s contract is in the retrieved context.',
       why: 'Apply the tenant/ACL filter inside the vector search (pre-filter) so no other tenant\'s chunk is ever a candidate; filtering after top-k leaks and also returns too few results.',
@@ -1170,6 +1201,7 @@
       ownerNpc: 'priya',
       severity: function (ctx) { return ctx.minRep > 3 ? 'crit' : 'warn'; },
       title: '34,560 EUR/mo GPU bill inflated by static night replicas & blind billing',
+      plainEnglish: 'Keeping peak GPUs running 24/7 with no team chargeback wastes tens of thousands of EUR. Scale down night replicas and enable OpenCost team attribution.',
       detail: 'Schedule min_replicas_night <= 3 (2) and enable cost_attribution: opencost.',
       symptom: 'Keeping 8 peak GPUs hot 24/7 with no team chargeback pushes monthly spend to 34,560 EUR.',
       why: 'Off-peak night traffic needs far fewer replicas, and OpenCost attribution ties every GPU-hour back to product teams so unused capacity gets right-sized.',
@@ -1185,6 +1217,7 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Broken burn alerts page on 1m noise or downgrade 6x to ticket',
+      plainEnglish: 'Single-window alerts page engineers on harmless 1-minute blips while missing slow outages. Use Google SRE multi-window burn rules for both page and ticket thresholds.',
       detail: 'Set page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m and ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h.',
       symptom: 'Engineers get paged at 3 AM for harmless 1-minute spikes while real slow SLO burns go unnoticed.',
       why: 'Google SRE multi-window burn alerts page on (14.4x over 1h AND 5m) OR (6x over 6h AND 30m), and ticket on (3x over 24h AND 2h) OR (1x over 3d AND 6h). The long window proves real budget is gone; the short window proves it is still burning, so alerts fire fast on outages and clear fast after the fix.',
@@ -1199,6 +1232,7 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Unsigned pickle (.bin) weights expose cluster to deserialization RCE',
+      plainEnglish: 'Legacy pickle model files can run arbitrary Python code on load. Require safe tensor weights and enforce Kyverno + Cosign signature verification at admission.',
       detail: 'Enforce weight_format: safetensors and admission_policy: kyverno-cosign.',
       symptom: 'Unverified pickle (.bin) model files can execute arbitrary Python malware when loaded onto GPU nodes.',
       why: 'PyTorch pickle deserialization runs code during torch.load(); requiring safetensors weights plus Kyverno + Cosign signature checks blocks unsigned tampered artifacts.',
@@ -1214,6 +1248,7 @@
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'EU AI Act Art. 26(6) (>=6m logs) or Art. 25 provider check missing',
+      plainEnglish: 'High-risk deployer duties (EU AI Act Art. 26(6)) require retaining automatically generated logs for at least 6 months, and Art. 25 requires checking whether branding or substantial modification shifts provider duties onto Kestrel.',
       detail: 'Set audit_retention_months >= 6 and art25_provider_check: true.',
       symptom: 'External compliance auditors flag missing automatic log history for the People team\'s vendor CV-screening system and an unreviewed provider-role check.',
       why: 'Applicant screening is high-risk (EU AI Act Annex III point 4) and Kestrel is its deployer, so Art. 26(6) requires keeping its automatically generated logs >= 6 months (applied to all gateway logs as internal policy), and Art. 25 would make Kestrel the provider of that high-risk system if we put our name on it, substantially modify it, or change its intended purpose (art25_provider_check records that review). Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification. Annex III high-risk duties apply from 2 Dec 2027 (after the adopted Digital Omnibus); the auditors want the controls in place now.',
@@ -1230,6 +1265,7 @@
       ownerNpc: 'priya',
       severity: 'warn',
       title: 'Cost per token looks fine while tasks quietly fail',
+      plainEnglish: 'Cheap tokens mean nothing if users reject the answers. Track cost per successful task alongside feedback and drift instead of raw cost per token.',
       detail: 'Set quality_kpi: cost-per-successful-task in platform/ops/governance.yaml.',
       symptom: 'A cheaper prompt cut cost per token 10%, but thumbs-down doubled and support tickets rose: nobody tracks how many tasks actually succeed.',
       why: 'Offline evals miss production drift. Cost per successful task (spend / tasks that succeeded) moves when quality drops, so track it with the thumbs-down rate and input drift instead of cost per token alone.',
@@ -1245,6 +1281,7 @@
       ownerNpc: 'maya',
       severity: 'crit',
       title: '0.9% ECONNRESET: gateway idle timeout >= server keepalive (FIN/RST race)',
+      plainEnglish: 'When the gateway keeps pooled connections open longer than Uvicorn keeps them alive, it reuses closing sockets and hits TCP RST errors. Keep gateway idle timeout strictly below server keepalive.',
       detail: 'Keep gateway_idle_timeout_sec strictly < uvicorn_keepalive_sec (set 4 < 5s).',
       symptom: 'At 03:14 UTC, 0.9% of gateway traffic fails intermittently with ECONNRESET right during high throughput.',
       why: 'The gateway pools connections for 30s while Uvicorn closes idle sockets at 5s; reusing an about-to-close socket collides with Uvicorn FIN frames and triggers TCP RST. Setting gateway idle timeout to 4s (< 5s) stops the race.',
@@ -1262,6 +1299,7 @@
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Missing automated 10s regression test for keepalive skew',
+      plainEnglish: 'Without a soak test in CI, a future config bump can silently reintroduce the keepalive race. Enable the 10-second automated regression test.',
       detail: 'Set regression_test_10s: true in platform/gateway/timeouts.yaml.',
       symptom: 'A future Helm upgrade could silently reintroduce the Gateway-vs-Uvicorn keepalive mismatch.',
       why: 'Running an automated 10s soak test across idle pool boundaries in CI guarantees keepalive configuration drift fails tests before reaching production.',
@@ -1274,6 +1312,7 @@
       ownerNpc: 'priya',
       severity: 'warn',
       title: '70B @ 500 whiteboard sizing off (expected 8 x 2 = 16 H100 GPUs)',
+      plainEnglish: 'Executive sizing for 500 concurrent users on 70B needs 8 TP=2 replicas (25% headroom plus N+1 spare), which equals 16 H100 GPUs.',
       detail: 'Size staff_70b_h100_count: 16 (ceil(500 / 100 * 1.25) + 1 = 8 replicas x 2 H100s).',
       symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent users (2,000-token context) has not been validated.',
       why: 'Each TP=2 pair of 80 GB H100s holds 65.8 GiB FP8 weights plus 64.4 GiB KV (~211k tok at 320 KiB/tok, ~105 users by memory). Plan at 100 users/replica: ceil(500 / 100 * 1.25) + 1 = 8 TP=2 replicas (25% headroom + 1 N+1 spare) = 16 H100 GPUs.',
@@ -1286,6 +1325,7 @@
       ownerNpc: 'priya',
       severity: 'warn',
       title: 'Fresh-account portfolio rebuild not yet executed',
+      plainEnglish: 'Prove zero hidden manual state exists outside Git by running a clean fresh-account rebuild in the Desk shell once all checks pass.',
       detail: 'Run `make rebuild-fresh` in Desk shell once your stack is green.',
       symptom: 'Your GitOps repository has not been proven to bootstrap cleanly on a brand-new empty cloud account.',
       why: 'Running `make rebuild-fresh` proves zero hidden manual state or snowflake secrets exist outside Git before Staff capstone sign-off.',
@@ -1641,8 +1681,8 @@
     }
 
     // Trigger paced recurring faults in Era 2+
-    var debtBoost = Math.min(18, ((world.carryOver && world.carryOver.techDebt) || 0) * 0.4);
-    var faultInterval = Math.max(25, 45 - debtBoost);
+    var debtBoost = Math.min(35, ((world.carryOver && world.carryOver.techDebt) || 0) * 0.6);
+    var faultInterval = Math.max(60, 120 - debtBoost);
     if (
       (world.eraIdx || 0) >= 2 &&
       !world.lockdown &&
@@ -1706,8 +1746,9 @@
       world.issueTimers[item.id] = (world.issueTimers[item.id] || 0) + dt;
       var elapsed = world.issueTimers[item.id];
       var lastBuzz = world.lastAlertAt[item.id] || -999;
-      if (elapsed >= 14 && world.simTimeSec - lastBuzz >= 42) {
+      if (elapsed >= 45 && world.simTimeSec - lastBuzz >= 90 && world.simTimeSec - (world.lastGlobalBuzzAt || -999) >= 30) {
         world.lastAlertAt[item.id] = world.simTimeSec;
+        world.lastGlobalBuzzAt = world.simTimeSec;
         pushNotification(world, {
           severity: 'warn',
           from: item.ownerNpc.toUpperCase(),
@@ -1719,8 +1760,9 @@
         changed = true;
       }
       var lastEsc = world.lastEscalationAt[item.id] || -999;
-      if (elapsed >= 16 && !world.interceptNpc && world.simTimeSec - lastEsc >= 55) {
+      if (elapsed >= 95 && !world.interceptNpc && world.simTimeSec - lastEsc >= 95 && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= 60) {
         world.lastEscalationAt[item.id] = world.simTimeSec;
+        world.lastGlobalInterceptAt = world.simTimeSec;
         applyPenalty(world, item.ownerNpc, item);
         if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(item.ownerNpc, -3, 'urgent');
         pushNotification(world, {
@@ -1770,7 +1812,7 @@
     if (stateApi && typeof stateApi.get === 'function') {
       var st = stateApi.get();
       if (res.burnRate > 1.5 && res.criticalCount + (world.activeFaults ? world.activeFaults.length : 0) > 0) {
-        var drain = Math.min(0.55, res.burnRate * 0.036) * dt;
+        var drain = Math.min(0.18, res.burnRate * 0.012) * dt;
         var nextBudget = Math.max(0, st.errorBudget - drain);
         st.errorBudget = nextBudget;
         st.burnAlert = res.burnRate >= 14.4 ? 'FAST_BURN' : res.burnRate >= 6 ? 'SLOW_BURN' : 'NOMINAL';
@@ -2328,6 +2370,8 @@
       world.activeFaults = [];
       world.issueTimers = {};
       world.lastFaultAtSec = world.simTimeSec || 0;
+      world.lastGlobalBuzzAt = world.simTimeSec || 0;
+      world.lastGlobalInterceptAt = world.simTimeSec || 0;
       world.metrics = evaluateWorld(world);
       grantMission(world, {
         id: 'm-era-' + nextEra.num + '-lead',
@@ -2481,6 +2525,8 @@
     out.issueTimers = (rawWorld.issueTimers && typeof rawWorld.issueTimers === 'object') ? clone(rawWorld.issueTimers) : {};
     out.lastAlertAt = (rawWorld.lastAlertAt && typeof rawWorld.lastAlertAt === 'object') ? clone(rawWorld.lastAlertAt) : {};
     out.lastEscalationAt = (rawWorld.lastEscalationAt && typeof rawWorld.lastEscalationAt === 'object') ? clone(rawWorld.lastEscalationAt) : {};
+    out.lastGlobalBuzzAt = typeof rawWorld.lastGlobalBuzzAt === 'number' ? rawWorld.lastGlobalBuzzAt : -999;
+    out.lastGlobalInterceptAt = typeof rawWorld.lastGlobalInterceptAt === 'number' ? rawWorld.lastGlobalInterceptAt : -999;
     out.interceptNpc = out.interceptNpc && typeof out.interceptNpc === 'object' ? clone(out.interceptNpc) : null;
     out.activeStation = typeof out.activeStation === 'string' ? out.activeStation : null;
 
@@ -2599,6 +2645,8 @@
     world.beginnerSafeMode = false;
     world.eraIdx = Math.max(1, parseInt(world.era0ReturnIdx, 10) || 1);
     delete world.era0ReturnIdx;
+    world.lastGlobalBuzzAt = world.simTimeSec || 0;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
     if ((world.simSpeed || 0) === 0) world.simSpeed = 1;
     world.activeStation = null;
     world.proactiveDialog = null;
@@ -2701,6 +2749,8 @@
     world.lockdown = false;
     world.activeFaults = [];
     world.issueTimers = {};
+    world.lastGlobalBuzzAt = world.simTimeSec || 0;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
     world.penalties = {};
     world.interceptNpc = null;
     world.proactiveDialog = null;
@@ -2747,6 +2797,7 @@
     world.activeStation = stationId || null;
     if (stationId && world.interceptNpc && 'npc:' + world.interceptNpc.npcId === stationId) {
       world.interceptNpc = null;
+      world.lastGlobalInterceptAt = world.simTimeSec || 0;
     }
     return world.activeStation;
   }
@@ -2775,6 +2826,7 @@
     var pd = world.proactiveDialog || null;
     world.proactiveDialog = null;
     world.interceptNpc = null;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
     return pd;
   }
 
@@ -2800,6 +2852,8 @@
     world.lockdown = false;
     world.activeFaults = [];
     world.issueTimers = {};
+    world.lastGlobalBuzzAt = world.simTimeSec || 0;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
     world.penalties = {};
     world.interceptNpc = null;
     world.proactiveDialog = null;

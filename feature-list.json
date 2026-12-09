@@ -2235,7 +2235,7 @@
       "stepStatus": [
         { "n": 1, "title": "Fix Phone errorBudget/clock and openStation interception clear", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-10", "commit": "105f0f0", "verification": "Full node tests/verify.mjs: 187/187 passed." },
         { "n": 2, "title": "Shuffle Practice Drill MCQ and terminal-hint options", "status": "done", "tests": ["F23: Practice Drill MCQ options shuffle and grade by original index"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 188/188 passed." },
-        { "n": 3, "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish", "status": "in_progress", "tests": [], "commit": null }
+        { "n": 3, "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish", "status": "done", "tests": ["F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 189/189 passed." }
       ],
       "notes": "Ported cleanly onto origin/main (c4ae512). Original F23 Step 2 (NPC shellCmd/runbook fixes) was already delivered by F14 on main."
     }
