@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  var activeTool = null; // null | 'campaign' | 'pager' | 'mathlab' | 'architect' | 'interview' | 'codex'
+  var activeTool = null; // null | 'campaign' | 'pager' | 'mathlab' | 'codelab' | 'architect' | 'interview' | 'codex'
   var checkpointsOpen = false;
   var keybindsOpen = false;
   var listeningKbAction = null;
@@ -33,6 +33,10 @@
     mathlab: {
       title: 'Practice Drill · Whiteboard Calculator & Simulators',
       getMod: function () { return AIPE.MathLabView; }
+    },
+    codelab: {
+      title: 'Practice Drill · Code Labs',
+      getMod: function () { return AIPE.CodeLabView; }
     },
     architect: {
       title: 'Practice Drill · System Design Studio',
@@ -311,6 +315,8 @@
       else mod.openIncident(opts.incId, opts.blind);
     } else if (toolId === 'mathlab' && mod && mod.openSim && (opts.simId || opts.tab || opts.filter)) {
       mod.openSim(opts);
+    } else if (toolId === 'codelab' && mod && mod.openLab && opts.labId) {
+      mod.openLab(opts.labId);
     } else if (toolId === 'architect' && mod && mod.openBlueprint && opts.bpId) {
       mod.openBlueprint(opts.bpId);
     } else if (toolId === 'interview' && mod && mod.openTab && opts.tab) {

@@ -234,6 +234,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/views/campaign.js',
     'js/views/pager.js',
     'js/views/mathlab.js',
+    'js/views/codelabs.js',
+    'js/code-lab-engine.js',
     'js/views/architect.js',
     'js/views/interview.js',
     'js/views/codex.js',
@@ -284,8 +286,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 38 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 38, `Expected 38 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 41 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 41, `Expected 41 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -5101,6 +5103,48 @@ check('F21 state: codeLabs record XP once on first pass, never touch Rank, and m
   State.importSave(JSON.stringify({ xp: 10, codeLabs: { 'lab-sse-drain': { passed: true, attempts: 2 }, junk: 5 } }));
   assert.deepEqual(State.get().codeLabs, { 'lab-sse-drain': { passed: true, attempts: 2 } });
   State.resetAll();
+});
+
+// F21 step 3: Code Labs view
+check('F21 view: Code Labs tool lists labs, checks answers, awards XP once, escapes input, hints on request', () => {
+  const { A, els } = f06RenderedText();
+  A.State.resetAll();
+  A.App.openTool('codelab');
+  assert.equal(els['tool-drawer-title'].textContent, 'Practice Drill · Code Labs');
+  const list = els['view-codelab'].innerHTML;
+  assert.ok(list.includes('<h1>Code Labs</h1>'));
+  for (const lab of CODE_LABS) assert.ok(list.includes(lab.title), `list shows ${lab.title}`);
+  const open = (id) => A.CodeLabView.handleAction('codelab-open-lab', makeEl('o', { 'data-lab': id }));
+  const fill = (id, answers) => {
+    for (const [slot, v] of Object.entries(answers)) A.CodeLabView.handleInput({ getAttribute: (k) => (k === 'data-codelab-slot' ? slot : null), value: v });
+  };
+  open('lab-shared-client');
+  let html = els['view-codelab'].innerHTML;
+  assert.ok(html.includes('data-codelab-slot="max_connections"'), 'slot inputs render');
+  assert.ok(html.includes('___'), 'unfilled skeleton shows blanks');
+  assert.equal(html.includes(CODE_LABS[0].hint), false, 'hint is opt-in');
+  A.CodeLabView.handleAction('codelab-hint', makeEl('h'));
+  assert.ok(els['view-codelab'].innerHTML.includes(CODE_LABS[0].hint));
+  fill('lab-shared-client', { ...LAB_GOOD['lab-shared-client'], created_in: '<img src=x onerror=alert(1)>' });
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  html = els['view-codelab'].innerHTML;
+  assert.equal(html.includes('<img src=x'), false, 'player input must be escaped');
+  assert.equal(A.State.get().codeLabs['lab-shared-client'].passed, false);
+  assert.equal(A.State.get().xp, 0);
+  fill('lab-shared-client', LAB_GOOD['lab-shared-client']);
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  assert.ok(els['view-codelab'].innerHTML.includes('Lab passed'));
+  assert.equal(A.State.get().xp, 150);
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  assert.equal(A.State.get().xp, 150, 'replay awards no XP');
+  A.CodeLabView.handleAction('codelab-back', makeEl('b'));
+  assert.ok(els['view-codelab'].innerHTML.includes('Passed'));
+  open('lab-retry-first-byte');
+  fill('lab-retry-first-byte', { ...LAB_GOOD['lab-retry-first-byte'], retry_if: 'True' });
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  assert.ok(/duplicate tokens/i.test(els['view-codelab'].innerHTML), 'findings are shown');
+  A.App.closeTool();
+  A.State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

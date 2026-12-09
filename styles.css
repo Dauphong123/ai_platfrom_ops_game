@@ -5964,3 +5964,21 @@ html[data-theme='light'] .timeline-node {
   text-transform: uppercase;
   opacity: 0.75;
 }
+
+.code-lab-preview {
+  white-space: pre;
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.85em;
+}
+.code-lab-slots {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.code-lab-slot {
+  display: grid;
+  gap: 4px;
+}
