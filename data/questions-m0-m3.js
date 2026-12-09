@@ -508,6 +508,20 @@
       answer: 1,
       explanation: 'Air-gapped / on-prem environments rely on a private container registry, mirrored Helm charts/offline artifact bundles, and Ansible to provision underlying nodes.'
     },
+    {
+      id: 'm2-q14',
+      moduleId: 'm2',
+      type: 'choice',
+      prompt: 'terraform plan shows the GPU node pool max_size changing from 10 back to 8, but nobody committed that change. What is this and what do you do?',
+      options: [
+        'A Terraform bug: delete the state file and start again',
+        'Infrastructure drift: someone raised it in the cloud console. Decide whether to edit main.tf to keep it or apply the reviewed plan to revert it',
+        'Argo CD syncing the node pool from Git',
+        'A provider upgrade that rewrites every resource'
+      ],
+      answer: 1,
+      explanation: 'Drift is a change made outside Terraform. The plan refreshes real state and shows the difference; you either codify the change in the configuration or apply to revert it, then keep the state in a locked remote backend and stop console edits.'
+    },
 
     // ================= MODULE 3 (13 questions) =================
     {

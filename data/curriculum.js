@@ -89,12 +89,14 @@
         'Zero-error rollouts: terminationGracePeriodSeconds > longest stream + preStop: sleep 15 (closes endpoint race) + PodDisruptionBudget (minAvailable).',
         'Multi-tenancy: Namespace + ResourceQuota (blocks pod creation at ReplicaSet) + LimitRange + RBAC (kubectl auth can-i) + default-deny NetworkPolicy (needs an enforcing CNI: Calico, Cilium, or kindnet in kind >= v0.24; Flannel alone ignores it).',
         'GitOps: Terraform for cloud (EKS, IRSA, VPC, S3), Helm for charts, Argo CD reconciles & reverts manual kubectl scale drift.',
+        'Terraform loop: terraform init (providers + backend), terraform plan (a read-only diff of main.tf against state), terraform apply (executes a plan you reviewed). The state file maps your code to real cloud resources, so keep it in a remote state backend with locking, never in Git or on a laptop. Drift is a change made outside Terraform (a console click during an incident): the next plan shows it, and you either edit the code to keep it or apply to revert it. Argo CD reverts Kubernetes drift continuously; Terraform only notices when you run plan.',
         'Observability & Scaling: Counter, Gauge (inflight_requests), Histogram (p99 TTFT). CPU HPA scales DOWN I/O-bound proxies mid-spike; KEDA scales on sum(inflight_requests).'
       ],
       formulasOrCommands: [
         'desired_replicas = ceil(current_replicas * current_metric / target)',
         'startup_probe_budget = periodSeconds * failureThreshold',
-        'histogram_quantile(0.99, sum by (le) (rate(ttfb_seconds_bucket[5m])))'
+        'histogram_quantile(0.99, sum by (le) (rate(ttfb_seconds_bucket[5m])))',
+        'terraform init && terraform plan -out=tfplan && terraform apply tfplan   # apply exactly the plan you reviewed'
       ],
       labs: [
         { name: '1. Break a Deployment 5 ways', proves: 'Diagnose ErrImagePull, 404 probe, 32Mi OOM, missing Secret, 64 CPU Pending', time: '1.5 h' },
@@ -163,23 +165,32 @@
         'Interconnects & HBM: H100 (80 GB), H200 (141 GB); PCIe vs NVLink/NVSwitch inside a node; InfiniBand/RoCE between nodes. Keep TP inside NVLink.',
         '3 GPU sharing modes: Whole GPU (prod), MIG (80 GB A100/H100: 1g.10gb x7, 1g.20gb x4, 2g.20gb x3, 3g.40gb x2, 4g.40gb x1, 7g.80gb x1; H200 and Blackwell are MIG-capable but their profile sizes differ — unavailable on L4/A10/consumer cards), Time-slicing (dev only — NO memory isolation!).',
         'DCGM metrics: GPU_UTIL can read 100% while SM_ACTIVE sits at 0.35 under SW Power Cap thermal throttling! Alert avg(SM_ACTIVE[1h]) < 0.05 & FB_USED > 0 to prevent 1,728 EUR idle weekends.',
-        'NCCL debugging: run all_reduce_perf -b 8M -e 1G -f 2 -g 2 with NCCL_DEBUG=INFO; cordon, drain, and auto-taint XID 79 nodes.'
+        'NCCL debugging: run all_reduce_perf -b 8M -e 1G -f 2 -g 2 with NCCL_DEBUG=INFO; cordon, drain, and auto-taint XID 79 nodes.',
+        'GPU node autoscaling: a pod requesting nvidia.com/gpu that no node can fit stays Pending ("Insufficient nvidia.com/gpu"), and that is the scale-up signal. cluster-autoscaler resizes fixed node groups (ASGs with a min and max per group; it considers scale-up about 10 s after a pod is unschedulable and scales down after a node is unneeded for 10 min below 0.5 utilization). Karpenter (NodePool + EC2NodeClass) launches the cheapest instance that fits the pending pods and consolidates later (consolidationPolicy WhenEmptyOrUnderutilized, disruption budgets default to 10% of nodes). Cap spend with a NodePool limit on nvidia.com/gpu and keep a GPU taint so non-GPU pods never land on GPU nodes.',
+        'When a GPU pool cannot scale: the cloud answers InsufficientInstanceCapacity (no stock of that instance type in that zone) or a quota error (vCPU or GPU instance-family limit, MaxSpotInstanceCountExceeded). Retrying does not help. Karpenter caches the failed offering and tries other instance types, zones and capacity types its NodePool allows (karpenter.sh/capacity-type: spot / on-demand). Widen the pool (a second instance type such as g5.12xlarge, more zones, on-demand beside spot) or request a quota increase, and read the autoscaler log and the quota page instead of only kubectl get pods.',
+        'Node cold start: a node that is Running is not yet serving. Launch and join (2-5 min), driver and GPU Operator ready, a multi-GB image pull, then the model load: often 5-10 min end to end, so the scale-up trigger must lead demand (KEDA queue depth, not CPU). Keep warm capacity (gpu_pool_min_size >= 1 or a low-priority placeholder pod), pre-pull images and cache weights.',
+        'Spot GPUs: spare capacity at a steep discount, reclaimed with a 2-minute notice (EC2 sends it through EventBridge; Karpenter reads it from an SQS queue). Cordon and drain through the eviction API, which respects a PodDisruptionBudget and terminationGracePeriod; checkpoint training (Module 6) and let streams finish. Serve the baseline on on-demand capacity and spot for the burst; spot-to-spot consolidation is alpha and off by default.'
       ],
       formulasOrCommands: [
         'kubectl describe node   # Allocatable: nvidia.com/gpu: 1',
         'NCCL_DEBUG=INFO ./all_reduce_perf -b 8M -e 1G -f 2 -g 2',
-        'nvidia-smi   &&   dmesg | grep -i xid'
+        'nvidia-smi   &&   dmesg | grep -i xid',
+        'kubectl get pods -A --field-selector=status.phase=Pending   # GPU pods Pending with "Insufficient nvidia.com/gpu": read the autoscaler log next',
+        'node_ready = launch (2-5 min) + driver/operator ready + image pull + model load   # often 5-10 min of cold start: scale up before the queue fills',
+        'NodePool requirement: karpenter.sh/capacity-type In [spot, on-demand]   # on-demand fallback; consolidationPolicy: WhenEmptyOrUnderutilized'
       ],
       labs: [
         { name: '1. From pod to CUDA', proves: 'GPU Operator + nvidia-smi + ResourceClaim/DeviceClass + Insufficient GPU Pending', time: '1.5 h' },
         { name: '2. Time-slicing & why unsafe', proves: '2 time-sliced pods at 40% each: 1 OOM kills/breaks the other', time: '1.5 h' },
         { name: '3. Catch an idle GPU', proves: 'DCGM exporter alert catches sleeping GPU pod after window', time: '1.5 h' },
-        { name: '4. Measure NCCL', proves: 'NVLink vs PCIe bus bandwidth and NCCL_DEBUG=INFO transport logs', time: '1.5 h' }
+        { name: '4. Measure NCCL', proves: 'NVLink vs PCIe bus bandwidth and NCCL_DEBUG=INFO transport logs', time: '1.5 h' },
+        { name: '5. GPU node autoscaling', proves: 'A GPU pod stays Pending until a new node joins and you time the cold start; an unavailable instance type or quota error is fixed by widening the pool, not by retrying; a spot interruption notice drains the node under a PodDisruptionBudget with no dropped requests', time: '2 h' }
       ],
       checkpoint: [
         'Trace the full path from a pod GPU request to a CUDA call inside the container.',
         'Defend Whole GPU vs MIG vs Time-slicing across 3 team scenarios.',
-        'Read DCGM metrics (utilization vs SM activity, XID, thermal/power throttle) and fire idle-GPU alert in test.'
+        'Read DCGM metrics (utilization vs SM activity, XID, thermal/power throttle) and fire idle-GPU alert in test.',
+        'Explain GPU node cold start and spot interruption: why a new node needs minutes, what the 2-minute notice allows, and how on-demand capacity keeps serving.'
       ]
     },
     {

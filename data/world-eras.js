@@ -433,7 +433,8 @@
       '- Pair `preStop: sleep 15s` with `PodDisruptionBudget` (`minAvailable >= 1`) so rolling upgrades drain active tokens with 0 HTTP 502s.',
       '- Scale on `KEDA inflight_requests` + KV saturation, never naive `70% CPU` HPA (GPU inference proxies use little CPU).',
       '- Replace retiring Ingress NGINX with Kubernetes Gateway API; enforce Cilium `default-deny` NetworkPolicy + ResourceQuota + RBAC per team.',
-      '- Reconcile all infra via Terraform + Helm + Argo CD (< 30 min rebuild from Git).'
+      '- Reconcile all infra via Terraform + Helm + Argo CD (< 30 min rebuild from Git).',
+      '- Cloud infra lives in `platform/terraform/main.tf`: `terraform init`, then `terraform plan` (read-only diff against state), then `terraform apply` of the plan you reviewed. A plan that shows changes you did not make is drift (someone edited the cloud console): edit main.tf to keep the change or apply to revert it, then stop console edits.'
     ].join('\n'),
 
     'runbooks/capacity-math.md': [
@@ -451,7 +452,9 @@
       '- Never use time-slicing in production when a single CUDA OOM/hang crashes sibling tenants: use Whole GPUs or hardware `MIG` slices (A100/H100+); reserve DRA `ResourceClaim` for explicit hardware requests.',
       '- Pin GPU Operator + GFD CUDA/driver versions alongside Kubernetes node AMI releases.',
       '- `DCGM_FI_DEV_GPU_UTIL` only measures whether ANY kernel ran (even 1 SM or polling loop); alert on `DCGM_FI_DEV_SM_ACTIVE` + GPU power draw to catch idle 1,728 EUR weekend nodes.',
-      '- Watch `XID 79` (GPU fell off bus) and NCCL collectives over `NVLink`: auto-cordon and apply `NoSchedule` taint immediately (DCGM health checks + node-problem-detector automation do this; the GPU Operator itself does not).'
+      '- Watch `XID 79` (GPU fell off bus) and NCCL collectives over `NVLink`: auto-cordon and apply `NoSchedule` taint immediately (DCGM health checks + node-problem-detector automation do this; the GPU Operator itself does not).',
+      '- GPU node autoscaling: a pod Pending with `Insufficient nvidia.com/gpu` needs a new node. Karpenter (`NodePool`) or cluster-autoscaler adds it; read the autoscaler log for `InsufficientInstanceCapacity` or a quota error before retrying. In `platform/terraform/main.tf` pick another `gpu_pool_instance_type`, set `gpu_pool_capacity_type: on-demand` when spot stock is gone, and raise `gpu_pool_max_size` only if quota allows.',
+      '- A new GPU node has a cold start (launch, driver, image pull, model load: often 5-10 min): keep `gpu_pool_min_size >= 1` for serving. Spot nodes get a 2-minute notice, so drain under a PodDisruptionBudget and keep on-demand capacity for the baseline.'
     ].join('\n'),
 
     'runbooks/serving-vllm.md': [

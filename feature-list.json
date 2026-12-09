@@ -1936,7 +1936,25 @@
         {
           "n": 3,
           "title": "GPU autoscaling content",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: Module 4 teaches GPU node autoscaling, cold start and spot handling",
+            "F19: Module 2 teaches the terraform plan, state and drift loop",
+            "F19: runbooks cover terraform and GPU node autoscaling",
+            "F19: Priya and Maya answer the autoscaling, spot and terraform questions",
+            "F19: quiz questions cover node autoscaling, spot interruption and terraform drift",
+            "F19: glossary defines the cloud terms"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 153 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data and JS file touched; no CI exists.",
+            "result": "153 passed, 0 failed"
+          },
+          "notes": "Facts checked 2026-12-09: Karpenter docs via Context7 (2-minute spot notice via EventBridge/SQS, NodePool disruption budgets default 10%, WhenEmptyOrUnderutilized, ICE/quota error codes, spot-to-spot consolidation alpha) and the upstream cluster-autoscaler FAQ (scale-up ~10 s, scale-down 10 min unneeded, 0.5 threshold, min/max per node group). Context7 has no cluster-autoscaler library. Content in M2 (Terraform loop, q14) and M4 (3 takeaways + spot, lab 5, q15-17); runbooks k8s-gitops and gpu-operator; Priya (3 topics) and Maya (drift); 4 glossary terms; README drill count 184 -> 188."
         },
         {
           "n": 4,

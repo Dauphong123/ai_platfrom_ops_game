@@ -183,3 +183,19 @@ _Avoid_: semantic search, vector search (each is only one half)
 **Index Freshness**:
 How far the retrieval index lags behind its source documents, measured as now minus the newest indexed source update. A stale index keeps answering fast and without errors while citing outdated content.
 _Avoid_: index latency, query latency (those measure search speed, not data age)
+
+**Terraform State**:
+Terraform's record of which real cloud resources its configuration created. `terraform plan` compares `main.tf` against it (after refreshing from the cloud) and `terraform apply` updates it, so it belongs in a remote backend with locking, not in Git.
+_Avoid_: terraform file, tfstate in Git (the configuration and the state are different things)
+
+**Infrastructure Drift**:
+A difference between the cloud as it really is and what the configuration and state say, usually from a manual console change. The next `terraform plan` reveals it, and you either codify the change or apply to revert it.
+_Avoid_: config drift (ambiguous with Kubernetes drift that Argo CD reverts on its own)
+
+**GPU Node Pool**:
+The group of GPU machines a cluster can scale, defined by an instance type, a minimum and maximum size and a capacity type (on-demand or spot). A GPU pod that fits no node stays Pending until the pool grows, and it cannot grow past stock or quota.
+_Avoid_: GPU cluster, GPU fleet (the fleet is the set of GPUs in use, the pool is what can scale)
+
+**Node Cold Start**:
+The delay between asking for a new node and its first served request: launch and join, driver readiness, image pull and model load. It is why scale-up must lead demand and serving pools keep warm capacity.
+_Avoid_: pod start, container start (those are only part of the delay)

@@ -4687,6 +4687,63 @@ check('F19: pending drift survives a save and Maya explains the evidence', () =>
   assert.equal((calm.evidence || []).some((x) => x.id === 'ev-tf-drift'), false, 'no drift evidence without drift');
 });
 
+// F19 step 3: GPU node autoscaling content (curriculum, runbooks, NPC topics, quiz questions, glossary)
+check('F19: Module 4 teaches GPU node autoscaling, cold start and spot handling', () => {
+  const m4 = MODULES.find((m) => m.id === 'm4');
+  const text = [...m4.keyTakeaways, ...m4.formulasOrCommands].join('\n');
+  const topics = [
+    'Karpenter', 'cluster-autoscaler', 'NodePool', 'consolidat', 'cold start', 'Pending', 'nvidia.com/gpu',
+    'spot', '2-minute', 'PodDisruptionBudget', 'on-demand', 'InsufficientInstanceCapacity', 'quota', 'capacity-type', 'warm'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M4 content mentions ${t}`);
+  const lab = m4.labs.find((l) => /^5\./.test(l.name));
+  assert.ok(lab && /autoscal/i.test(lab.name) && /Pending/.test(lab.proves) && /spot/i.test(lab.proves), 'M4 has Lab 5 on GPU node autoscaling');
+  assert.ok(m4.checkpoint.some((c) => /cold start/i.test(c) && /spot/i.test(c)), 'M4 checkpoint covers cold start and spot');
+});
+
+check('F19: Module 2 teaches the terraform plan, state and drift loop', () => {
+  const m2 = MODULES.find((m) => m.id === 'm2');
+  const text = [...m2.keyTakeaways, ...m2.formulasOrCommands].join('\n');
+  for (const t of ['terraform plan', 'terraform apply', 'state', 'drift', 'remote state', 'lock']) assert.ok(text.includes(t), `M2 mentions ${t}`);
+});
+
+check('F19: runbooks cover terraform and GPU node autoscaling', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS;
+  for (const t of ['terraform init', 'terraform plan', 'terraform apply', 'drift', 'main.tf']) assert.ok(rb['runbooks/k8s-gitops.md'].includes(t), `k8s-gitops runbook mentions ${t}`);
+  for (const t of ['Karpenter', 'NodePool', 'cold start', 'spot', 'InsufficientInstanceCapacity', 'gpu_pool_instance_type', 'gpu_pool_capacity_type']) {
+    assert.ok(rb['runbooks/gpu-operator.md'].includes(t), `gpu-operator runbook mentions ${t}`);
+  }
+});
+
+check('F19: Priya and Maya answer the autoscaling, spot and terraform questions', () => {
+  const w = f19World(2);
+  const ask = (npc, q) => WorldNpcs.buildInteractiveReply(w, npc, q).text;
+  const scale = ask('priya', 'Why will my GPU nodes not scale up?');
+  for (const t of ['Pending', 'InsufficientInstanceCapacity', 'quota', 'instance type', 'main.tf']) assert.ok(scale.includes(t), `Priya scale-up answer names ${t}`);
+  const spot = ask('priya', 'What happens when a spot GPU node is reclaimed?');
+  for (const t of ['2-minute', 'PodDisruptionBudget', 'drain', 'on-demand']) assert.ok(spot.includes(t), `Priya spot answer names ${t}`);
+  const cold = ask('priya', 'How long does a new GPU node take to serve traffic?');
+  for (const t of ['cold start', 'warm', 'image', 'model']) assert.ok(cold.includes(t), `Priya cold start answer names ${t}`);
+  const drift = ask('maya', 'Why does terraform plan show changes I did not make?');
+  for (const t of ['drift', 'console', 'state', 'terraform apply']) assert.ok(drift.includes(t), `Maya drift answer names ${t}`);
+});
+
+check('F19: quiz questions cover node autoscaling, spot interruption and terraform drift', () => {
+  const ids = ['m4-q15', 'm4-q16', 'm4-q17', 'm2-q14'];
+  for (const id of ids) {
+    const q = ALL_QUESTIONS.find((x) => x.id === id);
+    assert.ok(q, `${id} exists`);
+    assert.ok(q.options.length === 4 && q.answer >= 0 && q.answer < 4 && q.explanation.length > 40, `${id} is well formed`);
+  }
+  const all = ids.map((id) => JSON.stringify(ALL_QUESTIONS.find((x) => x.id === id))).join('\n');
+  for (const t of ['Karpenter', 'spot', 'drift']) assert.ok(all.includes(t), `questions mention ${t}`);
+});
+
+check('F19: glossary defines the cloud terms', () => {
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['Terraform State', 'Infrastructure Drift', 'GPU Node Pool', 'Node Cold Start']) assert.ok(glossary.includes(`**${term}**`), `GLOSSARY.md defines ${term}`);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -194,6 +194,48 @@
       answer: 1,
       explanation: 'GPU Feature Discovery labels nodes with GPU capabilities so pods can target specific GPU types cleanly.'
     },
+    {
+      id: 'm4-q15',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'A vLLM pod requesting 4 GPUs stays Pending ("Insufficient nvidia.com/gpu"). The Karpenter log shows InsufficientInstanceCapacity for the only instance type the NodePool allows. What is the right fix?',
+      options: [
+        'Delete and recreate the pod until a node appears',
+        'Raise the pod CPU request so the scheduler tries harder',
+        'Widen the NodePool: allow more GPU instance types, zones or on-demand beside spot (or raise the quota if the error is an account limit)',
+        'Remove the GPU taint so the pod lands on CPU nodes'
+      ],
+      answer: 2,
+      explanation: 'InsufficientInstanceCapacity means the cloud has no stock of that instance type in that zone, so retrying cannot create a node. Karpenter caches the failed offering and falls back to other instance types, zones and capacity types only if the NodePool allows them; a quota error needs an increase instead.'
+    },
+    {
+      id: 'm4-q16',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'A spot GPU node running two replicas of your chat model gets an interruption warning. What do you get and what should happen?',
+      options: [
+        'A 30-minute notice, enough to rebuild the image',
+        'A 2-minute notice: cordon and drain through the eviction API so the PodDisruptionBudget holds, with on-demand capacity for the baseline',
+        'No notice at all, so spot must never serve inference',
+        'A 2-hour notice, so the node can finish any training run'
+      ],
+      answer: 1,
+      explanation: 'EC2 sends a 2-minute spot interruption notice. Draining through the eviction API respects PodDisruptionBudgets and the grace period; keep baseline serving on on-demand nodes and use spot for burst or restartable work.'
+    },
+    {
+      id: 'm4-q17',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'Scale-up launched a new GPU node, yet requests still queue 60 seconds later. What explains it, and what reduces it?',
+      options: [
+        'The node needs a cold start: launch and join, driver readiness, a multi-GB image pull and the model load. Keep warm capacity, pre-pull images, cache weights and scale on queue depth',
+        'GPUs need to be reformatted before first use',
+        'Kubernetes waits one hour before using any new node',
+        'The autoscaler must be restarted after every scale-up'
+      ],
+      answer: 0,
+      explanation: 'A Running node is not a serving node. Launch, driver readiness, image pull and model load often total 5-10 minutes, so you scale on a leading signal and keep warm capacity for serving pools.'
+    },
 
     // ================= MODULE 5 (14 questions) =================
     {

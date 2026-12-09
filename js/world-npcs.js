@@ -409,6 +409,43 @@
       shellCmd: 'cat platform/rag/retrieval.yaml',
       station: 'desk',
       answer: 'Set `acl_filter: pre-filter-tenant` so the tenant and ACL filter runs inside the vector search and another tenant\'s chunk is never a candidate. A post-filter on the top-k leaks into scoring and returns too few results, and the model is not an access control. Test it with a cross-tenant canary query.'
+    },
+    {
+      id: 'k-gpu-node-scaleup',
+      keywords: ['not scale up', 'gpu nodes', 'scale up', 'karpenter', 'nodepool', 'insufficientinstancecapacity', 'quota', 'capacity error'],
+      ownerNpc: 'priya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'terraform plan',
+      station: 'desk',
+      simple: 'When GPU pods cannot start, the cloud may have no spare GPU machines of that type. Retrying does not create them; you must ask for a different type or more quota.',
+      answer: 'A GPU pod stuck `Pending` with `Insufficient nvidia.com/gpu` is the signal for a new node, and `Karpenter` (a `NodePool`) or `cluster-autoscaler` should add one. If the pool cannot grow, read the autoscaler log: `InsufficientInstanceCapacity` means the cloud has no stock of that instance type in that zone, and a quota error means your account limit is reached. Retrying never helps. Widen the pool by choosing another `gpu_pool_instance_type` in `platform/terraform/main.tf`, set `gpu_pool_capacity_type: on-demand` when spot stock is gone, or request a quota increase, then `terraform plan` and `terraform apply`.'
+    },
+    {
+      id: 'k-gpu-spot',
+      keywords: ['spot gpu', 'spot node', 'reclaimed', 'interruption', 'interrupted', 'preempted', 'spot instance'],
+      ownerNpc: 'priya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'cat platform/terraform/main.tf',
+      station: 'desk',
+      answer: 'A spot node is reclaimed with a **2-minute** notice. Cordon and drain it through the eviction API so a `PodDisruptionBudget` and `terminationGracePeriod` are respected: finish streams, flush a training checkpoint, and let replicas start elsewhere. Karpenter reads the notice from an SQS queue and drains for you. Keep baseline serving capacity on `on-demand` (`gpu_pool_capacity_type: on-demand`) and use spot only for burst or restartable jobs.'
+    },
+    {
+      id: 'k-gpu-cold-start',
+      keywords: ['new gpu node', 'gpu node take', 'how long does a new', 'serve traffic', 'node cold start', 'warm capacity', 'warm pool', 'scale-up time'],
+      ownerNpc: 'priya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'cat platform/terraform/main.tf',
+      station: 'desk',
+      answer: 'A node that is `Running` is not serving yet. The **cold start** adds instance launch and join (2-5 min), driver and GPU Operator readiness, a multi-GB container image pull, then the model load: often 5-10 minutes end to end. Scale on a leading signal such as queue depth, pre-pull the image, cache the weights, and keep warm capacity with `gpu_pool_min_size >= 1` for serving pools so the first request does not wait for a node.'
+    },
+    {
+      id: 'k-terraform-drift',
+      keywords: ['terraform plan', 'terraform', 'drift', 'changes i did not make', 'did not make', 'state file', 'outside of terraform', 'console'],
+      ownerNpc: 'maya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'terraform plan',
+      station: 'desk',
+      answer: 'A plan that shows changes you did not write is **drift**: someone edited the resource in the cloud console, so real infrastructure no longer matches the `state` and `main.tf`. Decide which side is right. To keep the console change, edit `platform/terraform/main.tf` to match it; to undo it, review the plan and run `terraform apply`. Always `terraform init`, `terraform plan`, then `terraform apply` the reviewed plan, keep the state in a remote backend with locking, and stop console edits so the next plan stays quiet.'
     }
   ];
 
