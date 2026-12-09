@@ -72,6 +72,7 @@ The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox o
 
 - **Module Drills & Concept Checks**: 199 drill questions and no-notes checkpoint exams across 11 modules.
 - **Incident Labs**: 31 Incident Labs that replay scripted 3 A.M. production incidents, with Blind Mode.
+- **Code Labs**: 3 fill-in-the-blank Python labs for the proxy (shared `httpx.AsyncClient`, retry before the first byte with jitter, SSE keep-alive and graceful drain), checked offline against a fake upstream. Open them from the Phone's **Open Code Labs** button or the Desk status strip; the first pass awards XP once.
 - **Whiteboard Calculator & Simulators**: 5 interactive engineering simulators and 35 worked whiteboard math problems.
 - **System Design Studio**: 4 system-design blueprints with repo trade-offs.
 - **Mock Interviewer & 60s Blitz**: 48 mock interview prompts and 52 Lightning Triage cards.

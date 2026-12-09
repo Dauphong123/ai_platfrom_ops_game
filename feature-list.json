@@ -2190,7 +2190,7 @@
         "Each lab is checked offline by deterministic tests the game runs (no network)",
         "Labs are reachable as Practice Drills from the Desk"
       ],
-      "passes": false,
+      "passes": true,
       "branch": "feature/F21-proxy-code-labs",
       "notes": "Agreed: no Python runtime; slot-filling labs (___ slots) checked by JS checker + deterministic seeded scenario sim. 3 labs (shared httpx.AsyncClient; retry before first byte w/ jitter; SSE keep-alive + graceful drain). Off-path Practice Drill via Phone + Desk; XP once on first pass, never affects Rank; opt-in hint; old-save migration. AC1-8 in session plan. Plan steps: 1 data+engine, 2 state, 3 view, 4 entry points+glossary, 5 docs."
     },
