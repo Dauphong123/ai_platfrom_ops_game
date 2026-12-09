@@ -2135,7 +2135,21 @@
         {
           "n": 6,
           "title": "Career Codex refresh and consistency",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Career Codex teaches the 2026 serving stack",
+            "F20: no stale disaggregation/speculation/NVFP4 claims"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 175 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "175 passed, 0 failed"
+          },
+          "notes": "Codex m3/m4/m5 bullets refreshed. The stale-claim scan over data/ and js/ is a guard that passed on first run (no stale claims existed); the codex-coverage test failed first."
         }
       ]
     },

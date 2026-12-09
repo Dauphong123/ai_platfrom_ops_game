@@ -4979,6 +4979,37 @@ check('F20: the MoE memory drill sizes resident weights from TOTAL parameters an
   assert.match(d.steps, /dense/i);
 });
 
+// F20 step 6: Career Codex refresh and stale-claim scan
+check('F20: the Career Codex teaches the 2026 serving stack, not just a mention', () => {
+  const codex = JSON.stringify(CAREER_CODEX);
+  for (const [re, what] of [
+    [/speculative decoding[^"]{0,200}acceptance/i, 'speculative decoding judged by acceptance'],
+    [/expert parallel/i, 'expert parallelism'],
+    [/NVFP4/, 'NVFP4'],
+    [/128k/, 'long-context 128k KV sizing'],
+    [/kv-offloading|KV offload/i, 'KV offload'],
+    [/does not improve throughput/i, 'P/D disaggregation trade-off'],
+    [/MI300/, 'AMD MI300'],
+    [/ROCm/, 'ROCm']
+  ]) {
+    assert.match(codex, re, `Career Codex covers ${what}`);
+  }
+});
+
+check('F20: no data or UI file claims disaggregation raises throughput or that speculation always speeds up', () => {
+  const stale = [
+    /disaggregat\w*[^.\n]{0,40}(improves|raises|boosts|increases) (total )?throughput/i,
+    /speculative decoding[^.\n]{0,40}(always|guaranteed)[^.\n]{0,20}(faster|speed)/i,
+    /NVFP4[^.\n]{0,40}(on|for) (Hopper|H100|A100|L4)\b[^.\n]{0,20}(native|runs natively)/i
+  ];
+  for (const dir of ['data', 'js']) {
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => n.endsWith('.js'))) {
+      const text = fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
+      for (const re of stale) assert.equal(re.test(text), false, `${dir}/${f} has stale claim ${re}`);
+    }
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

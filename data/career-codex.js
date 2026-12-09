@@ -166,7 +166,7 @@
         bullets: [
           'Convert decimal `GB` to binary `GiB` (`~7%` smaller: `24 GB = 22.35 GiB`, `* 0.9 = 20.1 GiB` usable, `- 1.5` work); separate **Prefill** (compute/TTFT) from **Decode** (memory bandwidth/ITL).',
           'Compute `8B BF16` (`15 GiB`, `128 KiB/tok` GQA `32/8` -> `~7` @ `4k`, `~3` @ `8k`, `19 tok/s` L4 / `200` H100), `8B INT4` (`3.74 GiB` -> `14.9 GiB KV` -> `~30` users @ `4k`; `FP8` KV: `~60` @ `4k`, `~30` @ `8k`), and `70B FP8 2xH100` (`134.1 GiB` usable - `65.8 GiB` -> `64.4 GiB KV`, `320 KiB/tok` -> `~52` users @ `4k`, `~95 tok/s`).',
-          'Explain why adding a 2nd GPU replica never speeds up 1 user (`speculative decoding` / TP / faster GPU needed), watch **MoE** total VRAM + **MLA**/sliding-window `config.json`, avoid `30%` idle penalties (`0.67` -> `2.22 EUR/1M`), and size full Adam training at `16 B/param` (`128 GB`).'
+          'Explain why adding a 2nd GPU replica never speeds up 1 user (`speculative decoding` / TP / faster GPU needed), watch **MoE** total VRAM (`140B` FP8 = `130.4 GiB` resident, decode follows the `20B` active) + **MLA**/sliding-window `config.json`, price long context (`70B` GQA = `40 GiB` of KV per `128k` request, `20 GiB` with FP8 KV), know `NVFP4` (`~0.5625 B/param`, `70B` = `~37 GiB`, Blackwell-native only), avoid `30%` idle penalties (`0.67` -> `2.22 EUR/1M`), and size full Adam training at `16 B/param` (`128 GB`).'
         ],
         artifactTemplate: 'M_weights = N*bytes | KV/tok = 2*L*kv_heads*d_head*bytes | Decode <= BW/M_weights | Cost/1M = (EUR/h / (tok/s * 3600)) * 1e6'
       },
@@ -179,7 +179,7 @@
         summary: 'Match CUDA drivers, isolate memory faults, and catch throttled or idle GPU fleets.',
         bullets: [
           'Align image `CUDA_VERSION` against GFD host driver labels (`550`/`12.4` driver vs `13.0` image crash; a `12.8` image runs via minor-version compat except PTX JIT / newer features). Know both `nvidia.com/gpu` device plugin and Kubernetes **DRA** (GA 2025: `ResourceClaim`, `DeviceClass`).',
-          'Isolate production via **Whole GPU** or **MIG** (80 GB `A100`/`H100`: `1g.10gb` x7, `1g.20gb` x4, `2g.20gb` x3, `3g.40gb` x2, `4g.40gb` x1, `7g.80gb` x1; `H200` and Blackwell (`B200`) are MIG-capable but their profile sizes differ—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
+          'Isolate production via **Whole GPU** or **MIG** (80 GB `A100`/`H100`: `1g.10gb` x7, `1g.20gb` x4, `2g.20gb` x3, `3g.40gb` x2, `4g.40gb` x1, `7g.80gb` x1; AMD pools (`MI300X`, ROCm, `amd.com/gpu`, `/dev/kfd`) need their own labels and taints; `H200` and Blackwell (`B200`) are MIG-capable but their profile sizes differ—unavailable on `L4`/`A10`); fence time-slicing strictly on tainted dev nodes.',
           'Catch weekend idle reservations (`8*3*72 = 1,728 EUR`) with `DCGM_FI_PROF_SM_ACTIVE < 0.05` & `FB_USED > 0`, watch `SW Power Cap` clock throttles (`nvidia-smi -q`), trace TP inside **NVLink** (`InfiniBand`/`RoCE` across hosts, `NCCL_DEBUG=INFO` `all_reduce_perf`), and auto-taint **`XID 79`**.'
         ],
         artifactTemplate: 'GPU Operator + GFD CUDA Pin -> Whole/MIG Prod + DRA -> avg(SM_ACTIVE[1h]) < 0.05 & XID 79 Auto-Taint (DCGM health / node-problem-detector) + NVLink NCCL'
@@ -192,8 +192,8 @@
         category: 'LLM Serving',
         summary: 'Maximize Goodput and cache locality while eliminating 6-minute cold scale-ups.',
         bullets: [
-          'Tune `vLLM` flags (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--tensor-parallel-size`, `--quantization`, `--max-num-batched-tokens`), tune the always-on `chunked prefill` budget and keep the default-on prefix cache warm, add `LMCache`, and compare `SGLang`, `Ray Serve`, `NVIDIA Dynamo`, and `TensorRT-LLM`.',
-          'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + `InferencePool` from the Gateway API Inference Extension, with `llm-d` building on it** on KV locality + queue depth (+ P/D disaggregation).',
+          'Tune `vLLM` flags (`--max-model-len`, `--gpu-memory-utilization`, `--max-num-seqs`, `--tensor-parallel-size`, `--quantization`, `--max-num-batched-tokens`), tune the always-on `chunked prefill` budget and keep the default-on prefix cache warm, add `LMCache` KV offload (`--kv-offloading-backend lmcache`) only for repeated long prefixes, judge speculative decoding (`EAGLE-3`/`MTP`) by acceptance rate and fall back when large batches make it compute-bound, serve MoE with expert parallelism (`--enable-expert-parallel`, all-to-all over the interconnect), and compare `SGLang`, `Ray Serve`, `NVIDIA Dynamo`, and `TensorRT-LLM`.',
+          'Fix `<10%` cache hits (`320ms -> 20ms`) by removing token-0 timestamps and routing via **KServe `LLMInferenceService` + `InferencePool` from the Gateway API Inference Extension, with `llm-d` building on it** on KV locality + queue depth (+ P/D disaggregation: it controls tail ITL but does not improve throughput and adds a KV transfer; Dynamo `--router-mode kv` picks workers, NIXL moves the KV).',
           'Size via **Little\'s law** (`10 req/s * 20s = 200` -> `ceil(200 / users * 1.25) + 1` = `37` vs `10` vs `6` GPUs once evals pass; 10 teams = `35,040 EUR` 70B (`16` H100s) + `4,380 EUR` 8B (`6` L4s)), measure Goodput with `vllm bench serve` / **GuideLLM** / **inference-perf**, and beat `6m` cold pulls via warm min + DaemonSet pre-pulled **ModelCar** (noting cold uncached OCI unpack cost) / **Run:ai Streamer**.'
         ],
         artifactTemplate: 'KServe -> InferencePool (llm-d KV + Load Picker) -> vLLM (Chunked Prefill, Prefix Cache, DaemonSet Pre-Pulled ModelCar) | GuideLLM Goodput'
