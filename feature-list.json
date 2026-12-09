@@ -2022,8 +2022,8 @@
         "Blackwell (B200/GB200) and FP4/NVFP4, plus AMD MI300-series and ROCm basics",
         "Math drills added for spec-decode speedup and MoE memory"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-09",
       "notes": "Agreed 2026-12-09 (all recommendations accepted): (1) branch feature/F20-modern-serving off feature/F19-cloud-gpu-autoscaling (stacked). (2) Content + math drills only, no incident/lab. (3) MoE/spec-decode/KV offload/P-D disagg in Era 2 serving curriculum + world-eras; Blackwell/FP4/AMD with GPU hardware content; 128k KV example beside KV drills. (4) One lesson block per topic (what/when helps/when hurts/number to remember) + 2-3 questions each + Career Codex refresh; no flag tutorials. (5) Version-sensitive facts verified via Context7/primary docs, else worded generically. (6) 3 plain drills: spec-decode speedup, MoE total vs active memory, 128k KV sizing; one 128k simulator preset only if no code change. (7) Tests are F20 checks in tests/verify.mjs; no save migration.",
       "branch": "feature/F20-modern-serving",
@@ -2151,7 +2151,30 @@
           },
           "notes": "Codex m3/m4/m5 bullets refreshed. The stale-claim scan over data/ and js/ is a guard that passed on first run (no stale claims existed); the codex-coverage test failed first."
         }
-      ]
+      ],
+      "completed": "2026-12-09",
+      "commit": "7a0f600",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "data/math-drills.js",
+        "data/career-codex.js",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/verify.mjs: 19 F20 checks (content, questions, drills, preset, codex, stale-claim scan)"
+      ],
+      "verification": {
+        "escalation": "none",
+        "selected": [
+          "node tests/verify.mjs (all 175 checks) over git diff 20228c5...HEAD"
+        ],
+        "why_sufficient": "verify.mjs is the single ~1s suite covering every file touched; no CI exists, so it was run on the whole branch diff.",
+        "result": "175 passed, 0 failed"
+      }
     },
     {
       "id": "F21",
