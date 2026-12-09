@@ -4919,6 +4919,44 @@ check('F20: Module 3 teaches the 128k KV arithmetic and Module 3 has a long-cont
   assert.match(f20Right(q), /40 GiB/);
 });
 
+// F20 step 4: Blackwell, FP4/NVFP4, AMD MI300 and ROCm
+check('F20: Module 3 teaches NVFP4 weight math (4 bits plus block scales) and that it needs Blackwell', () => {
+  const t = f20Take('m3');
+  assert.match(t, /NVFP4/);
+  assert.match(t, /0\.5625 bytes/, '4-bit values plus one FP8 scale per 16 values');
+  assert.match(t, /37 GiB/, '70B in NVFP4 is about 37 GiB');
+  assert.match(t, /Blackwell/);
+});
+
+check('F20: Module 4 teaches AMD MI300-series and ROCm basics for a platform engineer', () => {
+  const t = f20Take('m4');
+  assert.match(t, /MI300/);
+  assert.match(t, /ROCm/);
+  assert.match(t, /amd\.com\/gpu/);
+  assert.match(t, /\/dev\/kfd/);
+  assert.match(t, /vllm-openai-rocm/);
+});
+
+check('F20: the GPU Operator runbook carries the AMD and Blackwell facts', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS['runbooks/gpu-operator.md'] || '';
+  assert.match(rb, /AMD/);
+  assert.match(rb, /amd\.com\/gpu/);
+  assert.match(rb, /Blackwell/);
+});
+
+check('F20: new FP4 and AMD questions exist with the right answers', () => {
+  const fp4 = f20Q('m3-q16');
+  assert.ok(fp4, 'm3-q16 exists');
+  assert.match(f20Right(fp4), /Blackwell/);
+  assert.match(f20Right(fp4), /0\.5625|block scale|scale per 16/i);
+  const amd = f20Q('m4-q18');
+  assert.ok(amd, 'm4-q18 exists');
+  assert.match(f20Right(amd), /amd\.com\/gpu/);
+  const amd2 = f20Q('m4-q19');
+  assert.ok(amd2, 'm4-q19 exists');
+  assert.match(f20Right(amd2), /ROCm/);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

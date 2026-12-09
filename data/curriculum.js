@@ -132,6 +132,7 @@
         'Full fine-tune w/ Adam mixed precision uses ~16 bytes/param (weights + gradients + optimizer state) = 128 GB for 8B before activations.',
         '2026 caveats: MLA and sliding-window attention shrink KV cache.',
         'Long context: KV grows linearly with context. A 70B GQA model costs 320 KiB/token in BF16, so ONE 128k request holds 40 GiB of KV (20 GiB with FP8 KV). On 2x 80 GB H100 with 70B FP8 weights (~64.4 GiB KV room) that is 1 user in BF16 KV or 3 in FP8 KV: long context is a concurrency problem first.',
+        'FP4 on Blackwell: NVFP4 stores 4-bit values with one FP8 scale per 16 values (plus a global scale), about 0.5625 bytes/param, so 70B is ~37 GiB versus 65.8 GiB in FP8 and fits one 80 GB-class GPU with KV room. Native NVFP4 kernels need Blackwell (B200/GB200); on Hopper or Ada use FP8 or INT4 (AWQ/GPTQ). Always re-run your evals: 4-bit costs some quality that FP8 does not.',
         'MoE sizing: weight memory follows TOTAL parameters (every expert stays resident in VRAM), while compute and the per-token decode weight read follow ACTIVE parameters (only the routed experts). Check config.json for expert count and top-k before sizing: a MoE fits like its total size but decodes closer to its active size.'
       ],
       formulasOrCommands: [
@@ -162,6 +163,7 @@
       capstonePiece: 'platform/gpu/: GPU Operator via Argo CD, tainted GPU pools, sharing policy, DCGM dashboards & alerts',
       repoFolder: 'platform/gpu/ · docs/runbook.md',
       keyTakeaways: [
+        'AMD GPUs (MI300X/MI300-series, MI350): the stack is ROCm instead of CUDA. vLLM supports MI300 (gfx942) and MI350 (gfx950) with the official vllm/vllm-openai-rocm image; containers get the GPU through /dev/kfd and /dev/dri, and Kubernetes pods request the amd.com/gpu resource from the AMD device plugin. Expect different driver, kernel and quantization support than NVIDIA, so test your exact model and flags. MI300X has 192 GB HBM, which can fit a 70B FP8 model on one GPU.',
         'NVIDIA stack via GPU Operator: host driver, CUDA runtime (pin CI against GFD labels so a CUDA 13 image on a 550/CUDA 12.x driver fails pre-deploy! Minor-version compat lets a 12.8 image run on a 12.4 driver; it fails mainly on PTX JIT or newer features), container toolkit, device plugin (nvidia.com/gpu), GFD, DCGM exporter.',
         'Dynamic Resource Allocation (DRA, GA since 2025): ResourceClaim & DeviceClass replace simple integer nvidia.com/gpu counts.',
         'Interconnects & HBM: H100 (80 GB), H200 (141 GB); PCIe vs NVLink/NVSwitch inside a node; InfiniBand/RoCE between nodes. Keep TP inside NVLink.',

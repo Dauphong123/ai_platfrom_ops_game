@@ -710,6 +710,20 @@
       ],
       answer: 1,
       explanation: '320 KiB x 131,072 tokens = 40 GiB per request. KV scales linearly with context, so at 128k the question becomes how many such requests fit. FP8 KV halves the cost, and offload, prefix sharing or MLA/sliding-window models are the next levers.'
+    },
+    {
+      id: 'm3-q16',
+      moduleId: 'm3',
+      type: 'choice',
+      prompt: 'Why does a 70B model in NVFP4 weigh about 37 GiB, and where does it run natively?',
+      options: [
+        'Exactly 0.5 bytes per parameter with no scales, and on any GPU',
+        'About 0.5625 bytes/param (4-bit values plus one FP8 scale per 16 values), with native kernels on Blackwell GPUs',
+        'It is 2 bytes per parameter, like BF16, on Hopper',
+        'It uses 8 bytes per parameter on AMD only'
+      ],
+      answer: 1,
+      explanation: '4 bits is 0.5 byte, and the per-16-value FP8 block scale adds 1/16 byte, so 70.6e9 x 0.5625 bytes is about 37 GiB. Native NVFP4 kernels require Blackwell; elsewhere use FP8 or INT4, and re-run evals because 4-bit loses some quality.'
     }
   ];
 

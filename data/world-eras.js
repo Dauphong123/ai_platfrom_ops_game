@@ -451,6 +451,8 @@
       '# GPUs in Kubernetes: MIG, Driver Pinning, DCGM & XID 79',
       '- Never use time-slicing in production when a single CUDA OOM/hang crashes sibling tenants: use Whole GPUs or hardware `MIG` slices (A100/H100+); reserve DRA `ResourceClaim` for explicit hardware requests.',
       '- Pin GPU Operator + GFD CUDA/driver versions alongside Kubernetes node AMI releases.',
+      '- AMD pools use ROCm, not CUDA: the device plugin advertises `amd.com/gpu`, containers need `/dev/kfd` and `/dev/dri`, and vLLM ships `vllm/vllm-openai-rocm`. Taint and label AMD nodes separately so NVIDIA images never land on them.',
+      '- Blackwell (`B200`) adds native FP4 (NVFP4) kernels: a 70B model drops to ~37 GiB. Hopper cannot run those kernels, so keep the quantization choice in the node-pool label, not the image.',
       '- `DCGM_FI_DEV_GPU_UTIL` only measures whether ANY kernel ran (even 1 SM or polling loop); alert on `DCGM_FI_DEV_SM_ACTIVE` + GPU power draw to catch idle 1,728 EUR weekend nodes.',
       '- Watch `XID 79` (GPU fell off bus) and NCCL collectives over `NVLink`: auto-cordon and apply `NoSchedule` taint immediately (DCGM health checks + node-problem-detector automation do this; the GPU Operator itself does not).',
       '- GPU node autoscaling: a pod Pending with `Insufficient nvidia.com/gpu` needs a new node. Karpenter (`NodePool`) or cluster-autoscaler adds it; read the autoscaler log for `InsufficientInstanceCapacity` or a quota error before retrying. In `platform/terraform/main.tf` pick another `gpu_pool_instance_type`, set `gpu_pool_capacity_type: on-demand` when spot stock is gone, and raise `gpu_pool_max_size` only if quota allows.',

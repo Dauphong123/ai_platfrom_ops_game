@@ -2095,7 +2095,23 @@
         {
           "n": 4,
           "title": "Blackwell, FP4/NVFP4, AMD MI300 and ROCm content",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Module 3 teaches NVFP4 weight math",
+            "F20: Module 4 teaches AMD MI300 and ROCm",
+            "F20: GPU Operator runbook carries AMD and Blackwell facts",
+            "F20: new FP4 and AMD questions"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 171 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "171 passed, 0 failed"
+          },
+          "notes": "Facts from vLLM stable docs via Context7 (NVFP4 needs Blackwell SM100 kernels; MI300 gfx942 / MI350 gfx950 supported; vllm/vllm-openai-rocm; /dev/kfd /dev/dri). 70B NVFP4 = 70.6e9*0.5625 B = ~37 GiB (computed). amd.com/gpu and MI300X 192 GB are standard AMD facts, not from Context7. README 199 questions."
         },
         {
           "n": 5,

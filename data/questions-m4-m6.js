@@ -236,6 +236,34 @@
       answer: 0,
       explanation: 'A Running node is not a serving node. Launch, driver readiness, image pull and model load often total 5-10 minutes, so you scale on a leading signal and keep warm capacity for serving pools.'
     },
+    {
+      id: 'm4-q18',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'A team adds an AMD MI300X node pool. How does a pod request the GPU?',
+      options: [
+        'With nvidia.com/gpu: 1, because all GPUs use the NVIDIA plugin',
+        'With the amd.com/gpu resource advertised by the AMD device plugin, on nodes labeled and tainted for AMD',
+        'It cannot request a GPU; AMD GPUs are only for bare metal',
+        'With a resource named gpu.google.com/tpu'
+      ],
+      answer: 1,
+      explanation: 'The AMD device plugin advertises amd.com/gpu. Keep AMD nodes separately labeled and tainted so CUDA-only images never schedule there.'
+    },
+    {
+      id: 'm4-q19',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'What changes in the container when you serve with vLLM on AMD instead of NVIDIA?',
+      options: [
+        'Nothing: the same CUDA image and flags work unchanged',
+        'You use a ROCm build (vllm/vllm-openai-rocm), pass /dev/kfd and /dev/dri to the container, and re-test your model, flags and quantization on that hardware',
+        'You must rewrite the model in C',
+        'The model must be converted to ONNX first'
+      ],
+      answer: 1,
+      explanation: 'ROCm is a different software stack. The official ROCm image exists and MI300-series is supported, but kernels, quantization options and performance differ, so validate your exact model.'
+    },
 
     // ================= MODULE 5 (14 questions) =================
     {
