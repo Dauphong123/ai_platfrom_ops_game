@@ -139,9 +139,9 @@
     iState.ltRunning = false;
     iState.ltFinished = true;
     var res = AIPE.State.recordLightningScore(iState.ltScore);
-    if (res.rankRes && res.rankRes.rankedUp && AIPE.toast) {
+    if (res.levelRes && res.levelRes.leveledUp && AIPE.toast) {
       AIPE.Sound && AIPE.Sound.rankUp();
-      AIPE.toast('Promoted to ' + res.rankRes.rank.title + '!', 'accent');
+      AIPE.toast('Level up! ' + res.levelRes.level.title, 'accent');
     }
     render();
   }

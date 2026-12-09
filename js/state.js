@@ -16,15 +16,18 @@
 
   var STORAGE_KEY = 'aipe_game_v1';
 
-  var RANKS = [
-    { minXp: 0, title: 'L1 · Lab Apprentice' },
-    { minXp: 350, title: 'L2 · Linux & Proxy Operator' },
-    { minXp: 900, title: 'L3 · GitOps Cluster Engineer' },
-    { minXp: 1650, title: 'L5 · GPU & Capacity Analyst' },
-    { minXp: 2700, title: 'L6 · Inference Serving Lead' },
-    { minXp: 3900, title: 'L8 · LLMOps & Gateway Architect' },
-    { minXp: 5400, title: 'L10 · On-Call Incident Commander' },
-    { minXp: 7200, title: 'L11 · Principal AI Platform Engineer' }
+  // Level: a progress counter driven by XP. It never affects Rank (ADR-0010).
+  var LEVEL_MIN_XP = [0, 350, 900, 1650, 2700, 3900, 5400, 7200];
+  var LEVELS = LEVEL_MIN_XP.map(function (minXp, i) {
+    return { num: i + 1, minXp: minXp, title: 'Level ' + (i + 1) };
+  });
+
+  // Rank: the career ladder, stored per Timeline Branch as world.rank (index into this list).
+  var RANK_TITLES = [
+    'Junior AI Platform Engineer',
+    'Mid-Level AI Platform Engineer',
+    'Senior AI Platform Engineer',
+    'Staff AI Platform Engineer'
   ];
 
   var DEFAULT_NPC_TRUST = {
@@ -110,7 +113,7 @@
     }
     return wSim && typeof wSim.createDefaultWorld === 'function'
       ? wSim.createDefaultWorld()
-      : { started: false, eraIdx: 0, simSpeed: 1, files: {}, carryOver: { techDebt: 0, auditRisk: 0, eraOutcomes: {} } };
+      : { started: false, eraIdx: 1, simSpeed: 1, files: {}, carryOver: { techDebt: 0, auditRisk: 0, eraOutcomes: {} } };
   }
 
   function mergeWorldDefaults(rawWorld) {
@@ -135,6 +138,7 @@
       recentBurns: [],
       moduleStats: {},
       incidentScores: {},
+      codeLabs: {},
       mathSolved: {},
       blueprintScores: {},
       interviewScores: {},
@@ -229,6 +233,7 @@
     base.recentBurns = Array.isArray(raw.recentBurns) ? raw.recentBurns.slice(-6) : [];
     base.moduleStats = raw.moduleStats && typeof raw.moduleStats === 'object' ? raw.moduleStats : {};
     base.incidentScores = raw.incidentScores && typeof raw.incidentScores === 'object' ? raw.incidentScores : {};
+    base.codeLabs = sanitizeCodeLabs(raw.codeLabs);
     base.mathSolved = raw.mathSolved && typeof raw.mathSolved === 'object' ? raw.mathSolved : {};
     base.blueprintScores = raw.blueprintScores && typeof raw.blueprintScores === 'object' ? raw.blueprintScores : {};
     base.interviewScores = raw.interviewScores && typeof raw.interviewScores === 'object' ? raw.interviewScores : {};
@@ -308,22 +313,18 @@
     return currentState;
   }
 
-  function getRank(xpVal) {
+  function getLevel(xpVal) {
     var x = typeof xpVal === 'number' ? xpVal : get().xp;
-    var active = RANKS[0];
-    var next = RANKS[1] || null;
-    for (var i = 0; i < RANKS.length; i++) {
-      if (x >= RANKS[i].minXp) {
-        active = RANKS[i];
-        next = RANKS[i + 1] || null;
-      }
+    var active = LEVELS[0];
+    for (var i = 0; i < LEVELS.length; i++) {
+      if (x >= LEVELS[i].minXp) active = LEVELS[i];
     }
+    var next = LEVELS[active.num] || null;
     return {
+      num: active.num,
       title: active.title,
       minXp: active.minXp,
-      nextMinXp: next ? next.minXp : active.minXp,
-      nextTitle: next ? next.title : null,
-      index: RANKS.indexOf(active)
+      nextMinXp: next ? next.minXp : active.minXp
     };
   }
 
@@ -367,7 +368,7 @@
       });
     }
 
-    if (w.bootcampDone || (w.eraIdx || 0) >= 1 || eraOutcomes['era-1']) {
+    if (w.bootcampDone || (w.eraIdx || 0) >= 2 || eraOutcomes['era-1']) {
       unlockPair(ERA_CODEX_UNLOCKS.era0);
     }
     ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].forEach(function (eraId) {
@@ -405,23 +406,23 @@
     return nextTrust;
   }
 
+  // Rank title of a world. Worlds without a stored rank (old branch heads) use the legacy rule.
   function getCareerTitle(stateArg) {
     var s = stateArg || get();
-    var eraOutcomes = (s.world && s.world.carryOver && s.world.carryOver.eraOutcomes) || {};
-    var eraCount = Object.keys(eraOutcomes).length;
-    if (eraCount >= 4) return 'Staff AI Platform Engineer';
-    if (eraCount >= 3) return 'Senior AI Platform Engineer';
-    if (eraCount >= 1) return 'Mid-Level AI Platform Engineer';
-    return 'Junior AI Platform Engineer';
+    var w = s.world || {};
+    var idx = typeof w.rank === 'number'
+      ? w.rank
+      : AIPE.WorldSim && typeof AIPE.WorldSim.legacyRank === 'function' ? AIPE.WorldSim.legacyRank(w) : 0;
+    return RANK_TITLES[Math.max(0, Math.min(RANK_TITLES.length - 1, idx))];
   }
 
   function addXp(amount) {
     var s = get();
-    var before = getRank(s.xp).index;
+    var before = getLevel(s.xp).num;
     s.xp = Math.max(0, Math.round(s.xp + amount));
-    var after = getRank(s.xp).index;
+    var level = getLevel(s.xp);
     save();
-    return { xp: s.xp, rankedUp: after > before, rank: getRank(s.xp) };
+    return { xp: s.xp, leveledUp: level.num > before, level: level };
   }
 
   function bumpStreak(isCorrect) {
@@ -468,6 +469,21 @@
     return { errorBudget: s.errorBudget, burnAlert: s.burnAlert };
   }
 
+  function getWorldSim() {
+    var wSim = AIPE.WorldSim;
+    if (!wSim && typeof require === 'function') {
+      try { wSim = require('./world-sim.js'); } catch (e) {}
+    }
+    return wSim;
+  }
+
+  // A Checkpoint snapshot never carries the Timeline Tree, so snapshots do not nest each other.
+  function worldWithoutTree(world) {
+    var copy = clone(world);
+    delete copy.timeline;
+    return copy;
+  }
+
   function saveCheckpoint(label, kind) {
     var s = get();
     if (!s.profile) s.profile = createDefaultProfile();
@@ -475,17 +491,18 @@
     if (!Array.isArray(s.checkpoints)) s.checkpoints = [];
     var eras = AIPE.WORLD_ERAS || [];
     var eraObj = eras[s.world.eraIdx || 0];
-    var eraTitle = s.world.inAcademyStage
+    var eraTitle = (s.world.eraIdx === 0)
       ? 'Era 0: Ground Zero'
-      : ('Era ' + ((s.world.eraIdx || 0) + 1) + (eraObj && eraObj.name ? ' · ' + eraObj.name : ''));
+      : ('Era ' + (eraObj ? eraObj.num : (s.world.eraIdx || 0)) + (eraObj && eraObj.name ? ' · ' + eraObj.name : ''));
     var cpLabel = String(label || '').trim().slice(0, 64) || (eraTitle + ' Snapshot');
     var cp = {
       id: 'cp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       label: cpLabel,
       kind: kind === 'manual' ? 'manual' : 'auto',
-      eraIdx: s.world.inAcademyStage ? -1 : (s.world.eraIdx || 0),
+      eraIdx: s.world.eraIdx || 0,
+      branchId: (s.world.timeline && s.world.timeline.activeId) || 'main',
       eraTitle: eraTitle,
-      step: s.world.inAcademyStage ? 'era-0' : 'live-floor',
+      step: (s.world.eraIdx === 0) ? 'era-0' : 'live-floor',
       timestamp: new Date().toISOString(),
       xp: s.xp,
       careerTitle: getCareerTitle(s),
@@ -494,7 +511,7 @@
         xp: s.xp,
         errorBudget: s.errorBudget,
         burnAlert: s.burnAlert,
-        world: clone(s.world),
+        world: worldWithoutTree(s.world),
         profile: {
           npcTrust: clone(s.profile.npcTrust),
           npcMood: clone(s.profile.npcMood)
@@ -529,7 +546,16 @@
     s.errorBudget = typeof snap.errorBudget === 'number' ? snap.errorBudget : 100;
     s.burnAlert = snap.burnAlert || 'NOMINAL';
     if (snap.world) {
-      s.world = mergeWorldDefaults(snap.world);
+      // Restoring forks a new Timeline Branch off the Checkpoint's branch; the tree is kept.
+      var wSim = getWorldSim();
+      var tree = null;
+      if (wSim && wSim.forkBranch && s.world) {
+        var eraIdxCp = typeof found.eraIdx === 'number' ? found.eraIdx : (snap.world.eraIdx || 0);
+        wSim.forkBranch(s.world, { forkEraIdx: eraIdxCp, parentId: found.branchId, profile: s.profile });
+        tree = s.world.timeline;
+      }
+      s.world = mergeWorldDefaults(worldWithoutTree(snap.world));
+      if (tree) s.world.timeline = tree;
       s.world.activeStation = null;
     }
 
@@ -574,17 +600,13 @@
     if (isCorrect) {
       ms.correct += 1;
       recoverErrorBudget(2);
-      if (s.world && s.world.started && ms.correct % 3 === 0) {
-        adjustTrust('maya', 1, 'pleased');
-        adjustTrust('devon', 1, 'pleased');
-      }
     } else {
       burnErrorBudget(isCheckpointRun ? 5 : 3);
     }
     bumpStreak(isCorrect);
     var xpGain = isCorrect ? 20 + Math.min(20, s.streak * 2) : 5;
-    var rankRes = addXp(xpGain);
-    return { xpGain: xpGain, rankRes: rankRes, stats: ms };
+    var levelRes = addXp(xpGain);
+    return { xpGain: xpGain, levelRes: levelRes, stats: ms };
   }
 
   function recordModuleCheckpoint(moduleId, pct) {
@@ -603,14 +625,12 @@
       ms.checkpointPassed = true;
       recoverErrorBudget(10);
       if (s.world && s.world.started) {
-        adjustTrust('maya', 3, 'pleased');
-        adjustTrust('devon', 3, 'pleased');
         if (AIPE.WorldSim && typeof AIPE.WorldSim.pushNotification === 'function') {
           AIPE.WorldSim.pushNotification(s.world, {
             severity: 'ok',
             from: 'TRAINING LAB',
             station: 'desk',
-            text: 'Module ' + moduleId.toUpperCase() + ' Checkpoint cleared (' + pct + '%): Team Trust boosted & +10% Error Budget!'
+            text: 'Module ' + moduleId.toUpperCase() + ' Checkpoint cleared (' + pct + '%): +10% Error Budget!'
           });
         }
       }
@@ -637,14 +657,13 @@
         if (Array.isArray(s.world.activeFaults) && s.world.activeFaults.length > 0) {
           s.world.activeFaults.shift();
         }
-        adjustTrust('maya', 5, 'pleased');
         if (AIPE.WorldSim) {
           if (typeof AIPE.WorldSim.pushNotification === 'function') {
             AIPE.WorldSim.pushNotification(s.world, {
               severity: 'ok',
               from: 'WAR ROOM',
               station: 'warroom',
-              text: 'Pager Lab mastered (' + score + '/10): +15% Error Budget restored & chaos fault stabilized!'
+              text: 'Incident Lab mastered (' + score + '/10): +15% Error Budget restored & chaos fault stabilized!'
             });
           }
           if (typeof AIPE.WorldSim.evaluateWorld === 'function') {
@@ -655,8 +674,35 @@
     } else {
       burnErrorBudget(Math.max(4, (8 - score) * 2));
     }
-    var rankRes = addXp(xpGain);
-    return { rec: rec, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
+  }
+
+  function sanitizeCodeLabs(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach(function (id) {
+      var rec = raw[id];
+      if (rec && typeof rec === 'object') {
+        out[id] = { passed: rec.passed === true, attempts: Math.max(0, Math.floor(Number(rec.attempts) || 0)) };
+      }
+    });
+    return out;
+  }
+
+  // Code Labs are off-path Practice Drills: XP once on the first pass, never Rank or Career Ending.
+  function recordCodeLabResult(labId, passed) {
+    var lab = AIPE.CodeLabEngine && AIPE.CodeLabEngine.getLab(labId);
+    if (!lab) return null;
+    var s = get();
+    var rec = s.codeLabs[labId] || (s.codeLabs[labId] = { passed: false, attempts: 0 });
+    rec.attempts += 1;
+    var firstPass = !!passed && !rec.passed;
+    if (firstPass) rec.passed = true;
+    var xpGain = firstPass ? lab.xp : 0;
+    var levelRes = xpGain ? addXp(xpGain) : null;
+    if (!xpGain) save();
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordMathResult(problemId, isCorrect) {
@@ -669,15 +715,12 @@
     if (isCorrect) {
       rec.solved = true;
       recoverErrorBudget(3);
-      if (s.world && s.world.started) {
-        adjustTrust('devon', 2, 'pleased');
-      }
       bumpStreak(true);
-      return { rec: rec, xpGain: 35, rankRes: addXp(35) };
+      return { rec: rec, xpGain: 35, levelRes: addXp(35) };
     }
     burnErrorBudget(4);
     bumpStreak(false);
-    return { rec: rec, xpGain: 5, rankRes: addXp(5) };
+    return { rec: rec, xpGain: 5, levelRes: addXp(5) };
   }
 
   function recordBlueprintResult(blueprintId, pct) {
@@ -694,14 +737,12 @@
         if (!s.world.completedBlueprints) s.world.completedBlueprints = {};
         s.world.completedBlueprints[blueprintId] = true;
         if (s.world.started) {
-          adjustTrust('devon', 4, 'pleased');
-          adjustTrust('priya', 4, 'pleased');
           if (AIPE.WorldSim && typeof AIPE.WorldSim.pushNotification === 'function') {
             AIPE.WorldSim.pushNotification(s.world, {
               severity: 'ok',
               from: 'WHITEBOARD',
               station: 'whiteboard',
-              text: 'Blueprint approved (' + pct + '%): -10% live monthly cloud burn unlocked & Team Trust +8%!'
+              text: 'Blueprint approved (' + pct + '%): -10% live monthly cloud burn unlocked!'
             });
           }
         }
@@ -711,8 +752,8 @@
       }
     }
     var xpGain = Math.round(pct * 1.5);
-    var rankRes = addXp(xpGain);
-    return { rec: rec, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordInterviewScore(questionId, pct) {
@@ -724,20 +765,18 @@
     rec.lastPracticed = Date.now();
     if (pct > rec.bestPct) rec.bestPct = pct;
     if (pct >= 75 && s.world && s.world.started) {
-      adjustTrust('priya', 4, 'pleased');
-      adjustTrust('elena', 4, 'pleased');
       if (AIPE.WorldSim && typeof AIPE.WorldSim.pushNotification === 'function') {
         AIPE.WorldSim.pushNotification(s.world, {
           severity: 'ok',
           from: 'BOARDROOM',
           station: 'boardroom',
-          text: 'Staff Interview readiness validated (' + pct + '%): Boardroom Trust +8%!'
+          text: 'Staff Interview readiness validated (' + pct + '%). Practice only: Rank is earned on the Floor.'
         });
       }
     }
     var xpGain = Math.max(15, Math.round(pct * 0.8));
-    var rankRes = addXp(xpGain);
-    return { rec: rec, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordLightningScore(score) {
@@ -746,8 +785,8 @@
       s.lightningHighScore = score;
     }
     var xpGain = Math.max(20, score * 10);
-    var rankRes = addXp(xpGain);
-    return { highScore: s.lightningHighScore, xpGain: xpGain, rankRes: rankRes };
+    var levelRes = addXp(xpGain);
+    return { highScore: s.lightningHighScore, xpGain: xpGain, levelRes: levelRes };
   }
 
   function recordWeakMiss(kind, refId, label) {
@@ -894,7 +933,8 @@
 
   AIPE.State = {
     STORAGE_KEY: STORAGE_KEY,
-    RANKS: RANKS,
+    LEVELS: LEVELS,
+    RANK_TITLES: RANK_TITLES,
     DEFAULT_KEYBINDS: DEFAULT_KEYBINDS,
     get: get,
     peek: function () { return currentState; },
@@ -905,7 +945,7 @@
     applyKeybindPreset: applyKeybindPreset,
     resetKeybinds: resetKeybinds,
     formatKeyCode: formatKeyCode,
-    getRank: getRank,
+    getLevel: getLevel,
     getTeamTrust: getTeamTrust,
     adjustTrust: adjustTrust,
     syncEraCodexUnlocks: syncEraCodexUnlocks,
@@ -920,6 +960,7 @@
     recordModuleAnswer: recordModuleAnswer,
     recordModuleCheckpoint: recordModuleCheckpoint,
     recordIncidentResult: recordIncidentResult,
+    recordCodeLabResult: recordCodeLabResult,
     recordMathResult: recordMathResult,
     recordBlueprintResult: recordBlueprintResult,
     recordInterviewScore: recordInterviewScore,

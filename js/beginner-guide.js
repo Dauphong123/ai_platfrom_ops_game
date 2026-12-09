@@ -2,6 +2,10 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
+  // Era 0 tool versions, verified 2026-12-02 against official release pages. Bump here only.
+  var ERA0_VERSIONS = { kubernetes: 'v1.37.3', cilium: 'v1.20.5', driver: '620.70.10', cuda: '13.5' };
+  var NVSMI_LINE = 'NVIDIA H100 80GB | Driver ' + ERA0_VERSIONS.driver + ' | CUDA ' + ERA0_VERSIONS.cuda;
+
   function getWorldSim() {
     if (AIPE.WorldSim) return AIPE.WorldSim;
     if (typeof require === 'function') {
@@ -13,7 +17,7 @@
   // Maps all 5 playable Eras to specific Blueprints, Math Sims, Modules, Pager Labs, and Interview tracks
   var ERA_INTEGRATION = [
     {
-      eraIdx: 0,
+      eraIdx: 1,
       blueprintId: 'bp-capstone-repo',
       blueprintTitle: 'Capstone Repo Layout & Foundations',
       mathSim: { simId: 'scaling', label: 'Async Drain & Worker Scaling Sim' },
@@ -22,7 +26,7 @@
       interviewFilter: 'Concept'
     },
     {
-      eraIdx: 1,
+      eraIdx: 2,
       blueprintId: 'bp-70b-500',
       blueprintTitle: '70B & GPU Aisle Capacity Design',
       mathSim: { simId: 'capacity', label: 'VRAM & KV Capacity Calculator' },
@@ -31,7 +35,7 @@
       interviewFilter: 'Math'
     },
     {
-      eraIdx: 2,
+      eraIdx: 3,
       blueprintId: 'bp-gateway-30',
       blueprintTitle: '30-Team AI Gateway Blueprint',
       mathSim: { simId: 'eval', label: 'Statistical CI Eval Gate Simulator' },
@@ -40,7 +44,7 @@
       interviewFilter: 'Design'
     },
     {
-      eraIdx: 3,
+      eraIdx: 4,
       blueprintId: 'bp-multitenant-10',
       blueprintTitle: '10-Team Multi-Tenant & EU AI Act',
       mathSim: { simId: 'slo', label: 'SRE Multi-Window Burn Alert Sim' },
@@ -49,7 +53,7 @@
       interviewFilter: 'Behavioral'
     },
     {
-      eraIdx: 4,
+      eraIdx: 5,
       blueprintId: 'bp-70b-500',
       blueprintTitle: 'Flagship 70B @ 500 Users Architecture',
       mathSim: { simId: 'guardrail', label: 'Streaming Guardrail & TTFT Budget Sim' },
@@ -60,14 +64,15 @@
   ];
 
   function getIntegrationForEra(eraIdx) {
-    var idx = Math.max(0, Math.min(ERA_INTEGRATION.length - 1, parseInt(eraIdx, 10) || 0));
-    return ERA_INTEGRATION[idx] || ERA_INTEGRATION[0];
+    // Indexed by Era number; Era 0 shares Era 1's integration track.
+    var idx = Math.max(1, Math.min(ERA_INTEGRATION.length, parseInt(eraIdx, 10) || 0));
+    return ERA_INTEGRATION[idx - 1] || ERA_INTEGRATION[0];
   }
 
   function getEraQuestStatus(world, st) {
     var w = world || {};
     var s = st || {};
-    var eraIdx = Math.max(0, Math.min(4, w.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min(5, w.eraIdx || 0));
     var spec = getIntegrationForEra(eraIdx);
 
     var bpScores = s.blueprintScores || {};
@@ -159,7 +164,7 @@
       x: 68, y: 312, w: 184, h: 112, standX: 160, standY: 280, prereq: 's0-git',
       whatIsIt: 'Start the Docker Engine, author a real Dockerfile, build and run the container locally, verify /health, and push to ghcr.io Registry.',
       analogyTitle: 'Everyday Analogy: Factory, Shipping Box & Warehouse',
-      analogyBody: 'Docker Desktop runs the packing machine (Engine), builds a sealed box (Image), tests it on your desk (Container), and ships it to a warehouse (Registry) so cloud servers can pull it.',
+      analogyBody: 'Docker Desktop runs the packing machine (Engine), builds a sealed box (Image), tests it at the Desk (Container), and ships it to a warehouse (Registry) so cloud servers can pull it.',
       whyItMatters: 'Cloud Kubernetes nodes cannot run images sitting only on your laptop — you must test locally and push to a Container Registry.',
       steps: [
         { title: 'Start Docker Engine Daemon', cmd: 'dockerd',
@@ -203,10 +208,10 @@
           output: 'control-plane   NotReady   control-plane   1m   (NetworkPluginNotReady: cni plugin not initialized)' },
         { title: 'Install Cilium CNI Network Plugin', cmd: 'cilium install',
           detail: 'Deploy Cilium CNI so pods and nodes can route network packets.',
-          output: 'Cilium CNI installed and DaemonSet pods Running.' },
+          output: 'Cilium CNI ' + ERA0_VERSIONS.cilium + ' installed and DaemonSet pods Running.' },
         { title: 'Verify Control Plane Node Ready', cmd: 'kubectl get nodes',
           detail: 'Confirm control-plane flipped from NotReady to Ready!',
-          output: 'control-plane   Ready   control-plane   2m   v1.31.0 (CNI active)' }
+          output: 'control-plane   Ready   control-plane   2m   ' + ERA0_VERSIONS.kubernetes + ' (CNI active)' }
       ]
     },
     {
@@ -221,8 +226,8 @@
       steps: [
         { title: 'Rent Full GPU VM & Run nvidia-smi', cmd: 'set worker-vm.yaml cloud_vm full-vm && nvidia-smi',
           detail: 'Set cloud_vm: full-vm in worker-vm.yaml, then verify host GPU driver with nvidia-smi.',
-          output: 'NVIDIA H100 80GB | Driver 550.54 | CUDA 12.4 healthy (CLOUD_VM=full-vm).' },
-        { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel',
+          output: NVSMI_LINE + ' healthy (CLOUD_VM=full-vm).' },
+        { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
           detail: 'Connect worker-gpu-1 to the Control Plane API server.',
           output: 'Node worker-gpu-1 joined cluster and reports Ready.' },
         { title: 'Install NVIDIA Device Plugin', cmd: 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
@@ -566,7 +571,7 @@
         prompt: 'Install the Cilium CNI network plugin so nodes can route pod traffic.',
         hint: 'Run: cilium install (or kubectl apply -f cilium.yaml)',
         streamLines: [
-          'Installing Cilium CNI v1.16 into kube-system...',
+          'Installing Cilium CNI ' + ERA0_VERSIONS.cilium + ' into kube-system...',
           'daemonset/cilium scheduled on control-plane',
           'Waiting for Cilium agent pods to become Ready...',
           'Cilium CNI active: pod CIDR 10.244.0.0/16 ready!'
@@ -610,14 +615,15 @@
       },
       {
         type: 'terminal',
-        pattern: 'kubeadm join 10.0.0.1:6443 --token kestrel',
-        placeholder: 'kubeadm join 10.0.0.1:6443 --token kestrel',
+        pattern: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
+        placeholder: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
         anatomy: [
           { token: 'kubeadm join', role: 'attach GPU worker node' },
-          { token: '10.0.0.1:6443', role: 'control-plane endpoint' }
+          { token: '10.0.0.1:6443', role: 'control-plane endpoint' },
+          { token: '--discovery-token-ca-cert-hash', role: 'pins the control-plane CA so the node cannot join an impostor API server' }
         ],
         prompt: 'Join worker-gpu-1 to the Control Plane.',
-        hint: 'Run: kubeadm join 10.0.0.1:6443 --token kestrel',
+        hint: 'Run: kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
         streamLines: [
           '[preflight] Reading join configuration from 10.0.0.1:6443...',
           '[kubelet-start] Starting kubelet & containerd on worker-gpu-1...',
@@ -793,7 +799,7 @@
       ]
     },
     'after-s0-git': {
-      id: 'after-s0-git', title: 'Chapter 0.1 · Desk & Git Online', nextPadId: 's0-docker',
+      id: 'after-s0-git', title: 'Foundation 1/5 · Desk & Git Online', nextPadId: 's0-docker',
       ctaLabel: 'Walk to Foundation 2 (Docker)', ctaAction: 'walk',
       lines: [
         { npc: 'maya', mood: 'pleased', text: 'Look at that, {player}. We have a desk, a Git notebook, and a rebuild recipe. Our base has its first living corner.' },
@@ -801,7 +807,7 @@
       ]
     },
     'after-s0-docker': {
-      id: 'after-s0-docker', title: 'Chapter 0.2 · Container Running', nextPadId: 's0-k8s-cp',
+      id: 'after-s0-docker', title: 'Foundation 2/5 · Container Running', nextPadId: 's0-k8s-cp',
       ctaLabel: 'Walk to Foundation 3 (K8s Brain)', ctaAction: 'walk',
       lines: [
         { npc: 'lukas', mood: 'pleased', text: 'kestrel/proxy:v1 is packed and runs cleanly. Now it will work the same on any server.' },
@@ -809,7 +815,7 @@
       ]
     },
     'after-s0-k8s-cp': {
-      id: 'after-s0-k8s-cp', title: 'Chapter 0.3 · Control Tower Awake', nextPadId: 's0-k8s-worker',
+      id: 'after-s0-k8s-cp', title: 'Foundation 3/5 · Control Tower Awake', nextPadId: 's0-k8s-worker',
       ctaLabel: 'Meet Devon at Foundation 4', ctaAction: 'walk',
       lines: [
         { npc: 'maya', mood: 'pleased', text: 'The control tower is awake. It remembers the plan, listens on port 6443, and runs the scheduler.' },
@@ -817,7 +823,7 @@
       ]
     },
     'after-s0-k8s-worker': {
-      id: 'after-s0-k8s-worker', title: 'Chapter 0.4 · First AI Pod Running', nextPadId: 's0-gateway',
+      id: 'after-s0-k8s-worker', title: 'Foundation 4/5 · First AI Pod Running', nextPadId: 's0-gateway',
       ctaLabel: 'Meet Elena & Priya at Foundation 5', ctaAction: 'walk',
       lines: [
         { npc: 'devon', mood: 'pleased', text: 'Our AI pod is Running on real GPU silicon, inside your Docker box, scheduled by your tower.' },
@@ -884,12 +890,24 @@
     }
   }
 
+  function getEra0CanonicalFiles() {
+    var eras = AIPE.WORLD_ERAS;
+    if (!eras && typeof require === 'function') {
+      try { eras = require('../data/world-eras.js').WORLD_ERAS; } catch (e) { eras = null; }
+    }
+    var cs = eras && eras[0] && eras[0].canonicalStack;
+    return (cs && cs.files) || {};
+  }
+
+  // ADR-0005 minimal base = Era 0's Canonical Stack delta (single definition in data/world-eras.js).
   function applyMinimalEra0Base(world) {
     if (!world || !world.files) return;
-    patchRealStackKey(world, 'Makefile', 'REPO_FOLDERS', '5-folders-notes');
-    patchRealStackKey(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
-    patchRealStackKey(world, 'Makefile', 'CLOUD_VM', 'full-vm');
-    patchRealStackKey(world, 'platform/k8s/deployment.yaml', 'ingress', 'gateway-api');
+    var files = getEra0CanonicalFiles();
+    Object.keys(files).forEach(function (path) {
+      Object.keys(files[path] || {}).forEach(function (key) {
+        patchRealStackKey(world, path, key, files[path][key]);
+      });
+    });
   }
 
   function runStage0LiveTest(world, compId) {
@@ -918,7 +936,7 @@
       if (!st[1]) return { ok: false, state: 'fail', cmd: 'kubectl get nodes', output: 'The connection to localhost:8080 was refused — configure ~/.kube/config first!', reaction: 'Maya: Copy admin.conf into ~/.kube/config.' };
       if (!st[3]) return { ok: false, state: 'pending', cmd: 'kubectl get nodes', output: 'control-plane   NotReady   (NetworkPluginNotReady: cni plugin not initialized)', reaction: 'Maya: Install Cilium CNI so control-plane flips Ready.' };
       if (!st[4]) return { ok: false, state: 'pending', cmd: 'kubectl get nodes', output: 'Cilium installed — run kubectl get nodes to confirm Ready status.', reaction: 'Maya: Verify control-plane is Ready!' };
-      return { ok: true, state: 'ok', cmd: 'kubectl get nodes', output: 'control-plane   Ready   control-plane   v1.31.0 (etcd, apiserver :6443, Cilium CNI)', reaction: 'Maya: Control Plane + CNI Ready!' };
+      return { ok: true, state: 'ok', cmd: 'kubectl get nodes', output: 'control-plane   Ready   control-plane   ' + ERA0_VERSIONS.kubernetes + ' (etcd, apiserver :6443, Cilium CNI)', reaction: 'Maya: Control Plane + CNI Ready!' };
     }
     if (compId === 's0-k8s-worker') {
       if (!st[1]) return { ok: false, state: 'pending', cmd: 'kubectl get nodes', output: 'worker-gpu-1 not joined yet. Set cloud_vm: full-vm, run nvidia-smi, then kubeadm join.', reaction: 'Devon: Rent full VM, run nvidia-smi, and join worker-gpu-1!' };
@@ -1372,7 +1390,7 @@
       }
       return formatStage0Result({
         ok: false, infoOnly: true,
-        output: 'NVIDIA H100 80GB | Driver 550.54 | CUDA 12.4 | 0 MiB / 81920 MiB',
+        output: NVSMI_LINE + ' | 0 MiB / 81920 MiB',
         reaction: ''
       });
     }
@@ -1512,7 +1530,7 @@
         'dockerd', 'docker build -t kestrel/proxy:v1 .', 'docker run -d -p 8000:8000 kestrel/proxy:v1',
         'curl http://localhost:8000/health', 'docker push ghcr.io/kestrel/proxy:v1',
         'kubeadm init', 'cp /etc/kubernetes/admin.conf ~/.kube/config', 'kubectl get nodes',
-        'cilium install', 'nvidia-smi', 'kubeadm join 10.0.0.1:6443 --token kestrel',
+        'cilium install', 'nvidia-smi', 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
         'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
         'kubectl apply -f platform/k8s/vllm-server.yaml',
         'kubectl apply -f platform/k8s/deployment.yaml',
@@ -1524,6 +1542,7 @@
   }
 
   AIPE.BeginnerGuide = {
+    ERA0_VERSIONS: ERA0_VERSIONS,
     execStage0Command: execStage0Command,
     getStage0CompletionContext: getStage0CompletionContext,
     triggerStage0ToolInit: triggerStage0ToolInit,

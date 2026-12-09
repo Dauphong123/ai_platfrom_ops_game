@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  // 36 Official Interview Practice Questions across Lectures 1-10
+  // 48 Official Interview Practice Questions across Lectures 1-10
   var INTERVIEWS = [
     // Lecture 1 (5)
     {
@@ -139,11 +139,11 @@
       moduleId: 'm3',
       roundType: 'Math',
       question: 'Can we serve Llama-3.1-8B on one L4 (24 GB) for 200 concurrent users?',
-      modelAnswer: 'No. In BF16, 8B weights are ~15 GiB (~16 GB), leaving only ~4 GiB for KV cache on a 24 GB card (~22.5 GiB * 0.9 - 15 - 1.5). At 128 KiB/token that holds ~30,000 tokens — only ~7 users at 4,000 context tokens each (not 200). Even quantized to INT4 weights + FP8 KV cache, one L4 reaches roughly ~60 users. Serving 200 requires multiple replicas or larger GPUs, confirmed with a benchmark.',
+      modelAnswer: 'No. In BF16, 8B weights are ~15 GiB (~16 GB), leaving only ~3.7 GiB for KV cache on a 24 GB card (22.35 GiB * 0.9 = 20.1 GiB usable - 15 - 1.5). At 128 KiB/token that holds ~30,000 tokens — only ~7 users at 4,000 context tokens each (not 200). Even quantized to INT4 weights + FP8 KV cache, one L4 reaches roughly ~60 users at 4k (~30 at 8k). Serving 200 requires multiple replicas or larger GPUs, confirmed with a benchmark.',
       rubric: [
-        'Computed ~15 GiB BF16 weights -> ~4 GiB KV room on 24 GB L4',
+        'Computed ~15 GiB BF16 weights -> ~3.7 GiB KV room on 24 GB L4',
         'Used 128 KiB/tok -> ~30,000 tokens -> ~7 users @ 4k ctx',
-        'Showed INT4 + FP8 KV gets roughly ~60 (still <200)',
+        'Showed INT4 + FP8 KV gets roughly ~60 at 4k (still <200)',
         'Stated multiple replicas/bigger GPU needed + benchmark verification'
       ]
     },
@@ -164,11 +164,11 @@
       moduleId: 'm3',
       roundType: 'Debugging',
       question: 'Users complain the first token is slow, but tokens stream fast afterward. Where do you look?',
-      modelAnswer: 'Time to first token (TTFT) = queue time + prefill time, while fast streaming confirms decode isn\'t throttled. Inspect waiting request queue depth and KV cache utilization first, then prompt lengths (giant RAG contexts or system prompts), whether chunked prefill is enabled so long prefills don\'t block short ones, and prefix caching for shared system prompts.',
+      modelAnswer: 'Time to first token (TTFT) = queue time + prefill time, while fast streaming confirms decode isn\'t throttled. Inspect waiting request queue depth and KV cache utilization first, then prompt lengths (giant RAG contexts or system prompts), the chunked prefill budget (`--max-num-batched-tokens`, `--max-num-partial-prefills`) so long prefills don\'t block short ones, and prefix cache hit rate for shared system prompts.',
       rubric: [
         'Identified TTFT = queueing + prefill (vs fast decode)',
         'First check: queue depth & KV cache usage',
-        'Checked prompt length mix & chunked prefill setting',
+        'Checked prompt length mix & chunked prefill budget',
         'Checked prefix caching hit rate on shared prompts'
       ]
     },
@@ -258,11 +258,11 @@
       moduleId: 'm5',
       roundType: 'Debugging',
       question: 'TTFT is bad, but once generation starts tokens stream fast. What is wrong?',
-      modelAnswer: 'TTFT = queueing + prefill; fast ITL shows decode memory bandwidth is healthy. Inspect `vllm:num_requests_waiting` and KV cache usage first, then check prompt length shifts (long RAG contexts), whether chunked prefill is disabled (huge prompt blocking everyone), and prefix cache hit rate (e.g., changing timestamp invalidating shared prompt cache).',
+      modelAnswer: 'TTFT = queueing + prefill; fast ITL shows decode memory bandwidth is healthy. Inspect `vllm:num_requests_waiting` and KV cache usage first, then check prompt length shifts (long RAG contexts), whether the chunked prefill budget lets one huge prompt block everyone (`--max-num-partial-prefills`), and prefix cache hit rate (e.g., changing timestamp invalidating shared prompt cache).',
       rubric: [
         'Separated TTFT (queue + prefill) from fast decode (ITL)',
         'Checked waiting queue depth & KV usage first',
-        'Checked prompt lengths, chunked prefill, and prefix cache hit rate'
+        'Checked prompt lengths, chunked prefill budget, and prefix cache hit rate'
       ]
     },
     {
@@ -343,7 +343,7 @@
       ]
     },
 
-    // Lecture 7 (4)
+    // Lecture 7 (11)
     {
       id: 'int-l7-1',
       moduleId: 'm7',
@@ -361,10 +361,10 @@
       moduleId: 'm7',
       roundType: 'Concept',
       question: 'How do you know objectively whether a prompt change made answers worse?',
-      modelAnswer: 'Run an automated eval suite (rules, reference, calibrated LLM judge) comparing old vs new versions paired case-by-case in CI, sized large enough (~700+ before release vs ~200 fast PR gate) to detect the drop size you care about (since 200 cases at 90% have ±4.2% 95% CI noise!), and follow up with a 5% traffic canary monitoring production quality metrics.',
+      modelAnswer: 'Run an automated eval suite (rules, reference, calibrated LLM judge) comparing old vs new versions paired case-by-case in CI, sized for the drop you care about (~690 unpaired cases per version for a 5-pt drop; pairing cuts that when few cases flip between versions, ~200 for a fast PR gate, since 200 cases at 90% have ±4.2% 95% CI noise!), and follow up with a 5% traffic canary monitoring production quality metrics.',
       rubric: [
         'Automated eval suite run in CI on every prompt/model change',
-        'Paired case-by-case comparison sized to catch target drop (~700 vs ±4.2% noise at 200)',
+        'Paired case-by-case comparison sized to catch target drop (~690 unpaired for 5 pts; paired n depends on the discordant rate)',
         'Report confidence intervals, not bare point percentages',
         '5% canary rollout with production quality tracking'
       ]
@@ -392,6 +392,125 @@
         'Look at tokens/request & calls per user session in traces',
         'Identify runaway retry loops with growing context',
         'Fix: step limits, per-run/session budgets, and tokens/request alerts'
+      ]
+    },
+    {
+      id: 'int-l7-5',
+      moduleId: 'm7',
+      roundType: 'Design',
+      question: 'Design an OpenAI-compatible gateway in front of self-hosted vLLM, AWS Bedrock and Microsoft Foundry for 30 teams. How do routing, fallback and limits work?',
+      modelAnswer: 'Apps call one alias (chat-small) on /v1/chat/completions. The gateway maps it to an ordered list: self-hosted vLLM first, then a managed deployment in an EU region. It retries 429/5xx/timeout with backoff + jitter, cools a failing deployment down, and falls back only before the first byte has streamed. Every tenant gets its own virtual key with a TPM/RPM limit (sum <= 0.8 x provider quota) and a monthly budget, and usage is metered asynchronously.',
+      rubric: [
+        'One alias on the OpenAI-compatible API mapped to an ordered deployment list',
+        'Retry with backoff + jitter, cooldown, fallback only before the first byte',
+        'Per-tenant virtual keys with TPM limits below the provider quota and budgets',
+        'EU residency considered when choosing managed regions'
+      ]
+    },
+    {
+      id: 'int-l7-6',
+      moduleId: 'm7',
+      roundType: 'Debugging',
+      question: 'After enabling a semantic cache, one tenant sees another tenant\'s data. What happened and what do you do?',
+      modelAnswer: 'The cache key held only the prompt embedding, so similar prompts from different tenants matched each other\'s cached answers. Turn the cache off, flush the shared namespace, key it by tenant + model + prompt (one virtual key per tenant; LiteLLM semantic_cache_scope: end_user when a key serves many customers), and prove zero cross-tenant hits with a CI test. Treat it as a data incident: involve the DPO for the GDPR Art. 33 72-hour assessment.',
+      rubric: [
+        'Named the missing tenant/model in the semantic cache key',
+        'Contained first (cache off, flush) before fixing',
+        'Fix: tenant + model scoped key, verified by a cross-tenant test',
+        'Treated as a data incident (DPO, GDPR 72h assessment)'
+      ]
+    },
+    {
+      id: 'int-l7-7',
+      moduleId: 'm7',
+      roundType: 'Concept',
+      question: 'When do you self-host a model and when do you use a managed API such as AWS Bedrock or Gemini Enterprise Agent Platform?',
+      modelAnswer: 'Compare data residency (EU regions, what leaves your account), cost (per-token price vs GPU-hours: self-hosting wins only at steady high utilisation), capacity (on-demand quotas throttle, provisioned throughput reserves capacity for a fixed price; watch TPM limits), model choice (open weights you can fine-tune vs closed frontier models) and operational burden (who carries the pager). Most platforms run both behind one gateway with fallback between them.',
+      rubric: [
+        'Data residency and what data leaves the account',
+        'Cost break-even: per-token price vs GPU-hours at real utilisation',
+        'Quotas: on-demand TPM vs provisioned throughput',
+        'Model choice and on-call burden; both behind one gateway with fallback'
+      ]
+    },
+    {
+      id: 'int-l7-8',
+      moduleId: 'm7',
+      roundType: 'Design',
+      question: 'Your support agent reads web pages and customer emails and can send email. How do you defend it against prompt injection?',
+      modelAnswer: 'Assume it will be tried and layer the controls. Direct injection comes from the user; indirect prompt injection hides in tool output, fetched pages, emails and RAG chunks, so I treat all of that text as untrusted. Detect: run Prompt Guard 2 on every tool output and RAG chunk before the model sees it and Llama Guard 4 (or NeMo Guardrails rails) on replies. Limit: a per-agent tool allow-list with least privilege, so the support agent has read-only CRM tools and one send_email tool scoped to the current customer. Confirm: human approval before send, pay, delete or any outbound URL. Then measure: a red-team suite of poisoned pages in CI and an alert on email to new external domains.',
+      rubric: [
+        'Separates direct from indirect prompt injection (tool output, RAG, web, email)',
+        'Classifiers on untrusted text, not only on the user prompt',
+        'Tool allow-list and least privilege',
+        'Human approval for risky actions',
+        'Red-team test suite and alerting'
+      ]
+    },
+    {
+      id: 'int-l7-9',
+      moduleId: 'm7',
+      roundType: 'Concept',
+      question: 'How should agents authenticate to remote MCP servers, and what goes wrong with one shared admin token?',
+      modelAnswer: 'Remote MCP servers are OAuth 2.1 resource servers. The client asks for a token for that specific server using the RFC 8707 resource parameter, and the server checks the token audience is itself. It must never pass that token through to downstream APIs; it gets its own token for the user (token exchange), so the downstream API enforces that user\'s rights. Tokens are short-lived and per user, and a tool allow-list per agent limits what can be called at all. With one shared admin token every agent acts as admin, the downstream audit log shows one identity, and one leak or one injected agent exposes everything.',
+      rubric: [
+        'MCP server as OAuth 2.1 resource server with audience-bound tokens',
+        'No token passthrough; separate token for downstream APIs',
+        'Short-lived per-user credentials and a tool allow-list',
+        'Explains the shared-token blast radius and lost audit trail'
+      ]
+    },
+    {
+      id: 'int-l7-10',
+      moduleId: 'm7',
+      roundType: 'Design',
+      question: 'Design the CI eval gate for prompt and model changes on a shared LLM platform. How do you know the gate itself can be trusted?',
+      modelAnswer: 'The eval set is pinned by content hash, versioned with the code, with a frozen holdout that is never used for prompt tuning and a contamination check against few-shot examples and fine-tuning data. Candidate and baseline run on the same cases, so the gate decides on the paired difference and its 95% CI (McNemar or paired bootstrap), not on two point scores; ~690 paired cases catch a 3-pt drop when few cases flip. Scoring mixes exact rules, reference checks and an LLM judge, and the judge is only trusted after ~100-200 human labels give Cohen kappa >= 0.6, re-calibrated whenever the judge model, prompt or rubric changes. Agents add task success, tool-call correctness and pass^k. After the gate, a 5% canary and online signals (thumbs-down, drift, cost per successful task) catch what offline evals miss.',
+      rubric: [
+        'Dataset pinned by hash with frozen holdout and contamination check',
+        'Paired comparison gated on the CI of the difference',
+        'Judge calibrated against human labels (kappa >= 0.6) and re-calibrated on change',
+        'Canary plus online signals after the gate'
+      ]
+    },
+    {
+      id: 'int-l7-11',
+      moduleId: 'm7',
+      roundType: 'Debugging',
+      question: 'An agent request takes 40 s. Walk through tracing it end to end and finding the slow step.',
+      modelAnswer: 'First check the trace is whole: the W3C traceparent must pass app -> gateway -> vLLM and to every MCP tool, so all spans share one trace-id; a gateway that starts a new trace splits it and blames the wrong hop. Then read the tree: an invoke_agent span, one chat {model} span per model call with gen_ai.request.model / gen_ai.response.model, gen_ai.usage.input_tokens / output_tokens and TTFT, and one execute_tool {tool} span per tool call with duration and status. Look for the long pole: one slow tool (needs a per-tool timeout), many repeated steps (loop, step cap), or long chat spans (queue time on vLLM). Prompt text is opt-in, so redacted spans still show where time and tokens went. Tie it to money with cost per successful task.',
+      rubric: [
+        'Confirms one trace-id end to end via traceparent before reading it',
+        'Names GenAI span types and attributes (invoke_agent, chat, execute_tool, gen_ai.*)',
+        'Finds the long pole: slow tool, loop, or model queue',
+        'Keeps prompt content opt-in and links latency to cost'
+      ]
+    },
+
+    {
+      id: 'int-l7-12',
+      moduleId: 'm7',
+      roundType: 'System Design',
+      question: 'Design the retrieval tier of a RAG assistant for 30 tenants that must stay fresh, accurate and isolated.',
+      modelAnswer: 'Chunk documents (about 512 tokens with 10-15% overlap, respecting headings) and embed them with a pinned model version. Store vectors in pgvector (HNSW) or Qdrant, with tenant and ACL fields next to each chunk. Retrieve with hybrid search: BM25 for exact terms plus vector search, fused with RRF, then a cross-encoder reranks the top 50-100 candidates to a few chunks. Keep it fresh with CDC (for example Debezium) from the source systems, and alert on freshness lag. Apply the tenant/ACL pre-filter inside the search, never after top-k, and test it with a cross-tenant canary query. Measure recall@k on a labelled query set in CI and in production next to citation accuracy and no-answer rate.',
+      rubric: [
+        'Hybrid retrieval (BM25 + vector with RRF) followed by cross-encoder reranking',
+        'Freshness through CDC with a lag alert, not an unmonitored nightly batch',
+        'Tenant/ACL pre-filter inside the index plus a leak test',
+        'Measures recall@k on a labelled query set'
+      ]
+    },
+    {
+      id: 'int-l7-13',
+      moduleId: 'm7',
+      roundType: 'Debugging',
+      question: 'After an embedding model upgrade, recall drops and users get "I could not find that", but nothing logs an error. How do you debug and fix it?',
+      modelAnswer: 'Suspect mixed vector spaces first: compare the model recorded on the index with the model embedding queries now; equal dimensions hide the mismatch and nothing errors. Confirm with recall@k on the labelled query set, mitigate by pointing queries back at the version the index was built with. Fix by pinning the model version, then re-embed every document into a new index beside the old one, check recall@k meets the gate, and switch the alias; keep the old index for rollback. Add a CI gate on recall@k for any embedding change and an alert when recall or the no-answer rate moves.',
+      rubric: [
+        'Identifies query/index embedding model mismatch with equal dimensions as the silent cause',
+        'Mitigates by returning to the matching model version',
+        'Builds a new index alongside (re-embed all), gates on recall@k, switches an alias',
+        'Adds a pinned version, a CI recall gate and an alert'
       ]
     },
 
@@ -491,11 +610,11 @@
       moduleId: 'm10',
       roundType: 'Design',
       question: 'Whiteboard Design: Serve a 70B model to 500 concurrent users with p99 TTFT under 1 second (45 min).',
-      modelAnswer: 'Clarify (2k avg ctx, chat, cloud H100s) -> Estimate (70B FP8 = 70 GB -> 2x 80 GB H100 TP=2 -> 144 GB usable - 70 - 4 = 70 GB KV; BF16 KV 320 KiB/tok -> 210k tok -> ~100 users/rep -> 5 base + 25% headroom + 1 spare = 7 replicas / 14 H100s) -> Draw (AI Gateway -> Inference Gateway KV-aware llm-d -> vLLM prefix cache + chunked prefill + cached weights + queue-depth autoscaling warm min 5) -> Risks (long prompts -> chunked/P-D disagg; FP8 drop -> CI evals; dead node -> spare).',
+      modelAnswer: 'Clarify (2k avg ctx, chat, cloud H100s) -> Estimate (70B FP8 = 65.8 GiB -> 2x 80 GB H100 TP=2 -> 134.1 GiB usable - 65.8 - 4 = 64.4 GiB KV; BF16 KV 320 KiB/tok -> 210k tok -> plan 100 users/replica -> ceil(500 / 100 * 1.25) + 1 = 8 replicas / 16 H100s) -> Draw (AI Gateway -> Inference Gateway KV-aware llm-d -> vLLM prefix cache + chunked prefill + cached weights + queue-depth autoscaling warm min 5) -> Risks (long prompts -> chunked/P-D disagg; FP8 drop -> CI evals; dead node -> spare).',
       rubric: [
         'Walked all 5 design steps (Clarify, Estimate, Draw, Failure/Scale, Trade-offs)',
-        'Calculated 70B FP8 = 70 GB on 2x H100 (TP=2) leaving ~70 GB KV',
-        'Used 320 KiB/tok -> ~210k tok -> ~100 users/rep -> 7 replicas (14 H100s)',
+        'Calculated 70B FP8 = 65.8 GiB on 2x H100 (TP=2, 134.1 GiB usable) leaving ~64.4 GiB KV',
+        'Used 320 KiB/tok -> ~210k tok -> 100 users/replica -> 8 replicas (16 H100s)',
         'Drew AI gateway -> KV-aware llm-d router -> vLLM + warm min 5 + queue autoscaling',
         'Named 3 risks & mitigations (long prompt TTFT, FP8 eval drop, dead node)'
       ]
@@ -517,57 +636,57 @@
   // 52 Rapid-Fire Lightning Triage Cards across Modules 0-10
   var LIGHTNING_CARDS = [
     { id: 'lt-01', moduleId: 'm0', q: 'Minimum RAM to allocate to Docker Desktop locally?', options: ['8 GB', '2 GB', '64 GB', '512 MB'], answer: 0 },
-    { id: 'lt-02', moduleId: 'm0', q: 'Why rent full cloud VMs instead of container-only GPU offers?', options: ['GPU Operator installs host drivers', 'Containers lack SSH', 'VMs cost 0 EUR', 'Docker only runs on VMs'], answer: 0 },
-    { id: 'lt-03', moduleId: 'm0', q: 'Where does local kind config live in the capstone repo?', options: ['platform/local/kind.yaml', 'apps/kind.json', 'bench/nodes.yaml', 'runbooks/local.sh'], answer: 0 },
-    { id: 'lt-04', moduleId: 'm0', q: 'Recommended cloud billing alert threshold before renting GPUs?', options: ['50 EUR', '500 EUR', '5 EUR', '5,000 EUR'], answer: 0 },
+    { id: 'lt-02', moduleId: 'm0', q: 'Why rent full cloud VMs instead of container-only GPU offers?', options: ['Docker only runs on VMs', 'GPU Operator installs host drivers', 'Containers lack SSH', 'VMs cost 0 EUR'], answer: 1 },
+    { id: 'lt-03', moduleId: 'm0', q: 'Where does local kind config live in the capstone repo?', options: ['bench/nodes.yaml', 'runbooks/local.sh', 'platform/local/kind.yaml', 'apps/kind.json'], answer: 2 },
+    { id: 'lt-04', moduleId: 'm0', q: 'Recommended cloud billing alert threshold before renting GPUs?', options: ['500 EUR', '5 EUR', '5,000 EUR', '50 EUR'], answer: 3 },
     { id: 'lt-05', moduleId: 'm1', q: 'Container exits with code 137. Which signal killed it?', options: ['SIGKILL (9)', 'SIGTERM (15)', 'SIGINT (2)', 'SIGHUP (1)'], answer: 0 },
-    { id: 'lt-06', moduleId: 'm1', q: 'Default `docker stop` wait before sending SIGKILL?', options: ['10 seconds', '30 seconds', '60 seconds', '1 second'], answer: 0 },
-    { id: 'lt-07', moduleId: 'm1', q: 'Two things that actually define a Linux container?', options: ['Namespaces + cgroups v2', 'Hypervisor + BIOS', 'Python + FastAPI', 'YAML + Helm'], answer: 0 },
-    { id: 'lt-08', moduleId: 'm1', q: 'File to check container cgroup OOM kills?', options: ['/sys/fs/cgroup/memory.events', '/etc/hosts', '/proc/cpuinfo', '/var/log/nginx'], answer: 0 },
+    { id: 'lt-06', moduleId: 'm1', q: 'Default `docker stop` wait before sending SIGKILL?', options: ['1 second', '10 seconds', '30 seconds', '60 seconds'], answer: 1 },
+    { id: 'lt-07', moduleId: 'm1', q: 'Two things that actually define a Linux container?', options: ['Python + FastAPI', 'YAML + Helm', 'Namespaces + cgroups v2', 'Hypervisor + BIOS'], answer: 2 },
+    { id: 'lt-08', moduleId: 'm1', q: 'File to check container cgroup OOM kills?', options: ['/etc/hosts', '/proc/cpuinfo', '/var/log/nginx', '/sys/fs/cgroup/memory.events'], answer: 3 },
     { id: 'lt-09', moduleId: 'm1', q: 'File showing container CPU throttling count (`nr_throttled`)?', options: ['/sys/fs/cgroup/cpu.stat', '/sys/fs/cgroup/memory.max', '/proc/meminfo', '/etc/resolv.conf'], answer: 0 },
-    { id: 'lt-10', moduleId: 'm1', q: '500 streaming requests * 2 sockets hits what default soft limit?', options: ['1,024 open file descriptors (EMFILE)', '64 CPU cores', '8 GB RAM', '100 PIDs'], answer: 0 },
-    { id: 'lt-11', moduleId: 'm1', q: 'How often should your proxy emit SSE `: keep-alive` comments?', options: ['Every 15 seconds', 'Every 5 minutes', 'Once per day', 'Every 1 millisecond'], answer: 0 },
-    { id: 'lt-12', moduleId: 'm1', q: 'Fix for `/bin/sh` PID 1 swallowing SIGTERM in `entrypoint.sh`?', options: ['Use `exec` on last line', 'Add `sleep 100`', 'Run as UID 0', 'Remove signal handler'], answer: 0 },
+    { id: 'lt-10', moduleId: 'm1', q: '500 streaming requests * 2 sockets hits what default soft limit?', options: ['100 PIDs', '1,024 open file descriptors (EMFILE)', '64 CPU cores', '8 GB RAM'], answer: 1 },
+    { id: 'lt-11', moduleId: 'm1', q: 'How often should your proxy emit SSE `: keep-alive` comments?', options: ['Once per day', 'Every 1 millisecond', 'Every 15 seconds', 'Every 5 minutes'], answer: 2 },
+    { id: 'lt-12', moduleId: 'm1', q: 'Fix for `/bin/sh` PID 1 swallowing SIGTERM in `entrypoint.sh`?', options: ['Add `sleep 100`', 'Run as UID 0', 'Remove signal handler', 'Use `exec` on last line'], answer: 3 },
     { id: 'lt-13', moduleId: 'm2', q: 'K8s object replacing retired Ingress NGINX for HTTP routing?', options: ['Gateway API (Gateway + HTTPRoute)', 'NodePort v1', 'DaemonSet', 'ConfigMap'], answer: 0 },
-    { id: 'lt-14', moduleId: 'm2', q: 'Pod Pending "Insufficient cpu" while `kubectl top node` says 20% busy. Why?', options: ['Scheduler counts requests, not actual use', 'Metrics server crashed', 'Liveness probe failed', 'Image too large'], answer: 0 },
-    { id: 'lt-15', moduleId: 'm2', q: 'Pod status when an `envFrom` Secret does not exist?', options: ['CreateContainerConfigError', 'ImagePullBackOff', 'OOMKilled', 'Completed'], answer: 0 },
-    { id: 'lt-16', moduleId: 'm2', q: 'Why does `team-a` curl reach `team-b` in kind despite NetworkPolicy?', options: ['Default kindnet CNI ignores NetworkPolicy (need Calico/Cilium)', 'RBAC overrides network', 'CoreDNS disables policies', 'LimitRange allows all'], answer: 0 },
+    { id: 'lt-14', moduleId: 'm2', q: 'Pod Pending "Insufficient cpu" while `kubectl top node` says 20% busy. Why?', options: ['Image too large', 'Scheduler counts requests, not actual use', 'Metrics server crashed', 'Liveness probe failed'], answer: 1 },
+    { id: 'lt-15', moduleId: 'm2', q: 'Pod status when an `envFrom` Secret does not exist?', options: ['OOMKilled', 'Completed', 'CreateContainerConfigError', 'ImagePullBackOff'], answer: 2 },
+    { id: 'lt-16', moduleId: 'm2', q: 'Why does `team-a` curl reach `team-b` on a Flannel-only cluster despite NetworkPolicy?', options: ['RBAC overrides network', 'CoreDNS disables policies', 'LimitRange allows all', 'Flannel does not enforce NetworkPolicy (need Calico/Cilium)'], answer: 3 },
     { id: 'lt-17', moduleId: 'm2', q: 'Which probe handles a 3-minute model weight load without restarting the pod?', options: ['startupProbe', 'livenessProbe', 'readinessProbe', 'preStop hook'], answer: 0 },
-    { id: 'lt-18', moduleId: 'm2', q: 'Why add `preStop: sleep 5` before uvicorn drains?', options: ['Closes race while Service endpoints update', 'Saves weights to S3', 'Downloads CUDA drivers', 'Bypasses PDB'], answer: 0 },
-    { id: 'lt-19', moduleId: 'm2', q: 'Correct autoscaling signal for an LLM proxy?', options: ['KEDA on inflight_requests', 'CPU utilization', 'Disk space', 'Node uptime'], answer: 0 },
-    { id: 'lt-20', moduleId: 'm3', q: '70B model weights size in FP8 (1 byte/param)?', options: ['70 GB', '140 GB', '35 GB', '280 GB'], answer: 0 },
+    { id: 'lt-18', moduleId: 'm2', q: 'Why add `preStop: sleep 15` before uvicorn drains?', options: ['Bypasses PDB', 'Closes race while Service endpoints update', 'Saves weights to S3', 'Downloads CUDA drivers'], answer: 1 },
+    { id: 'lt-19', moduleId: 'm2', q: 'Correct autoscaling signal for an LLM proxy?', options: ['Disk space', 'Node uptime', 'KEDA on inflight_requests', 'CPU utilization'], answer: 2 },
+    { id: 'lt-20', moduleId: 'm3', q: '70B model weights size in FP8 (1 byte/param)?', options: ['140 GB', '35 GB', '280 GB', '70 GB'], answer: 3 },
     { id: 'lt-21', moduleId: 'm3', q: '8B BF16 KV cache size per token (32L, 8 KV heads, dim 128)?', options: ['128 KiB', '320 KiB', '32 KiB', '1 MiB'], answer: 0 },
-    { id: 'lt-22', moduleId: 'm3', q: '70B BF16 KV cache size per token (80L, 8 KV heads, dim 128)?', options: ['320 KiB', '128 KiB', '640 KiB', '64 KiB'], answer: 0 },
-    { id: 'lt-23', moduleId: 'm3', q: 'Which inference phase drives TTFT and is compute-bound?', options: ['Prefill', 'Decode', 'Checkpointing', 'Garbage collection'], answer: 0 },
-    { id: 'lt-24', moduleId: 'm3', q: 'Which inference phase drives ITL and is memory-bandwidth-bound?', options: ['Decode', 'Prefill', 'Tokenization', 'DNS lookup'], answer: 0 },
+    { id: 'lt-22', moduleId: 'm3', q: '70B BF16 KV cache size per token (80L, 8 KV heads, dim 128)?', options: ['64 KiB', '320 KiB', '128 KiB', '640 KiB'], answer: 1 },
+    { id: 'lt-23', moduleId: 'm3', q: 'Which inference phase drives TTFT and is compute-bound?', options: ['Checkpointing', 'Garbage collection', 'Prefill', 'Decode'], answer: 2 },
+    { id: 'lt-24', moduleId: 'm3', q: 'Which inference phase drives ITL and is memory-bandwidth-bound?', options: ['Prefill', 'Tokenization', 'DNS lookup', 'Decode'], answer: 3 },
     { id: 'lt-25', moduleId: 'm3', q: 'Bytes per parameter for a full mixed-precision Adam fine-tune?', options: ['~16 bytes/param', '2 bytes/param', '0.5 bytes/param', '64 bytes/param'], answer: 0 },
-    { id: 'lt-26', moduleId: 'm4', q: 'Kubernetes API (GA 2025) using ResourceClaim & DeviceClass for GPUs?', options: ['Dynamic Resource Allocation (DRA)', 'ResourceQuota v1', 'HPA v2', 'Ingress'], answer: 0 },
-    { id: 'lt-27', moduleId: 'm4', q: 'Does GPU time-slicing provide memory isolation between two pods?', options: ['No — one pod OOM breaks the neighbor', 'Yes — full hardware memory partition', 'Yes on L4 cards only', 'Only for Python'], answer: 0 },
-    { id: 'lt-28', moduleId: 'm4', q: 'Which GPU cards support hardware MIG partitions?', options: ['Data-center A100, H100 and newer (NOT L4/A10)', 'L4 and consumer RTX only', 'Every laptop GPU', 'CPU nodes'], answer: 0 },
+    { id: 'lt-26', moduleId: 'm4', q: 'Kubernetes API (GA 2025) using ResourceClaim & DeviceClass for GPUs?', options: ['Ingress', 'Dynamic Resource Allocation (DRA)', 'ResourceQuota v1', 'HPA v2'], answer: 1 },
+    { id: 'lt-27', moduleId: 'm4', q: 'Does GPU time-slicing provide memory isolation between two pods?', options: ['Yes on L4 cards only', 'Only for Python', 'No — one pod OOM breaks the neighbor', 'Yes — full hardware memory partition'], answer: 2 },
+    { id: 'lt-28', moduleId: 'm4', q: 'Which GPU cards support hardware MIG partitions?', options: ['L4 and consumer RTX only', 'Every laptop GPU', 'CPU nodes', 'Data-center A100, H100 and newer (NOT L4/A10)'], answer: 3 },
     { id: 'lt-29', moduleId: 'm4', q: 'Env var to debug hanging multi-GPU NCCL training jobs?', options: ['NCCL_DEBUG=INFO', 'KUBECONFIG=DEBUG', 'CUDA_VISIBLE_NONE=1', 'PYTHON_GIL=0'], answer: 0 },
-    { id: 'lt-30', moduleId: 'm4', q: 'Better DCGM metric when `GPU utilization` reads 100% but tok/s is low?', options: ['SM activity & tensor core activity', 'Pod restart count', 'Node hostname', 'Disk inode usage'], answer: 0 },
-    { id: 'lt-31', moduleId: 'm5', q: 'What breaks prefix caching on a shared 3,000-token system prompt?', options: ['Putting a dynamic timestamp at the START', 'Enabling PagedAttention', 'Using FP8 KV cache', 'Pre-pulling OCI images'], answer: 0 },
-    { id: 'lt-32', moduleId: 'm5', q: 'vLLM feature preventing giant prompts from stalling short-prompt TTFT?', options: ['Chunked prefill', 'Round-robin DNS', 'Liveness probe', 'Time-slicing'], answer: 0 },
+    { id: 'lt-30', moduleId: 'm4', q: 'Better DCGM metric when `GPU utilization` reads 100% but tok/s is low?', options: ['Disk inode usage', 'SM activity & tensor core activity', 'Pod restart count', 'Node hostname'], answer: 1 },
+    { id: 'lt-31', moduleId: 'm5', q: 'What breaks prefix caching on a shared 3,000-token system prompt?', options: ['Using FP8 KV cache', 'Pre-pulling OCI images', 'Putting a dynamic timestamp at the START', 'Enabling PagedAttention'], answer: 2 },
+    { id: 'lt-32', moduleId: 'm5', q: 'vLLM feature preventing giant prompts from stalling short-prompt TTFT?', options: ['Round-robin DNS', 'Liveness probe', 'Time-slicing', 'Chunked prefill'], answer: 3 },
     { id: 'lt-33', moduleId: 'm5', q: 'K8s Inference Extension objects for prefix-aware routing?', options: ['InferencePool + llm-d scheduler', 'ClusterIP + sticky IP', 'NodePort + CronJob', 'Secret + LimitRange'], answer: 0 },
-    { id: 'lt-34', moduleId: 'm5', q: 'Fast model-weight loading approaches that avoid baking 16 GB into images?', options: ['Node weight cache / KServe ModelCar / Run:ai Model Streamer', 'FROM ubuntu:latest + git clone in entrypoint', 'Kubernetes ConfigMap', 'Pickle over HTTP'], answer: 0 },
-    { id: 'lt-35', moduleId: 'm6', q: 'Why does the default K8s scheduler fail 8-GPU distributed training when 5 GPUs are free?', options: ['Partial allocation deadlocks holding 5 GPUs', 'Jobs cannot use GPUs', 'It automatically runs on CPU', 'Kubelet stops after 5 pods'], answer: 0 },
-    { id: 'lt-36', moduleId: 'm6', q: 'Distributed strategy sharding weights, gradients & Adam states across GPUs?', options: ['FSDP', 'Plain Data Parallel', 'Round-robin', 'Time-slicing'], answer: 0 },
+    { id: 'lt-34', moduleId: 'm5', q: 'Fast model-weight loading approaches that avoid baking 16 GB into images?', options: ['Pickle over HTTP', 'Node weight cache / KServe ModelCar / Run:ai Model Streamer', 'FROM ubuntu:latest + git clone in entrypoint', 'Kubernetes ConfigMap'], answer: 1 },
+    { id: 'lt-35', moduleId: 'm6', q: 'Why does the default K8s scheduler fail 8-GPU distributed training when 5 GPUs are free?', options: ['It automatically runs on CPU', 'Kubelet stops after 5 pods', 'Partial allocation deadlocks holding 5 GPUs', 'Jobs cannot use GPUs'], answer: 2 },
+    { id: 'lt-36', moduleId: 'm6', q: 'Distributed strategy sharding weights, gradients & Adam states across GPUs?', options: ['Plain Data Parallel', 'Round-robin', 'Time-slicing', 'FSDP'], answer: 3 },
     { id: 'lt-37', moduleId: 'm6', q: 'Checkpoint write pattern preventing corruption if pod is killed mid-save?', options: ['Atomic-write pattern (temp + rename)', 'Direct overwrite in place', 'Store in container /tmp', 'Skip checkpoints'], answer: 0 },
-    { id: 'lt-38', moduleId: 'm6', q: 'Four MLflow tags required for LoRA adapter lineage?', options: ['Base model, dataset version, chat template, eval score', 'Pod IP, UID, port, curl ms', 'CPU%, RAM, Disk, DNS', 'Owner email, password, slack, git branch'], answer: 0 },
-    { id: 'lt-39', moduleId: 'm7', q: 'Kubernetes-native AI gateway formerly named Envoy AI Gateway (Sep 2026)?', options: ['Agent Router', 'Ingress NGINX', 'Kueue', 'OpenCost'], answer: 0 },
-    { id: 'lt-40', moduleId: 'm7', q: 'Standard error & 95% CI noise on 200 eval cases at 90% pass?', options: ['SE ~2.1 pts -> 95% CI +-4.2 pts', 'SE 0.1 pts -> +-0.2 pts', 'SE 15 pts -> +-30 pts', 'Zero noise'], answer: 0 },
-    { id: 'lt-41', moduleId: 'm7', q: 'Cases needed per version to reliably spot a 5-point drop around 90%?', options: ['~690 cases (700+ paired pre-release)', '50 cases', '200 cases', '20 cases'], answer: 0 },
-    { id: 'lt-42', moduleId: 'm7', q: 'TTFT equals total response time right after adding an output guardrail. Cause?', options: ['Guardrail buffers entire response instead of checking chunks', 'Model switched to FP32', 'GPU throttled', 'Missing startup probe'], answer: 0 },
-    { id: 'lt-43', moduleId: 'm7', q: 'Where must an expensive hundreds-of-ms LLM-as-judge guardrail run?', options: ['Asynchronously on a sample', 'Inline blocking every TTFT', 'Inside the client browser', 'In Kubernetes etcd'], answer: 0 },
-    { id: 'lt-44', moduleId: 'm8', q: 'Allowed failure minutes in 30 days (43,200 min) for a 99.9% SLO?', options: ['43.2 minutes', '4.32 minutes', '432 minutes', '216 minutes'], answer: 0 },
+    { id: 'lt-38', moduleId: 'm6', q: 'Four MLflow tags required for LoRA adapter lineage?', options: ['Owner email, password, slack, git branch', 'Base model, dataset version, chat template, eval score', 'Pod IP, UID, port, curl ms', 'CPU%, RAM, Disk, DNS'], answer: 1 },
+    { id: 'lt-39', moduleId: 'm7', q: 'Kubernetes-native AI gateway formerly named Envoy AI Gateway (Sep 2026)?', options: ['Kueue', 'OpenCost', 'Agent Router', 'Ingress NGINX'], answer: 2 },
+    { id: 'lt-40', moduleId: 'm7', q: 'Standard error & 95% CI noise on 200 eval cases at 90% pass?', options: ['SE 0.1 pts -> +-0.2 pts', 'SE 15 pts -> +-30 pts', 'Zero noise', 'SE ~2.1 pts -> 95% CI +-4.2 pts'], answer: 3 },
+    { id: 'lt-41', moduleId: 'm7', q: 'Cases needed per version to reliably spot a 5-point drop around 90%?', options: ['~690 unpaired cases per version (fewer if paired and few cases flip)', '50 cases', '200 cases', '20 cases'], answer: 0 },
+    { id: 'lt-42', moduleId: 'm7', q: 'TTFT equals total response time right after adding an output guardrail. Cause?', options: ['Missing startup probe', 'Guardrail buffers entire response instead of checking chunks', 'Model switched to FP32', 'GPU throttled'], answer: 1 },
+    { id: 'lt-43', moduleId: 'm7', q: 'Where must an expensive hundreds-of-ms LLM-as-judge guardrail run?', options: ['Inside the client browser', 'In Kubernetes etcd', 'Asynchronously on a sample', 'Inline blocking every TTFT'], answer: 2 },
+    { id: 'lt-44', moduleId: 'm8', q: 'Allowed failure minutes in 30 days (43,200 min) for a 99.9% SLO?', options: ['4.32 minutes', '432 minutes', '216 minutes', '43.2 minutes'], answer: 3 },
     { id: 'lt-45', moduleId: 'm8', q: 'Fast-burn alert condition (14.4x over 1h) burns what share of monthly budget?', options: ['2% (page someone now)', '0.1% (ignore)', '50% (weekly email)', '5% (ticket)'], answer: 0 },
-    { id: 'lt-46', moduleId: 'm8', q: 'Highest-impact lever to reduce GPU cost/1M tokens?', options: ['Smaller or quantized model (passing evals)', 'Slightly faster DNS', 'Changing terminal theme', 'Adding more idle replicas'], answer: 0 },
-    { id: 'lt-47', moduleId: 'm8', q: 'Why forbid `.bin` pickle weights in favor of `safetensors`?', options: ['Loading pickle can execute arbitrary code', 'Pickle only works on AMD', 'Safetensors skips GPU VRAM', 'Pickle cannot exceed 1 MB'], answer: 0 },
-    { id: 'lt-48', moduleId: 'm8', q: 'CI signing + Kubernetes rejection pair for container supply chain?', options: ['Sigstore cosign + Kyverno (+ Syft SBOM)', 'Git + curl', 'KEDA + Prometheus', 'Slurm + MinIO'], answer: 0 },
+    { id: 'lt-46', moduleId: 'm8', q: 'Highest-impact lever to reduce GPU cost/1M tokens?', options: ['Adding more idle replicas', 'Smaller or quantized model (passing evals)', 'Slightly faster DNS', 'Changing terminal theme'], answer: 1 },
+    { id: 'lt-47', moduleId: 'm8', q: 'Why forbid `.bin` pickle weights in favor of `safetensors`?', options: ['Safetensors skips GPU VRAM', 'Pickle cannot exceed 1 MB', 'Loading pickle can execute arbitrary code', 'Pickle only works on AMD'], answer: 2 },
+    { id: 'lt-48', moduleId: 'm8', q: 'CI signing + Kubernetes rejection pair for container supply chain?', options: ['Git + curl', 'KEDA + Prometheus', 'Slurm + MinIO', 'Sigstore cosign + Kyverno (+ Syft SBOM)'], answer: 3 },
     { id: 'lt-49', moduleId: 'm8', q: 'EU AI Act role for a company running open models internally for own staff?', options: ['Deployer', 'Hardware OEM', 'Notary', 'Kernel Maintainer'], answer: 0 },
-    { id: 'lt-50', moduleId: 'm9', q: 'Absolute first step of the 6-Step Debugging Method?', options: ['Stop the bleeding (rollback/failover/scale)', 'Read 10,000 log lines', 'Write postmortem', 'Blame Git author'], answer: 0 },
-    { id: 'lt-51', moduleId: 'm9', q: '0.9% ECONNRESET between gateway (30s idle) and uvicorn (5s keep-alive). Fix?', options: ['Set client idle timeout < server keep-alive (e.g. 4s)', 'Set client idle timeout to 300s', 'Disable TCP', 'Double GPU replicas'], answer: 0 },
-    { id: 'lt-52', moduleId: 'm10', q: '70B FP8 for 500 concurrent users (100/rep): +25% headroom + 1 spare = ?', options: ['7 replicas (14 H100s)', '5 replicas (5 H100s)', '2 replicas (4 H100s)', '20 replicas (40 H100s)'], answer: 0 }
+    { id: 'lt-50', moduleId: 'm9', q: 'Absolute first step of the 6-Step Debugging Method?', options: ['Blame Git author', 'Stop the bleeding (rollback/failover/scale)', 'Read 10,000 log lines', 'Write postmortem'], answer: 1 },
+    { id: 'lt-51', moduleId: 'm9', q: '0.9% ECONNRESET between gateway (30s idle) and uvicorn (5s keep-alive). Fix?', options: ['Disable TCP', 'Double GPU replicas', 'Set client idle timeout < server keep-alive (e.g. 4s)', 'Set client idle timeout to 300s'], answer: 2 },
+    { id: 'lt-52', moduleId: 'm10', q: '70B FP8 for 500 concurrent users (100/rep): +25% headroom (round up) + 1 spare = ?', options: ['5 replicas (5 H100s)', '2 replicas (4 H100s)', '20 replicas (40 H100s)', '8 replicas (16 H100s)'], answer: 3 }
   ];
 
   AIPE.INTERVIEWS = INTERVIEWS;

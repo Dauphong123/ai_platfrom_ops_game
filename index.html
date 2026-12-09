@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles.css" />
 
   <script defer src="js/icons.js"></script>
+  <script defer src="js/simulated-clis.js"></script>
   <script defer src="js/sound.js"></script>
   <script defer src="js/visuals.js"></script>
   <script defer src="data/team-npcs.js"></script>
@@ -17,6 +18,7 @@
   <script defer src="data/world-eras.js"></script>
   <script defer src="js/beginner-guide.js"></script>
   <script defer src="js/world-sim.js"></script>
+  <script defer src="js/terraform-sim.js"></script>
   <script defer src="js/world-shell.js"></script>
   <script defer src="js/world-topology.js"></script>
   <script defer src="js/optional-llm.js"></script>
@@ -34,9 +36,12 @@
   <script defer src="data/interviews.js"></script>
   <script defer src="js/views/checkpoints.js"></script>
   <script defer src="js/views/campaign.js"></script>
+  <script defer src="data/code-labs.js"></script>
+  <script defer src="js/code-lab-engine.js"></script>
   <script defer src="js/pager-labs.js"></script>
   <script defer src="js/views/pager.js"></script>
   <script defer src="js/views/mathlab.js"></script>
+  <script defer src="js/views/codelabs.js"></script>
   <script defer src="js/views/architect.js"></script>
   <script defer src="js/views/interview.js"></script>
   <script defer src="js/views/codex.js"></script>
@@ -60,7 +65,7 @@
           <strong id="hud-era" class="hud-val mono">ERA 1 · DAY 1 LOFT</strong>
         </div>
         <div class="hud-item">
-          <span class="hud-lbl">ROLE</span>
+          <span class="hud-lbl">RANK</span>
           <strong id="hud-rank" class="hud-val">Junior AI Platform Engineer</strong>
         </div>
         <div class="hud-item">
@@ -72,8 +77,8 @@
           <strong id="hud-spend" class="hud-val mono">380 EUR</strong>
         </div>
         <div class="hud-item">
-          <span class="hud-lbl">XP</span>
-          <strong id="hud-xp" class="hud-val mono">0 XP</strong>
+          <span class="hud-lbl">LEVEL</span>
+          <strong id="hud-xp" class="hud-val mono">Lv 1 · 0 XP</strong>
         </div>
         <div class="hud-item">
           <span class="hud-lbl">TRUST</span>
@@ -124,7 +129,7 @@
     <div class="tool-drawer-panel">
       <div class="tool-drawer-header">
         <div>
-          <strong id="tool-drawer-title">Workbench Tool</strong>
+          <strong id="tool-drawer-title">Practice Drill</strong>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-action="close-tool-drawer">&larr; Return to Workspace (Esc)</button>
       </div>
@@ -132,6 +137,7 @@
         <section id="view-campaign" class="game-view"></section>
         <section id="view-pager" class="game-view"></section>
         <section id="view-mathlab" class="game-view"></section>
+        <section id="view-codelab" class="game-view"></section>
         <section id="view-architect" class="game-view"></section>
         <section id="view-interview" class="game-view"></section>
         <section id="view-codex" class="game-view"></section>

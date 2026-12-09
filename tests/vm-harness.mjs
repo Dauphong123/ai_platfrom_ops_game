@@ -96,6 +96,7 @@ const DEFAULT_APP_EL_IDS = [
   'view-campaign',
   'view-pager',
   'view-mathlab',
+  'view-codelab',
   'view-architect',
   'view-interview',
   'view-codex',

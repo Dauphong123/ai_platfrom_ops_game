@@ -144,11 +144,11 @@
   }
 
   function getActiveStations(world) {
-    return world && world.inAcademyStage ? getAcademyPads(world) : getStations();
+    return world && world.eraIdx === 0 ? getAcademyPads(world) : getStations();
   }
 
   function getActiveNpcIds(world) {
-    if (world && world.inAcademyStage) {
+    if (world && world.eraIdx === 0) {
       var bg = getBeginnerGuide();
       return (bg && bg.getStage0ActiveNpcIds)
         ? bg.getStage0ActiveNpcIds(world)
@@ -170,7 +170,7 @@
 
   function isStationSolid(s, world) {
     if (!s) return false;
-    if (!world || !world.inAcademyStage) return true;
+    if (!world || world.eraIdx !== 0) return true;
     return !!(world.academyBuild && world.academyBuild[s.id] && world.academyBuild[s.id].built);
   }
 
@@ -508,7 +508,7 @@
     var interceptId = world && world.interceptNpc ? world.interceptNpc.npcId : null;
     var px = world && world.playerPos ? world.playerPos.x : 220;
     var py = world && world.playerPos ? world.playerPos.y : 265;
-    var isIncident = !!(world && (world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (world.eraIdx || 0) >= 4));
+    var isIncident = !!(world && (world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (world.eraIdx || 0) >= 5));
 
     Object.keys(DESK_LAYOUT).forEach(function (id) {
       var act = actorMap[id];
@@ -825,7 +825,7 @@
     if (!world || !world.started) return;
     var activeIds = getActiveNpcIds(world);
     var actMap = ensureActors();
-    if (world.inAcademyStage) {
+    if (world.eraIdx === 0) {
       updateStage0Actors(actMap, world, dtSec, activeIds, hooks);
     } else {
       updateActors(actMap, world, dtSec, activeIds, hooks);
@@ -966,7 +966,7 @@
         isMoving: playerAnim.isMoving
       },
       npcs: npcSummary,
-      inAcademyStage: !!(world && world.inAcademyStage),
+      isEra0: !!(world && world.eraIdx === 0),
       stations: getActiveStations(world).map(function (s) { return s.id; }),
       activeNpcs: Object.keys(actMap),
       moveTarget: moveTarget

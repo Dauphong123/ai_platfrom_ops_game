@@ -40,13 +40,13 @@
 
   function renderWhiteboard(world, ctx) {
     var qst = ctx.getQuestStatus(world);
-    var notes = (AIPE.WHITEBOARD_NOTES || [])[world.eraIdx || 0] || (AIPE.WHITEBOARD_NOTES || [])[0] || [];
+    var notes = (AIPE.WHITEBOARD_NOTES || [])[Math.max(0, (world.eraIdx || 0) - 1)] || (AIPE.WHITEBOARD_NOTES || [])[0] || []; // notes start at Era 1
     return (
       '<div class="station-quest-grid mb-12">' +
       '<div class="station-quest-card">' +
       '<div class="summary-top"><strong>Integrated Era Blueprint: ' + esc(qst.spec.blueprintTitle) + '</strong>' +
       '<span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-accent') + ' mono">' +
-      (qst.blueprintDone ? 'ACTIVE (-10% CLOUD SPEND)' : 'REWARD: -10% SPEND & +8% TRUST') + '</span></div>' +
+      (qst.blueprintDone ? 'ACTIVE (-10% CLOUD SPEND)' : 'REWARD: -10% SPEND') + '</span></div>' +
       '<p class="muted">Wire the Era architecture cleanly (&gt;=80%) on the Interactive Whiteboard to cut live monthly cloud spend across the cluster.</p>' +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-primary btn-sm" data-action="world-open-era-blueprint">Open Era Blueprint &rarr;</button>' +
@@ -54,13 +54,13 @@
       '<div class="station-quest-card">' +
       '<div class="summary-top"><strong>Interactive Simulator: ' + esc(qst.spec.mathSim.label) + '</strong>' +
       '<span class="pill mono">' + qst.mathCount + ' / 32 Drills Solved</span></div>' +
-      '<p class="muted">Test capacity math &amp; queue scaling interactively. Each solved math drill boosts Devon Trust (+2%) and Error Budget (+3%).</p>' +
+      '<p class="muted">Test capacity math &amp; queue scaling interactively. Each solved math drill restores Error Budget (+3%). Drills raise your Level, never Rank or trust.</p>' +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-era-math">Launch Simulator &rarr;</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-action="world-open-tool" data-tool="mathlab">All 32 Math Drills</button>' +
       '</div></div>' +
       '</div>' +
-      '<p class="muted">Formula sticky notes pinned for Era ' + ((world.eraIdx || 0) + 1) + '.</p>' +
+      '<p class="muted">Formula sticky notes pinned for Era ' + (world.eraIdx || 0) + '.</p>' +
       '<div class="building-blocks-grid mt-8">' +
       notes.map(function (n) {
         return '<div class="bb-chip"><strong class="mono">' + esc(n.title) + '</strong><p class="muted">' + rich(n.body) + '</p></div>';
@@ -114,11 +114,11 @@
             );
           }).join('')
         : '<div class="muted mt-8">No uncontained recurring chaos faults active.</div>') +
-      '<h3 class="mt-16">Integrated Era 3 A.M. Pager Labs</h3>' +
-      '<p class="muted">Mastering any War Room lab (&gt;=8/10) restores +15% live Error Budget, clears 1 active chaos fault, and boosts Maya Trust (+5%).</p>' +
+      '<h3 class="mt-16">This Era\'s Incident Labs</h3>' +
+      '<p class="muted">Mastering any War Room lab (&gt;=8/10) restores +15% live Error Budget, and clears 1 active chaos fault.</p>' +
       '<div class="station-quest-grid mt-8">' + eraLabsHtml + '</div>' +
       '<div class="pane-actions mt-12">' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All 21 Hands-On Labs</button>' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="pager">Browse All ' + allIncs.length + ' Incident Labs</button>' +
       '</div>'
     );
   }
@@ -135,6 +135,9 @@
         '<h2 class="mt-8">' + esc(ending.rank) + '</h2>' +
         '<p class="mt-8">' + rich(ending.summary) + '</p>' +
         '<p class="muted mt-8">' + rich(ending.epilogue) + '</p>' +
+        (AIPE.WorldSim && AIPE.WorldSim.isJumpedCareer(world)
+          ? '<p class="muted mt-8 jumped-career-note">Jumped Career — the Staff Architect ending must be earned without skipping Eras.</p>'
+          : '') +
         '<div class="pane-actions mt-16">' +
         '<button type="button" class="btn btn-primary btn-sm" data-action="phone-toggle">Open Phone Timeline Tree to Re-Branch</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" data-action="world-open-tool" data-tool="interview">Open Staff Interview Simulator</button>' +
@@ -147,7 +150,7 @@
       '<div class="station-quest-grid mt-12">' +
       '<div class="station-quest-card"><div class="summary-top"><strong>Whiteboard Blueprint</strong><span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-muted') + ' mono">' + (qst.blueprintDone ? 'APPROVED' : 'OPEN') + '</span></div>' +
       '<button type="button" class="btn btn-secondary btn-xs mt-8" data-action="world-open-era-blueprint">Open Blueprint</button></div>' +
-      '<div class="station-quest-card"><div class="summary-top"><strong>War Room Pager Lab</strong><span class="pill ' + (qst.pagerDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.pagerSolvedCount + '/' + qst.spec.incidentIds.length + '</span></div>' +
+      '<div class="station-quest-card"><div class="summary-top"><strong>War Room Incident Lab</strong><span class="pill ' + (qst.pagerDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.pagerSolvedCount + '/' + qst.spec.incidentIds.length + '</span></div>' +
       '<button type="button" class="btn btn-secondary btn-xs mt-8" data-action="world-open-era-incident" data-inc="' + esc(qst.spec.incidentIds[0]) + '">Open War Room Lab</button></div>' +
       '<div class="station-quest-card"><div class="summary-top"><strong>Desk Concept Drills</strong><span class="pill ' + (qst.drillDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.drillCorrectCount + ' Correct</span></div>' +
       '<button type="button" class="btn btn-secondary btn-xs mt-8" data-action="world-open-era-module" data-mod="' + esc(qst.spec.moduleIds[0]) + '">Open Drills</button></div>' +
@@ -207,7 +210,7 @@
         ? evs.map(function (ev) {
             return '<button type="button" class="probe-cmd-btn" data-action="world-present-evidence" data-npc="' + esc(npcId) + '" data-ev="' + esc(ev.id) + '">' + esc(ev.title) + '</button>';
           }).join('')
-        : '<span class="muted">No captured Evidence yet — run diagnostic CLI checks at Your Desk first.</span>') +
+        : '<span class="muted">No captured Evidence yet — run diagnostic CLI checks at the Desk first.</span>') +
       '</div></div>' +
       (quickQs.length
         ? '<div class="mt-8"><strong>Quick Questions</strong><div class="npc-quick-row mt-4">' +
@@ -326,7 +329,8 @@
       var tf = el.getAttribute('data-file');
       var tk = el.getAttribute('data-key');
       if (tf && tk) {
-        AIPE.WorldSim.patchFileKey(world, tf, tk, el.value);
+        // Like set in the shell: the Working Tree changes; kubectl apply or git push rolls it out.
+        AIPE.WorldSim.editWorkingFileKey(world, tf, tk, el.value);
         AIPE.State.save();
         ctx.renderStationOnly();
         AIPE.PhoneView && AIPE.PhoneView.render();
@@ -406,8 +410,11 @@
     if (action === 'world-ship-clean' || action === 'world-ship-debt') {
       var shipRes = AIPE.WorldSim.shipEra(world, action === 'world-ship-clean' ? 'clean' : 'debt', { stateApi: AIPE.State });
       if (shipRes.ok) {
-        AIPE.State.saveCheckpoint('Era ' + (world.eraIdx + 1) + (shipRes.endingId ? ' Finale' : ' Transition'), 'auto');
+        AIPE.State.saveCheckpoint('Era ' + world.eraIdx + (shipRes.endingId ? ' Finale' : ' Transition'), 'auto');
         AIPE.Sound && AIPE.Sound.rankUp();
+        if (shipRes.rankChange && AIPE.toast) {
+          AIPE.toast('Promoted to ' + AIPE.State.getCareerTitle(), 'accent');
+        }
         AIPE.WorldSim.setActiveStation(world, shipRes.endingId ? 'boardroom' : null);
         if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ save: false });
         else { ctx.renderStationOnly(); AIPE.PhoneView && AIPE.PhoneView.render(); }

@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  var activeTool = null; // null | 'campaign' | 'pager' | 'mathlab' | 'architect' | 'interview' | 'codex'
+  var activeTool = null; // null | 'campaign' | 'pager' | 'mathlab' | 'codelab' | 'architect' | 'interview' | 'codex'
   var checkpointsOpen = false;
   var keybindsOpen = false;
   var listeningKbAction = null;
@@ -23,23 +23,27 @@
 
   var TOOL_META = {
     campaign: {
-      title: 'Module Drills & No-Notes Checkpoints',
+      title: 'Practice Drill · Module Drills & Concept Checks',
       getMod: function () { return AIPE.CampaignView; }
     },
     pager: {
-      title: '3 A.M. Pager Response Tool',
+      title: 'Practice Drill · Incident Labs',
       getMod: function () { return AIPE.PagerView; }
     },
     mathlab: {
-      title: 'Whiteboard Calculator & Simulators',
+      title: 'Practice Drill · Whiteboard Calculator & Simulators',
       getMod: function () { return AIPE.MathLabView; }
     },
+    codelab: {
+      title: 'Practice Drill · Code Labs',
+      getMod: function () { return AIPE.CodeLabView; }
+    },
     architect: {
-      title: 'System Design Whiteboard Studio',
+      title: 'Practice Drill · System Design Studio',
       getMod: function () { return AIPE.ArchitectView; }
     },
     interview: {
-      title: 'Mock Interviewer & 60s Blitz',
+      title: 'Practice Drill · Mock Interviewer & 60s Blitz',
       getMod: function () { return AIPE.InterviewView; }
     },
     codex: {
@@ -71,9 +75,9 @@
     var world = st.world || {};
     if (world.started) {
       var m = world.metrics || {};
-      if (world.inAcademyStage) return false;
-      if (world.beginnerSafeMode && (world.eraIdx || 0) === 0 && !world.bootcampDone) return false;
-      return !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 4);
+      if (world.eraIdx === 0) return false;
+      if (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone) return false;
+      return !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 5);
     }
     return false;
   }
@@ -102,11 +106,11 @@
     var volLbl = document.getElementById('audio-vol-label');
     var ambBtn = document.getElementById('btn-ambient-toggle');
 
-    var s0 = world.started && world.inAcademyStage && AIPE.BeginnerGuide ? AIPE.BeginnerGuide.getStage0Progress(world) : null;
+    var s0 = world.started && world.eraIdx === 0 && AIPE.BeginnerGuide ? AIPE.BeginnerGuide.getStage0Progress(world) : null;
     if (eraEl) {
       eraEl.textContent = s0
         ? 'ERA 0 / 5 · GROUND ZERO'
-        : 'ERA ' + curEra.num + ' / ' + (eraList.length || 5) + ' · ' + curEra.name.toUpperCase();
+        : 'ERA ' + curEra.num + ' / ' + ((eraList.length || 6) - 1) + ' · ' + curEra.name.toUpperCase();
     }
     if (ttftEl) {
       if (s0) {
@@ -132,7 +136,7 @@
     if (rankEl) {
       rankEl.textContent = AIPE.State.getCareerTitle(st);
     }
-    if (xpEl) xpEl.textContent = st.xp + ' XP';
+    if (xpEl) xpEl.textContent = 'Lv ' + AIPE.State.getLevel(st.xp).num + ' · ' + st.xp + ' XP';
     if (trustEl) trustEl.textContent = AIPE.State.getTeamTrust(st) + '%';
     if (budgetEl) budgetEl.textContent = st.errorBudget.toFixed(1) + '%';
 
@@ -141,7 +145,7 @@
       if (s0) {
         burnEl.textContent = 'ERA 0 · ' + s0.builtCount + '/' + s0.totalCount + ' BUILT';
         burnEl.className = 'pill pill-ok mono';
-      } else if (world.started && world.beginnerSafeMode && (world.eraIdx || 0) === 0 && !world.bootcampDone) {
+      } else if (world.started && world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone) {
         burnEl.textContent = 'SAFE ORIENTATION';
         burnEl.className = 'pill pill-ok mono';
       } else if (world.lockdown || st.burnAlert === 'FAST_BURN' || burnRate >= 14.4) {
@@ -311,6 +315,8 @@
       else mod.openIncident(opts.incId, opts.blind);
     } else if (toolId === 'mathlab' && mod && mod.openSim && (opts.simId || opts.tab || opts.filter)) {
       mod.openSim(opts);
+    } else if (toolId === 'codelab' && mod && mod.openLab && opts.labId) {
+      mod.openLab(opts.labId);
     } else if (toolId === 'architect' && mod && mod.openBlueprint && opts.bpId) {
       mod.openBlueprint(opts.bpId);
     } else if (toolId === 'interview' && mod && mod.openTab && opts.tab) {

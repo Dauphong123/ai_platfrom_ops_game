@@ -136,7 +136,7 @@
       id: 'm4-q10',
       moduleId: 'm4',
       type: 'choice',
-      prompt: 'Why must GPU nodes carry a taint (such as `nvidia.com/gpu=true:NoSchedule`) in Milestone 4?',
+      prompt: 'Why must GPU nodes carry a taint (such as `nvidia.com/gpu=present:NoSchedule`) in Milestone 4?',
       options: [
         'To force CPU-only web proxies onto expensive GPU nodes',
         'So non-GPU pods without a matching toleration cannot land on scarce GPU nodes and block GPU workloads',
@@ -194,6 +194,76 @@
       answer: 1,
       explanation: 'GPU Feature Discovery labels nodes with GPU capabilities so pods can target specific GPU types cleanly.'
     },
+    {
+      id: 'm4-q15',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'A vLLM pod requesting 4 GPUs stays Pending ("Insufficient nvidia.com/gpu"). The Karpenter log shows InsufficientInstanceCapacity for the only instance type the NodePool allows. What is the right fix?',
+      options: [
+        'Delete and recreate the pod until a node appears',
+        'Raise the pod CPU request so the scheduler tries harder',
+        'Widen the NodePool: allow more GPU instance types, zones or on-demand beside spot (or raise the quota if the error is an account limit)',
+        'Remove the GPU taint so the pod lands on CPU nodes'
+      ],
+      answer: 2,
+      explanation: 'InsufficientInstanceCapacity means the cloud has no stock of that instance type in that zone, so retrying cannot create a node. Karpenter caches the failed offering and falls back to other instance types, zones and capacity types only if the NodePool allows them; a quota error needs an increase instead.'
+    },
+    {
+      id: 'm4-q16',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'A spot GPU node running two replicas of your chat model gets an interruption warning. What do you get and what should happen?',
+      options: [
+        'A 30-minute notice, enough to rebuild the image',
+        'A 2-minute notice: cordon and drain through the eviction API so the PodDisruptionBudget holds, with on-demand capacity for the baseline',
+        'No notice at all, so spot must never serve inference',
+        'A 2-hour notice, so the node can finish any training run'
+      ],
+      answer: 1,
+      explanation: 'EC2 sends a 2-minute spot interruption notice. Draining through the eviction API respects PodDisruptionBudgets and the grace period; keep baseline serving on on-demand nodes and use spot for burst or restartable work.'
+    },
+    {
+      id: 'm4-q17',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'Scale-up launched a new GPU node, yet requests still queue 60 seconds later. What explains it, and what reduces it?',
+      options: [
+        'The node needs a cold start: launch and join, driver readiness, a multi-GB image pull and the model load. Keep warm capacity, pre-pull images, cache weights and scale on queue depth',
+        'GPUs need to be reformatted before first use',
+        'Kubernetes waits one hour before using any new node',
+        'The autoscaler must be restarted after every scale-up'
+      ],
+      answer: 0,
+      explanation: 'A Running node is not a serving node. Launch, driver readiness, image pull and model load often total 5-10 minutes, so you scale on a leading signal and keep warm capacity for serving pools.'
+    },
+    {
+      id: 'm4-q18',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'A team adds an AMD MI300X node pool. How does a pod request the GPU?',
+      options: [
+        'With nvidia.com/gpu: 1, because all GPUs use the NVIDIA plugin',
+        'With the amd.com/gpu resource advertised by the AMD device plugin, on nodes labeled and tainted for AMD',
+        'It cannot request a GPU; AMD GPUs are only for bare metal',
+        'With a resource named gpu.google.com/tpu'
+      ],
+      answer: 1,
+      explanation: 'The AMD device plugin advertises amd.com/gpu. Keep AMD nodes separately labeled and tainted so CUDA-only images never schedule there.'
+    },
+    {
+      id: 'm4-q19',
+      moduleId: 'm4',
+      type: 'choice',
+      prompt: 'What changes in the container when you serve with vLLM on AMD instead of NVIDIA?',
+      options: [
+        'Nothing: the same CUDA image and flags work unchanged',
+        'You use a ROCm build (vllm/vllm-openai-rocm), pass /dev/kfd and /dev/dri to the container, and re-test your model, flags and quantization on that hardware',
+        'You must rewrite the model in C',
+        'The model must be converted to ONNX first'
+      ],
+      answer: 1,
+      explanation: 'ROCm is a different software stack. The official ROCm image exists and MI300-series is supported, but kernels, quantization options and performance differ, so validate your exact model.'
+    },
 
     // ================= MODULE 5 (14 questions) =================
     {
@@ -245,12 +315,12 @@
       prompt: 'Users report that TTFT (Time To First Token) is terrible, while ITL (Inter-Token Latency) streams fast once generation starts. Which checks do you inspect first?',
       options: [
         'Check Dockerfile USER UID and kube-state-metrics',
-        'Check waiting queue depth and KV cache usage first, then prompt lengths, prefix cache hit rate, and whether chunked prefill is enabled',
+        'Check waiting queue depth and KV cache usage first, then prompt lengths, prefix cache hit rate, and the chunked prefill budget (`--max-num-batched-tokens`, partial prefills)',
         'Lower Sigstore cosign key size',
         'Disable PagedAttention'
       ],
       answer: 1,
-      explanation: 'TTFT = queueing + prefill. Fast decode after first token proves bandwidth isn\'t starved; long queue wait (full KV) or huge unchunked prefills blocking other requests are the prime suspects.'
+      explanation: 'TTFT = queueing + prefill. Fast decode after first token proves bandwidth isn\'t starved; long queue wait (full KV) or huge prefills hogging the per-step prefill budget are the prime suspects. vLLM V1 always chunks prefill, so you tune the budget, not an on/off switch.'
     },
     {
       id: 'm5-q5',
@@ -297,7 +367,7 @@
       prompt: 'What happens in Lab 5 when you switch an 8B BF16 vLLM deployment to INT4 weights with an FP8 KV cache under increasing concurrency?',
       options: [
         'The latency knee moves to a LOWER concurrency (worse capacity)',
-        'The latency knee moves to a MUCH HIGHER concurrency (closer to ~60 users on an L4 instead of ~7)',
+        'The latency knee moves to a MUCH HIGHER concurrency (closer to ~60 users at 4k on an L4 instead of ~7)',
         'Prefix caching stops working completely',
         'Cost per million tokens automatically quadruples'
       ],
@@ -374,6 +444,90 @@
       ],
       answer: 1,
       explanation: 'KV offload to CPU or disk (LMCache, llm-d tiered prefix cache) extends prefix cache capacity beyond scarce GPU HBM.'
+    },
+    {
+      id: 'm5-q15',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'You enable EAGLE-3 speculative decoding and see no speedup. Which metric explains it first?',
+      options: [
+        'GPU fan speed',
+        'Mean acceptance length and draft acceptance rate: if drafts are rarely accepted, each step emits about one token and the drafter is overhead',
+        'The container image size',
+        'The number of Kubernetes namespaces'
+      ],
+      answer: 1,
+      explanation: 'Speedup tracks tokens emitted per verification step (1 to k+1). A drafter that does not match the traffic (different domain, high temperature) gets low acceptance, so you pay for drafting and gain nothing.'
+    },
+    {
+      id: 'm5-q16',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'Why can speculative decoding lower total throughput on a heavily loaded server?',
+      options: [
+        'Speculation only works on CPUs',
+        'At large batch decode is already compute-bound, so verifying and discarding rejected draft tokens spends compute that real requests needed',
+        'It disables continuous batching permanently',
+        'It doubles the KV cache for every user by definition'
+      ],
+      answer: 1,
+      explanation: 'Speculative decoding trades spare compute for fewer sequential steps. That spare compute exists at low concurrency (memory-bound decode) and disappears at large batch, so benchmark at your real concurrency before enabling it.'
+    },
+    {
+      id: 'm5-q17',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'You serve a large MoE model with vLLM and turn on `--enable-expert-parallel`. What changes and what do you watch?',
+      options: [
+        'Nothing; it is a logging flag',
+        'Experts are sharded across GPUs (expert parallel size = TP x DP) and each MoE layer does an all-to-all, so interconnect bandwidth becomes the thing to watch',
+        'It removes the need for KV cache',
+        'It converts the model to INT4'
+      ],
+      answer: 1,
+      explanation: 'Expert parallelism places different experts on different GPUs instead of tensor-sharding every expert. Tokens are routed to the GPUs holding their experts, which costs an all-to-all per layer, so NVLink or InfiniBand sets the ceiling.'
+    },
+    {
+      id: 'm5-q18',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'When does LMCache-style KV offload to CPU RAM pay off?',
+      options: [
+        'Every request has a unique short prompt, so nothing is ever reused',
+        'Many requests repeat long shared prefixes (RAG corpora, long system prompts, multi-turn chat) that GPU HBM would evict and recompute',
+        'You want to raise decode tok/s for a single request',
+        'The GPU has no KV cache at all'
+      ],
+      answer: 1,
+      explanation: 'Offload extends prefix-cache capacity beyond HBM, so a returning long prefix is loaded instead of recomputed. With unique prompts or a low hit rate there is nothing to reload, and a PCIe copy can cost more than recomputing a short prefix.'
+    },
+    {
+      id: 'm5-q19',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'Your SLO is p99 ITL, but 16k-token prompts keep stalling decodes. What does P/D disaggregation buy you, and what does it not?',
+      options: [
+        'It raises total throughput and removes the need for a KV transfer',
+        'It isolates prefill from decode so tail ITL is controlled and each pool tunes independently, but it does not improve throughput and adds KV transfer between pools',
+        'It only works with INT4 models',
+        'It replaces the need to measure anything'
+      ],
+      answer: 1,
+      explanation: 'vLLM documents disaggregated prefill as a way to tune TTFT and ITL separately and to control tail ITL; it explicitly does not improve throughput. Try chunked prefill and partial-prefill limits first because disaggregation adds a KV transfer hop and more to operate.'
+    },
+    {
+      id: 'm5-q20',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'In a Dynamo or llm-d disaggregated deployment, what is the router\'s job versus the KV transfer layer\'s (for example NIXL)?',
+      options: [
+        'The router moves the KV bytes and the transfer layer picks the pod',
+        'The router chooses the prefill and decode workers using KV-cache state and load; the transfer layer moves the KV between them',
+        'Both only run in the Kubernetes control plane',
+        'Neither is needed once prefix caching is on'
+      ],
+      answer: 1,
+      explanation: 'Selection and transfer are separate responsibilities: KV-aware routing decides where a request should run, and a transfer mechanism such as NIXL moves KV state between prefill and decode workers.'
     },
     {
       id: 'm5-q14',

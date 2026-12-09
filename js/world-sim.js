@@ -1,5 +1,8 @@
 (function (root) {
   'use strict';
+
+  // Availability SLO for the simulated platform (99.9% over 30 days = 43.2 min of errors).
+  var SLO_TARGET = 0.999;
   var AIPE = (root.AIPE = root.AIPE || {});
 
   function getErasData() {
@@ -8,6 +11,7 @@
         ERAS: AIPE.WORLD_ERAS,
         DEFAULTS: AIPE.WORLD_REPO_DEFAULTS,
         FAULTS: AIPE.RECURRING_FAULTS || [],
+        WITHIN: AIPE.withinThreshold,
         ENDINGS: AIPE.CAREER_ENDINGS || {}
       };
     }
@@ -18,13 +22,14 @@
           ERAS: mod.WORLD_ERAS || [],
           DEFAULTS: mod.WORLD_REPO_DEFAULTS || {},
           FAULTS: mod.RECURRING_FAULTS || [],
+          WITHIN: mod.withinThreshold,
           ENDINGS: mod.CAREER_ENDINGS || {}
         };
       } catch (e) {
         // ignore in browser
       }
     }
-    return { ERAS: [], DEFAULTS: {}, FAULTS: [], ENDINGS: {} };
+    return { ERAS: [], DEFAULTS: {}, FAULTS: [], WITHIN: null, ENDINGS: {} };
   }
 
   function clone(v) {
@@ -123,6 +128,101 @@
     };
   }
 
+  // Canonical Stack (ADR-0009): fold the Era 0..N deltas over the repo defaults.
+  // Pure: returns a fully applied stack (Working Tree === Live Cluster), never touches a world.
+  function buildCanonicalStack(eraIdx, opts) {
+    var data = getErasData();
+    var eras = (opts && opts.eras) || data.ERAS;
+    var files = clone((opts && opts.defaults) || data.DEFAULTS);
+    var topology = defaultTopology();
+    var deployState = defaultDeployState();
+    var last = Math.max(0, Math.min(eras.length - 1, parseInt(eraIdx, 10) || 0));
+    for (var i = 0; i <= last; i++) {
+      var cs = (eras[i] && eras[i].canonicalStack) || {};
+      var deltaFiles = cs.files || {};
+      Object.keys(deltaFiles).forEach(function (path) {
+        var keys = deltaFiles[path] || {};
+        Object.keys(keys).forEach(function (key) {
+          files[path] = setKeyInFile(files[path] || '', key, keys[key]);
+        });
+        if (deployState.gitCommitted.indexOf(path) === -1) deployState.gitCommitted.push(path);
+        if (path === 'apps/proxy/Dockerfile') {
+          deployState.imageBuilt = true;
+          deployState.imagePushed = true;
+        }
+      });
+      Object.keys(cs.topology || {}).forEach(function (k) { topology[k] = cs.topology[k]; });
+      Object.keys(cs.deploy || {}).forEach(function (k) { deployState[k] = clone(cs.deploy[k]); });
+    }
+    deployState.originFiles = clone(files); // a Canonical Stack is in Git and live alike
+    return { files: files, workingFiles: clone(files), topology: topology, deployState: deployState };
+  }
+
+  // Jump fill (ADR-0009): apply the Canonical Stack deltas of Eras from..to-1 (the Eras skipped
+  // past) onto a live world. A key is written only while its PRE-JUMP value still equals the repo
+  // default, checked separately on the Live Cluster (files) and the Working Tree (workingFiles),
+  // so player work and pre-jump unapplied edits are kept. Later Eras in the span win.
+  function fillCanonicalSpan(world, fromIdx, toIdx, opts) {
+    if (!world) return world;
+    var data = getErasData();
+    var eras = (opts && opts.eras) || data.ERAS;
+    var defaults = (opts && opts.defaults) || data.DEFAULTS;
+    var from = Math.max(0, parseInt(fromIdx, 10) || 0);
+    var to = Math.min(eras.length, parseInt(toIdx, 10) || 0);
+    if (!world.files) world.files = {};
+    if (!world.workingFiles) world.workingFiles = clone(world.files);
+    if (!world.topology) world.topology = defaultTopology();
+    if (!world.deployState) world.deployState = defaultDeployState();
+    if (!Array.isArray(world.deployState.gitCommitted)) world.deployState.gitCommitted = [];
+
+    var preLive = {};
+    var preWork = {};
+    var defKv = {};
+    function kvOf(cache, src, path) {
+      if (!cache[path]) cache[path] = parseKeyValues(src[path] || '');
+      return cache[path];
+    }
+    var preTopo = clone(world.topology);
+    var defTopo = defaultTopology();
+    var preDeploy = clone(world.deployState);
+    var defDeploy = defaultDeployState();
+
+    for (var i = from; i < to; i++) {
+      var cs = (eras[i] && eras[i].canonicalStack) || {};
+      var deltaFiles = cs.files || {};
+      Object.keys(deltaFiles).forEach(function (path) {
+        var keys = deltaFiles[path] || {};
+        var live = kvOf(preLive, world.files, path);
+        var work = kvOf(preWork, world.workingFiles, path);
+        var def = kvOf(defKv, defaults, path);
+        var wroteLive = false;
+        Object.keys(keys).forEach(function (key) {
+          if (live[key] === def[key]) {
+            world.files[path] = setKeyInFile(world.files[path] || '', key, keys[key]);
+            wroteLive = true;
+          }
+          if (work[key] === def[key]) {
+            world.workingFiles[path] = setKeyInFile(world.workingFiles[path] || '', key, keys[key]);
+          }
+        });
+        if (wroteLive) {
+          if (world.deployState.gitCommitted.indexOf(path) === -1) world.deployState.gitCommitted.push(path);
+          if (path === 'apps/proxy/Dockerfile') {
+            world.deployState.imageBuilt = true;
+            world.deployState.imagePushed = true;
+          }
+        }
+      });
+      Object.keys(cs.topology || {}).forEach(function (k) {
+        if (preTopo[k] === defTopo[k]) world.topology[k] = cs.topology[k];
+      });
+      Object.keys(cs.deploy || {}).forEach(function (k) {
+        if (JSON.stringify(preDeploy[k]) === JSON.stringify(defDeploy[k])) world.deployState[k] = clone(cs.deploy[k]);
+      });
+    }
+    return world;
+  }
+
   function getBeginnerGuide(hooks) {
     if (hooks && hooks.beginnerGuide) return hooks.beginnerGuide;
     if (AIPE.BeginnerGuide) return AIPE.BeginnerGuide;
@@ -132,18 +232,117 @@
     return null;
   }
 
+  // 2 = Era 0 is index 0 of the Era list (saves before it stored Era 1 at eraIdx 0).
+  var WORLD_SCHEMA_VERSION = 3;
+  // An image digest is only a pin when it is the full 64 lowercase hex characters.
+  var SHA256_DIGEST_RE = /@sha256:[0-9a-f]{64}$/;
+  var PINNED_BASE_IMAGE = 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3';
+  var DOCKERFILE_PATH = 'apps/proxy/Dockerfile';
+  var DEPLOYMENT_PATH = 'platform/k8s/deployment.yaml';
+  var PROXY_IMAGE_REPO = 'ghcr.io/kestrel/proxy';
+  var DEFAULT_BUILD_REF = PROXY_IMAGE_REPO + ':v2';
+  // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
+  // Argo CD self-heal retries a drifted app after ~5s.
+  var ARGO_SELF_HEAL_SEC = 5;
+  var INITIAL_PROXY_IMAGE = PROXY_IMAGE_REPO + ':v1@sha256:7d1e5a0c3b9f42e8a6d0c1b7e3f95a28d4c6b0e1f7a3925c8e0d4b6a1f3c7e92';
+
+  // The Timeline Tree: world.timeline = { activeId, branches: [...] }. The active branch's live
+  // state IS the world (its nodes are world.timelineNodes, head null); an inactive branch keeps
+  // its own node list and a head snapshot of the world as it was when the engineer left it.
+  function makeBranch(id, label, parentId, forkEraIdx) {
+    return { id: id, label: label, parentId: parentId, forkEraIdx: forkEraIdx, createdAt: new Date().toISOString(), nodes: [], head: null };
+  }
+
+  function ensureTimeline(world) {
+    var tl = world.timeline;
+    var ok = tl && typeof tl === 'object' && Array.isArray(tl.branches) && tl.branches.length &&
+      tl.branches.some(function (b) { return b && b.id === tl.activeId; });
+    if (!ok) world.timeline = { activeId: 'main', branches: [makeBranch('main', 'Main', null, null)] };
+    return world.timeline;
+  }
+
+  function getActiveBranch(world) {
+    var tl = ensureTimeline(world);
+    return tl.branches.find(function (b) { return b.id === tl.activeId; });
+  }
+
+  // Park the live world into the active branch: its nodes plus a head snapshot (world minus the
+  // tree, plus the team trust that belongs to the branch when a profile is given).
+  function parkActiveBranch(world, profile) {
+    var cur = getActiveBranch(world);
+    var headWorld = {};
+    Object.keys(world).forEach(function (k) {
+      if (k !== 'timeline' && k !== 'timelineNodes') headWorld[k] = world[k];
+    });
+    cur.nodes = clone(world.timelineNodes || []);
+    cur.head = {
+      world: clone(headWorld),
+      profile: profile ? { npcTrust: clone(profile.npcTrust || {}), npcMood: clone(profile.npcMood || {}) } : null
+    };
+    return cur;
+  }
+
+  // Fork a new Timeline Branch off the active one at forkEraIdx and make it active. The new branch
+  // starts with copies of the parent's nodes before the fork Era; the live world is left for the
+  // caller to restore.
+  function forkBranch(world, opts) {
+    opts = opts || {};
+    var tl = ensureTimeline(world);
+    var parent = parkActiveBranch(world, opts.profile);
+    var forkEraIdx = typeof opts.forkEraIdx === 'number' ? opts.forkEraIdx : (world.eraIdx || 0);
+    var n = tl.branches.length + 1;
+    var label = opts.label || ('B' + n + ' · from Era ' + forkEraIdx);
+    var parentId = tl.branches.some(function (x) { return x.id === opts.parentId; }) ? opts.parentId : parent.id;
+    var b = makeBranch('b' + n + '-' + Date.now().toString(36), label, parentId, forkEraIdx);
+    tl.branches.push(b);
+    tl.activeId = b.id;
+    world.timelineNodes = clone(parent.nodes.filter(function (nd) { return nd.eraIdx < forkEraIdx; }));
+    return b;
+  }
+
+  // Leave the active branch (parking it) and resume another branch exactly where it was left.
+  // Team trust belongs to the branch, so it is written back into the given profile.
+  function switchBranch(world, branchId, opts) {
+    var tl = ensureTimeline(world);
+    var target = tl.branches.find(function (b) { return b.id === branchId; });
+    if (!target || branchId === tl.activeId || !target.head || !target.head.world) return { ok: false };
+    var profile = opts && opts.profile;
+    parkActiveBranch(world, profile);
+    var head = target.head;
+    Object.keys(world).forEach(function (k) { if (k !== 'timeline') delete world[k]; });
+    Object.assign(world, clone(head.world));
+    world.timelineNodes = clone(target.nodes || []);
+    if (profile && head.profile) {
+      profile.npcTrust = clone(head.profile.npcTrust);
+      profile.npcMood = clone(head.profile.npcMood);
+    }
+    target.head = null;
+    target.nodes = [];
+    tl.activeId = target.id;
+    world.activeStation = null;
+    world.proactiveDialog = null;
+    world.interceptNpc = null;
+    world.metrics = evaluateWorld(world);
+    return { ok: true, branch: target };
+  }
+
+  // Era 0 (Ground Zero) is simply eraIdx 0; there is no separate stored flag.
+  function isEra0(world) {
+    return !!world && world.eraIdx === 0;
+  }
+
   function createDefaultWorld() {
     var data = getErasData();
     var world = {
+      schemaVersion: WORLD_SCHEMA_VERSION,
       started: false,
-      eraIdx: 0,
+      eraIdx: 1, // Era number; 0 = Era 0 (Ground Zero). A fresh non-beginner world starts in Era 1.
       simSpeed: 1, // 0 | 0.5 | 1 | 2
       hardcoreMode: false,
       freeExplore: false,
       beginnerSafeMode: false,
       bootcampDone: false,
       bootcampLessons: {},
-      inAcademyStage: false,
       academyBuild: {},
       stage0ActiveBeat: null,
       stage0BeatLine: 0,
@@ -185,6 +384,10 @@
         eraOutcomes: {} // { 'era-1': 'clean' | 'debt' | 'escalation' }
       },
       timelineNodes: [],
+      timeline: null,
+      rank: 0, // Rank index (0 Junior .. 3 Staff), owned by the Timeline Branch (ADR-0010)
+      jumpedEras: [], // Era indexes skipped by a jump (Jumped Career, ADR-0009)
+      jumpUnapplied: [], // Working Tree files left unapplied when the last jump happened
       lockdown: false,
       evidenceDestroyed: false,
       sessionSpendEur: 0,
@@ -193,6 +396,8 @@
       playerPos: { x: 210, y: 265 },
       metrics: {}
     };
+    ensureTimeline(world);
+    world.deployState.originFiles = clone(world.files); // origin/main starts equal to the Live Cluster
     world.metrics = evaluateWorld(world);
     return world;
   }
@@ -229,11 +434,17 @@
     return true;
   }
 
+  // True when value sits inside the canonical range for key (data/world-eras.js WORLD_THRESHOLDS).
+  function withinThreshold(key, value) {
+    var within = getErasData().WITHIN;
+    return typeof within === 'function' && within(key, value);
+  }
+
   var ISSUE_RULES = [
     // ---- ERA 1 RULES (Foundations, Linux Proxy, K8s GitOps) ----
     {
       id: 'e1-make',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -253,7 +464,7 @@
     },
     {
       id: 'e1-vm',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'priya',
       severity: 'crit',
@@ -273,7 +484,7 @@
     },
     {
       id: 'e1-bill',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -296,7 +507,7 @@
     },
     {
       id: 'e1-folders',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'Makefile',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -315,27 +526,27 @@
     },
     {
       id: 'e1-digest',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'lukas',
       severity: 'warn',
       title: 'Mutable base image tag without sha256 digest',
-      detail: 'Pin BASE_IMAGE digest (e.g. python:3.12-slim@sha256:9f2a).',
+      detail: 'Pin BASE_IMAGE to a full 64-hex sha256 digest (e.g. ' + PINNED_BASE_IMAGE + ').',
       symptom: 'Container rebuilds silently pull a different Python base OS when upstream pushes new tags.',
       why: 'Mutable tags can introduce breaking library changes overnight; pinning a sha256 digest guarantees bit-identical container builds.',
-      check: function (ctx) { return String(ctx.df.BASE_IMAGE || '').indexOf('@sha256:') === -1; },
+      check: function (ctx) { return !SHA256_DIGEST_RE.test(String(ctx.df.BASE_IMAGE || '')); },
       impact: function (m) { m.securityScore -= 8; },
       guidedFix: {
         conceptTag: 'Docker Digest Pinning',
         lessonId: 'docker',
         plainEnglish: 'Pin an immutable sha256 fingerprint on python:3.12-slim so container builds never silently change dependencies next month.',
         key: 'BASE_IMAGE',
-        value: 'python:3.12-slim@sha256:9f2a'
+        value: PINNED_BASE_IMAGE
       }
     },
     {
       id: 'e1-nonroot',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -355,7 +566,7 @@
     },
     {
       id: 'e1-pid1',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -375,27 +586,27 @@
     },
     {
       id: 'e1-fd',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'FD limit stuck at 1024 causing EMFILE crashes',
-      detail: 'Raise ULIMIT_NOFILE=65536 in apps/proxy/Dockerfile.',
+      detail: 'Raise NOFILE_SOFT_LIMIT=65536 in apps/proxy/Dockerfile (entrypoint ulimit -n, then exec).',
       symptom: 'Concurrent streaming connections start crashing with EMFILE Too many open files under ~500 users.',
-      why: 'Each SSE request holds two file descriptors (inbound client + upstream backend socket), exhausting Linux default ulimit -n 1024 long before memory runs out.',
-      check: function (ctx) { return (parseInt(ctx.df.ULIMIT_NOFILE, 10) || 0) < 65536; },
+      why: 'Each SSE request holds two file descriptors (inbound client + upstream backend socket), exhausting the soft limit of 1024 the container inherits from containerd (hard limit 524288) long before memory runs out. Kubernetes has no nofile field in the Pod spec, so entrypoint.sh runs ulimit -n 65536 and then exec uvicorn.',
+      check: function (ctx) { return (parseInt(ctx.df.NOFILE_SOFT_LIMIT, 10) || 0) < 65536; },
       impact: function (m) { m.errorRatePct += 1.4; m.ttftMs += 190; },
       guidedFix: {
         conceptTag: 'Open Socket Limits (EMFILE)',
         lessonId: 'docker',
-        plainEnglish: 'Every streaming chat uses 2 Linux file descriptors (sockets). Raise ULIMIT_NOFILE from 1024 to 65536 so 500+ users never hit Too many open files.',
-        key: 'ULIMIT_NOFILE',
+        plainEnglish: 'Every streaming chat uses 2 Linux file descriptors (sockets). Have the entrypoint raise the soft limit from 1024 to 65536 (NOFILE_SOFT_LIMIT) so 500+ users never hit Too many open files.',
+        key: 'NOFILE_SOFT_LIMIT',
         value: '65536'
       }
     },
     {
       id: 'e1-sse',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'apps/proxy/Dockerfile',
       ownerNpc: 'elena',
       severity: 'warn',
@@ -418,28 +629,28 @@
     },
     {
       id: 'e1-cgroup',
-      eraIdx: 0,
-      file: 'apps/proxy/Dockerfile',
+      eraIdx: 1,
+      file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
-      title: 'CPU cgroup throttling (OMP_NUM_THREADS > CPU quota)',
-      detail: 'Raise CPU_QUOTA_CORES>=4 and keep OMP_NUM_THREADS <= CPU_QUOTA_CORES.',
+      title: 'CPU cgroup throttling (uvicorn workers > CPU limit)',
+      detail: 'Raise cpu_limit_cores >= 4 and keep proxy_workers <= cpu_limit_cores in platform/k8s/deployment.yaml.',
       symptom: 'Token proxy responses stall even though total host CPU looks underutilized.',
-      why: 'When OMP_NUM_THREADS (8) exceeds the container cgroup cpu.max quota (1 core), threads compete and get throttled by the kernel CFS bandwidth limiter every period.',
-      check: function (ctx) { return ctx.quotaCores < 2 || ctx.ompThreads > ctx.quotaCores; },
+      why: 'When 8 uvicorn workers (WEB_CONCURRENCY) share a 1-core resources.limits.cpu (cgroup cpu.max), they burn the quota early in each 100ms period and the kernel CFS bandwidth limiter throttles them.',
+      check: function (ctx) { return !withinThreshold('cpu_limit_cores', ctx.cpuLimitCores) || ctx.proxyWorkers > ctx.cpuLimitCores; },
       impact: function (m) { m.ttftMs += 310; },
       guidedFix: {
         conceptTag: 'CPU Cgroup Quota vs Threads',
         lessonId: 'docker',
-        plainEnglish: 'Match Python worker threads (2) below your container CPU quota (4 cores) so threads stop fighting each other and pausing mid-request.',
-        key: 'CPU_QUOTA_CORES',
+        plainEnglish: 'Give the pod a 4-core CPU limit and run no more uvicorn workers (2) than that, so workers stop fighting over the quota and pausing mid-request.',
+        key: 'cpu_limit_cores',
         value: '4',
-        extraPatches: [{ key: 'OMP_NUM_THREADS', value: '2' }]
+        extraPatches: [{ key: 'proxy_workers', value: '2' }]
       }
     },
     {
       id: 'e1-startup',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -459,7 +670,7 @@
     },
     {
       id: 'e1-drain',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -468,7 +679,7 @@
       symptom: 'Rolling updates return brief 502 Bad Gateway spikes while kube-proxy still routes to terminating pods.',
       why: 'Endpoints removal propagates asynchronously across nodes; a preStop sleep (10-15s) plus PodDisruptionBudget (minAvailable >= 1) keeps old pods serving until traffic shifts.',
       check: function (ctx) {
-        return (parseInt(ctx.k8s.preStop_sleep_sec, 10) || 0) < 10 || (parseInt(ctx.k8s.pdb_min_available, 10) || 0) < 1;
+        return !withinThreshold('preStop_sleep_sec', ctx.k8s.preStop_sleep_sec) || (parseInt(ctx.k8s.pdb_min_available, 10) || 0) < 1;
       },
       impact: function (m) { m.errorRatePct += 0.7; },
       guidedFix: {
@@ -482,7 +693,7 @@
     },
     {
       id: 'e1-keda',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -502,7 +713,7 @@
     },
     {
       id: 'e1-gwapi',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -521,7 +732,7 @@
     },
     {
       id: 'e1-cilium',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -541,7 +752,7 @@
     },
     {
       id: 'e1-argocd',
-      eraIdx: 0,
+      eraIdx: 1,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -562,20 +773,20 @@
     // ---- ERA 2 RULES (Capacity Math, GPU Isolation, vLLM + llm-d + ModelCar) ----
     {
       id: 'e2-quant',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
       title: '8B BF16 overflows 24 GB L4 concurrency budget',
-      detail: 'Quantize 8B L4 deployment to int4 (~30 users) + fp8 KV cache (~60 users).',
+      detail: 'Quantize 8B L4 deployment to int4 (~30 users at 4k) + fp8 KV cache (~60 users at 4k, ~30 at 8k).',
       symptom: 'Llama-3 BF16 weights leave almost zero VRAM for KV cache, bottlenecking an L4 card to a handful of concurrent users.',
-      why: 'A 24 GB L4 (22.35 GiB) loses ~16 GB to unquantized BF16 weights; INT4 quantization shrinks weights to ~4.5 GB, unlocking enough headroom for ~60 concurrent 8k users.',
+      why: 'A 24 GB L4 (22.35 GiB, ~20.1 GiB usable at 0.9) loses ~15 GiB to unquantized BF16 weights; INT4 shrinks weights to ~3.7 GiB, leaving ~14.9 GiB for KV: ~60 concurrent users at 4k (~30 at 8k) with FP8 KV.',
       check: function (ctx) { return ctx.gpu.l4_quantization !== 'int4' && ctx.gpu.l4_quantization !== 'fp8'; },
       impact: function (m) { m.kvCachePct += 42; m.ttftMs += 420; }
     },
     {
       id: 'e2-kvfp8',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -588,20 +799,23 @@
     },
     {
       id: 'e2-mig',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'Time-sliced GPUs propagate single-tenant OOM faults',
-      detail: 'Isolate production workloads via mig or whole in platform/gpu/fleet.yaml.',
+      detail: 'Isolate production pools in platform/gpu/fleet.yaml: gpu_isolation: mig or whole (H100 pool) AND l4_isolation: whole (L4 pool).',
       symptom: 'A memory spike in one research pod crashes co-located tenant inference workloads on the same GPU.',
-      why: 'Time-slicing and basic MPS share one GPU fault domain; hardware MIG partitions SM compute and HBM memory per slice so one tenant cannot starve or crash another.',
-      check: function (ctx) { return ctx.gpu.gpu_isolation !== 'mig' && ctx.gpu.gpu_isolation !== 'whole'; },
+      why: 'Time-slicing and basic MPS share one GPU fault domain; hardware MIG partitions SM compute and HBM memory per slice so one tenant cannot starve or crash another. L4 has no MIG (MIG needs A100/H100/H200/Blackwell), so the L4 pool must use whole GPUs per tenant.',
+      check: function (ctx) {
+        var h100 = ctx.gpu.gpu_isolation === 'mig' || ctx.gpu.gpu_isolation === 'whole';
+        return !h100 || ctx.gpu.l4_isolation !== 'whole';
+      },
       impact: function (m) { m.securityScore -= 12; m.errorRatePct += 0.6; }
     },
     {
       id: 'e2-gfd',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -613,7 +827,7 @@
     },
     {
       id: 'e2-sm',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -626,46 +840,46 @@
     },
     {
       id: 'e2-xid79',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'XID 79 bus faults are ignored by scheduler',
       detail: 'Set xid79_action: auto-taint in platform/gpu/fleet.yaml.',
       symptom: 'Kubernetes keeps scheduling fresh pods onto broken GPU-2, failing every request immediately.',
-      why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware.',
+      why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware. The GPU Operator does not taint on its own: DCGM health checks feed node-problem-detector (or similar automation), which applies the taint.',
       check: function (ctx) { return ctx.gpu.xid79_action !== 'auto-taint'; },
       impact: function (m) { m.errorRatePct += 0.9; }
     },
     {
       id: 'e2-vllm',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
-      title: 'Missing vLLM prefix cache or chunked prefill stalls ITL',
-      detail: 'Set vllm_prefix_cache: true and vllm_chunked_prefill: true.',
-      symptom: 'First-token latency spikes over 300ms and streaming pauses intermittently behind large prompts.',
-      why: 'Prefix caching reuses already-computed KV blocks across shared system prompts, while chunked prefill interleaves decode steps so short chats never stall behind long prompts.',
-      check: function (ctx) { return ctx.gpu.vllm_prefix_cache !== 'true' || ctx.gpu.vllm_chunked_prefill !== 'true'; },
-      impact: function (m) { m.ttftMs += 300; m.itlMs += 26; }
+      title: 'Prefix cache busted by token-0 timestamp or prefill budget starved',
+      detail: 'Set prompt_layout: static-first and max_num_batched_tokens: 2048 (or more).',
+      symptom: 'First-token latency spikes over 300ms: every request re-prefills the 3,000-token system prompt, and long prompts crawl through 256-token prefill steps.',
+      why: 'vLLM V1 keeps prefix caching and chunked prefill on by default, but a cache hit needs an identical prefix from token 0, so a leading timestamp misses every time; and a 256-token max_num_batched_tokens budget splits a 3,000-token prefill into 12 steps.',
+      check: function (ctx) { return ctx.gpu.prompt_layout !== 'static-first' || (parseInt(ctx.gpu.max_num_batched_tokens, 10) || 0) < 2048; },
+      impact: function (m) { m.ttftMs += 300; }
     },
     {
       id: 'e2-llmd',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
       title: 'Round-robin router misses warm KV blocks',
-      detail: 'Switch routing_pool: llmd-kv-aware (llm-d InferencePool).',
+      detail: 'Switch routing_pool: llmd-kv-aware (InferencePool from the Gateway API Inference Extension, scored by llm-d).',
       symptom: 'Round-robin routing sends repeated system prompts to cold pods, throwing away cached KV state.',
-      why: 'llm-d KV-aware InferencePool routing steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
+      why: 'An InferencePool (Gateway API Inference Extension) with llm-d\'s KV-aware scheduler on top steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
       check: function (ctx) { return ctx.gpu.routing_pool !== 'llmd-kv-aware'; },
       impact: function (m) { m.ttftMs += 240; }
     },
     {
       id: 'e2-modelcar',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -680,7 +894,7 @@
     // ---- ERA 3 RULES (Training Kueue/QLoRA/Young/MLflow & 30-Team AI Gateway) ----
     {
       id: 'e3-kueue',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -693,7 +907,7 @@
     },
     {
       id: 'e3-qlora',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -706,23 +920,22 @@
     },
     {
       id: 'e3-young',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Non-Young / unsafe checkpoints lose hours on spot reclaim',
-      detail: 'Set checkpoint_interval_min near Young 54m (45-65) and checkpoint_write: atomic-last3.',
+      detail: 'Set checkpoint_interval_min to the Young optimum 54m (range 45-65) and checkpoint_write: atomic-last3.',
       symptom: 'Preemptible spot reclaims wipe out 4 to 6 hours of training progress or leave corrupt checkpoints.',
       why: 'Young optimal checkpoint interval (~54m from sqrt(2*t*M)) balances save overhead against lost work, while atomic writes prevent half-written files on sudden termination.',
       check: function (ctx) {
-        var ckInt = parseInt(ctx.trn.checkpoint_interval_min, 10) || 360;
-        return ckInt < 40 || ckInt > 70 || ctx.trn.checkpoint_write !== 'atomic-last3';
+        return !withinThreshold('checkpoint_interval_min', ctx.trn.checkpoint_interval_min) || ctx.trn.checkpoint_write !== 'atomic-last3';
       },
       impact: function (m) { m.monthlyBurnEur += 1200; }
     },
     {
       id: 'e3-template',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -735,7 +948,7 @@
     },
     {
       id: 'e3-dbbuf',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -748,14 +961,14 @@
     },
     {
       id: 'e3-evals',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
       title: 'Low-power unpaired CI evals miss -3% prompt regressions',
       detail: 'Require >= 686 (690) paired CI eval cases in platform/llmops/gateway.yaml.',
       symptom: 'Unpaired 200-sample CI eval runs hide real -3% model regressions inside +/-4.2% statistical noise.',
-      why: 'Statistical power math shows you need at least ~686 paired before-vs-after comparisons on identical prompts to detect a 3% quality drop reliably.',
+      why: 'Power math: ~686 unpaired cases per version detect a 5-pt drop (90% -> 85%); a 3-pt drop needs ~2,000 unpaired. Pairing both versions on identical prompts (McNemar) lets 690 cases catch a 3-pt drop only if <= ~8% of cases flip between versions (the discordant rate).',
       check: function (ctx) {
         var evalCases = parseInt(ctx.gw.ci_eval_cases, 10) || 0;
         return evalCases < 686 || ctx.gw.ci_eval_mode !== 'paired';
@@ -764,7 +977,7 @@
     },
     {
       id: 'e3-rail',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -777,7 +990,7 @@
     },
     {
       id: 'e3-mcp',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'priya',
       severity: 'crit',
@@ -786,17 +999,173 @@
       symptom: 'Runaway MCP tool-calling loops retry 40 times per prompt, tripling daily token spend.',
       why: 'Agentic workflows can enter infinite retry cycles; hard mcp_max_steps limits plus per-team EUR monthly budget caps contain blast radius per team.',
       check: function (ctx) {
-        var mcpSteps = parseInt(ctx.gw.mcp_max_steps, 10) || 0;
-        var budgetCap = parseInt(ctx.gw.team_budget_cap_eur, 10) || 0;
-        return mcpSteps < 1 || mcpSteps > 12 || budgetCap < 100 || budgetCap > 500;
+        return !withinThreshold('mcp_max_steps', ctx.gw.mcp_max_steps) || !withinThreshold('team_budget_cap_eur', ctx.gw.team_budget_cap_eur);
       },
       impact: function (m) { m.monthlyBurnEur += 4800; }
+    },
+    {
+      id: 'e3-tenant',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Prompt-only semantic cache leaks answers across tenants',
+      detail: 'Set cache_key_scope: tenant-model-prompt in platform/llmops/gateway.yaml.',
+      symptom: 'Team B receives a cached answer generated for Team A because the semantic cache key ignores who asked.',
+      why: 'A semantic cache matches similar prompts by embedding, so the tenant (virtual key / team) and model must be part of the key; otherwise one team\'s private context is served to another.',
+      check: function (ctx) { return ctx.gw.cache_key_scope !== 'tenant-model-prompt'; },
+      impact: function (m) { m.auditScore -= 15; }
+    },
+    {
+      id: 'e3-keys',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Leaked or orphaned gateway keys stay valid for days',
+      detail: 'Set key_revoke_max_hours <= 8 (one working day) and key_rotation_days 30-90 in platform/llmops/gateway.yaml.',
+      symptom: 'A leaver\'s virtual key still works 3 days later and provider master keys have never been rotated.',
+      why: 'Virtual keys are revoked per team within one working day of a leak or leaver; provider master keys rotate every 30-90 days with two overlapping keys so no request fails mid-rotation.',
+      check: function (ctx) {
+        return !withinThreshold('key_revoke_max_hours', ctx.gw.key_revoke_max_hours) || !withinThreshold('key_rotation_days', ctx.gw.key_rotation_days);
+      },
+      impact: function (m) { m.auditScore -= 8; }
+    },
+    {
+      id: 'e3-routing',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'elena',
+      severity: 'crit',
+      title: 'Single-provider routing with request limits fails on outages and 429 storms',
+      detail: 'Set provider_fallback: ordered-before-first-byte and rate_limit_unit: tokens-per-key in platform/llmops/gateway.yaml.',
+      symptom: 'One provider 503 fails every chat request, and one team\'s batch job drains the shared TPM quota so every team gets 429.',
+      why: 'An ordered fallback list (retried only before the first byte streams) survives a provider outage; per-key token limits that sum below the provider quota stop one tenant from starving the rest.',
+      check: function (ctx) { return ctx.gw.provider_fallback !== 'ordered-before-first-byte' || ctx.gw.rate_limit_unit !== 'tokens-per-key'; },
+      impact: function (m) { m.errorRatePct += 1.5; }
+    },
+    {
+      id: 'e3-mcp-auth',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Agents call any MCP tool with one shared admin token',
+      detail: 'Set mcp_tool_policy: allow-list and mcp_token_scope: per-user-audience in platform/llmops/gateway.yaml.',
+      symptom: 'The support agent can call every registered MCP tool, and each MCP server forwards the same shared admin token to downstream APIs.',
+      why: 'Remote MCP servers are OAuth 2.1 resource servers: each must accept only tokens issued for its own audience (RFC 8707) and never pass the client token through. A per-agent tool allow-list plus short-lived per-user tokens keeps a hijacked agent inside one user\'s rights.',
+      check: function (ctx) { return ctx.gw.mcp_tool_policy !== 'allow-list' || ctx.gw.mcp_token_scope !== 'per-user-audience'; },
+      impact: function (m) { m.auditScore -= 15; }
+    },
+    {
+      id: 'e3-injection',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'lukas',
+      severity: 'crit',
+      title: 'Tool output and RAG chunks reach the agent unchecked',
+      detail: 'Set tool_output_guard: classifier and risky_tool_approval: human in platform/llmops/gateway.yaml.',
+      symptom: 'Hidden instructions in a fetched web page make the agent email customer records to an outside address without anyone approving it.',
+      why: 'Indirect prompt injection rides in on tool output and retrieved documents, not the user prompt. Scan that text with a classifier (Prompt Guard 2 / Llama Guard 4) before the model sees it, and require human approval for send, pay, delete and outbound calls.',
+      check: function (ctx) { return ctx.gw.tool_output_guard !== 'classifier' || ctx.gw.risky_tool_approval !== 'human'; },
+      impact: function (m) { m.auditScore -= 15; }
+    },
+    {
+      id: 'e3-agent-runtime',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'elena',
+      severity: 'warn',
+      title: 'One hung tool call holds an agent run forever',
+      detail: 'Set agent_tool_timeout_s 10-120 in platform/llmops/gateway.yaml.',
+      symptom: 'A slow CRM tool never answers, so agent runs sit open for hours holding sessions and KV cache.',
+      why: 'Every tool call needs its own timeout so a run can retry or fail cleanly; durable execution then resumes from the last finished step instead of re-running paid tool calls.',
+      check: function (ctx) { return !withinThreshold('agent_tool_timeout_s', ctx.gw.agent_tool_timeout_s); },
+      impact: function (m) { m.errorRatePct += 0.5; }
+    },
+    {
+      id: 'e3-trace-context',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Gateway drops traceparent, so one request becomes two traces',
+      detail: 'Set trace_context: w3c-traceparent in platform/llmops/gateway.yaml.',
+      symptom: 'A slow chat request shows an app trace that ends at the gateway and a separate vLLM trace with a new trace-id, so nobody can tell which hop added the latency.',
+      why: 'The W3C traceparent header (00-<trace-id>-<parent-id>-<flags>) must pass app -> gateway -> vLLM so every span, with its gen_ai.* attributes, lands under one trace-id; a gateway that drops or regenerates it splits the trace.',
+      check: function (ctx) { return ctx.gw.trace_context !== 'w3c-traceparent'; },
+      impact: function (m) { m.auditScore -= 5; }
+    },
+    {
+      id: 'e3-eval-gate',
+      eraIdx: 3,
+      file: 'platform/llmops/gateway.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Eval gate runs on a moving dataset with an uncalibrated judge',
+      detail: 'Set eval_dataset_ref: pinned-hash and judge_min_kappa 0.6-1.0 in platform/llmops/gateway.yaml.',
+      symptom: 'CI scores jump between runs of the same prompt because the eval set is "latest", and the LLM judge passes changes that human reviewers fail.',
+      why: 'Pin the eval dataset by content hash so a score change means the model or prompt changed, and trust an LLM judge only after it agrees with ~100-200 human labels at Cohen kappa >= 0.6; re-calibrate when the judge model or rubric changes.',
+      check: function (ctx) { return ctx.gw.eval_dataset_ref !== 'pinned-hash' || !withinThreshold('judge_min_kappa', ctx.gw.judge_min_kappa); },
+      impact: function (m) { m.auditScore -= 8; }
+    },
+    {
+      id: 'e3-rag-hybrid',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Vector-only retrieval misses exact terms and ranks weakly',
+      detail: 'Set retrieval_mode: hybrid-bm25-vector and reranker: cross-encoder in platform/rag/retrieval.yaml.',
+      symptom: 'The bot cannot find "policy HR-114" or a product SKU, and the right chunk sits at rank 9 so the answer cites the wrong passage.',
+      why: 'Embeddings blur exact tokens such as IDs and error codes, so fuse BM25 with vector search (RRF), then rerank the top 50-100 candidates with a cross-encoder before the top few reach the prompt.',
+      check: function (ctx) { return ctx.rag.retrieval_mode !== 'hybrid-bm25-vector' || ctx.rag.reranker !== 'cross-encoder'; },
+      impact: function (m) { m.auditScore -= 4; }
+    },
+    {
+      id: 'e3-index-freshness',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Nightly batch index silently serves last month\'s policy',
+      detail: 'Set index_sync: cdc in platform/rag/retrieval.yaml.',
+      symptom: 'The nightly re-index failed three weeks ago with no alert, so the bot keeps citing a policy that was replaced.',
+      why: 'Stream changes into the index with CDC and alert on index freshness lag (newest document age vs source), instead of a batch job whose failure nobody sees.',
+      check: function (ctx) { return ctx.rag.index_sync !== 'cdc'; },
+      impact: function (m) { m.auditScore -= 5; }
+    },
+    {
+      id: 'e3-embed-pin',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Embedding model can change under the index with no recall check',
+      detail: 'Set embedding_model_pin: pinned-version and recall_at_k_min 0.8-1.0 in platform/rag/retrieval.yaml.',
+      symptom: 'A provider alias moved to a new embedding model with the same dimensions: no error, but queries and stored vectors no longer match and recall@10 collapses.',
+      why: 'Pin the exact embedding model version, and on any change build a new index alongside, gate on recall@k over a labelled query set, then switch the alias. Mixed-model vectors fail silently.',
+      check: function (ctx) { return ctx.rag.embedding_model_pin !== 'pinned-version' || !withinThreshold('recall_at_k_min', ctx.rag.recall_at_k_min); },
+      impact: function (m) { m.auditScore -= 6; }
+    },
+    {
+      id: 'e3-rag-acl',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Retrieval can return another tenant\'s documents',
+      detail: 'Set acl_filter: pre-filter-tenant in platform/rag/retrieval.yaml.',
+      symptom: 'Tenant A asks a question and a chunk from tenant B\'s contract is in the retrieved context.',
+      why: 'Apply the tenant/ACL filter inside the vector search (pre-filter) so no other tenant\'s chunk is ever a candidate; filtering after top-k leaks and also returns too few results.',
+      check: function (ctx) { return ctx.rag.acl_filter !== 'pre-filter-tenant'; },
+      impact: function (m) { m.auditScore -= 20; }
     },
 
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {
       id: 'e4-finops',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'priya',
       severity: function (ctx) { return ctx.minRep > 3 ? 'crit' : 'warn'; },
@@ -811,21 +1180,21 @@
     },
     {
       id: 'e4-burn',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
       title: 'Broken burn alerts page on 1m noise or downgrade 6x to ticket',
-      detail: 'Set page_burn_rule: 14.4x-1h-and-6x-6h and ticket_burn_rule: 3x-24h.',
+      detail: 'Set page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m and ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h.',
       symptom: 'Engineers get paged at 3 AM for harmless 1-minute spikes while real slow SLO burns go unnoticed.',
-      why: 'Google SRE multi-window burn alerts pair short and long windows (14.4x 1h & 6x 6h to page; 3x 24h for tickets), firing fast on real outages without pager fatigue.',
+      why: 'Google SRE multi-window burn alerts page on (14.4x over 1h AND 5m) OR (6x over 6h AND 30m), and ticket on (3x over 24h AND 2h) OR (1x over 3d AND 6h). The long window proves real budget is gone; the short window proves it is still burning, so alerts fire fast on outages and clear fast after the fix.',
       check: function (ctx) {
-        return ctx.gov.page_burn_rule !== '14.4x-1h-and-6x-6h' || ctx.gov.ticket_burn_rule !== '3x-24h';
+        return ctx.gov.page_burn_rule !== '14.4x-1h-5m-or-6x-6h-30m' || ctx.gov.ticket_burn_rule !== '3x-24h-2h-or-1x-3d-6h';
       }
     },
     {
       id: 'e4-supply',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -840,25 +1209,38 @@
     },
     {
       id: 'e4-euai',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
       title: 'EU AI Act Art. 26(6) (>=6m logs) or Art. 25 provider check missing',
       detail: 'Set audit_retention_months >= 6 and art25_provider_check: true.',
-      symptom: 'External compliance auditors flag missing automatic log history and unreviewed custom fine-tune lineage.',
-      why: 'EU AI Act Art. 26(6) mandates >= 6 months of audit logs for deployers, and Art. 25 transfers full provider obligations when substantially modifying a GPAI system.',
+      symptom: 'External compliance auditors flag missing automatic log history for the People team\'s vendor CV-screening system and an unreviewed provider-role check.',
+      why: 'Applicant screening is high-risk (EU AI Act Annex III point 4) and Kestrel is its deployer, so Art. 26(6) requires keeping its automatically generated logs >= 6 months (applied to all gateway logs as internal policy), and Art. 25 would make Kestrel the provider of that high-risk system if we put our name on it, substantially modify it, or change its intended purpose (art25_provider_check records that review). Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification. Annex III high-risk duties apply from 2 Dec 2027 (after the adopted Digital Omnibus); the auditors want the controls in place now.',
       check: function (ctx) {
         var retMonths = parseInt(ctx.gov.audit_retention_months, 10) || 0;
         return retMonths < 6 || ctx.gov.art25_provider_check !== 'true';
       },
       impact: function (m) { m.auditScore -= 40; }
     },
+    {
+      id: 'e4-quality-signals',
+      eraIdx: 4,
+      file: 'platform/ops/governance.yaml',
+      ownerNpc: 'priya',
+      severity: 'warn',
+      title: 'Cost per token looks fine while tasks quietly fail',
+      detail: 'Set quality_kpi: cost-per-successful-task in platform/ops/governance.yaml.',
+      symptom: 'A cheaper prompt cut cost per token 10%, but thumbs-down doubled and support tickets rose: nobody tracks how many tasks actually succeed.',
+      why: 'Offline evals miss production drift. Cost per successful task (spend / tasks that succeeded) moves when quality drops, so track it with the thumbs-down rate and input drift instead of cost per token alone.',
+      check: function (ctx) { return ctx.gov.quality_kpi !== 'cost-per-successful-task'; },
+      impact: function (m) { m.monthlyBurnEur += 1200; }
+    },
 
-    // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 14 H100s, Fresh Rebuild) ----
+    // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 16 H100s, Fresh Rebuild) ----
     {
       id: 'e5-econnreset',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -875,7 +1257,7 @@
     },
     {
       id: 'e5-regtest',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -887,19 +1269,19 @@
     },
     {
       id: 'e5-14h100',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
-      title: '70B @ 500 whiteboard sizing off (expected 7x2 = 14 H100 GPUs)',
-      detail: 'Size staff_70b_h100_count: 14 (5 base + 25% headroom + 1 spare).',
-      symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent 8k users has not been validated.',
-      why: '70B weights + 500 * 320 KiB/tok * 8k KV needs >1 TB VRAM (5 base pairs + 25% headroom + 1 N+1 spare pair = 7 TP=2 replicas = 14 80GB H100 GPUs).',
-      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 14; }
+      title: '70B @ 500 whiteboard sizing off (expected 8 x 2 = 16 H100 GPUs)',
+      detail: 'Size staff_70b_h100_count: 16 (ceil(500 / 100 * 1.25) + 1 = 8 replicas x 2 H100s).',
+      symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent users (2,000-token context) has not been validated.',
+      why: 'Each TP=2 pair of 80 GB H100s holds 65.8 GiB FP8 weights plus 64.4 GiB KV (~211k tok at 320 KiB/tok, ~105 users by memory). Plan at 100 users/replica: ceil(500 / 100 * 1.25) + 1 = 8 TP=2 replicas (25% headroom + 1 N+1 spare) = 16 H100 GPUs.',
+      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 16; }
     },
     {
       id: 'e5-fresh',
-      eraIdx: 4,
+      eraIdx: 5,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -938,7 +1320,7 @@
 
   function evaluateWorld(world) {
     var data = getErasData();
-    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 5) - 1, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
     var parsed = parseAllFiles(world.files);
     var mk = parsed['Makefile'] || {};
     var df = parsed['apps/proxy/Dockerfile'] || {};
@@ -948,6 +1330,7 @@
     var gw = parsed['platform/llmops/gateway.yaml'] || {};
     var gov = parsed['platform/ops/governance.yaml'] || {};
     var tm = parsed['platform/gateway/timeouts.yaml'] || {};
+    var rag = parsed['platform/rag/retrieval.yaml'] || {};
 
     var ctx = {
       eraIdx: eraIdx,
@@ -960,21 +1343,22 @@
       trn: trn,
       gw: gw,
       gov: gov,
+      rag: rag,
       tm: tm,
-      quotaCores: parseFloat(df.CPU_QUOTA_CORES) || 1,
-      ompThreads: parseFloat(df.OMP_NUM_THREADS) || 8,
+      cpuLimitCores: parseFloat(k8s.cpu_limit_cores) || 1,
+      proxyWorkers: parseFloat(k8s.proxy_workers) || 8,
       minRep: parseInt(gov.min_replicas_night, 10) || 8
     };
 
     var m = {
       ttftMs: 170,
       itlMs: 24,
-      rps: 18 + eraIdx * 28,
+      rps: 18 + Math.max(0, eraIdx - 1) * 28,
       errorRatePct: 0.0,
       kvCachePct: 38,
       smActivePct: 76,
       gpuUtilPct: 78,
-      monthlyBurnEur: eraIdx === 0 ? 380 : eraIdx === 1 ? 6400 : eraIdx === 2 ? 12800 : 14400,
+      monthlyBurnEur: eraIdx <= 1 ? 380 : eraIdx === 2 ? 6400 : eraIdx === 3 ? 12800 : 14400,
       securityScore: 100,
       auditScore: 100
     };
@@ -1025,7 +1409,8 @@
     var securityScore = Math.max(0, Math.min(100, m.securityScore));
     var auditScore = Math.max(0, Math.min(100, m.auditScore));
     var errorRatePct = Number(m.errorRatePct.toFixed(2));
-    var burnRate = Number(Math.max(0.2, errorRatePct * 4.8 + (m.ttftMs > 1000 ? (m.ttftMs - 1000) / 350 : 0) + activeFaults.length * 4.5).toFixed(1));
+    // Burn rate = observed error rate / allowed error rate (1 - SLO). 1x spends the 30-day budget in exactly 30 days.
+    var burnRate = Number((errorRatePct / 100 / (1 - SLO_TARGET)).toFixed(1));
 
     var criticalCount = issues.filter(function (x) { return x.severity === 'crit'; }).length;
     var warningCount = issues.filter(function (x) { return x.severity === 'warn'; }).length;
@@ -1138,7 +1523,7 @@
   }
 
   function queueProactiveApproach(world, req, hooks) {
-    if (!world || !req || !req.npcId || world.inAcademyStage) return false;
+    if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
     var nowSec = world.simTimeSec || 0;
     var lastT = world.proactiveCooldowns[req.key] || -999;
@@ -1207,6 +1592,10 @@
     if (dt <= 0) return { changed: false, metrics: res };
 
     world.simTimeSec = (world.simTimeSec || 0) + dt;
+    var deploy = world.deployState;
+    if (deploy && deploy.driftSince != null && world.simTimeSec - deploy.driftSince >= ARGO_SELF_HEAL_SEC) {
+      selfHealDrift(world, hooks);
+    }
     world.sessionSpendEur = Number(((world.sessionSpendEur || 0) + (res.monthlyBurnEur / (730 * 3600)) * dt * 20).toFixed(2));
 
     var changed = false;
@@ -1240,7 +1629,7 @@
     clearResolvedPenalties(world, res);
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
-    if (world.inAcademyStage || (world.beginnerSafeMode && (world.eraIdx || 0) === 0 && !world.bootcampDone)) {
+    if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
       if (stateApi && typeof stateApi.get === 'function') {
         var safeSt = stateApi.get();
         if (safeSt && safeSt.errorBudget < 100) {
@@ -1255,7 +1644,7 @@
     var debtBoost = Math.min(18, ((world.carryOver && world.carryOver.techDebt) || 0) * 0.4);
     var faultInterval = Math.max(25, 45 - debtBoost);
     if (
-      (world.eraIdx || 0) >= 1 &&
+      (world.eraIdx || 0) >= 2 &&
       !world.lockdown &&
       (!world.activeFaults || world.activeFaults.length === 0) &&
       (world.simTimeSec - (world.lastFaultAtSec || 0)) >= faultInterval
@@ -1359,10 +1748,10 @@
       if (!activeKeys[k]) delete world.issueTimers[k];
     });
 
-    if (res.eraReadyClean && !world.inAcademyStage && !world.interceptNpc) {
+    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc) {
       if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
       if (!world.proactiveEraCleanNotified[world.eraIdx]) {
-        var curEraObj = data.ERAS[world.eraIdx || 0] || { num: 1, leadNpc: 'maya' };
+        var curEraObj = data.ERAS[world.eraIdx] || { num: world.eraIdx, leadNpc: 'maya' };
         world.proactiveEraCleanNotified[world.eraIdx] = true;
         queueProactiveApproach(world, {
           key: 'ready-' + world.eraIdx,
@@ -1468,18 +1857,70 @@
     }
     if (!Array.isArray(world.deployState.gitStaged)) world.deployState.gitStaged = [];
     if (!Array.isArray(world.deployState.gitCommitted)) world.deployState.gitCommitted = [];
+    if (!world.deployState.originFiles || typeof world.deployState.originFiles !== 'object') {
+      world.deployState.originFiles = clone(world.files); // origin/main starts equal to the Live Cluster
+    }
+    if (!world.deployState.registry || typeof world.deployState.registry !== 'object') {
+      // The Container Registry already holds the image the Live Cluster runs.
+      world.deployState.registry = {};
+      var liveRef = parseImageRef(parseKeyValues(world.files[DEPLOYMENT_PATH] || '').image);
+      if (liveRef && liveRef.digest) {
+        world.deployState.registry[liveRef.digest] = { tag: liveRef.tag, dockerfile: world.files[DOCKERFILE_PATH] || '' };
+      }
+    }
+  }
+
+  // Deterministic 64-hex stand-in for the sha256 of a built image (no crypto needed in a file:/// game).
+  function contentDigest(text) {
+    var src = String(text || '');
+    var out = '';
+    for (var seed = 0; seed < 8; seed++) {
+      var h = (0x811c9dc5 ^ Math.imul(seed + 1, 0x9e3779b1)) >>> 0;
+      for (var i = 0; i < src.length; i++) {
+        h ^= src.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      out += ('0000000' + h.toString(16)).slice(-8);
+    }
+    return out;
+  }
+
+  // 'ghcr.io/kestrel/proxy:v2@sha256:<hex>' -> { repo, tag, digest }; tag or digest may be missing.
+  function parseImageRef(ref) {
+    var r = String(ref || '').trim();
+    if (!r) return null;
+    var at = r.indexOf('@sha256:');
+    var digest = at === -1 ? null : r.slice(at + 8);
+    var name = at === -1 ? r : r.slice(0, at);
+    var colon = name.lastIndexOf(':');
+    var hasTag = colon > name.lastIndexOf('/');
+    return {
+      repo: hasTag ? name.slice(0, colon) : name,
+      tag: hasTag ? name.slice(colon + 1) : 'latest',
+      digest: digest && /^[0-9a-f]{64}$/.test(digest) ? digest : null
+    };
+  }
+
+  function findRegistryImage(world, ref) {
+    var parsed = parseImageRef(ref);
+    var reg = world.deployState.registry;
+    if (!parsed || parsed.repo !== PROXY_IMAGE_REPO) return null;
+    if (parsed.digest) return reg[parsed.digest] || null;
+    var hit = null;
+    Object.keys(reg).forEach(function (d) { if (reg[d].tag === parsed.tag) hit = reg[d]; });
+    return hit;
   }
 
   function getUnappliedFiles(world) {
     ensureWorkingTree(world);
     return Object.keys(world.workingFiles).filter(function (f) {
-      return world.workingFiles[f] !== world.files[f];
+      return !/\.tf$/.test(f) && world.workingFiles[f] !== world.files[f]; // terraform files are applied with terraform, not kubectl
     });
   }
 
   function isImageDirty(world) {
     ensureWorkingTree(world);
-    return world.workingFiles['apps/proxy/Dockerfile'] !== world.files['apps/proxy/Dockerfile'];
+    return world.workingFiles[DOCKERFILE_PATH] !== world.files[DOCKERFILE_PATH];
   }
 
   function editWorkingFileKey(world, filePath, key, val) {
@@ -1489,7 +1930,7 @@
     world.workingFiles[filePath] = updated;
     world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
     world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
-    if (filePath === 'apps/proxy/Dockerfile') {
+    if (filePath === DOCKERFILE_PATH) {
       world.deployState.imageBuilt = false;
       world.deployState.imagePushed = false;
     }
@@ -1501,16 +1942,25 @@
     };
   }
 
+  // Files git sees as changed: the Working Tree differs from the Live Cluster or from origin/main.
+  function getGitChangedFiles(world) {
+    ensureWorkingTree(world);
+    var origin = world.deployState.originFiles;
+    return Object.keys(world.workingFiles).filter(function (f) {
+      return world.workingFiles[f] !== world.files[f] || (typeof origin[f] === 'string' && world.workingFiles[f] !== origin[f]);
+    });
+  }
+
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
-    var unapplied = getUnappliedFiles(world);
-    if (!unapplied.length) {
+    var changed = getGitChangedFiles(world);
+    if (!changed.length) {
       return { ok: false, reason: 'Working tree clean — nothing modified to stage.' };
     }
     var t = String(target || '.').trim();
     var matched = (t === '.' || t === '-A' || t === 'all')
-      ? unapplied
-      : unapplied.filter(function (f) { return f === t || f.split('/').pop() === t || f.indexOf(t) === 0; });
+      ? changed
+      : changed.filter(function (f) { return f === t || f.split('/').pop() === t || f.indexOf(t) === 0; });
     if (!matched.length) {
       return { ok: false, reason: 'No modified file matching "' + t + '" in working tree.' };
     }
@@ -1535,94 +1985,187 @@
     return { ok: true, sha: sha, message: message || 'platform update', files: files };
   }
 
-  function buildWorkingImage(world) {
+  function buildWorkingImage(world, ref) {
     ensureWorkingTree(world);
+    var target = parseImageRef(ref || DEFAULT_BUILD_REF);
+    var dockerfile = world.workingFiles[DOCKERFILE_PATH] || '';
+    var build = {
+      ref: target.repo + ':' + target.tag,
+      repo: target.repo,
+      tag: target.tag,
+      digest: contentDigest(dockerfile),
+      dockerfile: dockerfile
+    };
+    world.deployState.lastBuild = build;
     world.deployState.imageBuilt = true;
     world.deployState.imagePushed = false;
-    return { ok: true, tag: 'ghcr.io/kestrel/proxy:v2', dirty: isImageDirty(world) };
+    return { ok: true, tag: build.ref, digest: build.digest, dirty: isImageDirty(world) };
   }
 
   function pushWorkingImage(world) {
     ensureWorkingTree(world);
-    if (isImageDirty(world) && !world.deployState.imageBuilt) {
-      return { ok: false, reason: 'Dockerfile edits are not built yet! Run docker build -t ghcr.io/kestrel/proxy:v2 . first.' };
+    var build = world.deployState.lastBuild;
+    if (!build) {
+      return { ok: false, reason: 'An image does not exist locally with the tag ' + DEFAULT_BUILD_REF + '. Run docker build -t ' + DEFAULT_BUILD_REF + ' . first.' };
     }
+    if (build.dockerfile !== world.workingFiles[DOCKERFILE_PATH]) {
+      return { ok: false, reason: 'apps/proxy/Dockerfile changed after the last build. Run docker build -t ' + build.ref + ' . again first.' };
+    }
+    if (build.repo !== PROXY_IMAGE_REPO) {
+      return { ok: false, reason: 'requested access to ' + build.repo + ' is denied (push to ' + PROXY_IMAGE_REPO + ').' };
+    }
+    world.deployState.registry[build.digest] = { tag: build.tag, dockerfile: build.dockerfile };
     world.deployState.imagePushed = true;
-    return { ok: true, tag: 'ghcr.io/kestrel/proxy:v2' };
+    var pinned = build.ref + '@sha256:' + build.digest;
+    world.deployState.lastPushedRef = pinned;
+    return { ok: true, tag: build.ref, digest: build.digest, ref: pinned };
+  }
+
+  // Rolls manifests out to the Live Cluster. A Dockerfile is never applied; the container only changes when
+  // deployment.yaml's image: points at another image, which must already be in the Container Registry.
+  // source is the file map being rolled out: the Working Tree (kubectl apply) or origin/main (Argo CD).
+  function rolloutManifests(world, targets, hooks, source) {
+    var from = source || world.workingFiles;
+    var manifests = targets.filter(function (f) { return f !== DOCKERFILE_PATH; });
+    var nextImage = null;
+    if (manifests.indexOf(DEPLOYMENT_PATH) !== -1) {
+      var wantRef = parseKeyValues(from[DEPLOYMENT_PATH] || '').image;
+      var liveRef = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').image;
+      if (wantRef && wantRef !== liveRef) {
+        nextImage = findRegistryImage(world, wantRef);
+        if (!nextImage) {
+          return {
+            ok: false,
+            errCode: 'ImagePullBackOff',
+            reason: 'Failed to pull image "' + wantRef + '": not found in the Container Registry. docker push it first, then bump image: to the digest docker push printed.'
+          };
+        }
+      }
+    }
+    manifests.forEach(function (f) { applyLiveOnly(world, f, from[f], hooks); });
+    if (nextImage) {
+      applyLiveOnly(world, DOCKERFILE_PATH, nextImage.dockerfile, hooks);
+      if (!isImageDirty(world)) {
+        world.deployState.imageBuilt = false;
+        world.deployState.imagePushed = false;
+      }
+    }
+    return { ok: true, applied: manifests, imageChanged: !!nextImage };
+  }
+
+  // Changes the Live Cluster and leaves the engineer's Working Tree copy as it was.
+  function applyLiveOnly(world, filePath, text, hooks) {
+    var working = world.workingFiles[filePath];
+    applyConfigEdit(world, filePath, text, hooks);
+    world.workingFiles[filePath] = working;
+  }
+
+  function isArgoActive(world) {
+    ensureWorkingTree(world);
+    var live = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').gitops_sync;
+    var origin = parseKeyValues(world.deployState.originFiles[DEPLOYMENT_PATH] || '').gitops_sync;
+    return live === 'argocd' && origin === 'argocd';
+  }
+
+  function driftedManifests(world, candidates) {
+    var origin = world.deployState.originFiles;
+    return (candidates || Object.keys(origin)).filter(function (f) {
+      return f !== DOCKERFILE_PATH && typeof origin[f] === 'string' && world.files[f] !== origin[f];
+    });
+  }
+
+  // Argo CD reconciles the Live Cluster to origin/main.
+  function syncFromOrigin(world, files, hooks) {
+    var targets = driftedManifests(world, files);
+    if (!targets.length) return { ok: true, applied: [] };
+    return rolloutManifests(world, targets, hooks, world.deployState.originFiles);
+  }
+
+  function selfHealDrift(world, hooks) {
+    var ds = world.deployState;
+    var drifted = driftedManifests(world, ds.driftFiles || []);
+    ds.driftSince = null;
+    ds.driftFiles = [];
+    if (!isArgoActive(world) || !drifted.length) return;
+    var res = syncFromOrigin(world, drifted, hooks);
+    if (!res.ok || !res.applied.length) return;
+    pushNotification(world, {
+      severity: 'warn',
+      from: 'MAYA',
+      npcId: 'maya',
+      station: 'desk',
+      text: 'Argo CD self-heal reverted ' + res.applied.join(', ') + ' to origin/main. That was drift: a kubectl apply that is not in Git. ' +
+        'Your edit is still in the Working Tree; git add, git commit and git push it so Argo CD keeps it.'
+    });
+  }
+
+  function dockerfileNote(world) {
+    return isImageDirty(world)
+      ? 'apps/proxy/Dockerfile is not a manifest: ship it with docker build, docker push and a new image: digest in platform/k8s/deployment.yaml.'
+      : '';
   }
 
   function applyWorkingFiles(world, targetSpec, hooks) {
     ensureWorkingTree(world);
-    var unapplied = getUnappliedFiles(world);
-    if (!unapplied.length) {
-      return { ok: true, applied: [], note: 'Live Cluster already matches Working Tree.' };
-    }
     var spec = String(targetSpec || '.').trim();
-    var targets = (spec === '.' || spec === 'all' || spec === 'rollout' || !spec)
-      ? unapplied
-      : unapplied.filter(function (f) { return f === spec || f.split('/').pop() === spec || f.indexOf(spec) === 0; });
-    if ((spec.indexOf('deployment.yaml') !== -1 || spec === 'rollout') && isImageDirty(world) && targets.indexOf('apps/proxy/Dockerfile') === -1) {
-      targets = targets.concat(['apps/proxy/Dockerfile']);
-    }
-    if (!targets.length) {
-      return { ok: true, applied: [], note: 'No unapplied changes match "' + spec + '".' };
-    }
-    var includesContainer = targets.indexOf('apps/proxy/Dockerfile') !== -1 || targets.indexOf('platform/k8s/deployment.yaml') !== -1 || spec === '.' || spec === 'all' || spec === 'rollout';
-    if (includesContainer && isImageDirty(world) && !world.deployState.imagePushed) {
+    if (/Dockerfile$/.test(spec)) {
       return {
         ok: false,
-        errCode: 'ImagePullBackOff',
-        reason: 'ImagePullBackOff: apps/proxy/Dockerfile has unpushed edits! Run docker build and docker push before kubectl apply.'
+        errCode: 'NotAManifest',
+        reason: 'error: unable to decode "' + spec + '": Object \'Kind\' is missing. A Dockerfile is not a Kubernetes manifest: docker build, docker push, then bump image: in platform/k8s/deployment.yaml.'
       };
     }
-    targets.forEach(function (f) {
-      applyConfigEdit(world, f, world.workingFiles[f], hooks);
-      world.deployState.gitStaged = world.deployState.gitStaged.filter(function (x) { return x !== f; });
-      world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (x) { return x !== f; });
-      if (f === 'apps/proxy/Dockerfile') {
-        world.deployState.imageBuilt = false;
-        world.deployState.imagePushed = false;
-      }
-    });
-    return { ok: true, applied: targets, metrics: world.metrics };
+    var unapplied = getUnappliedFiles(world).filter(function (f) { return f !== DOCKERFILE_PATH; });
+    var targets = (spec === '.' || spec === 'all' || !spec)
+      ? unapplied
+      : unapplied.filter(function (f) { return f === spec || f.split('/').pop() === spec || f.indexOf(spec) === 0; });
+    if (!targets.length) {
+      var idle = isImageDirty(world) ? dockerfileNote(world) : (unapplied.length ? 'No unapplied changes match "' + spec + '".' : 'Live Cluster already matches Working Tree.');
+      return { ok: true, applied: [], note: idle };
+    }
+    var res = rolloutManifests(world, targets, hooks);
+    if (!res.ok) return res;
+    var note = dockerfileNote(world);
+    var drift = isArgoActive(world) ? driftedManifests(world, res.applied) : [];
+    if (drift.length) {
+      var ds = world.deployState;
+      if (ds.driftSince == null) ds.driftSince = world.simTimeSec || 0;
+      ds.driftFiles = (ds.driftFiles || []).concat(drift.filter(function (f) { return (ds.driftFiles || []).indexOf(f) === -1; }));
+      note = 'Argo CD self-heal will revert ' + drift.join(', ') + ' to origin/main in ~' + ARGO_SELF_HEAL_SEC + 's: commit and push instead.' + (note ? ' ' + note : '');
+    }
+    return { ok: true, applied: res.applied, imageChanged: res.imageChanged, note: note, metrics: world.metrics };
   }
 
   function pushGitOps(world, hooks) {
     ensureWorkingTree(world);
-    if (!world.deployState.gitCommitted.length) {
-      if (world.deployState.gitStaged.length) {
+    var ds = world.deployState;
+    if (!ds.gitCommitted.length) {
+      if (ds.gitStaged.length) {
         return { ok: false, reason: 'Changes are staged but not committed. Run git commit -m "..." before git push.' };
       }
       return { ok: false, reason: 'Everything up-to-date (no local commits to push).' };
     }
-    var k8sWorking = parseKeyValues(world.workingFiles['platform/k8s/deployment.yaml'] || '');
-    var k8sLive = parseKeyValues(world.files['platform/k8s/deployment.yaml'] || '');
-    var argoOn = k8sWorking.gitops_sync === 'argocd' || k8sLive.gitops_sync === 'argocd';
-    if (!argoOn) {
+    var pushed = ds.gitCommitted.slice();
+    pushed.forEach(function (f) { ds.originFiles[f] = world.workingFiles[f]; });
+    ds.gitCommitted = [];
+    if (!isArgoActive(world)) {
+      var originArgo = parseKeyValues(ds.originFiles[DEPLOYMENT_PATH] || '').gitops_sync === 'argocd';
       return {
         ok: true,
         synced: false,
-        pushed: world.deployState.gitCommitted.slice(),
-        note: 'Pushed to origin/main. Run kubectl apply -f <file> to roll out (or enable gitops_sync: argocd for auto-sync).'
+        pushed: pushed,
+        note: originArgo
+          ? 'Pushed to origin/main. Argo CD is in Git but not running on the cluster yet: kubectl apply -f platform/k8s/deployment.yaml once.'
+          : 'Pushed to origin/main. Run kubectl apply -f <file> to roll out (or commit gitops_sync: argocd and apply it once for auto-sync).'
       };
     }
-    if (isImageDirty(world) && !world.deployState.imagePushed) {
-      return {
-        ok: false,
-        errCode: 'ImagePullBackOff',
-        reason: 'Argo CD Sync failed (ImagePullBackOff): apps/proxy/Dockerfile changed — run docker build and docker push before git push!'
-      };
+    var synced = syncFromOrigin(world, null, hooks);
+    if (!synced.ok) {
+      return { ok: true, synced: false, pushed: pushed, note: 'Pushed to origin/main, but Argo CD sync failed (' + synced.errCode + '): ' + synced.reason };
     }
-    var toSync = world.deployState.gitCommitted.slice();
-    toSync.forEach(function (f) {
-      applyConfigEdit(world, f, world.workingFiles[f], hooks);
-      if (f === 'apps/proxy/Dockerfile') {
-        world.deployState.imageBuilt = false;
-        world.deployState.imagePushed = false;
-      }
-    });
-    world.deployState.gitCommitted = [];
-    return { ok: true, synced: true, applied: toSync, metrics: world.metrics };
+    ds.driftSince = null;
+    ds.driftFiles = [];
+    return { ok: true, synced: true, pushed: pushed, applied: synced.applied, metrics: world.metrics };
   }
 
   function revertWorkingFile(world, filePath, hooks) {
@@ -1639,7 +2182,7 @@
     }
     world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
     world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
-    if (filePath === 'apps/proxy/Dockerfile') {
+    if (filePath === DOCKERFILE_PATH) {
       world.deployState.imageBuilt = false;
       world.deployState.imagePushed = false;
     }
@@ -1708,7 +2251,8 @@
     if (risk >= 30 || world.evidenceDestroyed || trustAvg < 52 || debt >= 40) {
       return 'audit-restructuring';
     }
-    if (debt === 0 && risk === 0 && trustAvg >= 72) {
+    // A Jumped Career can earn any ending except the top one (ADR-0010).
+    if (debt === 0 && risk === 0 && trustAvg >= 72 && !isJumpedCareer(world)) {
       return 'staff-architect';
     }
     return 'firefighter-survivor';
@@ -1736,17 +2280,21 @@
       files: world.files,
       topology: world.topology,
       carryOver: world.carryOver,
-      evidence: world.evidence
+      evidence: world.evidence,
+      rank: typeof world.rank === 'number' ? world.rank : legacyRank(world)
     });
 
     var outcome = wantClean ? 'clean' : 'debt';
     world.carryOver.eraOutcomes[curEra.id] = outcome;
 
     if (!wantClean) {
-      m.issues.filter(function (i) { return i.eraIdx === world.eraIdx; }).forEach(function (i) {
+      // Charge every unresolved issue up to this Era; one already charged at an earlier debt ship is not charged again.
+      m.issues.filter(function (i) {
+        return i.eraIdx <= world.eraIdx && world.carryOver.shortcuts.indexOf(i.id) === -1;
+      }).forEach(function (i) {
         world.carryOver.techDebt += 10;
         if (i.ownerNpc === 'lukas') world.carryOver.auditRisk += 10;
-        if (world.carryOver.shortcuts.indexOf(i.id) === -1) world.carryOver.shortcuts.push(i.id);
+        world.carryOver.shortcuts.push(i.id);
       });
     }
 
@@ -1763,6 +2311,10 @@
     else world.timelineNodes.push(nodeObj);
 
     var stateApi = hooks && hooks.stateApi ? hooks.stateApi : AIPE.State;
+    var trustAvg = stateApi && typeof stateApi.getTeamTrust === 'function' ? stateApi.getTeamTrust() : 65;
+    var rankBefore = typeof world.rank === 'number' ? world.rank : legacyRank(world);
+    world.rank = (world.eraIdx || 0) === 0 ? rankBefore : rankAtEraBoundary(world, trustAvg);
+    var rankChange = world.rank !== rankBefore ? { from: rankBefore, to: world.rank } : null;
     if (stateApi && typeof stateApi.addXp === 'function') {
       stateApi.addXp(wantClean ? 180 : 110);
     }
@@ -1795,19 +2347,18 @@
         station: 'desk',
         text: 'Welcome to Era ' + nextEra.num + ' (' + nextEra.name + '): ' + nextEra.phoneBrief[0]
       });
-      return { ok: true, outcome: outcome, nextEra: nextEra, endingId: null };
+      return { ok: true, outcome: outcome, nextEra: nextEra, endingId: null, rankChange: rankChange };
     }
 
-    var trustAvg = stateApi && typeof stateApi.getTeamTrust === 'function' ? stateApi.getTeamTrust() : 65;
     world.endingId = computeEnding(world, trustAvg);
-    return { ok: true, outcome: outcome, nextEra: null, endingId: world.endingId };
+    return { ok: true, outcome: outcome, nextEra: null, endingId: world.endingId, rankChange: rankChange };
   }
 
   function saveEraSnapshot(world) {
     if (!world) return;
     var data = getErasData();
-    var idx = Math.max(0, Math.min((data.ERAS.length || 5) - 1, world.eraIdx || 0));
-    var era = data.ERAS[idx] || { id: 'era-1', name: 'Day 1 Loft' };
+    var idx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
+    var era = data.ERAS[idx] || { id: 'era-' + idx, name: 'Era ' + idx };
     if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
     var snap = {
       eraIdx: idx,
@@ -1819,7 +2370,8 @@
         workingFiles: clone(world.workingFiles || world.files),
         deployState: clone(world.deployState || {}),
         topology: clone(world.topology || defaultTopology()),
-        carryOver: clone(world.carryOver)
+        carryOver: clone(world.carryOver),
+        rank: typeof world.rank === 'number' ? world.rank : legacyRank(world)
       }
     };
     var existing = world.timelineNodes.findIndex(function (n) { return n.eraIdx === idx; });
@@ -1827,19 +2379,76 @@
     else world.timelineNodes.push(snap);
   }
 
+  // Keys older saves stored that are now derived (inAcademyStage is eraIdx === 0).
+  var LEGACY_WORLD_KEYS = ['inAcademyStage'];
+
+  // Older saves kept runtime settings in the Dockerfile. [legacy Dockerfile key, new file, new key].
+  var LEGACY_CONTAINER_KEYS = [
+    ['ULIMIT_NOFILE', 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT'],
+    ['CPU_QUOTA_CORES', 'platform/k8s/deployment.yaml', 'cpu_limit_cores'],
+    ['OMP_NUM_THREADS', 'platform/k8s/deployment.yaml', 'proxy_workers']
+  ];
+  var MAX_MIGRATION_DEPTH = 8;
+
+  function dropKeyLine(text, key) {
+    var re = new RegExp('^\\s*' + key + '\\s*[=:]');
+    return String(text || '').split(/\r?\n/).filter(function (ln) { return !re.test(ln); }).join('\n');
+  }
+
+  // Moves legacy Dockerfile settings of one file map (files, workingFiles or a snapshot) to where they live now.
+  function migrateLegacyFileMap(files) {
+    var df = files[DOCKERFILE_PATH];
+    if (typeof df !== 'string') return;
+    var old = parseKeyValues(df);
+    if (typeof files[DEPLOYMENT_PATH] === 'string' && parseKeyValues(files[DEPLOYMENT_PATH]).image === undefined) {
+      files[DEPLOYMENT_PATH] = setKeyInFile(files[DEPLOYMENT_PATH], 'image', INITIAL_PROXY_IMAGE);
+    }
+    LEGACY_CONTAINER_KEYS.forEach(function (m) {
+      if (old[m[0]] === undefined) return;
+      if (m[1] === DOCKERFILE_PATH) {
+        files[DOCKERFILE_PATH] = files[DOCKERFILE_PATH].replace(new RegExp('^(\\s*)' + m[0] + '(?=\\s*=)', 'm'), '$1' + m[2]);
+        return;
+      }
+      files[DOCKERFILE_PATH] = dropKeyLine(files[DOCKERFILE_PATH], m[0]);
+      var target = typeof files[m[1]] === 'string' ? files[m[1]] : (getErasData().DEFAULTS[m[1]] || '');
+      files[m[1]] = setKeyInFile(target, m[2], old[m[0]]);
+    });
+  }
+
+  // Walks a save (files, workingFiles, Timeline snapshots, parked branch heads) and migrates every file map.
+  function migrateLegacyContainerSettings(node, depth) {
+    if (!node || typeof node !== 'object' || (depth || 0) > MAX_MIGRATION_DEPTH) return;
+    if (typeof node[DOCKERFILE_PATH] === 'string') migrateLegacyFileMap(node);
+    Object.keys(node).forEach(function (k) {
+      if (node[k] && typeof node[k] === 'object') migrateLegacyContainerSettings(node[k], (depth || 0) + 1);
+    });
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
     var out = Object.assign({}, def, clone(rawWorld));
     out.started = !!out.started;
-    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 5) - 1, parseInt(out.eraIdx, 10) || 0));
+    var rawEraIdx = parseInt(out.eraIdx, 10);
+    var legacyIndexing = !(parseInt(rawWorld.schemaVersion, 10) >= 2);
+    if (legacyIndexing) {
+      var oldIdx = isFinite(rawEraIdx) ? rawEraIdx : 0;
+      if (rawWorld.inAcademyStage) {
+        rawEraIdx = 0;
+        if (out.started && oldIdx + 1 > 1) out.era0ReturnIdx = oldIdx + 1;
+      } else {
+        rawEraIdx = oldIdx + 1;
+      }
+    }
+    out.schemaVersion = WORLD_SCHEMA_VERSION;
+    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 6) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
     out.simSpeed = (typeof out.simSpeed === 'number' && isFinite(out.simSpeed)) ? out.simSpeed : 1;
     out.hardcoreMode = !!out.hardcoreMode;
     if (out.hardcoreMode && out.simSpeed === 0) out.simSpeed = 1;
     out.freeExplore = !!out.freeExplore;
     out.beginnerSafeMode = !!out.beginnerSafeMode;
     out.bootcampDone = !!out.bootcampDone;
-    out.inAcademyStage = !!out.inAcademyStage;
+    LEGACY_WORLD_KEYS.forEach(function (k) { delete out[k]; });
     out.lockdown = !!out.lockdown;
     out.evidenceDestroyed = !!out.evidenceDestroyed;
     out.k8sInitStage = typeof out.k8sInitStage === 'number' ? out.k8sInitStage : 0;
@@ -1849,6 +2458,7 @@
     out.deployState = Object.assign(defaultDeployState(), (rawWorld.deployState && typeof rawWorld.deployState === 'object') ? clone(rawWorld.deployState) : {});
     if (!Array.isArray(out.deployState.gitStaged)) out.deployState.gitStaged = [];
     if (!Array.isArray(out.deployState.gitCommitted)) out.deployState.gitCommitted = [];
+    if (!out.deployState.originFiles || typeof out.deployState.originFiles !== 'object') out.deployState.originFiles = clone(out.files);
 
     out.topology = Object.assign(defaultTopology(), (rawWorld.topology && typeof rawWorld.topology === 'object') ? rawWorld.topology : {});
     out.carryOver = Object.assign({}, def.carryOver || {}, (rawWorld.carryOver && typeof rawWorld.carryOver === 'object') ? clone(rawWorld.carryOver) : {});
@@ -1882,6 +2492,22 @@
     out.evidence = Array.isArray(rawWorld.evidence) ? clone(rawWorld.evidence) : [];
     out.notifications = Array.isArray(rawWorld.notifications) ? clone(rawWorld.notifications) : [];
     out.timelineNodes = Array.isArray(rawWorld.timelineNodes) ? clone(rawWorld.timelineNodes) : [];
+    if (legacyIndexing) {
+      out.timelineNodes.forEach(function (n) { if (typeof n.eraIdx === 'number') n.eraIdx += 1; });
+      out.missions.forEach(function (ms) { if (typeof ms.eraIdx === 'number' && ms.scope !== 'stage0') ms.eraIdx += 1; });
+      var shiftedClean = {};
+      Object.keys(out.proactiveEraCleanNotified).forEach(function (k) {
+        var ki = parseInt(k, 10);
+        shiftedClean[isFinite(ki) ? ki + 1 : k] = out.proactiveEraCleanNotified[k];
+      });
+      out.proactiveEraCleanNotified = shiftedClean;
+    }
+    out.rank = typeof rawWorld.rank === 'number' ? rawWorld.rank : legacyRank(out);
+    out.jumpedEras = Array.isArray(rawWorld.jumpedEras) ? rawWorld.jumpedEras.filter(function (n) { return typeof n === 'number'; }) : [];
+    out.jumpUnapplied = Array.isArray(rawWorld.jumpUnapplied) ? rawWorld.jumpUnapplied.filter(function (f) { return typeof f === 'string'; }) : [];
+    out.timeline = (rawWorld.timeline && typeof rawWorld.timeline === 'object') ? clone(rawWorld.timeline) : null;
+    ensureTimeline(out);
+    migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
     out.academyBuild = Object.assign({}, def.academyBuild || {}, (rawWorld.academyBuild && typeof rawWorld.academyBuild === 'object') ? clone(rawWorld.academyBuild) : {});
@@ -1912,7 +2538,7 @@
     world.activeStation = null;
     world.proactiveDialog = null;
     if (beginner) {
-      world.inAcademyStage = true;
+      world.eraIdx = 0;
       world.beginnerSafeMode = true;
       world.simSpeed = 1;
       world.playerPos = { x: 196, y: 470 };
@@ -1923,9 +2549,9 @@
         world.stage0ApproachingNpc = 'maya';
       }
     } else {
-      world.inAcademyStage = false;
+      world.eraIdx = Math.max(1, world.eraIdx || 0);
       world.playerPos = { x: 210, y: 265 };
-      if (bg && bg.applyMinimalEra0Base) bg.applyMinimalEra0Base(world);
+      skipEra0(world);
     }
     world.metrics = evaluateWorld(world);
     return { beginner: beginner, metrics: world.metrics };
@@ -1933,12 +2559,13 @@
 
   function enterEra0(world, opts) {
     if (!world) return null;
-    if (opts && opts.snapshotCurrent && !world.inAcademyStage && world.started) {
-      saveEraSnapshot(world);
+    if (!isEra0(world) && world.started && (world.eraIdx || 0) > 0) {
+      if (opts && opts.snapshotCurrent) saveEraSnapshot(world);
+      world.era0ReturnIdx = world.eraIdx;
     }
     var bg = getBeginnerGuide(opts);
     world.started = true;
-    world.inAcademyStage = true;
+    world.eraIdx = 0;
     world.activeStation = null;
     world.proactiveDialog = null;
     world.playerPos = { x: 196, y: 470 };
@@ -1965,11 +2592,13 @@
       if (stateApi && typeof stateApi.syncEraCodexUnlocks === 'function') {
         stateApi.syncEraCodexUnlocks();
       }
-    } else if (bg && bg.applyMinimalEra0Base) {
-      bg.applyMinimalEra0Base(world);
+    } else {
+      skipEra0(world);
     }
+    if (isEra0(world)) saveEraSnapshot(world);
     world.beginnerSafeMode = false;
-    world.inAcademyStage = false;
+    world.eraIdx = Math.max(1, parseInt(world.era0ReturnIdx, 10) || 1);
+    delete world.era0ReturnIdx;
     if ((world.simSpeed || 0) === 0) world.simSpeed = 1;
     world.activeStation = null;
     world.proactiveDialog = null;
@@ -1978,12 +2607,95 @@
     return { completed: completed, metrics: world.metrics };
   }
 
+  // Skipped Eras (no outcome yet) get the neutral 'skipped' outcome and join world.jumpedEras;
+  // Eras the engineer already shipped keep their outcome. No debt or risk is added.
+  function markSkippedSpan(world, fromIdx, toIdx) {
+    var data = getErasData();
+    var skipped = [];
+    if (!world.carryOver) world.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
+    if (!world.carryOver.eraOutcomes) world.carryOver.eraOutcomes = {};
+    if (!Array.isArray(world.jumpedEras)) world.jumpedEras = [];
+    for (var i = fromIdx; i < toIdx; i++) {
+      var era = data.ERAS[i];
+      if (!era || world.carryOver.eraOutcomes[era.id]) continue;
+      world.carryOver.eraOutcomes[era.id] = 'skipped';
+      if (world.jumpedEras.indexOf(i) === -1) world.jumpedEras.push(i);
+      skipped.push(i);
+    }
+    world.jumpedEras.sort(function (a, b) { return a - b; });
+    return skipped;
+  }
+
+  // ADR-0010 jump rule: one neutral step per skipped Era 1-5 (Era 0 gives none), capped by the
+  // ladder for Eras resolved or skipped and never above Senior from jumping. Never lowers Rank.
+  function rankAfterJump(world, skippedIdxs) {
+    var cur = typeof world.rank === 'number' ? world.rank : legacyRank(world);
+    var steps = skippedIdxs.filter(function (i) { return i >= 1; }).length;
+    var outcomes = (world.carryOver && world.carryOver.eraOutcomes) || {};
+    var resolved = ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) { return !!outcomes[id]; }).length;
+    return Math.max(cur, Math.min(cur + steps, rankCapFor(resolved), 2));
+  }
+
+  // ADR-0009: skipping Era 0 is the 0->1 jump (fills Era 0's Canonical Stack delta, marks Era 0
+  // skipped). An Era 0 already completed is never skipped; Eras already played are not touched.
+  function skipEra0(world) {
+    if (!world || world.bootcampDone) return;
+    fillCanonicalSpan(world, 0, 1);
+    markSkippedSpan(world, 0, 1);
+  }
+
+  // Ladder cap (ADR-0010): the highest Rank reachable after this many resolved Eras 1-5.
+  function rankCapFor(resolvedCount) {
+    if (resolvedCount >= 4) return 3;
+    if (resolvedCount >= 3) return 2;
+    if (resolvedCount >= 1) return 1;
+    return 0;
+  }
+
+  // Eras 1-5 resolved as clean or debt (skipped Eras and Era 0 excluded).
+  function countPlayedEras(world) {
+    var outcomes = (world && world.carryOver && world.carryOver.eraOutcomes) || {};
+    return ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) {
+      return outcomes[id] === 'clean' || outcomes[id] === 'debt';
+    }).length;
+  }
+
+  // Rank for saves made before Rank was stored: the ladder cap of the Eras actually played.
+  function legacyRank(world) {
+    return rankCapFor(countPlayedEras(world));
+  }
+
+  // ADR-0010 Era boundary rule: one step at most, up to the ladder cap, only while Carry-Over
+  // State is healthy after the Era (Staff needs the clean bar). Rank never drops.
+  function rankAtEraBoundary(world, trustAvg) {
+    var cur = typeof world.rank === 'number' ? world.rank : legacyRank(world);
+    var next = cur + 1;
+    if (next > rankCapFor(countPlayedEras(world))) return cur;
+    var debt = (world.carryOver && world.carryOver.techDebt) || 0;
+    var risk = (world.carryOver && world.carryOver.auditRisk) || 0;
+    var healthy = next === 3
+      ? debt === 0 && risk === 0 && trustAvg >= 72
+      : debt <= 20 && risk <= 10 && trustAvg >= 60;
+    return healthy ? next : cur;
+  }
+
+  function isJumpedCareer(world) {
+    return !!world && Array.isArray(world.jumpedEras) && world.jumpedEras.length > 0;
+  }
+
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 5) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    if (target === 0) return enterEra0(world, { snapshotCurrent: true });
+    var from = Math.max(0, parseInt(world.eraIdx, 10) || 0);
+    if (target > from) {
+      saveEraSnapshot(world);
+      fillCanonicalSpan(world, from, target);
+      world.rank = rankAfterJump(world, markSkippedSpan(world, from, target));
+      world.jumpUnapplied = getUnappliedFiles(world);
+    }
     world.started = true;
-    world.inAcademyStage = false;
     world.eraIdx = target;
     world.endingId = null;
     world.lockdown = false;
@@ -2076,12 +2788,13 @@
     (world.dialogInbox || []).forEach(function (d) { d.read = true; });
   }
 
-  function rewindToTimeline(world, eraIdx) {
+  function rewindToTimeline(world, eraIdx, opts) {
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 5) - 1, parseInt(eraIdx, 10) || 0));
-    var node = (world.timelineNodes || []).find(function (n) { return n.eraIdx === target; });
+    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    if (target === 0) return enterEra0(world, { snapshotCurrent: true });
+    var node = clone((world.timelineNodes || []).find(function (n) { return n.eraIdx === target; }) || null);
+    forkBranch(world, { forkEraIdx: target, profile: opts && opts.profile });
     world.started = true;
-    world.inAcademyStage = false;
     world.eraIdx = target;
     world.endingId = null;
     world.lockdown = false;
@@ -2096,19 +2809,26 @@
       world.workingFiles = clone(node.snapshot.workingFiles || node.snapshot.files);
       world.deployState = clone(node.snapshot.deployState || defaultDeployState());
       world.topology = clone(node.snapshot.topology || defaultTopology());
-      world.carryOver = clone(node.snapshot.carryOver);
+      if (node.snapshot.carryOver) world.carryOver = clone(node.snapshot.carryOver);
+      world.rank = typeof node.snapshot.rank === 'number' ? node.snapshot.rank : legacyRank(world);
     }
-    world.timelineNodes = (world.timelineNodes || []).filter(function (n) { return n.eraIdx < target; });
     world.metrics = evaluateWorld(world);
     pushNotification(world, {
       severity: 'info',
       from: 'Timeline Rewind',
-      text: 'Rewound to Era ' + (target + 1) + ' (' + data.ERAS[target].name + '). Re-engineer cleanly to branch history!'
+      text: 'Rewound to Era ' + data.ERAS[target].num + ' (' + data.ERAS[target].name + '). Re-engineer cleanly to branch history!'
     });
     return world.metrics;
   }
 
   AIPE.WorldSim = {
+    SLO_TARGET: SLO_TARGET,
+    isEra0: isEra0,
+    buildCanonicalStack: buildCanonicalStack,
+    fillCanonicalSpan: fillCanonicalSpan,
+    isJumpedCareer: isJumpedCareer,
+    legacyRank: legacyRank,
+    rankAtEraBoundary: rankAtEraBoundary,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,
@@ -2142,12 +2862,14 @@
     patchFileKey: patchFileKey,
     ensureWorkingTree: ensureWorkingTree,
     getUnappliedFiles: getUnappliedFiles,
+    getGitChangedFiles: getGitChangedFiles,
     isImageDirty: isImageDirty,
     editWorkingFileKey: editWorkingFileKey,
     stageWorkingFiles: stageWorkingFiles,
     commitStagedFiles: commitStagedFiles,
     buildWorkingImage: buildWorkingImage,
     pushWorkingImage: pushWorkingImage,
+    isArgoActive: isArgoActive,
     applyWorkingFiles: applyWorkingFiles,
     pushGitOps: pushGitOps,
     revertWorkingFile: revertWorkingFile,
@@ -2156,7 +2878,11 @@
     computeEnding: computeEnding,
     shipEra: shipEra,
     saveEraSnapshot: saveEraSnapshot,
-    rewindToTimeline: rewindToTimeline
+    rewindToTimeline: rewindToTimeline,
+    ensureTimeline: ensureTimeline,
+    getActiveBranch: getActiveBranch,
+    forkBranch: forkBranch,
+    switchBranch: switchBranch
   };
 
   if (typeof module !== 'undefined' && module.exports) {

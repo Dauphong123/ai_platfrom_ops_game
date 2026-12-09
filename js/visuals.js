@@ -157,7 +157,7 @@
   function renderConceptIllustration(chapterId) {
     if (chapterId === 'ch0') {
       return wrapArchSvg(
-        svgNode(20, 32, 134, 56, 'kind Cluster', 'K8s v1.31+ Local', 'ok') +
+        svgNode(20, 32, 134, 56, 'kind Cluster', 'K8s ' + ((AIPE.BeginnerGuide && AIPE.BeginnerGuide.ERA0_VERSIONS) ? AIPE.BeginnerGuide.ERA0_VERSIONS.kubernetes : '') + ' Local', 'ok') +
         svgArrow(154, 60, 180, 60, true) +
         svgNode(180, 32, 142, 56, 'Full Dev VM', 'WSL2 / RAM Check', 'info') +
         svgArrow(322, 60, 348, 60, true) +
@@ -216,7 +216,7 @@
         svgNode(344, 32, 136, 56, 'DCGM Metrics', 'SM Active vs Util', 'warn') +
         svgArrow(480, 60, 506, 60, true) +
         svgNode(506, 32, 114, 56, 'NVLink + XID', 'NCCL + Auto-Taint', 'ok') +
-        svgNode(20, 114, 600, 52, 'GPU Operator + DRA Scheduling', 'Watch SM Active & power (not misleading GPU-Util); cordon node immediately on XID 79', 'info'),
+        svgNode(20, 114, 600, 52, 'GPU Operator + DRA Scheduling', 'Watch SM Active & power (not misleading GPU-Util); DCGM health + NPD taint XID 79 nodes', 'info'),
         'EPISODE 4: MIG hardware isolation, GPU Operator/GFD, DCGM SM-active alerts & XID recovery'
       );
     }
@@ -286,7 +286,7 @@
       );
     }
     return wrapArchSvg(
-      svgNode(20, 32, 134, 56, '45m Design', '70B@500 = 14 H100', 'ok') +
+      svgNode(20, 32, 134, 56, '45m Design', '70B@500 = 16 H100', 'ok') +
       svgArrow(154, 60, 182, 60, true) +
       svgNode(182, 32, 136, 56, 'Clean Rebuild', '0 Hardcoded Keys', 'info') +
       svgArrow(318, 60, 346, 60, true) +
@@ -443,7 +443,7 @@
       );
     }
     return wrapArchSvg(
-      svgNode(20, 32, 134, 58, 'Whiteboard', cfg.whiteboard70b === '14-h100-full-design' ? '14 H100s Full' : 'Guess+Omit', st('whiteboard70b')) +
+      svgNode(20, 32, 134, 58, 'Whiteboard', cfg.whiteboard70b === '14-h100-full-design' ? '16 H100s Full' : 'Guess+Omit', st('whiteboard70b')) +
       svgArrow(154, 61, 180, 61, arrOk('whiteboard70b')) +
       svgNode(180, 32, 138, 58, 'Portability', cfg.repoPortability === 'fresh-account-tradeoffs-limits' ? '0-Key Rebuild' : 'Manual Console', st('repoPortability')) +
       svgArrow(318, 61, 344, 61, arrOk('repoPortability')) +

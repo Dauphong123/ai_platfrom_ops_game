@@ -25,6 +25,28 @@
     return { ERAS: eras || [], RUNBOOKS: runbooks || {}, DEFAULTS: defaults || {}, Sim: sim, BG: bg };
   }
 
+  function terraformSim() {
+    if (AIPE.TerraformSim) return AIPE.TerraformSim;
+    if (typeof require === 'function') {
+      try { return require('./terraform-sim.js'); } catch (e) {}
+    }
+    return null;
+  }
+
+  function simulatedClis() {
+    if (AIPE.SimulatedClis) return AIPE.SimulatedClis;
+    if (typeof require === 'function') {
+      try { return require('./simulated-clis.js'); } catch (e) {}
+    }
+    return { isSimulated: function () { return false; } };
+  }
+
+  // One help row: commands joined by ' | ', each invented CLI suffixed with ' (sim)'.
+  function helpRow(label, cmds) {
+    var sim = simulatedClis();
+    return '  ' + label + cmds.map(function (c) { return sim.isSimulated(c) ? c + ' (sim)' : c; }).join(' | ');
+  }
+
   var BASE_COMMANDS = [
     'help',
     'clear',
@@ -42,6 +64,9 @@
     'git checkout --',
     'docker build -t ghcr.io/kestrel/proxy:v2 .',
     'docker push ghcr.io/kestrel/proxy:v2',
+    'terraform init',
+    'terraform plan',
+    'terraform apply',
     'make up',
     'make down',
     'make rebuild-fresh',
@@ -50,6 +75,7 @@
     'kubectl get pods',
     'kubectl describe pod proxy',
     'kubectl logs proxy',
+    'kubectl logs deploy/support-agent',
     'kubectl get netpol',
     'kubectl apply -f',
     'kubectl apply -f platform/k8s/',
@@ -62,16 +88,20 @@
     'curl --direct',
     'tcpdump',
     'nvidia-smi',
-    'dcgm dmon',
+    'dcgmi dmon',
+    'dmesg | grep -i xid',
     'nccl-test',
     'vllm metrics',
     'guidellm bench',
-    'kueue list',
+    'kubectl get workloads',
     'mlflow inspect',
     'litellm top-spenders',
     'promptfoo eval',
-    'opencost report',
-    'cosign verify',
+    'kubectl logs deploy/llm-gateway',
+    'kubectl logs job/reindex-nightly',
+    'curl localhost:6333/collections/docs',
+    'kubectl cost namespace',
+    'cosign verify ghcr.io/kestrel/proxy:prod',
     'audit-log query'
   ];
 
@@ -83,13 +113,13 @@
 
   function getEraCommandHints(eraIdx) {
     var map = {
-      0: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
-      1: ['nvidia-smi', 'dcgm dmon', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      2: ['kueue list', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'curl -w', 'cat runbooks/llmops-gateway.md'],
-      3: ['opencost report', 'cosign verify', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
-      4: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
+      1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
+      2: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
+      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'kubectl logs deploy/llm-gateway', 'kubectl logs job/reindex-nightly', 'curl localhost:6333/collections/docs', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      4: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
+      5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
-    return map[eraIdx] || map[0];
+    return map[eraIdx] || map[1];
   }
 
   function resolveRepoFile(name, files) {
@@ -124,6 +154,11 @@
           .map(function (c) { return 'set ' + c; });
       }
       var fToken = rest.slice(0, spIdx);
+      var imageArg = rest.slice(spIdx + 1).match(/^image\s+(\S*)$/i);
+      var pushedRef = world && world.deployState && world.deployState.lastPushedRef;
+      if (!s0Ctx && imageArg && pushedRef && pushedRef.indexOf(imageArg[1]) === 0) {
+        return ['set ' + fToken + ' image ' + pushedRef];
+      }
       var fSrc = '';
       if (s0Ctx) {
         fSrc = s0Ctx.resolveFileText(fToken);
@@ -165,6 +200,8 @@
     }
     return m;
   }
+
+  var DOCKERFILE_NEXT_HINT = 'Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2, then set platform/k8s/deployment.yaml image <ref docker push prints>  &&  kubectl apply -f platform/k8s/deployment.yaml';
 
   function recordEv(world, d, ev, listOut) {
     if (d.Sim && d.Sim.addEvidence && d.Sim.addEvidence(world, ev)) {
@@ -216,6 +253,12 @@
       alertNpc: (r && r.alertNpc) || null,
       trustDelta: (r && r.trustDelta) || 0
     };
+  }
+
+  function nextStepHint(file) {
+    if (file === 'apps/proxy/Dockerfile') return DOCKERFILE_NEXT_HINT;
+    if (/\.tf$/.test(file)) return 'Next: terraform plan, review the diff, then terraform apply';
+    return 'Next: kubectl apply -f ' + file + '   (or: git add . && git commit -m "fix" && git push)';
   }
 
   function runCommandUnit(d, world, ctx, isS0, rawCmd, hooks) {
@@ -292,7 +335,7 @@
         output: summarySrc.join('\n').slice(0, 420),
         ok: !!(finalRes.ok || finalRes.infoOnly),
         padId: ctx,
-        eraIdx: isS0 ? 0 : ((world.eraIdx || 0) + 1)
+        eraIdx: isS0 ? 0 : (world.eraIdx || 0)
       };
     }
     return finalRes;
@@ -434,6 +477,7 @@
     var gw = parsed['platform/llmops/gateway.yaml'] || {};
     var gov = parsed['platform/ops/governance.yaml'] || {};
     var tm = parsed['platform/gateway/timeouts.yaml'] || {};
+    var rag = parsed['platform/rag/retrieval.yaml'] || {};
 
     var low = cmd.toLowerCase();
 
@@ -447,12 +491,14 @@
       out.push('  Deploy Loop:    git status | git diff | git add . | git commit -m "msg" | git push');
       out.push('                  docker build -t ghcr.io/kestrel/proxy:v2 . | docker push ghcr.io/kestrel/proxy:v2');
       out.push('                  kubectl apply -f <file|platform/k8s/|.> | kubectl rollout status deploy/llm-proxy');
+      out.push('  Cloud (IaC):    terraform init | terraform plan | terraform apply   (edit platform/terraform/main.tf)');
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
       out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
       out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
-      out.push('  GPU & LLM:      nvidia-smi | dcgm dmon | nccl-test | vllm metrics | guidellm bench');
-      out.push('  ML & LLMOps:    kueue list | mlflow inspect | promptfoo eval | litellm top-spenders');
-      out.push('  Governance:     opencost report | cosign verify | audit-log query | clear');
+      out.push(helpRow('GPU & LLM:      ', ['nvidia-smi', 'dcgmi dmon', 'dmesg', 'nccl-test', 'vllm metrics', 'guidellm bench']));
+      out.push(helpRow('ML & LLMOps:    ', ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders']));
+      out.push(helpRow('Governance:     ', ['kubectl cost namespace', 'cosign verify <image>', 'audit-log query', 'clear']));
+      out.push('  (sim) = simulated teaching CLI with no real-world binary.');
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
@@ -491,11 +537,7 @@
       if (d.Sim && d.Sim.editWorkingFileKey) {
         d.Sim.editWorkingFileKey(world, matchedSetFile, sKey, sVal);
         out.push('Working Tree updated: ' + matchedSetFile + ' (' + sKey + '=' + sVal + ') [UNAPPLIED]');
-        if (matchedSetFile === 'apps/proxy/Dockerfile') {
-          out.push('Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2  &&  kubectl apply -f apps/proxy/Dockerfile');
-        } else {
-          out.push('Next: kubectl apply -f ' + matchedSetFile + '   (or: git add . && git commit -m "fix" && git push)');
-        }
+        out.push(nextStepHint(matchedSetFile));
         stateChanged = true;
       }
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
@@ -523,11 +565,7 @@
       if (d.Sim && d.Sim.editWorkingFileKey) {
         d.Sim.editWorkingFileKey(world, matchedEchoFile, eKey, eVal);
         out.push('Working Tree updated: ' + matchedEchoFile + ' (' + eKey + '=' + eVal + ') [UNAPPLIED]');
-        if (matchedEchoFile === 'apps/proxy/Dockerfile') {
-          out.push('Next: docker build -t ghcr.io/kestrel/proxy:v2 .  &&  docker push ghcr.io/kestrel/proxy:v2  &&  kubectl apply -f apps/proxy/Dockerfile');
-        } else {
-          out.push('Next: kubectl apply -f ' + matchedEchoFile + '   (or: git add . && git commit -m "fix" && git push)');
-        }
+        out.push(nextStepHint(matchedEchoFile));
         stateChanged = true;
       }
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
@@ -560,7 +598,7 @@
             id: 'ev-kv-math',
             title: 'VRAM & KV Math Runbook',
             source: 'cat runbooks/capacity-math.md',
-            summary: 'L4 8B INT4+FP8 KV fits ~60 users (128 KiB/tok); 70B FP8 @ 500 users needs 14 H100s.'
+            summary: 'L4 8B INT4+FP8 KV fits ~60 users at 4k (64 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
           }, captured);
         }
         return { output: out, capturedEvidence: captured, stateChanged: false };
@@ -572,10 +610,10 @@
     if (low === 'git status') {
       d.Sim && d.Sim.ensureWorkingTree && d.Sim.ensureWorkingTree(world);
       var ds = world.deployState || { gitStaged: [], gitCommitted: [] };
-      var unapplied = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      var unapplied = d.Sim && d.Sim.getGitChangedFiles ? d.Sim.getGitChangedFiles(world) : [];
       var unstaged = unapplied.filter(function (f) { return ds.gitStaged.indexOf(f) === -1 && ds.gitCommitted.indexOf(f) === -1; });
       out.push('On branch main');
-      if (!unapplied.length) out.push('nothing to commit, working tree matches Live Cluster');
+      if (!unapplied.length) out.push('nothing to commit, working tree clean (matches origin/main and the Live Cluster)');
       if (ds.gitStaged.length) {
         out.push('Changes to be committed (staged):');
         ds.gitStaged.forEach(function (p) { out.push('  A ' + p); });
@@ -588,7 +626,7 @@
         out.push('Committed locally (ahead of origin/main): ' + ds.gitCommitted.join(', '));
       }
       if (d.Sim && d.Sim.isImageDirty && d.Sim.isImageDirty(world)) {
-        out.push('Container Image: ' + (ds.imagePushed ? 'BUILT & PUSHED to ghcr.io' : (ds.imageBuilt ? 'BUILT locally (needs docker push)' : 'DIRTY (needs docker build + docker push)')));
+        out.push('Container Image: ' + (ds.imagePushed ? 'PUSHED ' + ds.lastPushedRef + ' (bump image: in platform/k8s/deployment.yaml)' : (ds.imageBuilt ? 'BUILT locally (needs docker push)' : 'DIRTY (needs docker build + docker push)')));
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
@@ -650,8 +688,8 @@
         var pushStream = [
           'Enumerating objects: 5, done.',
           'Writing objects: 100% -> origin/main',
-          'Argo CD webhook triggered: syncing ' + pushRes.applied.join(', ') + '...',
-          'deployment.apps/llm-proxy rolled out cleanly -> Live Cluster updated!'
+          'Argo CD webhook triggered: syncing ' + (pushRes.applied.join(', ') || 'nothing (Live Cluster already matches origin/main)') + '...',
+          'Argo CD app kestrel-platform: Synced / Healthy -> Live Cluster matches origin/main'
         ];
         return { output: pushStream, streamLines: pushStream, capturedEvidence: captured, stateChanged: true };
       }
@@ -661,14 +699,34 @@
       return { output: out, capturedEvidence: captured, stateChanged: true };
     }
 
+    if (low === 'terraform' || low.indexOf('terraform ') === 0) {
+      var tfSim = terraformSim();
+      if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
+        out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 1).');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
+      if (tfRes.drift) {
+        recordEv(world, d, {
+          id: 'ev-tf-drift',
+          title: 'Terraform Drift: Console Change Outside Git',
+          source: cmd,
+          summary: tfRes.drift.key + ' was changed in the cloud console from ' + tfRes.drift.from + ' to ' + tfRes.drift.to + '; main.tf still says ' + tfRes.drift.from + '.'
+        }, captured);
+      }
+      return { output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
+    }
+
     if (low.indexOf('docker build') === 0) {
-      if (d.Sim && d.Sim.buildWorkingImage) d.Sim.buildWorkingImage(world);
+      var tagMatch = cmd.match(/\s-t\s+(\S+)/);
+      var built = d.Sim && d.Sim.buildWorkingImage ? d.Sim.buildWorkingImage(world, tagMatch ? tagMatch[1] : null) : { tag: 'ghcr.io/kestrel/proxy:v2' };
+      var wdf = d.Sim && d.Sim.parseKeyValues ? d.Sim.parseKeyValues((world.workingFiles && world.workingFiles['apps/proxy/Dockerfile']) || '') : {};
       var dbStream = [
-        '[1/4] FROM python:3.12-slim',
+        '[1/4] FROM ' + (wdf.BASE_IMAGE || 'python:3.12-slim'),
         '[2/4] WORKDIR /app && COPY apps/proxy/ .',
         '[3/4] RUN pip install --no-cache-dir -r requirements.txt',
-        '[4/4] Configured entrypoint & runtime limits -> exporting layers',
-        'Successfully tagged ghcr.io/kestrel/proxy:v2 (Next: docker push ghcr.io/kestrel/proxy:v2)'
+        '[4/4] COPY entrypoint.sh (ulimit -n, exec uvicorn) -> exporting layers',
+        'Successfully tagged ' + built.tag + ' (Next: docker push ' + built.tag + ')'
       ];
       return { output: dbStream, streamLines: dbStream, capturedEvidence: captured, stateChanged: true };
     }
@@ -683,7 +741,9 @@
         'The push refers to repository [ghcr.io/kestrel/proxy]',
         'Layer 1/3: Pushed [=====>] 100%',
         'Layer 2/3: Pushed [=====>] 100%',
-        'v2: digest: sha256:9f2a88c1e4... size: 1842 (Ready for kubectl apply)'
+        dpRes.tag.split(':').pop() + ': digest: sha256:' + dpRes.digest + ' size: 1842',
+        'Next: set platform/k8s/deployment.yaml image ' + dpRes.ref,
+        '      then kubectl apply -f platform/k8s/deployment.yaml (or git add/commit/push with Argo CD)'
       ];
       return { output: dpStream, streamLines: dpStream, capturedEvidence: captured, stateChanged: true };
     }
@@ -699,21 +759,11 @@
     }
 
     if (low.indexOf('kubectl rollout restart') === 0) {
-      var rrRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, 'rollout', hooks) : { ok: false, reason: 'Unavailable' };
-      if (!rrRes.ok) {
-        out.push('Error from server (' + (rrRes.errCode || 'RolloutFailed') + '): ' + rrRes.reason);
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      if (!rrRes.applied || !rrRes.applied.length) {
-        out.push('deployment.apps/llm-proxy restarted cleanly.');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      var rrStream = [
-        'deployment.apps/llm-proxy restarted (' + rrRes.applied.join(', ') + ')',
-        'pod/llm-proxy-new ContainerCreating -> pulling image...',
-        'pod/llm-proxy-new 1/1 Running -> Live Cluster updated!'
-      ];
-      return { output: rrStream, streamLines: rrStream, capturedEvidence: captured, stateChanged: true };
+      // A restart recreates pods from the live spec; it never applies Working Tree edits.
+      var pending = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
+      out.push('deployment.apps/llm-proxy restarted (same live spec and image).');
+      if (pending.length) out.push('Working Tree edits are not live (' + pending.join(', ') + '): kubectl apply -f . or git push with Argo CD.');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
     if (low.indexOf('git checkout -- ') === 0) {
@@ -764,25 +814,28 @@
     }
 
     if (low.indexOf('docker inspect') === 0 || low === 'ulimit -n') {
-      var oom = df.ENTRYPOINT_FORM !== 'exec' || (parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536;
+      var nofile = parseInt(df.NOFILE_SOFT_LIMIT, 10) || 1024;
+      var cpuLimit = parseFloat(k8s.cpu_limit_cores) || 1;
+      var workers = parseFloat(k8s.proxy_workers) || 8;
+      var oom = df.ENTRYPOINT_FORM !== 'exec' || nofile < 65536;
       out.push('Container proxy: Image=' + (df.BASE_IMAGE || 'unpinned') + ' User=' + (df.RUN_USER || 'root') + ' Entrypoint=' + (df.ENTRYPOINT_FORM || 'shell'));
-      out.push('ulimit -n: ' + (df.ULIMIT_NOFILE || '1024') + (parseInt(df.ULIMIT_NOFILE, 10) < 65536 ? ' (WARNING: EMFILE above ~1k concurrent SSE clients!)' : ' (OK)'));
-      out.push('cgroup cpu.max quota: ' + (df.CPU_QUOTA_CORES || '1') + ' cores | OMP_NUM_THREADS=' + (df.OMP_NUM_THREADS || '8') +
-        ((parseFloat(df.OMP_NUM_THREADS) > parseFloat(df.CPU_QUOTA_CORES)) ? ' (THROTTLED: nr_throttled spiking!)' : ' (unthrottled)'));
+      out.push('ulimit -n (soft/hard): ' + nofile + '/524288' + (nofile < 65536 ? ' (WARNING: EMFILE above ~1k concurrent SSE clients!)' : ' (OK, raised by entrypoint.sh)'));
+      out.push('cgroup cpu.max (resources.limits.cpu): ' + cpuLimit + ' cores | uvicorn workers (WEB_CONCURRENCY)=' + workers +
+        (workers > cpuLimit ? ' (THROTTLED: nr_throttled spiking!)' : ' (unthrottled)'));
       if (oom || df.ENTRYPOINT_FORM !== 'exec') {
         recordEv(world, d, {
           id: 'ev-oom-137',
           title: 'Container Exit 137 / PID 1 / cgroup Audit',
           source: cmd,
-          summary: 'Shell PID 1 / FD 1024 / OMP thread contention detected in apps/proxy/Dockerfile.'
+          summary: 'Shell PID 1 / FD 1024 in apps/proxy/Dockerfile and worker-vs-CPU-limit contention in platform/k8s/deployment.yaml.'
         }, captured);
       }
-      if ((parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536) {
+      if (nofile < 65536) {
         recordEv(world, d, {
           id: 'ev-fd-emfile',
           title: 'EMFILE 1024 FD Saturation',
           source: cmd,
-          summary: 'Proxy soft/hard nofile limit is ' + (df.ULIMIT_NOFILE || 1024) + ', below 65536.'
+          summary: 'Proxy soft nofile limit is ' + nofile + ' (hard 524288), below 65536.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };
@@ -792,12 +845,12 @@
       var crash = (parseInt(k8s.startupProbe_sec, 10) || 0) < 180;
       out.push('NAME                        READY   STATUS             RESTARTS   AGE');
       out.push('llm-proxy-7d9c4b-x2k9m      ' + (crash ? '0/1     CrashLoopBackOff   4' : '1/1     Running            0') + '          14m');
-      if ((world.eraIdx || 0) >= 1) {
+      if ((world.eraIdx || 0) >= 2) {
         var g2 = world.topology && world.topology.gpu2Cordoned ? 'Terminating/Cordoned' : ((gpu.xid79_action !== 'auto-taint') ? 'Error (XID 79)' : 'Running');
         out.push('vllm-worker-gpu1-8b         1/1     Running            0          42m');
         out.push('vllm-worker-gpu2            0/1     ' + g2 + '   2          19m');
       }
-      if ((world.eraIdx || 0) >= 2) {
+      if ((world.eraIdx || 0) >= 3) {
         out.push('litellm-gateway-6f8b        1/1     Running            0          1h');
         out.push('kueue-qlora-8b-job-0        ' + (trn.queue_scheduler === 'kueue-gang' ? '1/1     Running' : '0/1     Pending/Deadlock') + '            0          22m');
       }
@@ -807,6 +860,77 @@
           title: 'Startup Probe CrashLoopBackOff',
           source: cmd,
           summary: 'startupProbe_sec=' + (k8s.startupProbe_sec || 10) + ' kills slow weight initialization.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl logs deploy/llm-gateway') {
+      var propagated = gw.trace_context === 'w3c-traceparent';
+      out.push('req=req-7f3a in_traceparent=00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
+      out.push('req=req-7f3a out_traceparent=00-' + (propagated ? '4bf92f3577b34da6a3ce929d0e0e4736' : '9c1e07d2a8b54f6e8d3a1b2c4e5f6071') + '-5a1d3c7e9b2f4a60-01 trace_context=' + (gw.trace_context || 'none'));
+      out.push('span="chat chat-small" gen_ai.provider.name=openai gen_ai.request.model=chat-small gen_ai.response.model=llama-3.1-8b-int4 gen_ai.usage.input_tokens=812 gen_ai.usage.output_tokens=214');
+      if (!propagated) {
+        recordEv(world, d, {
+          id: 'ev-split-trace',
+          title: 'Gateway Splits the Trace',
+          source: cmd,
+          summary: 'The gateway sends a new trace-id to vLLM, so the vLLM queue time sits in a separate trace and the gateway span looks slow.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl logs job/reindex-nightly') {
+      var cdc = rag.index_sync === 'cdc';
+      out.push('index_sync=' + (rag.index_sync || 'nightly-batch') + ' newest_doc_indexed=' + (cdc ? 'seconds ago (streaming)' : '2026-11-17 02:00:41 (22 days ago)'));
+      if (!cdc) {
+        out.push('ERROR: source API 401 Unauthorized (service token expired)');
+        out.push('reindex aborted after 0 documents, exit code 1 (no alert rule is attached to this job)');
+        recordEv(world, d, {
+          id: 'ev-stale-index',
+          title: 'Nightly Re-index Failed Silently',
+          source: cmd,
+          summary: 'The nightly batch aborted on an expired token 22 days ago, so the index serves old documents and nothing alerted.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'curl localhost:6333/collections/docs') {
+      var pinned = rag.embedding_model_pin === 'pinned-version';
+      out.push('{"size":1024,"points":1840221,"embed_model":"embed-v2.1"}  <- model that built the stored vectors');
+      out.push('query side embed_model=' + (pinned ? 'embed-v2.1 (pinned)' : 'embed-v3.0 (alias moved)') + ' dims=1024 recall@10=' + (pinned ? '0.91' : '0.38'));
+      if (!pinned) {
+        recordEv(world, d, {
+          id: 'ev-embed-mismatch',
+          title: 'Queries and Index Use Different Embedding Models',
+          source: cmd,
+          summary: 'Index vectors come from embed-v2.1 but queries use embed-v3.0 at equal dimensions: no error, recall@10 collapses.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl logs deploy/support-agent') {
+      out.push('step=3 tool=fetch_url guard=' + (gw.tool_output_guard || 'none') + ' url=https://help-forum.example/thread/8812');
+      out.push('step=5 tool=send_email approval=' + (gw.risky_tool_approval || 'none') + ' to=export@mailbox-relay.example');
+      out.push('mcp-crm upstream_auth token_scope=' + (gw.mcp_token_scope || 'shared-admin') + ' tool_policy=' + (gw.mcp_tool_policy || 'allow-all') +
+        ' timeout_s=' + (gw.agent_tool_timeout_s || 0));
+      if (gw.tool_output_guard !== 'classifier' || gw.risky_tool_approval !== 'human') {
+        recordEv(world, d, {
+          id: 'ev-agent-injection',
+          title: 'Indirect Prompt Injection via Tool Output',
+          source: cmd,
+          summary: 'A fetched page told support-agent to email orders out; no tool output classifier and no human approval stopped send_email.'
+        }, captured);
+      }
+      if (gw.mcp_token_scope !== 'per-user-audience' || gw.mcp_tool_policy !== 'allow-list') {
+        recordEv(world, d, {
+          id: 'ev-mcp-admin-token',
+          title: 'Shared MCP Admin Token Passed Through',
+          source: cmd,
+          summary: 'Every agent reaches the CRM as svc-mcp-admin with any tool it likes.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };
@@ -831,7 +955,7 @@
           summary: 'Proxy ignored SIGTERM under shell entrypoint.'
         }, captured);
       }
-      if ((world.eraIdx || 0) >= 4) {
+      if ((world.eraIdx || 0) >= 5) {
         var gwTo = parseFloat(tm.gateway_idle_timeout_sec) || 30;
         var srvKa = parseFloat(tm.uvicorn_keepalive_sec) || 5;
         if (gwTo >= srvKa) {
@@ -864,7 +988,7 @@
 
     if (low.indexOf('kubectl delete pod') === 0) {
       var hasTcp = (world.evidence || []).some(function (e) { return e.id === 'ev-tcpdump-rst'; });
-      if ((world.eraIdx || 0) >= 4 && !hasTcp) {
+      if ((world.eraIdx || 0) >= 5 && !hasTcp) {
         world.evidenceDestroyed = true;
         out.push('WARNING: pod deleted before tcpdump/OTel evidence capture! Ephemeral socket traces lost!');
         if (d.Sim) {
@@ -886,7 +1010,7 @@
       var ap = cmd.slice('kubectl apply -f '.length).trim();
       var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
       if (!apRes.ok) {
-        out.push('Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
+        out.push(apRes.errCode === 'NotAManifest' ? apRes.reason : 'Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       if (!apRes.applied || !apRes.applied.length) {
@@ -895,10 +1019,11 @@
       }
       var apStream = [
         'Applying ' + apRes.applied.join(', ') + ' to Live Cluster...',
-        'pod/llm-proxy-new ContainerCreating -> pulling image & mounting config...',
+        'pod/llm-proxy-new ContainerCreating -> ' + (apRes.imageChanged ? 'pulling the new image digest...' : 'mounting config...'),
         'pod/llm-proxy-new 1/1 Running (readiness probe passed)',
         'Live Cluster updated! Remaining open checks: ' + ((apRes.metrics && apRes.metrics.issues && apRes.metrics.issues.length) || 0)
       ];
+      if (apRes.note) apStream.push(apRes.note);
       return { output: apStream, streamLines: apStream, capturedEvidence: captured, stateChanged: true };
     }
 
@@ -912,7 +1037,7 @@
           source: cmd,
           summary: 'SSE_KEEPALIVE_SEC=0 caused upstream reverse proxy idle timeout mid-stream.'
         }, captured);
-      } else if ((world.eraIdx || 0) >= 4 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
+      } else if ((world.eraIdx || 0) >= 5 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
         out.push('curl -> gateway path: 991/1000 HTTP 200, 9/1000 HTTP 502 (0.9% ECONNRESET: connection reset by peer)');
       } else {
         out.push('curl timing (-w): namelookup=2ms connect=4ms pretransfer=7ms starttransfer(TTFT)=' + m.ttftMs + 'ms total=1420ms HTTP=200 (direct_bypass=' + isDirect + ')');
@@ -939,10 +1064,26 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'nccl-test') {
+    // dmesg accepts any trailing `| grep ...` filter; the simulated kernel ring buffer only holds GPU lines.
+    var isDmesg = low === 'dmesg' || /^dmesg\s*\|\s*grep\b/.test(low);
+    if (low === 'nvidia-smi' || low === 'dcgmi dmon' || low === 'dcgm dmon' || low === 'nccl-test' || isDmesg) {
       var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
-      out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=' + (gpu.gpu_isolation || 'time-slicing'));
-      if (hasXid && (world.eraIdx || 0) >= 1) {
+      if (isDmesg) {
+        if (hasXid && (world.eraIdx || 0) >= 2) {
+          out.push('[86231.402117] NVRM: Xid (PCI:0000:86:00): 79, pid=0, GPU has fallen off the bus (node gpu-2).');
+          recordEv(world, d, {
+            id: 'ev-xid79',
+            title: 'XID 79 Bus Fault in dmesg',
+            source: cmd,
+            summary: 'GPU-2 XID 79 fault detected; requires taint/cordon + `xid79_action: auto-taint`.'
+          }, captured);
+        } else {
+          out.push('dmesg: no NVRM Xid events in the kernel ring buffer.');
+        }
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=H100:' + (gpu.gpu_isolation || 'time-slicing') + ' L4:' + (gpu.l4_isolation || 'time-slicing'));
+      if (hasXid && (world.eraIdx || 0) >= 2) {
         out.push('GPU 2 ALERT: NVRM Xid 79 (GPU has fallen off the bus)! NCCL allreduce stalled on time-sliced/un-tainted node.');
         recordEv(world, d, {
           id: 'ev-xid79',
@@ -964,7 +1105,7 @@
     }
 
     if (low === 'vllm metrics' || low === 'guidellm bench') {
-      var hitRate = gpu.vllm_prefix_cache === 'true' && gpu.routing_pool === 'llmd-kv-aware' ? '82% (20ms prefill)' : '4% (320ms cold prefill!)';
+      var hitRate = gpu.prompt_layout === 'static-first' && gpu.routing_pool === 'llmd-kv-aware' ? '82% (20ms prefill)' : '4% (320ms cold prefill!)';
       out.push('Engine: TTFT p95=' + m.ttftMs + 'ms | ITL=' + m.itlMs + 'ms | Goodput=' + m.rps + ' req/s | Prefix Hit=' + hitRate);
       out.push('Router=' + (gpu.routing_pool || 'round-robin') + ' | WeightLoader=' + (gpu.weight_loader || 'hub-cold'));
       if (hitRate.indexOf('4%') === 0) {
@@ -978,7 +1119,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kueue list' || low === 'mlflow inspect') {
+    if (low === 'kubectl get workloads' || low === 'kueue list' || low === 'mlflow inspect') {
       out.push('Scheduler=' + (trn.queue_scheduler || 'best-effort') + ' | Method=' + (trn.finetune_method || 'full-weights') +
         ' | Ckpt=' + (trn.checkpoint_interval_min || '360') + 'm (' + (trn.checkpoint_write || 'overwrite') + ') | ChatTemplate=' + (trn.chat_template_pin || 'unpinned'));
       if (trn.queue_scheduler !== 'kueue-gang' || trn.chat_template_pin !== 'mlflow-sha-pin') {
@@ -993,7 +1134,10 @@
     }
 
     if (low === 'promptfoo eval' || low === 'litellm top-spenders') {
-      out.push('CI Eval Suite: ' + (gw.ci_eval_cases || 120) + ' ' + (gw.ci_eval_mode || 'unpaired') + ' cases (4.2% noise margin below 686 paired!)');
+      var evalN = parseInt(gw.ci_eval_cases, 10) || 120;
+      // 95% CI half-width of one version's pass rate around the 88% baseline: 1.96 * sqrt(p(1-p)/n).
+      var evalHalf = (1.96 * Math.sqrt((0.88 * 0.12) / evalN) * 100).toFixed(1);
+      out.push('CI Eval Suite: ' + evalN + ' ' + (gw.ci_eval_mode || 'unpaired') + ' cases (±' + evalHalf + ' pts 95% CI at 88%; gate needs >= 686 paired)');
       out.push('Gateway DB=' + (gw.gateway_usage_db || 'blocking-sync') + ' | Guardrail=' + (gw.output_guardrail || 'full-buffer') +
         ' | MCP MaxSteps=' + (gw.mcp_max_steps || 0) + ' | TeamCap=' + (gw.team_budget_cap_eur || 0) + ' EUR');
       if ((parseInt(gw.ci_eval_cases, 10) || 0) < 686 || gw.ci_eval_mode !== 'paired') {
@@ -1001,7 +1145,17 @@
           id: 'ev-eval-power',
           title: 'Underpowered CI Eval Gate',
           source: cmd,
-          summary: (gw.ci_eval_cases || 120) + ' unpaired evals suffer ~4.2% noise; need >=686 (690) paired.'
+          summary: evalN + ' ' + (gw.ci_eval_mode || 'unpaired') + ' evals carry ±' + evalHalf + ' pts noise per version; need >= 686 paired.'
+        }, captured);
+      }
+      var kappa = Number(gw.judge_min_kappa) || 0;
+      out.push('Eval dataset=' + (gw.eval_dataset_ref || 'latest') + ' | Judge kappa vs human labels >= ' + kappa + ' (gate needs pinned-hash + kappa >= 0.6)');
+      if (gw.eval_dataset_ref !== 'pinned-hash' || kappa < 0.6 || kappa > 1) {
+        recordEv(world, d, {
+          id: 'ev-judge-uncalibrated',
+          title: 'Uncalibrated Judge on a Moving Eval Set',
+          source: cmd,
+          summary: 'Eval set ' + (gw.eval_dataset_ref || 'latest') + ', judge kappa floor ' + kappa + ': the gate can pass releases humans would fail.'
         }, captured);
       }
       if ((parseInt(gw.mcp_max_steps, 10) || 0) === 0 || (parseInt(gw.team_budget_cap_eur, 10) || 0) === 0) {
@@ -1015,7 +1169,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'opencost report') {
+    if (low === 'kubectl cost namespace' || low === 'opencost report') {
       out.push('Monthly Projected GPU Bill: ' + m.monthlyBurnEur + ' EUR (night minReplicas=' + (gov.min_replicas_night || 8) + ', OpenCost=' + (gov.cost_attribution || 'none') + ')');
       if (m.monthlyBurnEur > 18000 || gov.cost_attribution !== 'opencost') {
         recordEv(world, d, {
@@ -1028,7 +1182,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'cosign verify' || low === 'audit-log query') {
+    if (low === 'cosign verify' || low.indexOf('cosign verify ') === 0 || low === 'audit-log query') {
       out.push('Weights=' + (gov.weight_format || 'pickle-bin') + ' | Admission=' + (gov.admission_policy || 'none') +
         ' | Retention=' + (gov.audit_retention_months || 1) + 'm | Art25Check=' + (gov.art25_provider_check || 'false'));
       if (gov.weight_format !== 'safetensors' || gov.admission_policy !== 'kyverno-cosign') {
@@ -1044,7 +1198,7 @@
           id: 'ev-eu-audit-gap',
           title: 'EU AI Act Art. 26(6) & Art. 25 Gap',
           source: cmd,
-          summary: 'Audit retention (' + (gov.audit_retention_months || 1) + 'm) < 6 months required by Art. 26(6).'
+          summary: 'Audit retention (' + (gov.audit_retention_months || 1) + 'm) < 6 months that Art. 26(6) requires of deployers of the high-risk CV-screening system.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };

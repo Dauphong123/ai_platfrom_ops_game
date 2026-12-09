@@ -13,7 +13,7 @@ Era 0 (Ground Zero) is a full **Era**, so it becomes index 0 of the Era list rat
 - Existing saves need an `eraIdx` migration and a one-time conversion of linear timeline nodes into a single-branch tree.
 - Each Era needs a defined canonical end-of-Era stack to fill jumps from.
 - Each Era carries a hand-authored **Canonical Stack** delta (passing but brittle: exit targets met, optional hardening left at defaults) applied cumulatively on top of the previous Era's; a test asserts each cumulative result clears that Era's exit targets.
-- A jump applies only the skipped Eras' deltas, so work the engineer did in Eras they actually played is kept.
+- A jump applies only the skipped Eras' deltas, so work the engineer did in Eras they actually played is kept. The skipped Eras of a jump from Era a to Era b are a through b-1: the engineer lands at the start of Era b, and the Era they left counts as skipped unless it already has an outcome.
 - A delta overwrites a key only if it still equals the repo default; any key the engineer touched is kept, so no "stronger value" ordering is needed.
 - Deltas cover topology and deploy state too: a jumped Era arrives fully applied to the Live Cluster, and any pre-jump unapplied Working Tree changes stay unapplied and are flagged on the Mission Panel.
 - Era 0's Canonical Stack is ADR-0005's minimal working base; skipping Era 0 is simply a jump from Era 0 to Era 1.

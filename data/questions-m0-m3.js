@@ -379,7 +379,7 @@
       id: 'm2-q4',
       moduleId: 'm2',
       type: 'choice',
-      prompt: 'In Lab 3 (Zero-error rollout), removing `lifecycle.preStop: sleep 5` causes a few connection errors during rollout/drain even though `terminationGracePeriodSeconds: 60` is set. Why?',
+      prompt: 'In Lab 3 (Zero-error rollout), removing `lifecycle.preStop: sleep 15` causes a few connection errors during rollout/drain even though `terminationGracePeriodSeconds: 60` is set. Why?',
       options: [
         'Without preStop sleep, the pod closes its listening socket immediately upon SIGTERM before kube-proxy/Gateway endpoints finish removing it from load-balancing',
         'preStop is required by Kubernetes to allocate a PodDisruptionBudget',
@@ -387,7 +387,7 @@
         'uvicorn refuses to bind port 8080 without a preStop hook'
       ],
       answer: 0,
-      explanation: 'Deleting a pod runs endpoint removal and SIGTERM delivery in parallel. A `preStop: sleep 5` lets the pod stay alive while all upstream load balancers drop its IP from endpoints.'
+      explanation: 'Deleting a pod runs endpoint removal and SIGTERM delivery in parallel. A `preStop: sleep 15` lets the pod stay alive while all upstream load balancers drop its IP from endpoints.'
     },
     {
       id: 'm2-q5',
@@ -408,15 +408,15 @@
       id: 'm2-q6',
       moduleId: 'm2',
       type: 'choice',
-      prompt: 'You applied a default-deny NetworkPolicy in `team-b`, yet a pod in `team-a` still successfully curls `http://svc.team-b` inside your local `kind` cluster. Why?',
+      prompt: 'You applied a default-deny NetworkPolicy in `team-b`, yet a pod in `team-a` still successfully curls `http://svc.team-b` inside a cluster whose only CNI is Flannel. Why?',
       options: [
         'NetworkPolicy only blocks UDP, not HTTP TCP traffic',
-        'kind\'s default CNI (kindnet) does not enforce NetworkPolicy; you must install Calico or Cilium',
+        'Flannel does not enforce NetworkPolicy; you need an enforcing CNI such as Calico or Cilium',
         'ResourceQuota overrides NetworkPolicy inside namespaces',
         'ServiceAccounts automatically bypass NetworkPolicies'
       ],
       answer: 1,
-      explanation: 'Lab 2 explicitly calls this out: kind\'s default CNI ignores NetworkPolicy objects. Install Calico or Cilium for NetworkPolicy enforcement.'
+      explanation: 'NetworkPolicy objects are only enforced by the CNI. Flannel ignores them, so install Calico or Cilium (or use kind >= v0.24, whose default kindnet CNI does enforce NetworkPolicy).'
     },
     {
       id: 'm2-q7',
@@ -508,6 +508,20 @@
       answer: 1,
       explanation: 'Air-gapped / on-prem environments rely on a private container registry, mirrored Helm charts/offline artifact bundles, and Ansible to provision underlying nodes.'
     },
+    {
+      id: 'm2-q14',
+      moduleId: 'm2',
+      type: 'choice',
+      prompt: 'terraform plan shows the GPU node pool max_size changing from 10 back to 8, but nobody committed that change. What is this and what do you do?',
+      options: [
+        'A Terraform bug: delete the state file and start again',
+        'Infrastructure drift: someone raised it in the cloud console. Decide whether to edit main.tf to keep it or apply the reviewed plan to revert it',
+        'Argo CD syncing the node pool from Git',
+        'A provider upgrade that rewrites every resource'
+      ],
+      answer: 1,
+      explanation: 'Drift is a change made outside Terraform. The plan refreshes real state and shows the difference; you either codify the change in the configuration or apply to revert it, then keep the state in a locked remote backend and stop console edits.'
+    },
 
     // ================= MODULE 3 (13 questions) =================
     {
@@ -547,12 +561,12 @@
       prompt: 'Can you serve Llama-3.1-8B (BF16) on a SINGLE 24 GB NVIDIA L4 GPU for 200 concurrent users at 4,000 context tokens each?',
       options: [
         'Yes — 24 GB fits 200 concurrent users easily with ~200 KiB per user',
-        'No — ~15 GiB weights + ~1.5 GiB activations leave only ~4 GiB for KV (~30,000 tokens -> ~7 users @ 4k ctx; even INT4+FP8 KV only reaches ~60)',
+        'No — ~15 GiB weights + ~1.5 GiB activations leave only ~3.7 GiB for KV (~30,000 tokens -> ~7 users @ 4k ctx; even INT4+FP8 KV only reaches ~60 @ 4k)',
         'Yes, if you set gpu_memory_utilization to 0.4',
         'No, because L4 GPUs cannot run BF16 inference at all'
       ],
       answer: 1,
-      explanation: 'On 24 GB (~22.5 GiB * 0.9 - 15 - 1.5 = ~4 GiB KV), 4 GiB / 128 KiB ≈ 30,000 cached tokens -> ~7 users at 4k context. 200 users requires more replicas or larger GPUs.'
+      explanation: 'On 24 GB (22.35 GiB * 0.9 = 20.1 GiB usable - 15 - 1.5 = ~3.7 GiB KV), 3.7 GiB / 128 KiB ≈ 30,000 cached tokens -> ~7 users at 4k context. 200 users requires more replicas or larger GPUs.'
     },
     {
       id: 'm3-q5',
@@ -631,10 +645,10 @@
       moduleId: 'm3',
       type: 'terminal',
       prompt: 'In Lab 2, `bench/capacity.py` predicted 31,000 KV tokens, and you check vLLM\'s startup log:',
-      terminal: 'INFO gpu_executor.py: # GPU blocks: 1850, # CPU blocks: 512\nINFO model_runner.py: Maximum concurrency for 4096 tokens per request: 7.23x',
+      terminal: 'INFO kv_cache_utils.py: GPU KV cache size: 29,600 tokens\nINFO kv_cache_utils.py: Maximum concurrency for 4,096 tokens per request: 7.23x',
       options: [
-        'vLLM failed because GPU blocks are below 2,000',
-        '1850 blocks * 16 tokens/block = 29,600 tokens (~7.23x @ 4k ctx) — matches within ~4.5% (passes the <20% tolerance!)',
+        'vLLM failed because the KV cache is under 31,000 tokens',
+        '29,600 tokens (~7.23x @ 4k ctx) vs the 31,000 prediction — off by ~4.5%, inside the <20% tolerance!',
         'The prediction missed by 80% because GB vs GiB is off by 10x',
         'vLLM is swapping KV cache to disk'
       ],
@@ -668,6 +682,48 @@
       ],
       answer: 1,
       explanation: 'The Capstone Milestone 3 rubric explicitly notes: "it stands out if the report also explains one prediction that was wrong and why."'
+    },
+    {
+      id: 'm3-q14',
+      moduleId: 'm3',
+      type: 'choice',
+      prompt: 'A MoE model has 140B total parameters but only 20B active per token. How do you size it on GPUs?',
+      options: [
+        'Budget memory for 20B parameters because only the active experts are ever loaded',
+        'Budget weight memory for all experts (140B total parameters); decode reads roughly the 20B active parameters per token',
+        'Budget 140B for decode speed and 20B for memory',
+        'MoE models need no KV cache'
+      ],
+      answer: 1,
+      explanation: 'Every expert must be resident because the router can pick any of them, so weight memory follows total parameters. Compute and the per-token weight read follow active parameters, which is why a MoE decodes faster than a dense model of the same total size.'
+    },
+    {
+      id: 'm3-q15',
+      moduleId: 'm3',
+      type: 'choice',
+      prompt: 'A 70B GQA model (320 KiB of BF16 KV per token) must serve 128k-token contexts. How much KV does one request need, and what is the first lever?',
+      options: [
+        'About 40 MiB; no lever is needed',
+        'About 40 GiB per request in BF16; use FP8 KV (about 20 GiB) and plan for very low concurrency per replica',
+        'About 400 GiB; buy a bigger CPU',
+        'The same as a 4k request because KV does not depend on context length'
+      ],
+      answer: 1,
+      explanation: '320 KiB x 131,072 tokens = 40 GiB per request. KV scales linearly with context, so at 128k the question becomes how many such requests fit. FP8 KV halves the cost, and offload, prefix sharing or MLA/sliding-window models are the next levers.'
+    },
+    {
+      id: 'm3-q16',
+      moduleId: 'm3',
+      type: 'choice',
+      prompt: 'Why does a 70B model in NVFP4 weigh about 37 GiB, and where does it run natively?',
+      options: [
+        'Exactly 0.5 bytes per parameter with no scales, and on any GPU',
+        'About 0.5625 bytes/param (4-bit values plus one FP8 scale per 16 values), with native kernels on Blackwell GPUs',
+        'It is 2 bytes per parameter, like BF16, on Hopper',
+        'It uses 8 bytes per parameter on AMD only'
+      ],
+      answer: 1,
+      explanation: '4 bits is 0.5 byte, and the per-16-value FP8 block scale adds 1/16 byte, so 70.6e9 x 0.5625 bytes is about 37 GiB. Native NVFP4 kernels require Blackwell; elsewhere use FP8 or INT4, and re-run evals because 4-bit loses some quality.'
     }
   ];
 

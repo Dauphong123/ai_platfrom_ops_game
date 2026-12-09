@@ -107,7 +107,7 @@
       '<div class="tool-app-head"><strong class="mono">DEPLOY PIPELINE (WORKING TREE &rarr; LIVE CLUSTER)</strong></div>' +
       '<div class="tool-app-grid">' +
       '<span class="tool-kv-pill mono ' + (unapp.length === 0 ? 'is-ok' : 'is-warn') + '">Working Tree: ' + (unapp.length === 0 ? 'Clean' : unapp.length + ' unapplied') + '</span>' +
-      '<span class="tool-kv-pill mono ' + (!imgDirty ? 'is-ok' : (ds.imagePushed ? 'is-ok' : 'is-warn')) + '">Image: ' + (!imgDirty ? 'Synced' : (ds.imagePushed ? 'Pushed ghcr.io' : (ds.imageBuilt ? 'Built (Push!)' : 'Dirty (Build!)'))) + '</span>' +
+      '<span class="tool-kv-pill mono ' + (!imgDirty ? 'is-ok' : (ds.imagePushed ? 'is-ok' : 'is-warn')) + '">Image: ' + (!imgDirty ? 'Synced' : (ds.imagePushed ? 'Pushed (bump image:)' : (ds.imageBuilt ? 'Built (Push!)' : 'Dirty (Build!)'))) + '</span>' +
       '<span class="tool-kv-pill mono ' + (ds.gitCommitted.length ? 'is-ok' : '') + '">Git: ' + ds.gitStaged.length + ' staged / ' + ds.gitCommitted.length + ' committed</span>' +
       '<span class="tool-kv-pill mono ' + (argo ? 'is-ok' : '') + '">Argo CD: ' + (argo ? 'Auto-Sync' : 'Manual kubectl') + '</span>' +
       '</div></div></div>'

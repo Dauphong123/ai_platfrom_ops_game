@@ -1,13 +1,17 @@
 {
   "project": "Kestrel AI Platform Ops",
-  "updated": "2026-11-26",
-  "note": "Features from the 2026-11-26 domain-model grilling. Terms follow GLOSSARY.md. Set \"passes\": true only after every step is verified and `node tests/verify.mjs` passes.",
+  "updated": "2026-12-07",
+  "note": "F01-F07 come from the 2026-11-26 domain-model grilling. F08-F22 come from the 2026-11-30 knowledge audit (fix wrong or outdated facts, add content missing compared with 2026 AI-platform job postings). Terms follow GLOSSARY.md. Set \"passes\": true only after every step is verified and `node tests/verify.mjs` passes.",
   "features": [
     {
       "id": "F01",
       "title": "Era 0 is index 0 of the Era list",
       "category": "core-model",
-      "adr": ["0009", "0005", "0004"],
+      "adr": [
+        "0009",
+        "0005",
+        "0004"
+      ],
       "dependsOn": [],
       "description": "Make Era 0 (Ground Zero) a full Era at index 0 of the Era list instead of the side flag `inAcademyStage`, so the Phone can rewind or jump to it like any other Era.",
       "steps": [
@@ -17,14 +21,75 @@
         "Rewind and jump from the Timeline Tree can target Era 0",
         "Era names and numbers in the HUD, Phone and toasts match the new indexing (no off-by-one)"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "completed": "2026-11-30",
+      "branch": "feature/F01-era0-index0",
+      "commit": "370261c",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Era 0 in the list + isEra0 helper",
+          "status": "done",
+          "tests": [
+            "F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"
+          ],
+          "date": "2026-11-30",
+          "commit": "769ba02"
+        },
+        {
+          "n": 2,
+          "title": "Shift per-Era data and comparisons +1",
+          "status": "done",
+          "tests": [
+            "F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"
+          ],
+          "date": "2026-11-30",
+          "commit": "769ba02"
+        },
+        {
+          "n": 3,
+          "title": "Derive inAcademyStage",
+          "status": "done",
+          "tests": [
+            "F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived"
+          ],
+          "date": "2026-11-30",
+          "commit": "769ba02"
+        },
+        {
+          "n": 4,
+          "title": "Save migration (schemaVersion 2)",
+          "status": "done",
+          "tests": [
+            "F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack"
+          ],
+          "date": "2026-11-30",
+          "commit": "4e6525e"
+        },
+        {
+          "n": 5,
+          "title": "Display numbering",
+          "status": "done",
+          "tests": [
+            "F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one"
+          ],
+          "date": "2026-11-30",
+          "commit": "370261c"
+        }
+      ],
+      "notes": "Grilling 2026-11-30: Era 0 entry id era-0 num 0 'Ground Zero', lead Maya, stations = Stage-0 pads; inAcademyStage derived via WorldSim.isEra0 (eraIdx === 0); world.schemaVersion = 2 migration shifts eraIdx and timelineNodes +1 (old inAcademyStage:true -> 0); graduating or skipping Era 0 -> eraIdx 1 (skip keeps applyMinimalEra0Base); rewind/jump to 0 re-enters the Stage-0 floor; UI uses era.num. Implementation refinement: revisiting Era 0 from a later Era stores era0ReturnIdx and graduating returns there (keeps the old revisit behaviour); rewind/jump to Era 0 go through enterEra0 and do not restore an Era 0 file snapshot, since Era 0 builds live in s0Files/academyBuild. Steps 1-3 landed in one commit because adding Era 0 at index 0 shifts every lookup at once."
     },
     {
       "id": "F02",
       "title": "Branching Timeline Tree",
       "category": "core-model",
-      "adr": ["0009"],
-      "dependsOn": ["F01"],
+      "adr": [
+        "0009"
+      ],
+      "dependsOn": [
+        "F01"
+      ],
       "description": "Rewinding or restoring a Checkpoint forks a new Timeline Branch and keeps the abandoned future as a sibling branch, instead of deleting later timeline nodes.",
       "steps": [
         "Rewinding from Era 3 to Era 1 creates a new branch; the old branch's Era 2 and Era 3 nodes still exist",
@@ -33,14 +98,99 @@
         "Each branch keeps its own Persistent Stack, Carry-Over State, Rank and Career Ending",
         "An existing linear `timelineNodes` save migrates to a single-branch tree"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "completed": "2026-12-01",
+      "created": "2026-12-01",
+      "branch": "feature/F02-branching-timeline",
+      "commit": "1ded3ea",
+      "files": [
+        "js/world-sim.js",
+        "js/state.js",
+        "js/views/phone.js",
+        "js/views/checkpoints.js",
+        "styles.css",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F02: default world and old linear saves become a single Main branch",
+        "F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future",
+        "F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust",
+        "F02: restoring a Checkpoint forks a branch and never overwrites the tree",
+        "F02: Phone Timeline lists branches and switches on click"
+      ],
+      "notes": "Grilled 2026-12-01: tree in world.timeline {activeId, branches[{id,label,parentId,forkEraIdx,createdAt,nodes,head}]}; world.timelineNodes stays the active branch nodes. Branch head = whole world + npcTrust/npcMood; XP, badges, Codex, checkpoint list, prefs are global. Switch saves current head first. Rewind to N forks (copies nodes < N). Checkpoints stamped branchId, snapshots strip world.timeline, restore forks (parent = cp.branchId or active). Revisit Era 0, Free Jump and ship do not fork (jumps are F04). No branch cap, Phone warns past ~3 MB. Phone lists branches with Switch. Linear saves migrate to single Main branch, schemaVersion 3. Branched from feature/F01-era0-index0 (stacked).",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Tree model and migration",
+          "status": "done",
+          "tests": [
+            "F02: default world and old linear saves become a single Main branch"
+          ],
+          "date": "2026-12-01",
+          "commit": "0e3c03d"
+        },
+        {
+          "n": 2,
+          "title": "Rewind forks a branch",
+          "status": "done",
+          "tests": [
+            "F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future"
+          ],
+          "date": "2026-12-01",
+          "commit": "66c2ce5"
+        },
+        {
+          "n": 3,
+          "title": "Switching keeps per-branch state",
+          "status": "done",
+          "tests": [
+            "F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust"
+          ],
+          "date": "2026-12-01",
+          "commit": "d9a1236"
+        },
+        {
+          "n": 4,
+          "title": "Checkpoint restore forks",
+          "status": "done",
+          "tests": [
+            "F02: restoring a Checkpoint forks a branch and never overwrites the tree"
+          ],
+          "date": "2026-12-01",
+          "commit": "38bb698"
+        },
+        {
+          "n": 5,
+          "title": "Phone branch list and size warning",
+          "status": "done",
+          "tests": [
+            "F02: Phone Timeline lists branches and switches on click"
+          ],
+          "date": "2026-12-01",
+          "commit": "1ded3ea"
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "done",
+          "tests": [],
+          "commit": null
+        }
+      ]
     },
     {
       "id": "F03",
       "title": "Canonical Stack data per Era",
       "category": "content",
-      "adr": ["0009", "0005"],
-      "dependsOn": ["F01"],
+      "adr": [
+        "0009",
+        "0005"
+      ],
+      "dependsOn": [
+        "F01"
+      ],
       "description": "A hand-written Canonical Stack delta for each Era: passing but brittle (exit targets met, optional hardening left at defaults so Recurring Faults can return), applied cumulatively on top of the previous Era's. It covers files, topology and deploy state. Era 0's delta is ADR-0005's minimal working base.",
       "steps": [
         "Each entry in the Era list carries a Canonical Stack delta",
@@ -48,30 +198,191 @@
         "A test applies the deltas cumulatively and asserts each result clears that Era's exit targets",
         "A test asserts at least one of each Era's Recurring Faults is still unresolved on the Canonical Stack"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-01",
+      "completed": "2026-12-01",
+      "branch": "feature/F03-canonical-stack",
+      "commit": "e28863e",
+      "files": [
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "js/beginner-guide.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively",
+        "F03: each cumulative Canonical Stack clears that Era's exit targets",
+        "F03: each Era owning Recurring Faults leaves at least one unresolved",
+        "F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta"
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "buildCanonicalStack and delta shape",
+          "status": "done",
+          "tests": [
+            "F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively"
+          ],
+          "date": "2026-12-01",
+          "commit": "b163706"
+        },
+        {
+          "n": 2,
+          "title": "Real per-Era deltas (exit targets + brittle faults)",
+          "status": "done",
+          "tests": [
+            "F03: each cumulative Canonical Stack clears that Era's exit targets",
+            "F03: each Era owning Recurring Faults leaves at least one unresolved"
+          ],
+          "date": "2026-12-01",
+          "commit": "1584342"
+        },
+        {
+          "n": 3,
+          "title": "Era 0 base from one definition",
+          "status": "done",
+          "tests": [
+            "F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta"
+          ],
+          "date": "2026-12-01",
+          "commit": "e28863e"
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-01",
+          "commit": null
+        }
+      ],
+      "notes": "Grilled 2026-12-01: exit target = evaluateWorld at eraIdx N with no active faults gives eraReadyDebt true AND eraReadyClean false (Eras 1-5); targetSummary numbers are not enforced. Era 0 check = its base clears e1-make, e1-vm, e1-folders, e1-gwapi. Deltas set only keys that clear that Era's crit rules (warns stay default); Era 0 stays the 4-key base. Brittle picks: Era 2 oom137 (CPU_QUOTA_CORES=2) + xid79 (gpu2 never cordoned), Era 3 spot-preempt, Era 4 pickle (cilium left default). Shape WORLD_ERAS[n].canonicalStack {files:{path:{key:val}}, topology:{}, deploy:{}}. F03 adds only data + pure WorldSim.buildCanonicalStack(eraIdx) -> {files, workingFiles, topology, deployState}; merging into a live world/jump is F04. applyMinimalEra0Base reads WORLD_ERAS[0].canonicalStack. Fault test only for Eras owning faults (minEra === N: 2-4). Stacked on feature/F02-branching-timeline."
     },
     {
       "id": "F04",
       "title": "Jump-to-Era fills a Canonical Stack and marks a Jumped Career",
       "category": "core-model",
-      "adr": ["0009", "0010"],
-      "dependsOn": ["F02", "F03"],
+      "adr": [
+        "0009",
+        "0010"
+      ],
+      "dependsOn": [
+        "F02",
+        "F03"
+      ],
       "description": "`jumpToEra` applies the skipped Eras' Canonical Stack deltas, resets Carry-Over State to neutral for the skipped span, and flags the branch as a Jumped Career.",
       "steps": [
-        "Jumping from Era 1 to Era 4 applies only the Era 2, 3 and 4 deltas; Era 1 work is untouched",
+        "Jumping from Era 1 to Era 4 applies only the Era 1, 2 and 3 deltas (the Eras skipped past) and lands at the start of Era 4; Era 1 keys the player touched are untouched",
         "A delta overwrites a key only while it still equals the repo default; keys the player touched are kept",
         "After a jump the config is applied to the Live Cluster; pre-jump unapplied Working Tree changes stay unapplied and are flagged on the Mission Panel",
         "The branch is marked as a Jumped Career and the Codex shows which Eras were skipped",
         "Skipping Era 0 runs through the same path as a jump from Era 0 to Era 1"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-01",
+      "completed": "2026-12-02",
+      "branch": "feature/F04-jump-canonical-stack",
+      "commit": "46e54b6",
+      "files": [
+        "js/world-sim.js",
+        "js/views/world.js",
+        "js/views/codex.js",
+        "js/views/phone.js",
+        "styles.css",
+        "tests/verify.mjs",
+        "GLOSSARY.md",
+        "docs/adr/0009-era-0-indexed-branching-timeline-and-canonical-jumps.md"
+      ],
+      "tests": [
+        "F04: a jump fills deltas a..b-1 only",
+        "F04: a delta overwrites only keys still at the repo default",
+        "F04: a forward jump marks a Jumped Career with neutral Carry-Over",
+        "F04: the Mission Panel flags pre-jump unapplied changes",
+        "F04: Codex and Phone show the skipped Eras",
+        "F04: skipping Era 0 runs the 0->1 jump path"
+      ],
+      "verification": "Full node tests/verify.mjs: 42/42 suites passed (single-file suite, also required by CLAUDE.md before passes=true).",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "fillCanonicalSpan core (deltas a..b-1, default-key rule)",
+          "status": "done",
+          "tests": [
+            "F04: a jump fills deltas a..b-1 only",
+            "F04: a delta overwrites only keys still at the repo default"
+          ],
+          "date": "2026-12-01",
+          "commit": "7266a9b",
+          "verification": "Single-file suite (tests/verify.mjs, <1 s, no filter) is the affected set: 38/38 passed. New pure function, no existing caller changed."
+        },
+        {
+          "n": 2,
+          "title": "jumpToEra fills the span and marks a Jumped Career",
+          "status": "done",
+          "tests": [
+            "F04: a forward jump marks a Jumped Career with neutral Carry-Over"
+          ],
+          "date": "2026-12-01",
+          "commit": "a715b04",
+          "verification": "Single-file suite is the affected set (jumpToEra/hydrateWorld/createDefaultWorld callers are all exercised there, incl. F01 jump-to-Era-0/5 and F02 branch tests): 39/39 passed."
+        },
+        {
+          "n": 3,
+          "title": "Mission Panel flags pre-jump unapplied changes",
+          "status": "done",
+          "tests": [
+            "F04: the Mission Panel flags pre-jump unapplied changes"
+          ],
+          "date": "2026-12-02",
+          "commit": "6a99467",
+          "verification": "Single-file suite is the affected set (renderMissionRail is rendered by the VM boot tests there): 40/40 passed."
+        },
+        {
+          "n": 4,
+          "title": "Codex and Phone show skipped Eras",
+          "status": "done",
+          "tests": [
+            "F04: Codex and Phone show the skipped Eras"
+          ],
+          "date": "2026-12-02",
+          "commit": "bd18256",
+          "verification": "Single-file suite is the affected set (VM boot renders all tool drawers incl. Codex, F02 renders the Phone Timeline): 41/41 passed."
+        },
+        {
+          "n": 5,
+          "title": "Era 0 skip runs the 0->1 jump path",
+          "status": "done",
+          "tests": [
+            "F04: skipping Era 0 runs the 0->1 jump path"
+          ],
+          "date": "2026-12-02",
+          "commit": "46e54b6",
+          "verification": "Single-file suite is the affected set (startFloor/graduateEra0 are driven by the VM boot, F01 and F03 tests there): 42/42 passed. Step 4 test setup now resets jumpedEras after world-start, since the experienced start is a Jumped Career (Q8)."
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-02",
+          "commit": null
+        }
+      ],
+      "notes": "Grilled 2026-12-01 (all recommendations accepted). Q1 stacked on feature/F03-canonical-stack. Q2 a jump from Era a to b applies deltas a..b-1 and lands at the start of b (matches 'skip Era 0 = jump 0->1'; original step 1 text said 2,3,4 and was corrected). Q3 per key: overwrite only when the key's current value equals its DEFAULTS value, checked separately for files (Live Cluster) and workingFiles (Working Tree) so pre-jump unapplied edits stay as diffs; topology same rule vs defaultTopology(); deploy: union gitCommitted, imageBuilt/imagePushed true when the delta covers the Dockerfile. Q4 each skipped Era gets eraOutcomes[id]='skipped'; no techDebt/auditRisk/shortcuts added; played-Era debt kept. Q5 world.jumpedEras=[eraIdx...] (branch-owned via head snapshot), derived WorldSim.isJumpedCareer(world), hydrate defaults [] (no schema bump); Codex Role tab shows 'Jumped Career - skipped Era x, y'; Phone timeline shows SKIPPED pill. Q6 only forward jumps (b > current) fill the stack and mark the career; backward jump unchanged; snapshot current Era before leaving; no fork, no Timeline nodes for skipped Eras. Q7 world.jumpUnapplied = unapplied files at jump time; Era Mission Panel shows 'PRE-JUMP CHANGES NOT APPLIED' banner while any are still unapplied. Q8 Era 0 skip (startFloor non-beginner, graduateEra0 not completed) runs the 0->1 jump path and records Era 0 in jumpedEras."
     },
     {
       "id": "F05",
       "title": "Split Rank from Level; Career Ending rules",
       "category": "progression",
-      "adr": ["0010"],
-      "dependsOn": ["F02", "F04"],
+      "adr": [
+        "0010"
+      ],
+      "dependsOn": [
+        "F02",
+        "F04"
+      ],
       "description": "Rank (Junior, Mid-Level, Senior, Staff) is decided only at Era boundaries from Carry-Over State. The XP tiers in `RANKS` become Level. Practice Drills raise Level only. A Jumped Career can't reach the top Career Ending.",
       "steps": [
         "The HUD shows Rank and Level separately; the XP tiers are labelled Level",
@@ -80,7 +391,110 @@
         "A Jumped Career gains at most one Rank step per skipped Era and never above Senior from jumping",
         "A Jumped Career can't get the top Career Ending; rewinding restores that branch's Rank"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "completed": "2026-12-02",
+      "branch": "feature/F05-rank-level-endings",
+      "commit": "21e4858",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Level split, HUD shows Rank and Level, Rank stored on world.rank",
+          "status": "done",
+          "tests": [
+            "F05: XP tiers are Levels",
+            "F05: Rank lives on world.rank",
+            "F05: HUD shows Rank and Level separately"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (State, hydrateWorld, HUD via VM boot and all addXp callers exercised there): 45/45 passed. Updated fixtures: line-261 XP assertion now checks Level; F02 branch test sets w.rank explicitly; playthrough's final Staff assertion moved to step 3 (promotion rule)."
+        },
+        {
+          "n": 2,
+          "title": "Practice Drills change only Level",
+          "status": "done",
+          "tests": [
+            "F05: Practice Drills never change Rank or Carry-Over"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (all 7 drill recorders and the Station copy are exercised there): 46/46 passed. Updated the older blueprint assertion that required a Devon trust boost, which Q8 removes."
+        },
+        {
+          "n": 3,
+          "title": "Rank changes only when an Era resolves",
+          "status": "done",
+          "tests": [
+            "F05: the Era boundary rule promotes one healthy step up to the ladder cap",
+            "F05: shipEra applies the rule and reports rankChange; Era 0 never moves Rank",
+            "F05: Boardroom toasts a promotion and the Codex ladder follows world.rank"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (shipEra, graduateEra0, Boardroom ship action, Codex render and the full 5-Era playthrough are exercised there): 49/49 passed. Playthrough's Staff assertion restored. Toast test confirmed red with the toast line removed."
+        },
+        {
+          "n": 4,
+          "title": "Jumped Career gains at most one step per skipped Era, capped at Senior",
+          "status": "done",
+          "tests": [
+            "F05: a jump gains at most one step per skipped Era, capped at Senior"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (jumpToEra, startFloor and graduateEra0 skip paths, F01/F04 jump tests all there): 50/50 passed."
+        },
+        {
+          "n": 5,
+          "title": "Jumped Career can't get the top Career Ending; rewind restores branch Rank",
+          "status": "done",
+          "tests": [
+            "F05: a Jumped Career can't get the top Career Ending",
+            "F05: rewinding restores that branch's Rank"
+          ],
+          "date": "2026-12-02",
+          "commit": null,
+          "verification": "Single-file suite is the affected set (computeEnding, shipEra/saveEraSnapshot nodes, rewindToTimeline, switchBranch, Boardroom render; F02 branch tests also there): 52/52 passed. Boardroom note assertion confirmed red with the note text removed."
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-02",
+          "commit": null
+        }
+      ],
+      "notes": "Grilled 2026-12-02 (all recommendations accepted). Q1 stacked on feature/F04-jump-canonical-stack. Q2 Rank stored as world.rank (0 Junior..3 Staff), branch-owned via head snapshot; hydrate fills a missing rank from the legacy rule counting only clean/debt outcomes of Eras 1-5 (1->Mid, 3->Senior, 4->Staff). Q3 shipEra: at most one step per resolved Era, capped by ladder (resolved Eras 1-5: 1 Mid, 3 Senior, 4 Staff); step needs healthy Carry-Over after the Era (Mid/Senior: debt<=20, risk<=10, trust>=60; Staff: debt 0, risk 0, trust>=72); else hold; Era 0 completion never moves Rank. Q4 Rank never drops. Q5 forward jump: rank=max(rank, min(rank+skipped Eras 1-5, ladder cap, Senior)); Era 0 skip gives no step; no Carry-Over check. Q6 RANKS->LEVELS 'Level 1'..'Level 8' same thresholds; addXp returns {leveledUp, level}; drill views toast 'Level up! Level N'. Q7 HUD ROLE->RANK, XP->LEVEL 'Lv N · X XP'. Q8 drills drop only adjustTrust (+ Trust text); error budget, fault clear, blueprint burn cut stay. Q9 computeEnding: Jumped Career meeting staff-architect gets firefighter-survivor; Boardroom shows the locked note. Q10 rank stored in node snapshots (shipEra, saveEraSnapshot), restored by rewindToTimeline; missing -> legacy rule. Q11 shipEra returns rankChange {from,to}|null; Boardroom toasts promotion; Codex ladder reached from world.rank.",
+      "files": [
+        "index.html",
+        "js/app.js",
+        "js/state.js",
+        "js/views/architect.js",
+        "js/views/campaign.js",
+        "js/views/codex.js",
+        "js/views/interview.js",
+        "js/views/pager.js",
+        "js/views/world-stations.js",
+        "js/world-sim.js",
+        "tests/verify.mjs",
+        "docs/adr/0010-rank-from-carry-over-state-not-xp.md"
+      ],
+      "tests": [
+        "F05: XP tiers are Levels",
+        "F05: Rank lives on world.rank",
+        "F05: HUD shows Rank and Level separately",
+        "F05: Practice Drills never change Rank or Carry-Over",
+        "F05: the Era boundary rule promotes one healthy step up to the ladder cap",
+        "F05: shipEra applies the rule and reports rankChange; Era 0 never moves Rank",
+        "F05: Boardroom toasts a promotion and the Codex ladder follows world.rank",
+        "F05: a jump gains at most one step per skipped Era, capped at Senior",
+        "F05: a Jumped Career can't get the top Career Ending",
+        "F05: rewinding restores that branch's Rank"
+      ],
+      "verification": "Full node tests/verify.mjs over the whole branch diff: 52/52 suites passed (single-file suite, also required by CLAUDE.md before passes=true). Commits are local only: git push failed (no GitHub token in this sandbox)."
     },
     {
       "id": "F06",
@@ -95,21 +509,1709 @@
         "The pager drill tool is labelled Incident Labs; only the Phone's alert app is called Pager",
         "'Your Desk' is shown as Desk everywhere"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "completed": "2026-12-02",
+      "branch": "feature/F06-canonical-names",
+      "commit": "5b86cac",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Desk everywhere",
+          "status": "done",
+          "tests": [
+            "F06: Your Desk is shown as Desk everywhere"
+          ],
+          "date": "2026-12-02",
+          "commit": "4a11f8d",
+          "verification": "Single-file suite is the affected set (WORLD_STATIONS catalog, Phone render, Station renders and NPC copy all exercised there): 53/53 passed. Test confirmed red with phone.js change reverted."
+        },
+        {
+          "n": 2,
+          "title": "Incident Labs vs Pager",
+          "status": "done",
+          "tests": [
+            "F06: the drill tool is Incident Labs and only the Phone alert app is Pager"
+          ],
+          "date": "2026-12-02",
+          "commit": "7330f41",
+          "verification": "Single-file suite is the affected set (pager view render, War Room station render, Phone alerts tab, recordIncidentResult toast, campaign module view all exercised there): 54/54 passed. Seen red on world-eras.js before implementing. Technical lowercase 'pager' (SRE pager rule/fatigue, incident pagerAlert field) and the all-caps 'SEV-1 PAGER' Era alert are real paging, kept."
+        },
+        {
+          "n": 3,
+          "title": "Practice Drill names",
+          "status": "done",
+          "tests": [
+            "F06: the Phone and Stations open drill tools under the Practice Drill name"
+          ],
+          "date": "2026-12-02",
+          "commit": "9edeb03",
+          "verification": "Single-file suite is the affected set (App.openTool via PhoneView phone-open-tool and WorldStationsView world-open-tool for all 5 drill tools, Codex, index.html drawer markup): 55/55 passed. Seen red on the index.html default title first."
+        },
+        {
+          "n": 4,
+          "title": "Banned-term sweep",
+          "status": "done",
+          "tests": [
+            "F06: no player-facing text uses legacy names"
+          ],
+          "date": "2026-12-02",
+          "commit": "5b86cac",
+          "verification": "Single-file suite is the affected set (static scan of every index.html script + markup, STAGE0_STORY_BEATS, Codex render all there): 56/56 passed. Seen red listing exactly the 4 Chapter toasts + 2 Codex campaign lines. Scanner self-checks that it catches a banned word and skips tool ids."
+        }
+      ],
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F05 (main lacks F01-F05); push F05 first. Q2 player-visible text only; internal ids (tool=campaign, CampaignView, PagerLabs, #tool-drawer, css classes, chapter/chapterNum data fields) unchanged. Q3 Sandbox banned only as a game term; technical uses (sandbox GPUs/budget, CNCF Sandbox, question bank) allowlisted. Q4 drill drawer titles = \"Practice Drill · <name>\": campaign=Module Drills & Concept Checks, pager=Incident Labs, mathlab=Whiteboard Calculator & Simulators, architect=System Design Studio, interview=Mock Interviewer & 60s Blitz; Codex keeps own title; default drawer title Practice Drill; Phone Drills app -> Practice Drills. Q5 Pager only for Phone alert app (tab title Pager); pager drill strings -> Incident Lab(s); Open Fix Workbench -> Open Fix Editor; campaign Hands-On Labs heading -> Module Labs. Q6 Chapter 0.x toasts -> Foundation n/5; campaign -> career / Practice Drill question. Q7 Your Desk/YOUR DESK -> Desk/DESK, at Your Desk -> at the Desk. Q8 tests: static string-literal scan + VM-rendered checks. README is F07, out of scope.",
+      "files": [
+        "index.html",
+        "js/app.js",
+        "js/state.js",
+        "js/beginner-guide.js",
+        "js/world-npcs.js",
+        "js/views/phone.js",
+        "js/views/pager.js",
+        "js/views/world.js",
+        "js/views/world-stations.js",
+        "js/views/campaign.js",
+        "js/views/codex.js",
+        "data/world-eras.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F06: Your Desk is shown as Desk everywhere",
+        "F06: the drill tool is Incident Labs and only the Phone alert app is Pager",
+        "F06: the Phone and Stations open drill tools under the Practice Drill name",
+        "F06: no player-facing text uses legacy names"
+      ],
+      "verification": {
+        "escalation": "none - the single-file suite is the whole suite",
+        "selected": [
+          "node tests/verify.mjs"
+        ],
+        "why_sufficient": "Branch diff vs F05 touches only UI strings plus tests/verify.mjs; the one suite file covers every changed module (VM-booted app, Phone, Stations, drill drawer, Codex, state toasts) and the static scan reads every shipped script.",
+        "result": "56 passed, 0 failed"
+      }
     },
     {
       "id": "F07",
       "title": "Rewrite README around the Floor",
       "category": "docs",
       "adr": [],
-      "dependsOn": ["F05", "F06"],
+      "dependsOn": [
+        "F05",
+        "F06"
+      ],
       "description": "Replace the stale Story Campaign, Ops Sandbox and Workbench sections with the current model: six Eras on the Floor, Stations, the Phone, the Timeline Tree, Practice Drills, Rank and Level.",
       "steps": [
         "The README describes six Eras (Era 0 through Era 5) on the Floor",
         "It uses only glossary terms (no Chapter, Sandbox or Workbench)",
         "How to Play and Verification still work as written"
       ],
-      "passes": false
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "branch": "feature/F07-readme-floor",
+      "completed": "2026-12-02",
+      "commit": "c83926c",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Six Eras on the Floor",
+          "status": "done",
+          "tests": [
+            "F07: README describes six Eras on the Floor"
+          ],
+          "verification": "Single-file suite is the affected set (README.md is read only by this new check; no game code changed): 57/57 passed. Seen red first: README names Era 0 as Ground Zero.",
+          "date": "2026-12-02"
+        },
+        {
+          "n": 2,
+          "title": "Glossary terms only; Practice Drills with live counts",
+          "status": "done",
+          "tests": [
+            "F07: README uses glossary terms and live Practice Drill counts"
+          ],
+          "verification": "Single-file suite is the affected set (README-only change; check reads README + data arrays already loaded by the suite): 58/58 passed. Seen red first: Legacy name in README (Deep Ops Sandbox / Workbench).",
+          "date": "2026-12-02"
+        },
+        {
+          "n": 3,
+          "title": "How to Play, Controls and Verification work as written",
+          "status": "done",
+          "tests": [
+            "F07: README How to Play, Controls and Verification work as written"
+          ],
+          "verification": "Single-file suite is the affected set (README-only change; check reads README, State.DEFAULT_KEYBINDS and file existence): 59/59 passed. Seen red first: README has no Controls section.",
+          "date": "2026-12-02"
+        }
+      ],
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off F06 (main lacks F02-F06). Q2 README.md + tests/verify.mjs + bookkeeping only; no game code. Q3 sections: title+pitch, How to Play, Controls, The Floor & six Eras (table; Era 0 builds five Foundations), Stations, The Phone, Timeline Tree/Rank/Level/Career Endings, Practice Drills & Career Codex, Audio & optional NPC LLM, Verification. Q4 drill counts kept and test-checked against data; no suite count in Verification. Q5 list default keys (WASD/arrows, E, P, Space, /), rebindable in Watch settings. Q6 F07 checks: Era 0-5 names from WORLD_ERAS + Floor; F06 banned words absent and glossary terms present; How to Play/Verification commands present and their files exist. Q7 three steps, one per acceptance criterion.",
+      "files": [
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F07: README describes six Eras on the Floor",
+        "F07: README uses glossary terms and live Practice Drill counts",
+        "F07: README How to Play, Controls and Verification work as written"
+      ],
+      "verification": "Branch diff vs F06 = README.md, tests/verify.mjs, feature-list.json. No game code changed; tests/verify.mjs is the whole suite: 59/59 passed. README claims spot-checked in code (WORLD_ERAS, WORLD_STATIONS, Phone apps, DEFAULT_KEYBINDS, Esc handling, LLM providers, Checkpoint restore forks a branch)."
+    },
+    {
+      "id": "F08",
+      "title": "Fix capacity and sizing math",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Make every capacity number agree with the game's own formulas. Today the 70B-for-500-users answer (7 replicas / 14 H100) contradicts `ceil(peak/goodput) + 25% + 1` (which gives 8 replicas / 16 H100), the 8B INT4 + FP8 KV '~60 users' is quoted for 8k context when it only holds at 4k, and users-per-replica figures disagree between files.",
+      "steps": [
+        "70B@500 uses one rounding rule everywhere and states its users-per-replica assumption (curriculum.js:365/370, math-drills.js drill 23/24, questions-m7-m10.js:588, architectures.js:217, career-codex.js:265, world-eras.js:321/349, world-sim.js staff_70b_h100_count check, world-npcs.js:115)",
+        "The stray '7? Wait:' text is removed from questions-m7-m10.js:588",
+        "The 8B INT4 + FP8 KV figure says ~60 users at 4k and ~30 at 8k (world-sim.js:572, world-npcs.js:106)",
+        "L4 usable memory is consistent (22.35 GiB total, 0.9 utilisation applied once) in curriculum, codex and runbook",
+        "INT4 decode ceilings use INT4 weight size (curriculum.js:127)",
+        "calcCapacity in math-drills.js uses one unit (GiB) for weights and KV, and its 8B/L4 preset matches the text",
+        "A test recomputes each worked example from its formula and asserts the stated answer"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F07-readme-floor (main lacks F02-F07). Q2 70B@500 plans at 100 users/replica (memory allows ~105; benchmark must confirm) -> 8 replicas / 16 H100s. Q3 one rule everywhere: replicas = ceil(peak / users_per_replica * 1.25) + 1; warm min = ceil(peak / users_per_replica) = 5. Q4 70B@500 uses 2,000 tok/user everywhere; drop the '8k users' / 1.3 TB KV claims (world-npcs k-70b-h100, world-sim e5-14h100). Q5 one memory convention: GB->GiB first, x0.9 once, minus weights GiB and working GiB, params 8.03B/70.6B. L4 usable 20.12 GiB; 8B INT4 KV 14.9 GiB (~30 BF16-KV / ~60 FP8-KV users @4k). 2xH100 usable 134.1 GiB; 70B FP8 KV 64.4 GiB -> ~210.9k tok -> ~52 users @4k (was ~60), ~105 @2k. Q6 8B INT4+FP8 KV = ~60 @4k, ~30 @8k (audit's ~32 corrected to ~30: 243.8k tok / 8192 = 29.8). Q7 INT4 decode ceilings: L4 ~75 tok/s, H100 ~830 tok/s; BF16 19 / ~210 stays on BF16 lines. Q8 calcCapacity computes in GiB, keeps return keys (weightsGb/kvRoomGb) for Math Lab; Math Lab labels GB->GiB; presets 8.03B/70.6B; old asserts verify.mjs:166-173 updated. Q9 e5-14h100 accepts staff_70b_h100_count: 16; player-facing text/labels say 16 H100s; internal ids e5-14h100 and '14-h100-full-design' unchanged (save compatibility). Q10 one F08 check per step with an independent formula in the test; final check bans leftovers (7 replicas, 14 H100, '7? Wait', 143.3 GiB, 20.25 GiB, ~60 concurrent 8k). Cost line 16 x 730 x 3 = 35,040 EUR. Q11 out of scope: questions-m4-m6.js:501 '14 H100s minimum for static state' (1,120 GB / 80, correct).",
+      "branch": "feature/F08-capacity-math",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "70B@500 = 8 replicas / 16 H100s with one rounding rule; stray '7? Wait' removed",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)"
+          ],
+          "verification": "Single-file suite is the affected set (data/label text + e5-14h100 check constant; tests/verify.mjs is the only test file): 60/60 passed. Seen red first: data/curriculum.js states 16 H100. The check also caught an unlisted 30,660 EUR cost line in career-codex.js:197. Old asserts updated: math-24 independent value now the formula, Era 5 walkthrough sets 16, world token '16 h100', Priya NPC answer says 16.",
+          "commit": "43eaaca"
+        },
+        {
+          "n": 2,
+          "title": "8B INT4 + FP8 KV says ~60 @4k and ~30 @8k",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k"
+          ],
+          "verification": "Single-file suite is the affected set (text-only changes in data/ and js/ strings; check scans every data/*.js and js/*.js line): 61/61 passed. Seen red first: data/curriculum.js:127 quotes ~60 INT4+FP8 KV users without saying 4k. Fixed 10 files incl. ones the audit did not list (questions-m0-m3/m4-m6, interviews, world-shell). NPC answer and e2-quant why also moved to GiB (20.1 usable, 3.74 weights, 14.9 KV).",
+          "commit": "f6662e3"
+        },
+        {
+          "n": 3,
+          "title": "One GiB memory convention (0.9 applied once) for L4 and H100",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)"
+          ],
+          "verification": "Single-file suite is the affected set (text + math-25/26 drill values; check scans every data/*.js and js/*.js file for old figures): 62/62 passed. Seen red first: data/architectures.js still has old memory figure /144 GB usable/. math-26 expected 60 -> 52; math-25/26 independent values updated to 14.9 / 64.4 GiB. Also fixed BF16 8B KV ~4 -> ~3.7 GiB and ~4 -> ~3 users @ 8k (floor, same as calcCapacity).",
+          "commit": "4b190c0"
+        },
+        {
+          "n": 4,
+          "title": "INT4 decode ceilings use INT4 weight size",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)"
+          ],
+          "verification": "Single-file suite is the affected set (one curriculum string): 63/63 passed. Seen red first: data/curriculum.js:127 gives INT4 the BF16 decode ceilings (after narrowing the scan to lines with a tok/s figure; the first red hit a figure-free badge description, a test bug). BF16 19 / ~200-209 tok/s lines left as they are BF16.",
+          "commit": "7412cf3"
+        },
+        {
+          "n": 5,
+          "title": "calcCapacity uses GiB and its presets match the text",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: calcCapacity uses GiB and matches the text",
+            "Math drills check: preset asserts (verify.mjs:166-173) rewritten to GiB"
+          ],
+          "verification": "Single-file suite is the affected set (calcCapacity is used only by js/views/mathlab.js and tests/verify.mjs; the suite renders the Math Lab tool): 64/64 passed. Seen red first: '16.00' !== '14.96' (8B preset weights in decimal GB). Presets now give 7 / 60 / 105 users, weights 14.96 / 3.74 / 65.75 GiB; decode ceiling keeps decimal GB vs GB/s (95 / 75 tok/s). Math Lab header reads '24 GB = 22.4 GiB TOTAL · 20.1 GiB @ 90%'. Default Math Lab state (paramsB 8, integer slider) left as is: also 7 users.",
+          "commit": "2dd2c77"
+        },
+        {
+          "n": 6,
+          "title": "Every capacity worked example recomputes from its formula",
+          "status": "done",
+          "date": "2026-12-02",
+          "tests": [
+            "F08: every capacity worked example recomputes from its formula"
+          ],
+          "verification": "Single-file suite is the affected set (text only): 65/65 passed. Seen red first: curriculum Little's law fleet is 37 / 10 / 6 (was 38 / 9 / 5, three different rounding rules). Fixed: Little's law fleet (curriculum + codex), 8B fleet 6x L4 = 4,380 EUR, 40 req/s drill + campaign question now state ceil(40 / 6 * 1.25) + 1. A second red was a test bug (leftover ban hit the agreed out-of-scope questions-m4-m6:501 line); ban scoped with a lookahead. Math Lab rendered via the VM harness for all 3 presets: 7 / 60 / 105 users, 20.1 / 134.1 GiB usable, matching the text.",
+          "commit": "597c6ec"
+        }
+      ],
+      "commit": "597c6ec",
+      "completed": "2026-12-02",
+      "files": [
+        "data/architectures.js",
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/interviews.js",
+        "data/math-drills.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "data/questions-m7-m10.js",
+        "data/world-eras.js",
+        "js/views/mathlab.js",
+        "js/visuals.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)",
+        "F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k",
+        "F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)",
+        "F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)",
+        "F08: calcCapacity uses GiB and matches the text",
+        "F08: every capacity worked example recomputes from its formula"
+      ],
+      "verification": "Branch diff vs feature/F07-readme-floor = 15 content/code files + feature-list.json; tests/verify.mjs is the whole suite: 65/65 passed. Math Lab rendered via tests/vm-harness for all 3 presets (7 / 60 / 105 users, 20.1 / 134.1 GiB usable). Review: calcCapacity diff read; NPC keyword '14' -> '16' checked not to hijack '16 bytes/param' or '16 GB' questions. README/GLOSSARY quote none of the changed figures.",
+      "implementationNotes": "Player-visible: Era 5 sizing issue e5-14h100 now expects staff_70b_h100_count 16 (saves holding 14 will see the issue reopen; intended). Internal ids e5-14h100 and '14-h100-full-design' kept for save compatibility. calcCapacity returns GiB under the old *Gb keys; decode ceiling still decimal GB vs GB/s. math-26 answer 60 -> 52. Beyond the audit list, also fixed: Little's law fleet 38/9/5 -> 37/10/6, 8B fleet 5x L4 3,650 -> 6x L4 4,380 EUR, career-codex 30,660 EUR line, 40 req/s drill wording, BF16 8B KV ~4 -> ~3.7 GiB and ~4 -> ~3 users @ 8k. Environment: host-mounted .git shows new objects late; commits used a verify + guarded update-ref fallback (see memory git-commit-mount-lag)."
+    },
+    {
+      "id": "F09",
+      "title": "Update vLLM content to the V1 engine",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "vLLM V1 (default since 2025) has prefix caching on by default and chunked prefill always on, logs 'GPU KV cache size: N tokens' instead of GPU/CPU blocks, and renamed gpu_cache_usage_perc to kv_cache_usage_perc. Teach the knobs that matter today.",
+      "steps": [
+        "Incident drill 4 and its lab are fixed by tuning --max-num-batched-tokens / --long-prefill-token-threshold / --max-num-partial-prefills (incidents.js:395/422, pager-labs.js:199)",
+        "Metric names use vllm:kv_cache_usage_perc and vllm:request_prompt_tokens (incidents.js:387-389, 496)",
+        "m3-q11 shows the V1 startup log line (questions-m0-m3.js:634)",
+        "M5 key flags and m5-q4 no longer treat prefix caching or chunked prefill as off by default (curriculum.js:195, 217)",
+        "fleet.yaml keys for prefix cache and chunked prefill are replaced by a realistic fault (e.g. prefix broken by a timestamp at token 0, or a too-small batched-tokens budget) and the e2/fault-prefix-drop rules are updated",
+        "Drill 3 (CUDA OOM) is made consistent with vLLM pre-allocating gpu_memory_utilization at startup (incidents.js:282/294)"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F08-capacity-math. Q2 Drill 4: V1 chunked prefill always on; cause = 14.8k RAG prompts with default --max-num-partial-prefills 1 hog the per-step prefill budget so short prompts queue (TTFT up, ITL 32ms flat); fix --max-num-partial-prefills 4 + --long-prefill-token-threshold 2048 then re-bench; decoys raise --max-num-batched-tokens 32768 (hurts ITL), disable prefix caching; d4-c2 shows V1 log \"Chunked prefill is enabled with max_num_batched_tokens=2048\" + max_num_partial_prefills=1. Q3 vllm:kv_cache_usage_perc (drills 4,5); prompt length via histogram_quantile(0.99, vllm:request_prompt_tokens_bucket). Q4 m3-q11 log: \"GPU KV cache size: 29,600 tokens\" + \"Maximum concurrency for 4,096 tokens per request: 7.23x\"; GPU-blocks distractor replaced. Q5 M5 key flags swap --enable-prefix-caching for --max-num-batched-tokens; note prefix caching + chunked prefill on by default in V1 (--no-enable-prefix-caching opts out); m5-q4 checks prefix hit rate + chunked-prefill budget. Q6 fleet.yaml: drop vllm_prefix_cache/vllm_chunked_prefill; add prompt_layout timestamp-first|static-first and max_num_batched_tokens (broken 256, fixed >= 2048); e2-vllm, fault-prefix-drop (static-first + llmd-kv-aware), topology rows, vllm metrics, NPC lines, Era 2 Canonical Stack follow. Q7 Drill 3: vllm-dev reserves gpu_memory_utilization=0.50 (~11.5 GiB weights+KV) at 08:00 startup; midday notebook grows to 12 GB on time-sliced card, leaving no HBM for runtime allocations outside the reserved budget -> CUDA OOM; same fix (whole GPU/MIG); questions-m7-m10:453-458 aligned. Q8 also fix other enable-it statements (career-codex:195, world-eras:376, pager-lab hint tags, interview wording); blueprint labels stay. Q9 no save migration. Q10 verify.mjs: banned-string scan over data/ js/, Drill 4 lab solved only by partial-prefill controls, fault-prefix-drop/e2-vllm resolve on new keys, clean Era 2 ship uses new keys.",
+      "branch": "feature/F09-vllm-v1",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Drill 4 + lab fixed by partial-prefill knobs; V1 metric names",
+          "status": "done",
+          "tests": [
+            "F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked prefill"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite is the affected set (tests/verify.mjs is the only test file; it also runs every pager lab through its generic checks): 66/66 passed. Seen red first: Drill 4 told players to enable chunked prefill. Test fix: first draft read evaluatePatch().ok; the API returns fixed/cleanSingleFix."
+        },
+        {
+          "n": 2,
+          "title": "Drill 5 uses vllm:kv_cache_usage_perc",
+          "status": "done",
+          "tests": [
+            "F09: Drill 5 reads the V1 KV metric"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 68/68 passed. Seen red first (gpu_cache_usage in d5-c1). Committed together with step 3 so no commit carries a red test."
+        },
+        {
+          "n": 3,
+          "title": "m3-q11 shows V1 startup log",
+          "status": "done",
+          "tests": [
+            "F09: m3-q11 shows the V1 startup log"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 68/68 passed. Seen red first (V0 GPU/CPU blocks log). 29,600/4,096 = 7.23 asserted."
+        },
+        {
+          "n": 4,
+          "title": "M5 flags, m5-q4 and other enable-it text updated",
+          "status": "done",
+          "tests": [
+            "F09: M5 teaches V1 defaults and the knobs that matter"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 69/69 passed. Seen red first (M5 flags lacked --max-num-batched-tokens). Opt-in wording scan covers curriculum, career-codex, world-eras, interviews."
+        },
+        {
+          "n": 5,
+          "title": "fleet.yaml prompt_layout + max_num_batched_tokens faults",
+          "status": "done",
+          "tests": [
+            "F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 70/70 passed, incl. the clean Era 2-5 ship walkthrough (updated to the new keys), the per-era issue symptom/why check, and the Canonical Stack checks. Seen red first (Era 2 defaults lacked prompt_layout). e2-vllm impact is TTFT only (+300 ms); the old +26 ms ITL was dropped per Q6."
+        },
+        {
+          "n": 6,
+          "title": "Drill 3 matches startup memory reservation",
+          "status": "done",
+          "tests": [
+            "F09: Drill 3 matches vLLM reserving gpu_memory_utilization at startup"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 71/71 passed (incl. generic pager-lab diagnosis keyword checks). Seen red first (\"each assumed whole GPU!\"). 11.5 GiB reservation matches the existing nvidia-smi 11840 MiB line."
+        },
+        {
+          "n": 7,
+          "title": "Banned V0-string scan over data/ and js/",
+          "status": "done",
+          "tests": [
+            "F09: no vLLM V0 terms anywhere in game text"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 72/72 passed. Steps 1-6 had already removed every V0 term, so red was shown by mutation: planting --enable-prefix-caching, vllm:gpu_cache_usage_perc and # GPU blocks: 1850 in data/incidents.js each failed the check, then reverted. Allowed on purpose: --no-enable-prefix-caching (V1 opt-out) and world-sim \"GPU blocks kernel drivers\". Test fix: the step 5 check no longer scans tests/verify.mjs (it matched this check own regexes); the clean Era 2 ship already enforces the new keys."
+        }
+      ],
+      "completed": "2026-12-02",
+      "commit": "3ebf448",
+      "files": [
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/incidents.js",
+        "data/interviews.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "data/questions-m7-m10.js",
+        "data/world-eras.js",
+        "js/pager-labs.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "js/world-topology.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked prefill",
+        "F09: Drill 5 reads the V1 KV metric",
+        "F09: m3-q11 shows the V1 startup log",
+        "F09: M5 teaches V1 defaults and the knobs that matter",
+        "F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens",
+        "F09: Drill 3 matches vLLM reserving gpu_memory_utilization at startup",
+        "F09: no vLLM V0 terms anywhere in game text"
+      ],
+      "verification": "Branch diff vs feature/F08-capacity-math touches data/, js/ and tests/verify.mjs; verify.mjs is the only test file and no CI runs it, so the full suite is the affected set: 72/72 passed (65 before F09 + 7 F09 checks).",
+      "implementationNotes": "Save data: old saves keep dead vllm_prefix_cache/vllm_chunked_prefill keys and see the new e2-vllm issue (no migration, Q9). Architecture blueprint label Chunked+Prefix in js/visuals.js left as is (Q8). e2-vllm impact is now TTFT +300 ms only."
+    },
+    {
+      "id": "F10",
+      "title": "Fix SLO burn alerts and eval statistics",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Google SRE multi-window alerting pages on (14.4x over 1h AND 5m) OR (6x over 6h AND 30m), and burn rate is error rate / (1 - SLO). Eval sample sizes must say whether they are paired or unpaired.",
+      "steps": [
+        "page_burn_rule models two OR'd page conditions, each with a long and short window (world-eras.js:209, world-sim.js:819/823, world-npcs.js:214)",
+        "The simulation's burnRate is computed as observed error rate / (1 - SLO target), not err%*4.8 + extras (world-sim.js:1028)",
+        "The ~690 figure is labelled as the unpaired two-proportion estimate; a paired (McNemar) explanation states its dependence on the discordant-pair rate (curriculum M7, math-drills 17, gateway.yaml ci_eval_mode)",
+        "The n=120 CI half-width is corrected to about +/-6 points (incidents.js:1037)",
+        "Mathlab's eval simulator and the text no longer contradict each other on whether ~690 detects a 3-point drop"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "branch": "feature/F10-slo-eval-stats",
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Q1 branch off feature/F09-vllm-v1. Q2 page_burn_rule: 14.4x-1h-5m-or-6x-6h-30m, ticket_burn_rule: 3x-24h-2h-or-1x-3d-6h; defaults 1m-spike/6x-6h; old 14.4x-1h-and-6x-6h fails. Q3 SLO_TARGET 0.999, burnRate = (err%/100)/(1-SLO) = err%*10, no TTFT/fault extras (faults already add 1.4% err); drain and thresholds unchanged. Q4 burnAlert stays instantaneous (no window history) - out of scope. Q5 gate stays >=686 paired; text: ~690 = unpaired two-proportion n for 5-pt drop 90->85; 3-pt unpaired ~2,000; paired McNemar n=(1.96*sqrt(p_d)+0.84*sqrt(p_d-d^2))^2/d^2, 690 paired catches 3-pt only if discordant rate <= ~8%. Q6 Mathlab eval sim: unpaired/paired toggle + discordant slider (default 8%), paired SE sqrt((p_d-d^2)/n), banner says within noise; n=690 88->85 unpaired hidden, paired@8% clear. Q7 120 cases => +/-6 pts (5.8 at 88%); promptfoo eval output computes half-width from ci_eval_cases; 200 => +/-4.2 stays. Q8 sweep all copies (world-sim, npcs, world-eras, codex, interviews lt-41, math-17, curriculum M7/M8, pager-labs); SVG short labels stay. Q9 tests in verify.mjs incl banned-string scan. Q10 no save migration.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Burn rules OR multi-window",
+          "status": "done",
+          "tests": [
+            "F10: e4-burn needs the OR'd multi-window burn rules"
+          ],
+          "commit": "c09e8b5",
+          "date": "2026-12-02",
+          "verification": "Single-file suite is the affected set (tests/verify.mjs is the only test file; it runs the clean Era 2-5 ship walkthrough): 73/73 passed. Seen red first: clean Era 4 ship failed on the new rule strings. Test fix: walkthrough uses literals (F10 consts are defined later in the file; TDZ)."
+        },
+        {
+          "n": 2,
+          "title": "Sim burnRate = err/(1-SLO)",
+          "status": "done",
+          "tests": [
+            "F10: burnRate = error rate / (1 - SLO target)"
+          ],
+          "commit": "7b2129a",
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 74/74 passed (incl. Beginner Safe Mode budget, burnErrorBudget and Era 0 no-burn checks). Seen red first (WorldSim.SLO_TARGET undefined). Sanity: default Eras 1-5 burn 46-89x (err 4.6-8.9%); drain is capped at burn >= 15.3 so budget pacing is unchanged in practice."
+        },
+        {
+          "n": 3,
+          "title": "Mathlab eval sim paired/unpaired",
+          "status": "done",
+          "tests": [
+            "F10: Mathlab eval sim pairs with McNemar and agrees with the text"
+          ],
+          "commit": "c7ba8c7",
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 75/75 passed (boots the full app VM, renders the eval sim). Seen red first (evalNoise undefined). Asserted: 690 unpaired 88->85 hidden; paired at 8% discordant clear, at 20% hidden; required n 686 (5-pt unpaired), ~2,030 (3-pt unpaired), ~695 (3-pt paired @8%); 120 cases at 88% = +/-5.8. Discordant slider always shown (labelled paired mode) instead of conditionally."
+        },
+        {
+          "n": 4,
+          "title": "Eval text paired vs unpaired",
+          "status": "done",
+          "tests": [
+            "F10: eval sample sizes say whether they are paired or unpaired"
+          ],
+          "commit": "f20c20a",
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 76/76 passed. Seen red first (math-17 not labelled unpaired). Scan over string literals in data/, js/, js/views/: any literal tying 686/690/700 cases to a 3-pt drop must state the discordant-rate condition or the ~2,000 unpaired size; mutation (planting 'Gate with >= 686 paired evals to catch -3% drops.' in world-eras) failed it, then reverted. Test fix: first draft rejected the correct '690 unpaired ... 3-pt needs ~2,000' sentence; now accepts the 2,000 figure."
+        },
+        {
+          "n": 5,
+          "title": "n=120 half-width ~6",
+          "status": "done",
+          "tests": [
+            "F10: 120-case CI half-width is about +/-6 points"
+          ],
+          "commit": "3b1cdc6",
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 77/77 passed (incl. generic pager-lab diagnosis keyword checks for inc-drill-10). Seen red first (d10 output said ±5.4%). promptfoo eval computes 1.96*sqrt(0.88*0.12/n): 120 -> ±5.8, 200 -> ±4.5 (at 88%; the ±4.2 figure elsewhere is at 90%)."
+        },
+        {
+          "n": 6,
+          "title": "Banned-string scan",
+          "status": "done",
+          "tests": [
+            "F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures"
+          ],
+          "commit": "eb9f4a5",
+          "date": "2026-12-02",
+          "verification": "Single-file suite: 78/78 passed. Steps 1-5 had already removed every banned string, so red was shown by mutation: planting 14.4x-1h-and-6x-6h, Intervals overlap and 4.2% noise margin in js/world-npcs.js each failed the check, then reverted. Scan covers data/, js/, js/views/ (not tests/)."
+        }
+      ],
+      "completed": "2026-12-02",
+      "commit": "eb9f4a5",
+      "files": [
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/incidents.js",
+        "data/interviews.js",
+        "data/math-drills.js",
+        "data/world-eras.js",
+        "js/pager-labs.js",
+        "js/views/mathlab.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F10: e4-burn needs the OR'd multi-window burn rules",
+        "F10: burnRate = error rate / (1 - SLO target)",
+        "F10: Mathlab eval sim pairs with McNemar and agrees with the text",
+        "F10: eval sample sizes say whether they are paired or unpaired",
+        "F10: 120-case CI half-width is about +/-6 points",
+        "F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures"
+      ],
+      "verification": "Whole branch diff vs feature/F09-vllm-v1 touches data/, js/, js/views/mathlab.js and tests/verify.mjs; tests/verify.mjs is the only test file and is the full suite, so it ran in full: 78/78 passed. Every step was seen red first (steps 4 and 6 scans also by mutation).",
+      "implementationNotes": "Burn rules: page 14.4x-1h-5m-or-6x-6h-30m, ticket 3x-24h-2h-or-1x-3d-6h (e4-burn). WorldSim.SLO_TARGET=0.999; burnRate=(err%/100)/(1-SLO), no floor/extras; budget drain unchanged (caps at burn>=15.3). MathLabView.evalNoise({cases,basePct,candPct,paired,discordantPct}) -> {se1,ci1,se2,ci2,diff,seDiff,hiddenInNoise,requiredN}; paired = McNemar, discordant rate clamped to >=|delta|; discordant slider always shown. promptfoo eval prints 1.96*sqrt(0.88*0.12/n). Out of scope: windowed alert history in the sim (burnAlert stays instantaneous); pager-lab verifyOutput margin=1.7pct at 720 paired left as is."
+    },
+    {
+      "id": "F11",
+      "title": "Fix GPU and Kubernetes facts",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Correct outdated or wrong infrastructure facts found in the audit.",
+      "steps": [
+        "A fleet that contains L4 GPUs cannot clear isolation with gpu_isolation: mig (world-sim.js:599)",
+        "The CUDA driver incident and M4 text explain minor-version compatibility (fails mainly on PTX JIT / newer features) (incidents.js:2037, curriculum.js:161)",
+        "The FSDP hang incident accounts for the PyTorch NCCL watchdog (default 10 min timeout) (incidents.js:786)",
+        "kindnet is no longer described as ignoring NetworkPolicy (interviews.js:534, curriculum M2)",
+        "MIG profile list includes 4g.40gb and notes Blackwell profiles differ; Blackwell is mentioned as a MIG-capable generation",
+        "XID 79 auto-taint is attributed to DCGM health checks / node-problem-detector, not GPU Operator (world-eras.js:165)",
+        "The GPU taint value is the same in incidents.js:710 and pager-labs.js:287",
+        "kubeadm join includes --discovery-token-ca-cert-hash (beginner-guide.js:225)",
+        "InferencePool is credited to the Gateway API Inference Extension, with llm-d building on it (career-codex.js:196/285)",
+        "Pickle content mentions torch.load weights_only=True default since PyTorch 2.6 (incidents.js:1917)",
+        "Era 0 tool versions are current (Kubernetes, Cilium, driver/CUDA) or presented as fictional"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Isolate L4 and H100 pools separately",
+          "status": "done",
+          "tests": [
+            "F11: L4 pool cannot clear isolation with mig"
+          ],
+          "commit": "0c94013",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and is the affected set (sim issue e2-mig, Era 2 canonical stack, fleet template, topology, npcs, shell; the clean Era 2-5 ship walkthrough runs in it): 79/79 passed. Seen red first: H100 MIG alone did not raise e2-mig. Walkthrough now sets l4_isolation: whole (behavior change, not a test weakening)."
+        },
+        {
+          "n": 2,
+          "title": "CUDA major vs minor version",
+          "status": "done",
+          "tests": [
+            "F11: CUDA incident is a major mismatch and explains minor-version compat"
+          ],
+          "commit": "01438c7",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; covers incidents, pager labs incl. the 21-lab coverage check, curriculum, codex): 80/80 passed. Seen red first: image was still CUDA 12.8."
+        },
+        {
+          "n": 3,
+          "title": "NCCL watchdog in the FSDP hang",
+          "status": "done",
+          "tests": [
+            "F11: FSDP hang accounts for the NCCL watchdog"
+          ],
+          "commit": "41c2423",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; incident shape checks incl. command tiers): 81/81 passed. Seen red first: no clue showed the raised timeout."
+        },
+        {
+          "n": 4,
+          "title": "kindnet -> Flannel",
+          "status": "done",
+          "tests": [
+            "F11: no text claims kindnet ignores NetworkPolicy"
+          ],
+          "commit": "e559fa4",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; scans all data/ and js/ text, checks m2-q6, lt-16, M2): 82/82 passed. Seen red first: curriculum still said 'not kind default CNI'."
+        },
+        {
+          "n": 5,
+          "title": "MIG profiles and taint value",
+          "status": "done",
+          "tests": [
+            "F11: MIG lists include 4g.40gb and 1g.20gb and say Blackwell differs",
+            "F11: one GPU taint value"
+          ],
+          "commit": "0ab5b90",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; scans all data/ and js/ for the old taint): 84/84 passed. Seen red first: MIG lists lacked 4g.40gb/1g.20gb."
+        },
+        {
+          "n": 6,
+          "title": "Attribution fixes (XID 79, InferencePool)",
+          "status": "done",
+          "tests": [
+            "F11: XID 79 auto-taint credited to DCGM health checks / node-problem-detector",
+            "F11: InferencePool credited to Gateway API Inference Extension"
+          ],
+          "commit": "025b09a",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; scans all data/ and js/ for llm-d-owned InferencePool phrasing): 86/86 passed. Seen red first: e2-xid79 lacked the DCGM/NPD credit. Test fix: runbooks live in WORLD_RUNBOOKS, not WORLD_REPO_DEFAULTS."
+        },
+        {
+          "n": 7,
+          "title": "kubeadm join hash and pickle weights_only",
+          "status": "done",
+          "tests": [
+            "F11: kubeadm join shows --discovery-token-ca-cert-hash",
+            "F11: pickle incident shows weights_only=False and the 2.6 default"
+          ],
+          "commit": "4835290",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; includes the Stage 0 interaction tests that still type the bare join): 88/88 passed. Seen red first: shown join lacked the CA hash; no weights_only clue."
+        },
+        {
+          "n": 8,
+          "title": "Current Era 0 versions",
+          "status": "done",
+          "tests": [
+            "F11: Era 0 version strings come from one constant and match it"
+          ],
+          "commit": "5d539d2",
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs (only test file; boots beginner guide + visuals): 89/89 passed. Seen red first: ERA0_VERSIONS missing. Versions verified 2026-12-02: kubernetes.io/releases (1.37.3 latest), github cilium releases/latest (1.20.5), NVIDIA CUDA 13.5 release notes (R620 branch; 13.x needs >=580), NVIDIA data center driver docs (R620 Linux 620.70.10)."
+        }
+      ],
+      "notes": "Grilling 2026-12-02 (all recommendations accepted). Backlog line refs are stale; items still apply. Q1 branch off feature/F10-slo-eval-stats as feature/F11-gpu-k8s-facts. Q2 gpu_isolation = H100 pool (mig|whole pass); new l4_isolation key (time-slicing|mig|whole), only whole passes, mig fails as \"L4 has no MIG\"; e2-mig fires if either pool not isolated; Era 2 canonical stack adds l4_isolation: whole; topology editor field. Q3 CUDA incident becomes major mismatch (image CUDA 13.0 on driver 550/CUDA 12.4); explain 12.8-on-12.4 runs via minor-version compat, fails mainly on PTX JIT/newer features; M4 text reworded. Q4 FSDP job template sets init_process_group(timeout=timedelta(hours=2)) so the 10-min default NCCL watchdog has not fired; clue command + takeaway keep default ~10 min + NCCL_DEBUG=INFO. Q5 kindnet premise -> Flannel (no NetworkPolicy); note kind >= v0.24 kindnet enforces it (interviews lt-16, questions m0-m3, curriculum M2). Q6 MIG list adds 1g.20gb x4 and 4g.40gb x1; H200/Blackwell MIG-capable; Blackwell profile sizes differ (no unverified numbers). Q7 taint nvidia.com/gpu=present:NoSchedule everywhere. Q8 kubeadm join shown/placeholder/hint include --discovery-token-ca-cert-hash sha256:<hash>; matcher stays lenient. Q9 pickle loader passes weights_only=False explicitly (clue); takeaway: PyTorch 2.6+ defaults weights_only=True, safetensors-only still the rule. Q10 Era 0 versions current, verified against official release pages at implementation; single constant + test. Q11 XID 79 auto-taint credited to DCGM health checks / node-problem-detector; InferencePool credited to Gateway API Inference Extension with llm-d building on it. Done = new assertions in tests/verify.mjs pass.",
+      "branch": "feature/F11-gpu-k8s-facts",
+      "completed": "2026-12-02",
+      "commit": "5d539d2",
+      "files": [
+        "js/world-sim.js",
+        "js/world-topology.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/beginner-guide.js",
+        "js/visuals.js",
+        "js/pager-labs.js",
+        "data/world-eras.js",
+        "data/incidents.js",
+        "data/curriculum.js",
+        "data/career-codex.js",
+        "data/interviews.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F11: L4 pool cannot clear isolation with mig",
+        "F11: CUDA incident is a major mismatch and explains minor-version compat",
+        "F11: FSDP hang accounts for the NCCL watchdog",
+        "F11: no text claims kindnet ignores NetworkPolicy",
+        "F11: MIG lists include 4g.40gb and 1g.20gb and say Blackwell differs",
+        "F11: one GPU taint value",
+        "F11: XID 79 auto-taint credited to DCGM health checks / node-problem-detector",
+        "F11: InferencePool credited to Gateway API Inference Extension",
+        "F11: kubeadm join shows --discovery-token-ca-cert-hash",
+        "F11: pickle incident shows weights_only=False and the 2.6 default",
+        "F11: Era 0 version strings come from one constant and match it"
+      ],
+      "verification": "Whole-branch diff vs feature/F10-slo-eval-stats: tests/verify.mjs is the only test suite and covers every changed file (data scans, sim issues, canonical stacks, clean Era 2-5 ship walkthrough, pager labs, beginner guide VM boot). No CI workflow exists, so the suite was run in full: 89/89 passed on 2026-12-02.",
+      "implementationNotes": "New fleet.yaml key l4_isolation (time-slicing|mig|whole; only whole passes). gpu_isolation now means the H100 pool. Saves without l4_isolation raise e2-mig until fixed (intended). Era 0 versions live in BeginnerGuide.ERA0_VERSIONS (bump there; test pins values). CUDA incident now 13.0 image on 550 driver; Drill 8 has clue d8-c5 (2h process-group timeout); pickle incident has clue d18-c5 (weights_only=False). kubeadm join shows sha256:$CA_HASH; matcher still accepts bare kubeadm join."
+    },
+    {
+      "id": "F12",
+      "title": "Scope EU AI Act content correctly",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Art. 26(6) six-month log retention applies to deployers of high-risk systems; GPAI provider duties sit in Chapter V (Art. 53ff), not Art. 25. Add dates.",
+      "steps": [
+        "Codex, runbook and sim state that audit_retention_months >= 6 is required because the Kestrel use case is classified high-risk, or the requirement is reframed as internal policy (career-codex.js:239, world-eras.js:313, world-sim.js:850, world-npcs.js:232)",
+        "art25_provider_check is replaced or explained with the correct article for fine-tuned GPAI models",
+        "Timeline is stated: GPAI obligations from 2 Aug 2025, high-risk obligations from 2 Aug 2026 (with the proposed Digital Omnibus delay noted)"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "notes": "Agreed 2026-12-02: (1) Kestrel People team screens job applicants with a third-party vendor CV-screening system through the gateway = Annex III point 4 high-risk, Kestrel is deployer, Art. 26(6) >= 6m logs; Lukas applies the 6m floor platform-wide as internal policy. (2) Keep key art25_provider_check, meaning: Kestrel has not rebranded, substantially modified or repurposed the vendor high-risk system (Art. 25(1)); fine-tuned GPAI models explained via Chapter V / Art. 53 and the Commission guidelines 1/3-training-compute rule (obligations limited to the modification). (3) Sim rule logic unchanged, only wording. (4) Timeline: in force 1 Aug 2024, GPAI 2 Aug 2025 (existing models 2 Aug 2027), Art. 50 2 Aug 2026, Annex III high-risk 2 Dec 2027 and Annex I 2 Aug 2028 after the adopted (2026) Digital Omnibus; no regulation number. (5) m8-q10 explanation gains one sentence; lt-49 untouched. (6) Tests: F12 checks in tests/verify.mjs.",
+      "branch": "feature/F12-eu-ai-act-scope",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Art. 26(6) scoped to the high-risk hiring-screening deployer",
+          "status": "done",
+          "tests": [
+            "F12: Art. 26(6) is tied to the high-risk hiring-screening deployer"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and is the affected set (Era 4 sim rule e4-euai, NPC knowledge, shell evidence, runbook/codex text): 90/90 passed. Seen red first: career-codex.js cited Art. 26(6) without high-risk."
+        },
+        {
+          "n": 2,
+          "title": "Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53",
+          "status": "done",
+          "tests": [
+            "F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (e4-euai, NPC knowledge, runbook, codex, M8 takeaways, m8-q10, F06 legacy-name scan): 91/91 passed. Seen red first: runbook tied Art. 25 to modified weights. F06 scan caught \"Chapter V\"; reworded to \"GPAI rules (Art. 53ff)\"."
+        },
+        {
+          "n": 3,
+          "title": "EU AI Act timeline incl. the adopted Digital Omnibus",
+          "status": "done",
+          "tests": [
+            "F12: EU AI Act dates incl. the adopted Digital Omnibus"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (runbook, codex, M8, e4-euai, F06 scan): 92/92 passed. Seen red first: runbook had no dates. Test helper f12Block now ends at the enclosing ] or } instead of a fixed 1800 chars (the runbook outgrew it); this narrows, not widens, what is scanned."
+        }
+      ],
+      "completed": "2026-12-02",
+      "commit": "48802b4",
+      "files": [
+        "data/world-eras.js",
+        "data/career-codex.js",
+        "data/curriculum.js",
+        "data/questions-m7-m10.js",
+        "js/world-npcs.js",
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F12: Art. 26(6) is tied to the high-risk hiring-screening deployer",
+        "F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53",
+        "F12: EU AI Act dates incl. the adopted Digital Omnibus"
+      ],
+      "verification": "Branch diff vs F11 touches only data/js text files and tests/verify.mjs; tests/verify.mjs is the only test file and covers them all (sim, shell, NPC, codex, curriculum, questions, F06 name scan, VM boot of all scripts): 92/92 passed. No escalation needed beyond it."
+    },
+    {
+      "id": "F13",
+      "title": "Make the Persistent Stack deploy loop realistic",
+      "category": "fix",
+      "adr": [
+        "0007",
+        "0011"
+      ],
+      "dependsOn": [],
+      "description": "Settings live where they live in real life, images are deployed by bumping a digest in the Deployment, and Argo CD self-heal reverts manual changes.",
+      "steps": [
+        "ULIMIT_NOFILE and CPU_QUOTA_CORES move from the Dockerfile to deployment.yaml (securityContext / resources); OMP_NUM_THREADS is removed or tied to a CPU-bound workload",
+        "Digest pinning requires a full 64-hex sha256 (world-sim.js:326)",
+        "deployment.yaml carries an image key; after docker push the player must bump it, and kubectl apply on a Dockerfile is no longer suggested (world-shell.js:495/527)",
+        "With gitops_sync: argocd, a manual kubectl apply of uncommitted changes is reverted on the next sync and the NPC explains drift",
+        "Rack inspector edits go to the Working Tree, not straight to the Live Cluster (world-stations.js:329)"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "branch": "feature/F13-deploy-loop",
+      "notes": "Agreed 2026-12-02: (1) ULIMIT_NOFILE becomes Dockerfile NOFILE_SOFT_LIMIT (entrypoint ulimit -n then exec; K8s has no nofile field; containerd 2.x inherits systemd 1024:524288). (2) CPU_QUOTA_CORES -> deployment.yaml cpu_limit_cores (resources.limits.cpu), rule >= 4. (3) OMP_NUM_THREADS -> deployment.yaml proxy_workers (WEB_CONCURRENCY); throttling when proxy_workers > cpu_limit_cores; incidents.js/pager-labs OMP untouched. (4) Old saves migrated. (5) docker build digest = deterministic 64-hex from Dockerfile content; push adds to registry; deployment.yaml image: key; running Dockerfile = image the live image: points at; missing image -> ImagePullBackOff; kubectl apply -f Dockerfile errors; tab completion offers the set image line. (6) e1-digest needs @sha256:[0-9a-f]{64}. (7) origin/main copy; Argo active only when live and origin/main both gitops_sync: argocd; push syncs; self-heal reverts drift. (8) Revert ~5 sim-s after manual apply on tick; Maya drift message; Working Tree keeps edit. (9) Rack inspector writes Working Tree; Era 0 steps, patchFileKey, Guided Fixes unchanged. (10) Stacked on F12 branch; tests are F13 checks in tests/verify.mjs.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Full 64-hex digest pinning",
+          "status": "done",
+          "tests": [
+            "F13: digest pinning needs a full 64-hex sha256"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (e1-digest rule, guided fix, clean-run integration): 93/93 passed. Seen red first: 4-hex digest cleared e1-digest. Clean-run test input updated to a full digest (agreed Q6)."
+        },
+        {
+          "n": 2,
+          "title": "Settings move to where they live",
+          "status": "done",
+          "tests": [
+            "F13: runtime settings live where they live in a real cluster"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (e1-fd, e1-cgroup, fault-oom137, Canonical Stack, hydrateWorld migration, NPC keyword routing, docker inspect, text scan): 94/94 passed. Seen red first: Dockerfile defaults still carried CPU_QUOTA_CORES. Older lockdown/clean-run tests moved to the new keys. A 'workers' NPC keyword hijacked 'how does RAG work' and was dropped. Migration is key-presence driven (idempotent) instead of a schema bump."
+        },
+        {
+          "n": 3,
+          "title": "Image digest deploy loop",
+          "status": "done",
+          "tests": [
+            "F13: Dockerfile edits ship by build, push and a digest bump in deployment.yaml"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (Working Tree loop, && chaining, Era 0 script, Argo push, NPC ImagePullBackOff text, autocomplete): 95/95 passed. Seen red first: deployment.yaml had no image key. Two older tests encoded applying a pushed Dockerfile and now bump image: first. kubectl rollout restart no longer applies Working Tree edits. Noted: git checkout -- on a clean Dockerfile still resets Live to defaults directly (pre-existing, left as is)."
+        },
+        {
+          "n": 4,
+          "title": "origin/main and Argo CD self-heal",
+          "status": "done",
+          "tests": [
+            "F13: Argo CD syncs origin/main and self-heal reverts manual drift"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (git add/commit/push, Argo sync, world tick, Canonical Stack, hydrate, Working Tree loop): 96/96 passed. Seen red first: isArgoActive missing. Old Argo test enabled Argo by patching only live; now commits, pushes and applies once. git add/status now compare to origin/main too, and kubectl apply no longer discards commits, so a hotfix can be pushed after a manual apply. Not done: a Jump (fillCanonicalSpan) does not move origin/main; harmless because Canonical Stacks never enable argocd."
+        },
+        {
+          "n": 5,
+          "title": "Rack inspector edits go to the Working Tree",
+          "status": "done",
+          "tests": [
+            "F13: rack inspector edits go to the Working Tree"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file and the affected set (station handler, topology inspector render, browser VM boot that renders the floor): 97/97 passed. Seen red first: inspector edit changed the Live Cluster. The inspector now renders Working Tree values with an unapplied note."
+        }
+      ],
+      "completed": "2026-12-02",
+      "commit": "3a269cc",
+      "files": [
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "js/world-npcs.js",
+        "js/world-topology.js",
+        "js/views/world-stations.js",
+        "js/views/world-terminal.js",
+        "data/world-eras.js",
+        "data/career-codex.js",
+        "tests/verify.mjs",
+        "GLOSSARY.md",
+        "docs/adr/0011-origin-image-digests-and-argo-self-heal.md"
+      ],
+      "tests": [
+        "F13: digest pinning needs a full 64-hex sha256",
+        "F13: runtime settings live where they live in a real cluster",
+        "F13: Dockerfile edits ship by build, push and a digest bump in deployment.yaml",
+        "F13: Argo CD syncs origin/main and self-heal reverts manual drift",
+        "F13: rack inspector edits go to the Working Tree"
+      ],
+      "verification": "Whole branch diff vs feature/F12-eu-ai-act-scope: tests/verify.mjs is the only test file, so the affected set is the full suite: 97/97 passed (5 new F13 checks; 4 older tests updated to the agreed loop). No build, typecheck or linter is configured. Secrets/debug scan of the diff: clean."
+    },
+    {
+      "id": "F14",
+      "title": "Consistency and integrity cleanup",
+      "category": "fix",
+      "adr": [
+        "0008"
+      ],
+      "dependsOn": [],
+      "description": "Remove internal contradictions and game-able content.",
+      "steps": [
+        "Issue rules and recurring-fault resolvers share one threshold per key (Young 40-70 vs 45-65, MCP cap 100-500 vs 150-400 vs 250-400, CPU quota >=2 vs >=4, preStop 5 vs 10-15)",
+        "Every 'exact command' an NPC gives is accepted by WorldShell, and every runbook it names exists (world-npcs.js:123,131,140,149,167,212,221,231)",
+        "Lightning cards shuffle options so the answer is not always index 0",
+        "A debt ship counts unresolved issues from earlier Eras too (world-sim.js:1746)",
+        "Fictional CLIs (gateway-cli, langfuse-cli, mlflow eval compare, lm-eval-serving) are marked as simulated",
+        "Stack matrix OSS/cloud columns are correct (career-codex.js:53-56); interviews.js header count says 39",
+        "A test asserts every NPC command parses in WorldShell and every fault threshold equals its issue threshold"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-02",
+      "branch": "feature/F14-integrity-cleanup",
+      "notes": "Agreed 2026-12-02 (all recommendations accepted): (Q1) branch stacked on feature/F13-deploy-loop. (Q2) canonical thresholds: checkpoint_interval_min 45-65 (54), mcp_max_steps 4-12 (8), team_budget_cap_eur 250-400 (300), cpu_limit_cores >= 4 with proxy_workers <= cpu_limit_cores (Era 1 Canonical Stack -> 4), preStop_sleep_sec >= 10 (15); every sleep 5 text becomes sleep 15. (Q3) one WORLD_THRESHOLDS table in data/world-eras.js read by world-sim rules and RECURRING_FAULTS; integrity test probes boundaries on both. (Q4) WorldShell accepts real names: dcgmi dmon (dcgm dmon alias), dmesg [| grep ...], kubectl get workloads (kueue list alias), cosign verify <image> prefix, kubectl cost namespace (opencost report alias); NPC kubectl get nodes swapped for an Era-valid command; runbook refs point to gpu-operator.md, serving-vllm.md, governance-eu.md. (Q5) one SIMULATED_CLIS list (gateway-cli, langfuse-cli, mlflow eval compare, lm-eval-serving, mlflow inspect, litellm top-spenders, audit-log query); pager/incident views tag them simulated, shell help marks (sim). (Q6) keep runtime shuffle, spread stored answer indices so none > 40%. (Q7) debt ship charges unresolved issues of every Era <= current not already in carryOver.shortcuts. (Q8) stack matrix: OSS tools to OSS column, cloud column only managed offerings; interviews header 39. Journey: As a player, I want every NPC hint, fix hint and rule to agree and every command I am told to type to work, so that I learn real practice and cannot game the checks. Acceptance: a value inside the canonical range clears both rule and fault, one just outside triggers both; every NPC shellCmd runs without Unknown command / No such runbook; simulated CLIs visibly tagged; no lightning answer index > 40%; debt ship charges earlier-Era leftovers once; stack matrix columns correct.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Canonical thresholds shared by rules, faults and text",
+          "status": "done",
+          "tests": [
+            "F14: every fault threshold equals its issue threshold",
+            "F14: Canonical Stacks and text use the canonical thresholds"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, recurring faults, Canonical Stacks, text scans) is the full suite: 99/99 passed. Seen red first: WORLD_THRESHOLDS missing. One F03 assertion encoded the rule/fault gap (Era 2 CPU 2 kept oom137 open) and now expects oom137 resolved; xid79 still keeps an Era 2 fault open. Era 1 Canonical Stack cpu_limit_cores 2 -> 4. Every preStop sleep 5 -> sleep 15. world-sim reuses the data module withinThreshold (no duplicate)."
+        },
+        {
+          "n": 2,
+          "title": "NPC commands and runbooks work in WorldShell",
+          "status": "done",
+          "tests": [
+            "F14: every NPC command parses in WorldShell and every runbook it names exists",
+            "F14: WorldShell accepts the real CLI names"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (WorldShell commands, NPC topics, evidence capture, autocomplete chips) is the full suite: 101/101 passed. Seen red first: dcgmi dmon was Unknown command. WorldShell now takes dcgmi dmon, dmesg [| grep ...] (records ev-xid79), kubectl get workloads, kubectl cost namespace, cosign verify <image>; dcgm dmon, kueue list, opencost report and bare cosign verify stay as aliases. NPC runbook refs point to gpu-operator.md, serving-vllm.md, governance-eu.md. Stage 0 topic commands are checked in their station context (kubectl get nodes at s0-k8s-cp)."
+        },
+        {
+          "n": 3,
+          "title": "Simulated CLI tags",
+          "status": "done",
+          "tests": [
+            "F14: fictional CLIs are marked as simulated"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (pager view render in the browser VM, WorldShell help, index.html script inventory, emoji scan) is the full suite: 102/102 passed. Seen red first: js/simulated-clis.js missing. New js/simulated-clis.js holds SIMULATED_CLIS + isSimulated (splits on && || | ;). Pager probe buttons, evidence chips, cite buttons, verify strip and probe help tag them; WorldShell help marks (sim) and explains the mark. Script inventory test 36 -> 37 (new file, intended). Not tagged: Era command chips in the World terminal (outside the agreed scope)."
+        },
+        {
+          "n": 4,
+          "title": "Lightning answer spread",
+          "status": "done",
+          "tests": [
+            "F14: Lightning card answers are not always the first option"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (interview data validation, lightning round boot) is the full suite: 103/103 passed. Seen red first: index 0 held 52/52 cards. Card i rotates its options so the correct one sits at i % 4 (13 per index); a one-off script checked every card keeps the same correct text and option set. Runtime shuffle in interview.js kept."
+        },
+        {
+          "n": 5,
+          "title": "Debt ship counts earlier-Era issues once",
+          "status": "done",
+          "tests": [
+            "F14: a debt ship charges unresolved issues from earlier Eras once"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (shipEra, rank boundary, Boardroom ship action, rewind, endings) is the full suite: 104/104 passed. Seen red first: Era 2 debt ship charged only Era 2 issues. shipEra now charges every unresolved issue with eraIdx <= current that is not already in carryOver.shortcuts. Three F05 tests claimed a clean Era 1-3 history on a Canonical Stack world that still holds earlier-Era warnings; a shared cleanCarryOver() helper marks those as already charged so the tests still check only the Era 4 rank rule."
+        },
+        {
+          "n": 6,
+          "title": "Stack matrix columns and interviews header",
+          "status": "done",
+          "tests": [
+            "F14: stack matrix columns are correct and the interviews header counts 39"
+          ],
+          "commit": null,
+          "date": "2026-12-02",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (career codex data, codex view render in the browser VM, interview data validation) is the full suite: 105/105 passed. Seen red first: Terraform sat in the cloud column. Open-source tools moved to the OSS column; the cloud column lists only managed offerings. Terraform is BSL since 2023, so OpenTofu is the OSS entry and HCP Terraform the managed one. Partner Chaos Drills was dropped (not a cloud offering). interviews.js header 36 -> 39; F01-era test label updated to 39."
+        }
+      ],
+      "completed": "2026-12-02",
+      "commit": "d6fd670",
+      "files": [
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "js/world-npcs.js",
+        "js/simulated-clis.js",
+        "js/views/pager.js",
+        "js/views/phone.js",
+        "js/pager-labs.js",
+        "data/interviews.js",
+        "data/career-codex.js",
+        "data/incidents.js",
+        "data/curriculum.js",
+        "data/questions-m0-m3.js",
+        "index.html",
+        "styles.css",
+        "tests/verify.mjs",
+        "GLOSSARY.md"
+      ],
+      "tests": [
+        "F14: every fault threshold equals its issue threshold",
+        "F14: Canonical Stacks and text use the canonical thresholds",
+        "F14: every NPC command parses in WorldShell and every runbook it names exists",
+        "F14: WorldShell accepts the real CLI names",
+        "F14: fictional CLIs are marked as simulated",
+        "F14: Lightning card answers are not always the first option",
+        "F14: a debt ship charges unresolved issues from earlier Eras once",
+        "F14: stack matrix columns are correct and the interviews header counts 39"
+      ],
+      "verification": "Whole branch diff vs feature/F13-deploy-loop: tests/verify.mjs is the only test file, so the affected set is the full suite: 105/105 passed (8 new F14 checks; 1 F03 assertion and 3 F05 setups updated to the agreed rules, 2 inventory counts updated). No build, typecheck or linter is configured. Secrets/debug scan of the diff: clean. Known limit: dmesg ignores the grep pattern (the simulated ring buffer only holds GPU lines)."
+    },
+    {
+      "id": "F15",
+      "title": "LLM gateway and multi-provider routing content",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Most German AI-platform postings (Nov 2026) ask for an OpenAI-compatible LLM gateway in front of several providers. Teach it end to end, including managed model APIs.",
+      "steps": [
+        "A curriculum module or M7 expansion covers OpenAI-compatible API surface, provider routing, fallbacks, rate limits, response/semantic caching, quotas and cost controls",
+        "Managed APIs are covered: AWS Bedrock, Azure AI Foundry, Vertex AI, with self-hosted vs managed trade-offs",
+        "Tenant separation, key issuance/revocation within one working day, and key rotation appear as gateway.yaml keys with issue rules",
+        "At least 3 new incidents (provider outage fallback, cache key leak across tenants, rate-limit storm) with labs",
+        "At least 10 new questions and 3 interview prompts; verify.mjs inventory counts updated"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-03",
+      "branch": "feature/F15-llm-gateway",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch stacked on feature/F14-integrity-cleanup. (Q2) expand M7, no new module: takeaways for OpenAI-compatible API surface (/v1/chat/completions, /v1/embeddings, /v1/models, streaming), provider routing (aliases, weighted/latency/cost), ordered fallbacks on 429/5xx/timeout only before first byte, token rate limits (TPM/RPM per key/team), exact vs semantic caching, quotas and cost controls; new formula line; new Lab 5 Multi-provider routing & fallback; runbooks/llmops-gateway.md mirrors it (runbook count stays 10). (Q3) managed APIs AWS Bedrock, Azure AI Foundry, Vertex AI as providers behind the same gateway + self-hosted vs managed trade-offs (EU residency, per-token vs GPU-hour break-even, provisioned vs on-demand quotas, model choice, ops burden); content only. (Q4) Era 3 gateway.yaml keys cache_key_scope prompt-only->tenant-model-prompt, provider_fallback none->ordered-before-first-byte, rate_limit_unit requests->tokens-per-key, key_revoke_max_hours 72->max 8, key_rotation_days 0->30-90; rules e3-tenant (lukas, crit), e3-keys (lukas, warn), e3-routing (elena, crit); numeric ranges in WORLD_THRESHOLDS; Era 3 Canonical Stack sets all five. (Q5) no new Recurring Faults (stays 6). (Q6) 3 M7 case files with full Pager labs: CASE-10 provider outage without fallback, CASE-11 cross-tenant semantic cache leak, CASE-12 rate-limit retry storm; incidents 21->24, casefiles 9->12; fictional CLIs added to SIMULATED_CLIS. (Q7) 10 new M7 questions m7-q15..q24, 3 interview prompts int-l7-*, interviews 39->42 with header and counts. (Q8) issuance within one working day and revocation <= 8h for joiners/leavers/leaks; provider master-key rotation every 30-90 days with overlapping keys; only revoke + rotation are yaml keys. (Q9) GLOSSARY gains Virtual Key and Tenant; no ADR. Journey: As a learner preparing for DACH AI-platform roles, I want to run a multi-provider OpenAI-compatible gateway in the game, so that I can explain and operate routing, fallbacks, limits, caching, tenants and keys in interviews and on the job. Acceptance: M7 names all listed topics and the three managed APIs; default Era 3 repo raises e3-tenant, e3-keys, e3-routing; in-range values clear them and one-outside values trigger them (revoke 8 ok / 9 fires; rotation 30-90 ok, 29 and 91 fire); Era 3 Canonical Stack has no F15 issues; 24 incidents (12 casefiles) with complete labs and simulated CLIs tagged; >= 10 new M7 questions; 42 interviews.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "M7 content and runbook",
+          "status": "done",
+          "tests": [
+            "F15: M7 covers the multi-provider gateway and managed APIs"
+          ],
+          "commit": "a05f622",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, codex/campaign views, runbook data) is the full suite: 106/106 passed. Seen red first: M7 lacked /v1/chat/completions. M7 gains 6 takeaways (API surface, routing/fallback before first byte, token limits, tenant-scoped semantic cache, managed APIs + trade-offs, key lifecycle), 2 formula lines, Lab 5 and a checkpoint; runbooks/llmops-gateway.md gains 4 lines. Names verified Dec 2026: Azure AI Foundry -> Microsoft Foundry (Jan 2026), Vertex AI -> Gemini Enterprise Agent Platform (Apr 2026); LiteLLM semantic_cache_scope key|end_user from docs.",
+          "date": "2026-12-07"
+        },
+        {
+          "n": 2,
+          "title": "gateway.yaml keys and issue rules",
+          "status": "done",
+          "tests": [
+            "F15: unsafe gateway defaults raise the tenant, key and routing issues",
+            "F15: key lifecycle thresholds hold at their boundaries",
+            "F15: Era 3 Canonical Stack clears the F15 issues"
+          ],
+          "commit": "f73409f",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, WORLD_THRESHOLDS, Canonical Stacks, clean-ship runs, rule inventory) is the full suite: 109/109 passed. Seen red first: e3-tenant missing. gateway.yaml gains cache_key_scope, provider_fallback, rate_limit_unit, key_revoke_max_hours (1-8), key_rotation_days (30-90); rules e3-tenant (lukas crit), e3-keys (lukas warn), e3-routing (elena crit); Era 3 Canonical Stack sets the safe values. Intended test updates: ISSUE_RULES 41 -> 44, the F05-era clean Era 3 ship patches the five new keys, the F14 threshold deepEqual now checks only its own keys. Not done (out of scope): Topology inspector rows for the new keys; players edit gateway.yaml at the Desk.",
+          "date": "2026-12-07"
+        },
+        {
+          "n": 3,
+          "title": "Three gateway case files with Pager labs",
+          "status": "done",
+          "tests": [
+            "F15: gateway case files have complete labs",
+            "All 24 pager incidents (12 drills + 12 case files) validate cleanly with max score == 10",
+            "PagerLabs covers all 24 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
+          ],
+          "commit": "c9d2d74",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (incident data validation, PagerLabs grading, War Room render, README counts) is the full suite: 110/110 passed; plus a one-off browser-VM smoke that opened each new incident in the Pager and committed phase 1. Seen red first: 21 !== 24. New CASE-10 provider outage (no fallback), CASE-11 cross-tenant semantic cache leak, CASE-12 rate-limit 429 storm; all moduleRef m7, bad hop gateway, labs patch platform/llmops/gateway.yaml. Commands use only real tools (curl to LiteLLM /health, /health/liveliness, /key/info; kubectl; redis-cli; git), so SIMULATED_CLIS is unchanged. README 21 -> 24 Incident Labs; War Room button now reads the live incident count. Not done (out of scope): new labs not added to the Era 3 quest incidentIds (would change quest requirements). Pre-existing: CASE-07..09 have drillNumber null and show 'null ·' outside Blind Mode.",
+          "date": "2026-12-07"
+        },
+        {
+          "n": 4,
+          "title": "Questions, interviews and glossary",
+          "status": "done",
+          "tests": [
+            "F15: M7 has the new gateway questions, interview prompts and glossary terms",
+            "All 4 blueprints, 42 interview prompts, and >= 50 lightning cards validate cleanly"
+          ],
+          "commit": "c7fe6fc",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview validation, campaign/interview data, README counts, F08 stale-figure guard, glossary) is the full suite: 111/111 passed. Seen red first: interviews 39 !== 42. Added m7-q15..q24 (5 choice, 1 terminal, 2 numeric, 1 order; choice answers at indices 0-3) and int-l7-5..7; interviews.js header 42, M7 section comment 24; README 160 drill questions / 42 mock interview prompts; GLOSSARY gains Tenant and Virtual Key. The break-even numeric uses 2.40 EUR/GPU-hour (3,504) because the F08 guard bans the old 3,650 EUR figure.",
+          "date": "2026-12-07"
+        }
+      ],
+      "completed": "2026-12-07",
+      "commit": "c7fe6fc",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "data/incidents.js",
+        "js/pager-labs.js",
+        "js/views/world-stations.js",
+        "data/questions-m7-m10.js",
+        "data/interviews.js",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F15: M7 covers the multi-provider gateway and managed APIs",
+        "F15: unsafe gateway defaults raise the tenant, key and routing issues",
+        "F15: key lifecycle thresholds hold at their boundaries",
+        "F15: Era 3 Canonical Stack clears the F15 issues",
+        "F15: gateway case files have complete labs",
+        "F15: M7 has the new gateway questions, interview prompts and glossary terms"
+      ],
+      "verification": "Whole branch diff vs feature/F14-integrity-cleanup: tests/verify.mjs is the only test file, so the affected set is the full suite: 111/111 passed (6 new F15 checks; intended count updates: ISSUE_RULES 44, incidents 24/12 casefiles, interviews 42, README 160 questions / 24 Incident Labs / 42 prompts; F05 clean Era 3 ship patches the new keys; F14 threshold deepEqual scoped to its own keys). No build, typecheck or linter configured. Secrets/debug scan of the diff: clean (sk-data-labs is a fictional key alias in lesson text). Known limits: new gateway keys are not in the Topology inspector; new case files are not in the Era 3 quest list; pre-existing CASE-07..09 drillNumber null."
+    },
+    {
+      "id": "F16",
+      "title": "Agents, MCP and tool security content",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [
+        "F15"
+      ],
+      "description": "The game only teaches MCP step caps. Add agent runtimes and their security.",
+      "steps": [
+        "Content covers MCP gateways, OAuth for MCP servers, tool allow-lists and scoped credentials",
+        "Prompt-injection (direct and indirect via tool output/RAG) and defenses: input/output classifiers such as Llama Guard / Prompt Guard / NeMo Guardrails, least-privilege tools, human approval for risky actions",
+        "Agent runtime concerns: durable execution, timeouts, tracing tool calls",
+        "At least 2 incidents (indirect prompt injection exfiltrating data via a tool, over-privileged MCP token) with labs",
+        "Lukas's NPC topics cover the new material"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-07",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F16-agent-security stacked on feature/F15-llm-gateway. (Q2) expand M7: takeaways for MCP gateway (Agent Router), tool allow-lists, OAuth 2.1 for MCP servers (audience-bound tokens, no token passthrough, per-user scoped credentials); direct vs indirect prompt injection (tool output, RAG) and defenses (Llama Guard / Prompt Guard classifiers, NeMo Guardrails, least-privilege tools, human approval for risky actions); agent runtime (durable execution, per-tool timeouts, OTel spans per tool call); formula line, Lab 6 Agent & MCP security, checkpoint; mirrored in runbooks/llmops-gateway.md (runbook count unchanged); names verified against primary docs. (Q3) Era 3 gateway.yaml keys mcp_tool_policy allow-all->allow-list, mcp_token_scope shared-admin->per-user-audience, risky_tool_approval none->human, tool_output_guard none->classifier, agent_tool_timeout_s 0->10-120 (WORLD_THRESHOLDS); rules e3-mcp-auth (lukas crit: allow-list + scoped token), e3-injection (lukas crit: output guard + human approval), e3-agent-runtime (elena warn: timeout); Era 3 Canonical Stack sets all five; durable execution content only. (Q4) CASE-13 indirect prompt injection exfiltrating data via an outbound tool call, CASE-14 over-privileged shared MCP admin token passed through; incidents 24->26, casefiles 12->14; real commands only. (Q5) m7-q25..q32 (choice/terminal/numeric/order) and int-l7-8, int-l7-9; interviews 42->44; README counts. (Q6) Lukas knowledge entries k-mcp-auth and k-prompt-injection, evidence reactions for both case files, Lukas era prompts become [How do we stop indirect prompt injection?, What does EU AI Act Art. 26(6) require?]. (Q7) GLOSSARY gains Indirect Prompt Injection and Tool Allow-list; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to secure and operate tool-calling agents behind the gateway in the game, so that I can explain MCP auth, prompt-injection defenses and agent runtime concerns in interviews and on the job. Acceptance: M7 names all listed topics/tools; default Era 3 repo raises e3-mcp-auth, e3-injection, e3-agent-runtime; timeout 10 and 120 ok, 9 and 121 fire; Era 3 Canonical Stack has no F16 issues; 26 incidents (14 casefiles) with complete labs; >= 8 new M7 questions; 44 interviews; Lukas answers MCP-auth and injection questions.",
+      "branch": "feature/F16-agent-security",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "M7 content and runbook",
+          "status": "done",
+          "tests": [
+            "F16: M7 covers MCP auth, prompt injection and agent runtime"
+          ],
+          "commit": "b26d2e8",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, runbook data) is the full suite: 112/112 passed. Seen red first: M7 lacked MCP gateway. M7 gains 3 takeaways (MCP gateway + OAuth 2.1 tool auth, prompt injection defenses, agent runtime), 1 formula line, Lab 6 Agent & MCP security and a checkpoint; runbooks/llmops-gateway.md gains 3 lines. Facts verified Dec 2026: MCP spec 2026-07-28 (OAuth 2.1, RFC 8707 resource parameter, RFC 9728, audience validation, token passthrough forbidden); Llama Guard 4 and Llama Prompt Guard 2 are the newest Meta guard models on Hugging Face; NeMo Guardrails current."
+        },
+        {
+          "n": 2,
+          "title": "gateway.yaml keys and issue rules",
+          "status": "done",
+          "tests": [
+            "F16: unsafe agent defaults raise the MCP auth, injection and runtime issues",
+            "F16: agent tool timeout holds at its boundaries",
+            "F16: Era 3 Canonical Stack clears the F16 issues"
+          ],
+          "commit": "d195bf1",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (issue rules, WORLD_THRESHOLDS, Canonical Stacks, clean-ship runs, rule inventory) is the full suite: 115/115 passed. Seen red first: ISSUE_RULES 44 !== 47. gateway.yaml gains mcp_tool_policy, mcp_token_scope, risky_tool_approval, tool_output_guard, agent_tool_timeout_s (10-120); rules e3-mcp-auth (lukas crit), e3-injection (lukas crit), e3-agent-runtime (elena warn); Era 3 Canonical Stack sets the safe values. Intended test updates: ISSUE_RULES 44 -> 47, the F05 clean Era 3 ship patches the five new keys. Not done (out of scope, same as F15): Topology inspector rows for the new keys."
+        },
+        {
+          "n": 3,
+          "title": "Two agent security case files with Pager labs",
+          "status": "done",
+          "tests": [
+            "F16: agent security case files have complete labs",
+            "All 26 pager incidents (12 drills + 14 case files) validate cleanly with max score == 10",
+            "PagerLabs covers all 26 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
+          ],
+          "commit": "30fece5",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (incident data validation, PagerLabs grading, War Room count, README counts) is the full suite: 116/116 passed. Seen red first: 24 !== 26. New CASE-13 indirect prompt injection (hidden instruction in a fetched page -> send_email exfiltration; targets tool_output_guard + risky_tool_approval) and CASE-14 shared MCP admin token passed through to the CRM (targets mcp_token_scope + mcp_tool_policy); both moduleRef m7, bad hop gateway, labs patch gateway.yaml; commands use only real tools (kubectl, curl, grep), SIMULATED_CLIS unchanged. README 24 -> 26 Incident Labs. No browser-VM smoke this time (F15 did one); the generic PagerLabs suite checks every lab structure and score. Not done (out of scope, same as F15): new labs not added to the Era 3 quest incidentIds."
+        },
+        {
+          "n": 4,
+          "title": "Questions, interviews, Lukas and glossary",
+          "status": "done",
+          "tests": [
+            "F16: M7 has the new agent security questions, interview prompts and glossary terms",
+            "F16: Lukas covers MCP auth and prompt injection",
+            "All 4 blueprints, 44 interview prompts, and >= 50 lightning cards validate cleanly"
+          ],
+          "commit": "f94d3e4",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview validation, README counts, NPC knowledge matching, suggested prompts, evidence presentation, WorldShell commands, glossary) is the full suite: 118/118 passed. Seen red first: interviews 42 !== 44. Added m7-q25..q32 (5 choice, 1 terminal, 1 numeric, 1 order; choice answers at indices 0-3) and int-l7-8/9; interviews.js header 44, M7 section comment 32; README 168 drill questions / 44 mock interview prompts; GLOSSARY gains Indirect Prompt Injection and Tool Allow-list. Lukas: knowledge k-mcp-auth and k-prompt-injection, evidence reactions ev-agent-injection and ev-mcp-admin-token, era prompt Why safetensors over pickle? replaced by How do we stop indirect prompt injection?. New Era 3 desk command kubectl logs deploy/support-agent (handled before the generic kubectl logs branch) captures both evidence items while gateway.yaml is unsafe. Test fixture note: canonicalWorld does not refresh world.metrics, so the shell test calls WorldSim.evaluateWorld first. Generic keywords token/auth left out of k-mcp-auth so they do not steal other NPC questions."
+        }
+      ],
+      "completed": "2026-12-07",
+      "commit": "f94d3e4",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "data/incidents.js",
+        "js/pager-labs.js",
+        "data/questions-m7-m10.js",
+        "data/interviews.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F16: M7 covers MCP auth, prompt injection and agent runtime",
+        "F16: unsafe agent defaults raise the MCP auth, injection and runtime issues",
+        "F16: agent tool timeout holds at its boundaries",
+        "F16: Era 3 Canonical Stack clears the F16 issues",
+        "F16: agent security case files have complete labs",
+        "F16: M7 has the new agent security questions, interview prompts and glossary terms",
+        "F16: Lukas covers MCP auth and prompt injection"
+      ],
+      "verification": "Whole branch diff vs feature/F15-llm-gateway: tests/verify.mjs is the only test file, so the affected set is the full suite: 118/118 passed (7 new F16 checks; intended count updates: ISSUE_RULES 47, incidents 26/14 casefiles, interviews 44, README 168 questions / 26 Incident Labs / 44 prompts; F05 clean Era 3 ship patches the new keys). No build, typecheck or linter configured. Secrets/debug scan of the diff: clean. Known limits: new gateway keys are not in the Topology inspector; new case files are not in the Era 3 quest list; no browser-VM smoke of the two new Pager labs."
+    },
+    {
+      "id": "F17",
+      "title": "Deeper evals and LLM observability",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [
+        "F10"
+      ],
+      "description": "Go beyond sample-size math: build and gate an eval suite and trace LLM calls properly.",
+      "steps": [
+        "OTel GenAI semantic conventions are taught with real attribute names, plus W3C traceparent through the gateway",
+        "An eval CI gate exercise: dataset versioning, paired comparison with CI, judge calibration against human labels",
+        "Agent/tool-use evals (task success, tool-call correctness) are covered",
+        "Online signals: user feedback, drift, cost per successful task"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-07",
+      "branch": "feature/F17-evals-observability",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F17-evals-observability stacked on feature/F16-agent-security. (Q2) M7 takeaways for OTel GenAI semantic conventions with real attribute names (gen_ai.operation.name, gen_ai.provider.name, gen_ai.request.model/response.model, gen_ai.usage.input_tokens/output_tokens; chat / execute_tool / invoke_agent spans; message content opt-in) and W3C traceparent app->gateway->vLLM; eval CI gate (dataset pinned by content hash, frozen holdout, contamination check, paired comparison with CI on the difference, judge calibrated vs ~100-200 human labels with Cohen kappa >= 0.6, recalibrate on judge change); agent evals (task success, tool-call correctness, trajectory, pass^k); online signals (feedback rate, input drift, cost per successful task); formula lines, Lab 7 Eval gate & trace audit, checkpoint; mirrored in the llmops runbook (runbook count unchanged); names verified against primary docs. (Q3) Era 3 gateway.yaml keys trace_context none->w3c-traceparent, eval_dataset_ref latest->pinned-hash, judge_min_kappa 0->0.6-1.0 (WORLD_THRESHOLDS); Era 4 governance.yaml quality_kpi none->cost-per-successful-task; rules e3-trace-context (maya warn), e3-eval-gate (devon warn), e4-quality-signals (priya warn); Canonical Stacks set them; agent evals content only. (Q4) CASE-15 gateway drops traceparent so trace splits and latency is blamed on wrong hop; CASE-16 uncalibrated judge (kappa ~0.3) passes a prompt change, thumbs-down and cost per successful task rise; incidents 26->28, casefiles 14->16; real commands only. (Q5) m7-q33..q40 and int-l7-10 (eval CI gate design), int-l7-11 (trace slow agent request); interviews 44->46; README counts. (Q6) Devon knowledge k-eval-gate, k-agent-evals; Maya k-genai-tracing; evidence reactions for CASE-15/16; Devon Era 3 prompt How do we gate a prompt change in CI?, Maya Era 3 prompt Why did the trace split at the gateway?. (Q7) GLOSSARY gains Judge Calibration and Cost per Successful Task; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to trace LLM and agent calls and gate releases on sound evals in the game, so that I can explain GenAI tracing, eval CI gates, judge calibration and online quality signals in interviews and on the job. Acceptance: M7 names all topics; default Era 3 raises e3-trace-context and e3-eval-gate, Era 4 raises e4-quality-signals; kappa 0.6 and 1.0 ok, 0.59 and 0 fire; Canonical Stacks clean; 28 incidents (16 casefiles) with complete labs; >= 8 new M7 questions; 46 interviews; Devon/Maya answer the new topics; glossary terms present; verify.mjs green.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "M7 content and runbook",
+          "status": "done",
+          "tests": [
+            "F17: M7 covers GenAI tracing, eval gate, agent evals and online signals"
+          ],
+          "commit": "92820fb",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (curriculum data, runbook data) is the full suite: 119/119 passed. Seen red first: M7 lacked gen_ai.operation.name. M7 gains 6 takeaways (GenAI tracing names, W3C traceparent, eval CI gate, judge calibration, agent evals, online signals), 4 formula lines, Lab 7 Eval gate & trace audit and a checkpoint; runbooks/llmops-gateway.md gains 3 lines. OTel GenAI names verified against open-telemetry/semantic-conventions (Context7) Dec 2026."
+        },
+        {
+          "n": 2,
+          "title": "Config keys and rules",
+          "status": "done",
+          "tests": [
+            "F17: default config raises the trace, eval gate and quality signal issues",
+            "F17: judge kappa holds at its boundaries",
+            "F17: Canonical Stacks clear the F17 issues"
+          ],
+          "commit": "11ac9d1",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (world-eras data, world-sim rules) is the full suite: 122/122 passed. Seen red first: e3-trace-context did not fire. Added gateway.yaml keys trace_context, eval_dataset_ref, judge_min_kappa (WORLD_THRESHOLDS 0.6-1.0, target 0.7) and governance.yaml quality_kpi; rules e3-trace-context (maya warn), e3-eval-gate (devon warn), e4-quality-signals (priya warn); Era 3/4 Canonical Stacks set them. Updated the clean-playthrough suite with the new keys and the ISSUE_RULES count 47->50 (stale comment 44 fixed)."
+        },
+        {
+          "n": 3,
+          "title": "Case files CASE-15 and CASE-16",
+          "status": "done",
+          "tests": [
+            "F17: tracing and eval gate case files have complete labs"
+          ],
+          "commit": "33d790b",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (incidents data, pager labs, README) is the full suite: 123/123 passed. Seen red first: inc-case-split-trace missing. Added CASE-15 inc-case-split-trace (gateway drops traceparent, vLLM queue blamed on gateway) and CASE-16 inc-case-judge-drift (uncalibrated judge kappa 0.31 + latest dataset with contaminated few-shot cases) with labs; kappa control is a 0.6-1.0 range check. Incident counts 26->28 / casefiles 14->16 in the older suites; F16 README check now uses INCIDENTS.length instead of a hardcoded 26."
+        },
+        {
+          "n": 4,
+          "title": "Questions, interviews, NPC topics, glossary, README",
+          "status": "done",
+          "tests": [
+            "F17: M7 has the new eval and tracing questions, interview prompts and glossary terms",
+            "F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing"
+          ],
+          "commit": "2a35899",
+          "date": "2026-12-07",
+          "verification": "tests/verify.mjs is the only test file, so the affected set (question/interview data, NPC knowledge, shell evidence, glossary, README) is the full suite: 125/125 passed. Seen red first: m7-q33 missing. Added m7-q33..q40 (choice/terminal/numeric/order), int-l7-10 and int-l7-11, Devon knowledge k-eval-gate and k-agent-evals, Maya k-genai-tracing, evidence ev-split-trace (new shell command kubectl logs deploy/llm-gateway) and ev-judge-uncalibrated (promptfoo eval), Era 3 suggested prompts for Devon and Maya (Era 1 prompts unchanged), GLOSSARY Judge Calibration and Cost per Successful Task, README counts 176 questions / 46 prompts. Older interview count asserts 44->46 and the interviews.js header; F16 README prompt count now uses INTERVIEWS.length."
+        }
+      ],
+      "completed": "2026-12-07",
+      "commit": "2a35899",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "js/world-sim.js",
+        "data/incidents.js",
+        "js/pager-labs.js",
+        "data/questions-m7-m10.js",
+        "data/interviews.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F17: M7 covers GenAI tracing, eval gate, agent evals and online signals",
+        "F17: default config raises the trace, eval gate and quality signal issues",
+        "F17: judge kappa holds at its boundaries",
+        "F17: Canonical Stacks clear the F17 issues",
+        "F17: tracing and eval gate case files have complete labs",
+        "F17: M7 has the new eval and tracing questions, interview prompts and glossary terms",
+        "F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing"
+      ],
+      "verification": "Whole branch diff vs feature/F16-agent-security: tests/verify.mjs is the only test file, so the affected set is the full suite: 125/125 passed (7 new F17 checks; intended count updates: ISSUE_RULES 50, incidents 28/16 casefiles, interviews 46 + interviews.js header, README 176 questions / 28 Incident Labs / 46 prompts; F05 clean Era 3/4 ship patches the new keys; F16 README count checks now read the live data). No build, typecheck or linter configured. Secrets/debug scan of the diff: clean. Known limits: new gateway/governance keys are not in the Topology inspector; new case files are not in the Era 3 quest list; no browser-VM smoke of the two new Pager labs."
+    },
+    {
+      "id": "F18",
+      "title": "RAG and vector store operations",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Devon's priority is RAG citation quality, but the game never teaches RAG operations.",
+      "steps": [
+        {
+          "n": 1,
+          "title": "M7 RAG retrieval tier content, Lab 8, checkpoint, runbook",
+          "status": "done",
+          "tests": [
+            "F18: M7 covers RAG retrieval tier ops"
+          ],
+          "commit": "9f7d609",
+          "date": "2026-12-08",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 126 checks)"
+            ],
+            "why_sufficient": "Content-only change to data/curriculum.js and the llmops runbook; verify.mjs is the single suite and covers every data file, so the run is the full suite in ~1s.",
+            "result": "126 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "platform/rag/retrieval.yaml, thresholds and 4 issue rules",
+          "status": "done",
+          "tests": [
+            "F18: retrieval.yaml unlocks in Era 3 with broken defaults",
+            "F18: retrieval rules fire on defaults and clear key by key",
+            "F18: recall_at_k_min holds at its boundaries",
+            "F18: Canonical Stacks clear the retrieval issues"
+          ],
+          "commit": "f912cd4",
+          "date": "2026-12-09",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 130 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single suite and runs in ~1s; it covers world data, ISSUE_RULES, Canonical Stacks and the clean-playthrough, so the full run is the affected set.",
+            "result": "130 passed, 0 failed"
+          }
+        },
+        {
+          "n": 3,
+          "title": "CASE-17 stale index and CASE-18 embedding mismatch with labs",
+          "status": "done",
+          "tests": [
+            "F18: RAG case files have complete labs",
+            "All 30 pager incidents validate cleanly with max score == 10",
+            "PagerLabs covers all 30 incidents"
+          ],
+          "commit": "915a560",
+          "date": "2026-12-09",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 131 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering incidents, labs and README counts, so the full run is the affected set.",
+            "result": "131 passed, 0 failed"
+          }
+        },
+        {
+          "n": 4,
+          "title": "RAG questions, interviews, Devon/Lukas topics, glossary",
+          "status": "done",
+          "tests": [
+            "F18: M7 has the new RAG questions, interview prompts and glossary terms",
+            "F18: Devon covers RAG freshness and re-embedding, Lukas covers tenant ACL, evidence is captured"
+          ],
+          "commit": "c6bf814",
+          "date": "2026-12-09",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 133 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering questions, interviews, NPC topics, shell evidence and README counts, so the full run is the affected set.",
+            "result": "133 passed, 0 failed"
+          }
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-07",
+      "branch": "feature/F18-rag-retrieval",
+      "notes": "Agreed 2026-12-07 (all recommendations accepted): (Q1) branch feature/F18-rag-retrieval stacked on feature/F17-evals-observability. (Q2) M7 renamed LLMOps: Gateway, RAG, Tracing, Evals & Guardrails; takeaways on chunking (size/overlap), embedding models, hybrid search (BM25 + vector fused with RRF), cross-encoder reranking, vector stores (pgvector HNSW, Qdrant, Milvus); ops: index freshness via CDC, re-embedding on embedding model change (build new index alongside, switch alias), per-tenant ACL pre-filtering, recall@k on a labelled query set; formula lines, Lab 8 Retrieval tier ops, checkpoint, mirrored in llmops runbook; names verified against primary docs. (Q3) new Persistent Stack file platform/rag/retrieval.yaml unlocked Era 3 (kept Eras 4-5): retrieval_mode vector-only->hybrid-bm25-vector, reranker none->cross-encoder, index_sync nightly-batch->cdc, embedding_model_pin unpinned->pinned-version, acl_filter none->pre-filter-tenant, recall_at_k_min 0->0.8-1.0 target 0.9 (WORLD_THRESHOLDS); Era 5 text all 9 repo files; Canonical Stacks set them. (Q4) warn rules e3-rag-hybrid (devon), e3-index-freshness (devon), e3-embed-pin (maya), e3-rag-acl (lukas, larger audit hit). (Q5) CASE-17 stale index (nightly batch silently failed, old policy cited), CASE-18 embedding model mismatch (same dims, no error, recall@10 collapses); labs with real commands (psql/pgvector, Qdrant REST); incidents 28->30, casefiles 16->18; ACL leak is rule+content only. (Q6) m7-q41..q48, int-l7-12 (design retrieval tier for 30 tenants), int-l7-13 (recall drop after embedding upgrade); interviews 46->48; README counts. (Q7) Devon k-rag-embeddings extended + k-rag-ops, Lukas k-rag-acl; evidence reactions for CASE-17/18; Devon Era 3 prompt Why does the bot cite last month's policy?; GLOSSARY Hybrid Search and Index Freshness; no ADR; Recurring Faults stay 6. Journey: As a learner preparing for AI-platform roles, I want to build and operate a RAG retrieval tier in the game, so that I can explain hybrid search, reranking, index freshness, re-embedding, tenant ACL filtering and recall measurement in interviews and on the job.",
+      "completed": "2026-12-09",
+      "commit": "c6bf814",
+      "verification": {
+        "escalation": "none",
+        "selected": [
+          "node tests/verify.mjs (all 133 checks)"
+        ],
+        "why_sufficient": "verify.mjs is the single ~1s suite covering every data file and JS module touched; no CI exists, so the full run on the whole branch diff is the verification.",
+        "result": "133 passed, 0 failed"
+      }
+    },
+    {
+      "id": "F19",
+      "title": "Cloud, Terraform and GPU node autoscaling",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Terraform and cloud are named but never practised; node-level GPU autoscaling is missing.",
+      "steps": [
+        "Terminal supports a simulated terraform init/plan/apply loop with state and drift",
+        "Content covers Karpenter / cluster-autoscaler for GPU node pools, node cold start, and spot interruption handling",
+        "One incident: GPU node pool cannot scale (quota or capacity) with a lab"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-09",
+      "branch": "feature/F19-cloud-gpu-autoscaling",
+      "notes": "Agreed 2026-12-09: (1) terraform in Era 0, autoscaling content + incident in Era 2. (2) File-based model platform/terraform/main.tf (gpu pool max_size, instance_type, spot); init required; plan diffs vs persisted state; apply needs fresh plan; no HCL parser, edits via set/echo; invalid keys rejected. (3) One scripted drift: out-of-band console change shows in plan, Maya explains, apply reconciles. (4) Incident: Pending pods Insufficient nvidia.com/gpu, autoscaler log InsufficientInstanceCapacity/quota; fix = alternate instance_type/capacity fallback or quota request, not retry; lab in pager-labs.js, case in incidents.js. (5) Content: Karpenter vs cluster-autoscaler, cold start, spot interruption (2-min notice, PDB, drain, on-demand fallback); curriculum + runbook + NPC topics + questions; facts via Context7. (6) All simulated, no deps, no ADR. Old saves migrate. Tests are F19 checks in tests/verify.mjs. Stacked on F18 branch. AC1 happy plan/apply; AC2 errors; AC3 drift; AC4 migration; AC5 content; AC6 incident.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Terraform state model and terminal commands",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: main.tf has repo defaults and unlocks from Era 1",
+            "F19: terraform plan and apply need terraform init first",
+            "F19: plan diffs main.tf against state and apply updates the state",
+            "F19: apply refuses a missing or stale plan",
+            "F19: plan rejects unknown keys and invalid values",
+            "F19: terraform is hidden in Era 0 and an unknown subcommand prints usage",
+            "F19: old saves without terraform state hydrate and work",
+            "F19: main.tf edits are not Kubernetes manifests",
+            "F19: help and completion list the terraform loop"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 142 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every file touched (data, shell, sim, index.html script list); no CI exists.",
+            "result": "142 passed, 0 failed"
+          },
+          "notes": "Terraform unlocks from Era 1, not Era 0: Era 0 uses the guided Foundation adapter and only unlocks Makefile. New js/terraform-sim.js; main.tf excluded from getUnappliedFiles (kubectl). Era 5 repo-file count 9 -> 10 (text + F18 test + legacy count checks, script count 37 -> 38)."
+        },
+        {
+          "n": 2,
+          "title": "Drift",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: drift stays silent until the first apply, then shows in the next plan",
+            "F19: apply reconciles drift once and it does not recur",
+            "F19: matching the console value needs no change but still reports the drift",
+            "F19: a full pool drifts down and an invalid plan does not reveal drift",
+            "F19: pending drift survives a save and Maya explains the evidence"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 147 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering terraform-sim, the shell evidence hook and the NPC evidence map; no CI exists.",
+            "result": "147 passed, 0 failed"
+          },
+          "notes": "Drift = gpu_pool_max_size +2 (or -2 at the 64 cap) in the cloud after the first apply, revealed once by the next valid plan; evidence ev-tf-drift owned by Maya. Step 1 test updated: first plan after apply now shows the drift."
+        },
+        {
+          "n": 3,
+          "title": "GPU autoscaling content",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: Module 4 teaches GPU node autoscaling, cold start and spot handling",
+            "F19: Module 2 teaches the terraform plan, state and drift loop",
+            "F19: runbooks cover terraform and GPU node autoscaling",
+            "F19: Priya and Maya answer the autoscaling, spot and terraform questions",
+            "F19: quiz questions cover node autoscaling, spot interruption and terraform drift",
+            "F19: glossary defines the cloud terms"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 153 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data and JS file touched; no CI exists.",
+            "result": "153 passed, 0 failed"
+          },
+          "notes": "Facts checked 2026-12-09: Karpenter docs via Context7 (2-minute spot notice via EventBridge/SQS, NodePool disruption budgets default 10%, WhenEmptyOrUnderutilized, ICE/quota error codes, spot-to-spot consolidation alpha) and the upstream cluster-autoscaler FAQ (scale-up ~10 s, scale-down 10 min unneeded, 0.5 threshold, min/max per node group). Context7 has no cluster-autoscaler library. Content in M2 (Terraform loop, q14) and M4 (3 takeaways + spot, lab 5, q15-17); runbooks k8s-gitops and gpu-operator; Priya (3 topics) and Maya (drift); 4 glossary terms; README drill count 184 -> 188."
+        },
+        {
+          "n": 4,
+          "title": "Incident and lab",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: GPU pool capacity case file has a complete lab",
+            "All 31 pager incidents (12 drills + 19 case files) validate cleanly with max score == 10",
+            "PagerLabs covers all 31 incidents with hands-on terminal, diagnosis, patch, and prevention checks"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 154 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering incidents.js, pager-labs.js and the README counts; no CI exists.",
+            "result": "154 passed, 0 failed"
+          },
+          "notes": "CASE-19 inc-case-gpu-pool-capacity (m4): Pending GPU pods, Karpenter InsufficientInstanceCapacity for the only allowed instance type; terraform plan shows no drift, quota 48/192. Single target control gpu_pool_instance_type -> g5.12xlarge on main.tf; raise max_size, quota request and delete-pods are decoys because the evidence shows stock, not quota or the ceiling, is the limit. README Incident Labs 30 -> 31."
+        }
+      ],
+      "completed": "2026-12-09",
+      "commit": "7338050",
+      "files": [
+        "js/terraform-sim.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "js/world-npcs.js",
+        "js/pager-labs.js",
+        "data/world-eras.js",
+        "data/curriculum.js",
+        "data/incidents.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "index.html",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/verify.mjs: 21 F19 checks (terraform loop 9, drift 5, content 6, incident 1) plus updated count checks"
+      ],
+      "verification": {
+        "escalation": "none",
+        "selected": [
+          "node tests/verify.mjs (all 154 checks, whole branch diff)"
+        ],
+        "why_sufficient": "verify.mjs is the single ~1s suite covering every file in the branch diff; no CI exists, so the full run is the verification.",
+        "result": "154 passed, 0 failed"
+      }
+    },
+    {
+      "id": "F20",
+      "title": "Modern serving techniques and hardware",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [
+        "F09"
+      ],
+      "description": "Cover the serving topics that 2026 inference roles ask about.",
+      "steps": [
+        "MoE serving with expert parallelism, speculative decoding (EAGLE-3 / MTP), KV-cache offload and sharing (LMCache, NVIDIA Dynamo), and P/D disaggregation taught beyond a mention",
+        "Long-context (128k+) KV sizing example",
+        "Blackwell (B200/GB200) and FP4/NVFP4, plus AMD MI300-series and ROCm basics",
+        "Math drills added for spec-decode speedup and MoE memory"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-09",
+      "notes": "Agreed 2026-12-09 (all recommendations accepted): (1) branch feature/F20-modern-serving off feature/F19-cloud-gpu-autoscaling (stacked). (2) Content + math drills only, no incident/lab. (3) MoE/spec-decode/KV offload/P-D disagg in Era 2 serving curriculum + world-eras; Blackwell/FP4/AMD with GPU hardware content; 128k KV example beside KV drills. (4) One lesson block per topic (what/when helps/when hurts/number to remember) + 2-3 questions each + Career Codex refresh; no flag tutorials. (5) Version-sensitive facts verified via Context7/primary docs, else worded generically. (6) 3 plain drills: spec-decode speedup, MoE total vs active memory, 128k KV sizing; one 128k simulator preset only if no code change. (7) Tests are F20 checks in tests/verify.mjs; no save migration.",
+      "branch": "feature/F20-modern-serving",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "MoE and speculative decoding content",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Module 3 teaches MoE total versus active parameters",
+            "F20: Module 5 teaches speculative decoding",
+            "F20: Module 5 teaches MoE serving with expert parallelism",
+            "F20: Era 2 serving runbook carries speculative decoding and expert parallelism",
+            "F20: new MoE and speculative-decoding questions"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 159 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "159 passed, 0 failed"
+          },
+          "notes": "Facts from vLLM stable docs via Context7 (speculative-config methods, EAGLE-3 acceptance length ~2.8 at k=3, --enable-expert-parallel, EP=TP x DP). m3 MoE caveat moved into its own sizing takeaway. Question count 188 -> 192 (README updated)."
+        },
+        {
+          "n": 2,
+          "title": "KV offload/sharing and P/D disaggregation content",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Module 5 teaches KV offload with LMCache",
+            "F20: Module 5 teaches P/D disaggregation honestly",
+            "F20: Module 5 names NVIDIA Dynamo KV-aware routing",
+            "F20: Era 2 serving runbook carries KV offload and P/D trade-offs",
+            "F20: new KV offload, P/D and KV-aware routing questions"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 164 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "164 passed, 0 failed"
+          },
+          "notes": "Facts from vLLM stable docs and NVIDIA Dynamo docs via Context7 (--kv-offloading-backend lmcache, disagg prefill does not improve throughput, --router-mode kv, NIXL transfer). Question count 192 -> 195 (README updated)."
+        },
+        {
+          "n": 3,
+          "title": "Long-context 128k KV drill",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: 128k KV drill is 40 GiB",
+            "F20: 128k preset fits 3 users",
+            "F20: Module 3 teaches 128k KV and has a long-context question"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 167 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "167 passed, 0 failed"
+          },
+          "notes": "math-33 (m3) added with independent check; capacity preset cap-70b-fp8-h100-128k added (no code change: UI does not read presets). README counts 196 questions / 33 drills."
+        },
+        {
+          "n": 4,
+          "title": "Blackwell, FP4/NVFP4, AMD MI300 and ROCm content",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Module 3 teaches NVFP4 weight math",
+            "F20: Module 4 teaches AMD MI300 and ROCm",
+            "F20: GPU Operator runbook carries AMD and Blackwell facts",
+            "F20: new FP4 and AMD questions"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 171 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "171 passed, 0 failed"
+          },
+          "notes": "Facts from vLLM stable docs via Context7 (NVFP4 needs Blackwell SM100 kernels; MI300 gfx942 / MI350 gfx950 supported; vllm/vllm-openai-rocm; /dev/kfd /dev/dri). 70B NVFP4 = 70.6e9*0.5625 B = ~37 GiB (computed). amd.com/gpu and MI300X 192 GB are standard AMD facts, not from Context7. README 199 questions."
+        },
+        {
+          "n": 5,
+          "title": "Math drills: spec-decode speedup and MoE memory",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: speculative-decode drill (math-34) 2.8x",
+            "F20: MoE memory drill (math-35) 130.4 GiB"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 173 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "173 passed, 0 failed"
+          },
+          "notes": "math-34 uses the standard i.i.d. acceptance formula (1-a^(k+1))/(1-a) divided by 1+k*c; math-35 contrasts total vs active parameters. Both have independent checks in verify.mjs. README 35 drills."
+        },
+        {
+          "n": 6,
+          "title": "Career Codex refresh and consistency",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Career Codex teaches the 2026 serving stack",
+            "F20: no stale disaggregation/speculation/NVFP4 claims"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 175 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "175 passed, 0 failed"
+          },
+          "notes": "Codex m3/m4/m5 bullets refreshed. The stale-claim scan over data/ and js/ is a guard that passed on first run (no stale claims existed); the codex-coverage test failed first."
+        }
+      ],
+      "completed": "2026-12-09",
+      "commit": "7a0f600",
+      "files": [
+        "data/curriculum.js",
+        "data/world-eras.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "data/math-drills.js",
+        "data/career-codex.js",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/verify.mjs: 21 F20 checks (content, questions, drills, preset, codex, stale-claim scan)"
+      ],
+      "verification": {
+        "escalation": "none",
+        "selected": [
+          "node tests/verify.mjs (all 175 checks) over git diff 20228c5...HEAD"
+        ],
+        "why_sufficient": "verify.mjs is the single ~1s suite covering every file touched; no CI exists, so it was run on the whole branch diff.",
+        "result": "175 passed, 0 failed"
+      }
+    },
+    {
+      "id": "F21",
+      "title": "Write-the-code labs for the proxy",
+      "category": "content",
+      "adr": [
+        "0006"
+      ],
+      "dependsOn": [],
+      "description": "Postings expect engineers to write the service code. Today the proxy exists only as config keys.",
+      "steps": [
+        "At least 3 small Python code labs (shared httpx.AsyncClient, retry only before first byte with jitter, SSE streaming with keep-alive and graceful drain)",
+        "Each lab is checked offline by deterministic tests the game runs (no network)",
+        "Labs are reachable as Practice Drills from the Desk"
+      ],
+      "passes": true,
+      "branch": "feature/F21-proxy-code-labs",
+      "notes": "Agreed: no Python runtime; slot-filling labs (___ slots) checked by JS checker + deterministic seeded scenario sim. 3 labs (shared httpx.AsyncClient; retry before first byte w/ jitter; SSE keep-alive + graceful drain). Off-path Practice Drill via Phone + Desk; XP once on first pass, never affects Rank; opt-in hint; old-save migration. AC1-8 in session plan. Plan steps: 1 data+engine, 2 state, 3 view, 4 entry points+glossary, 5 docs."
+    },
+    {
+      "id": "F22",
+      "title": "Refresh the Career Codex for the 2026 market",
+      "category": "content",
+      "adr": [],
+      "dependsOn": [
+        "F15",
+        "F16"
+      ],
+      "description": "Align the codex with what current postings ask for.",
+      "steps": [
+        "Core skills list includes gateway, MCP/agents, evals, managed APIs, Terraform and coding",
+        "Typical German salary ranges are added with source and date (e.g. a Hamburg Senior AI Platform Engineer posting at 65-95k EUR, Nov 2026)",
+        "Hiring tips name real channels and role titles (AI Platform, LLM Platform, AI Inference Engineer)"
+      ],
+      "passes": true,
+      "branch": "feature/F22-codex-2026-refresh",
+      "notes": "Agreed: branch stacked on F21; content-only. coreSkills keeps the original six and adds 'MCP, Agents & Managed APIs' and 'Terraform & Coding'. roleOverview.market holds one cited salary posting (Hamburg Senior AI Platform Engineer, 65-95k EUR, 2026-11, single posting, indicative), role titles, channels and hiring tips; rendered as a '2026 Market Snapshot' panel on the Role tab. No company names added. Chapter 10 DACH bridge bullet kept. Tests: F22 checks in tests/verify.mjs (186 passed)."
     }
   ]
 }

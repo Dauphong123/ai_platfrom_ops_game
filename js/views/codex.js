@@ -40,6 +40,37 @@
     );
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function formatMarketDate(iso) {
+    var m = /^(\d{4})-(\d{2})$/.exec(iso || '');
+    return m ? MONTHS[Number(m[2]) - 1] + ' ' + m[1] : String(iso || '');
+  }
+
+  function renderMarketPanel(market) {
+    if (!market) return '';
+    var list = function (items) {
+      return (items || []).map(function (x) { return '<li>' + rich(x) + '</li>'; }).join('');
+    };
+    var salaryRows = (market.salary || []).map(function (r) {
+      return (
+        '<div class="resp-item"><strong>' + AIPE.esc(r.role) + ' · ' + AIPE.esc(r.location) + '</strong>' +
+        '<p class="muted">' + Math.round(r.minEur / 1000) + '-' + Math.round(r.maxEur / 1000) + 'k EUR · ' +
+        AIPE.esc(r.source) + ' · ' + AIPE.esc(formatMarketDate(r.date)) + '</p></div>'
+      );
+    }).join('');
+    return (
+      '<section class="panel mt-12">' +
+      '<h3>2026 Market Snapshot (Germany)</h3>' +
+      '<div class="resp-list mt-12">' + salaryRows + '</div>' +
+      '<p class="muted mt-8">' + rich(market.salaryCaveat || '') + '</p>' +
+      '<h4 class="mt-12">Role titles to search</h4><ul>' + list(market.roleTitles) + '</ul>' +
+      '<h4 class="mt-12">Where to look</h4><ul>' + list(market.channels) + '</ul>' +
+      '<h4 class="mt-12">Hiring tips</h4><ul>' + list(market.hiringTips) + '</ul>' +
+      '</section>'
+    );
+  }
+
   function renderRoleTab(container, st) {
     var codex = AIPE.CAREER_CODEX || {};
     var role = codex.roleOverview || {
@@ -60,8 +91,14 @@
     }).length;
     var totalEntries = (codex.entries || []).length || 11;
     var curCareerTitle = AIPE.State ? AIPE.State.getCareerTitle(st) : 'Junior AI Platform Engineer';
-    var eraOutcomes = (st.world && st.world.carryOver && st.world.carryOver.eraOutcomes) || {};
-    var completedEras = Object.keys(eraOutcomes).length;
+    var jumpedEras = (st.world && Array.isArray(st.world.jumpedEras)) ? st.world.jumpedEras : [];
+    var jumpedHtml = jumpedEras.length
+      ? '<section class="panel mt-12 jumped-career-note">' +
+        '<h3>Jumped Career</h3>' +
+        '<p class="muted mt-8">Skipped Era ' + jumpedEras.map(function (n) { return AIPE.esc(String(n)); }).join(', ') +
+        '. Their Persistent Stack was filled in canonically rather than earned.</p>' +
+        '</section>'
+      : '';
 
     var timeBarHtml =
       '<div class="time-split-bar mt-12">' +
@@ -79,11 +116,12 @@
         .join('') +
       '</div>';
 
+    var curRankIdx = AIPE.State && AIPE.State.RANK_TITLES ? AIPE.State.RANK_TITLES.indexOf(curCareerTitle) : 0;
     var ladderHtml = role.careerLadder
-      .map(function (tier) {
+      .map(function (tier, tierIdx) {
         var reqEras = typeof tier.erasRequired === 'number' ? tier.erasRequired : 0;
-        var isCurrent = tier.rank === curCareerTitle;
-        var reached = completedEras >= reqEras;
+        var isCurrent = tierIdx === curRankIdx;
+        var reached = tierIdx <= curRankIdx;
         return (
           '<div class="ladder-card' + (isCurrent ? ' is-current' : '') + (reached ? ' is-reached' : '') + '">' +
           '<div class="summary-top">' +
@@ -122,6 +160,8 @@
         );
       })
       .join('');
+
+    var marketHtml = renderMarketPanel(role.market);
 
     container.innerHTML =
       '<div class="view-header">' +
@@ -163,10 +203,12 @@
       '<h3>Career Progression Ladder</h3>' +
       '<div class="ladder-grid mt-12">' + ladderHtml + '</div>' +
       '</section>' +
+      jumpedHtml +
       '<section class="panel mt-12">' +
       '<h3>Team Collaboration Topology</h3>' +
       '<div class="org-list mt-12">' + orgHtml + '</div>' +
       '</section>' +
+      marketHtml +
       '<section class="panel mt-12">' +
       '<h3>Industry Tools &amp; Stack Matrix</h3>' +
       '<table class="data-table mt-12"><thead><tr><th>Platform Layer</th><th>Open-Source Standard</th><th>Managed / Cloud Ecosystem</th></tr></thead><tbody>' +
@@ -226,7 +268,7 @@
       '<div class="view-header">' +
       '<div>' +
       '<h1>Career Codex &amp; Role Dossier</h1>' +
-      '<p class="lead">Collected architecture badges and field-proven system artifacts earned across the Kestrel AI campaign.</p>' +
+      '<p class="lead">Collected architecture badges and field-proven system artifacts earned across your Kestrel AI career.</p>' +
       '</div></div>' +
       renderCodexTabs(spots, unlockedEntriesCount, (codex.entries || []).length || 11) +
       '<section class="panel mb-12">' +
@@ -281,7 +323,7 @@
       : '<div class="panel empty-panel">' +
         AIPE.Icons.svg('check', 24) +
         '<h3>Zero Weak Spots in Queue</h3>' +
-        '<p class="muted">Every missed Campaign question or Whiteboard Math problem automatically enters Leitner Box 1 here until you master it 3 times.</p>' +
+        '<p class="muted">Every missed Practice Drill question or Whiteboard Math problem automatically enters Leitner Box 1 here until you master it 3 times.</p>' +
         '</div>';
 
     container.innerHTML =

@@ -29,16 +29,11 @@
     var careerTitle = AIPE.State.getCareerTitle(st);
     var teamTrust = AIPE.State.getTeamTrust(st);
 
-    var curEra0 = !!world.inAcademyStage;
     var rewindStrip =
-      '<button type="button" class="btn btn-sm ' + (curEra0 ? 'btn-primary' : (world.bootcampDone ? 'btn-secondary' : 'btn-ghost')) +
-      '" data-action="cp-rewind-era" data-era="0">' +
-      'Era 0: Ground Zero' + (world.bootcampDone ? ' ' + AIPE.Icons.svg('refresh', 12) : '') +
-      '</button>' +
       eras
         .map(function (era, idx) {
-          var isCurrent = !curEra0 && world.started && (world.eraIdx || 0) === idx;
-          var outcome = eraOutcomes[era.id];
+          var isCurrent = world.started && (world.eraIdx || 0) === idx;
+          var outcome = idx === 0 ? (world.bootcampDone ? 'built' : null) : eraOutcomes[era.id];
           var cls = isCurrent ? 'btn-primary' : (outcome ? 'btn-secondary' : 'btn-ghost');
           var badge = outcome ? ' (' + outcome + ')' : '';
           return (
@@ -147,17 +142,10 @@
       if (!isFinite(eraNum)) eraNum = 1;
       var st = AIPE.State.get();
       var world = st.world;
-      if (eraNum <= 0) {
-        if (AIPE.WorldSim && AIPE.WorldSim.enterEra0) {
-          AIPE.WorldSim.enterEra0(world, { snapshotCurrent: true });
-        }
-        if (AIPE.toast) AIPE.toast('Returned to Era 0: Ground Zero.', 'info');
-      } else {
-        if (AIPE.WorldSim && AIPE.WorldSim.rewindToTimeline) {
-          AIPE.WorldSim.rewindToTimeline(world, eraNum - 1);
-        }
-        if (AIPE.toast) AIPE.toast('Jumped to Era ' + eraNum + '.', 'info');
+      if (AIPE.WorldSim && AIPE.WorldSim.rewindToTimeline) {
+        AIPE.WorldSim.rewindToTimeline(world, eraNum, { profile: st.profile });
       }
+      if (AIPE.toast) AIPE.toast(eraNum <= 0 ? 'Returned to Era 0: Ground Zero.' : 'Jumped to Era ' + eraNum + '.', 'info');
       if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) {
         AIPE.WorldNav.ensurePlayerUnstuck(world);
       }

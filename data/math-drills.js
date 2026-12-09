@@ -7,7 +7,7 @@
       {
         id: 'cap-8b-l4',
         name: 'Llama-3.1-8B BF16 on 1x L4 (24 GB)',
-        paramsB: 8,
+        paramsB: 8.03,
         weightBytes: 2,
         kvBytes: 2,
         layers: 32,
@@ -24,7 +24,7 @@
       {
         id: 'cap-8b-int4-l4',
         name: 'Llama-3.1-8B INT4 + FP8 KV on 1x L4 (24 GB)',
-        paramsB: 8,
+        paramsB: 8.03,
         weightBytes: 0.5,
         kvBytes: 1,
         layers: 32,
@@ -41,7 +41,7 @@
       {
         id: 'cap-70b-fp8-h100',
         name: '70B FP8 + BF16 KV on 2x H100 (TP=2, L10)',
-        paramsB: 70,
+        paramsB: 70.6,
         weightBytes: 1,
         kvBytes: 2,
         layers: 80,
@@ -54,22 +54,44 @@
         pricePerGpuHr: 3.0,
         ctxLen: 2000,
         activationsGb: 4.0
+      },
+      {
+        id: 'cap-70b-fp8-h100-128k',
+        name: '70B FP8 + FP8 KV on 2x H100 at 128k context',
+        paramsB: 70.6,
+        weightBytes: 1,
+        kvBytes: 1,
+        layers: 80,
+        kvHeads: 8,
+        headDim: 128,
+        gpuMemGb: 80,
+        gpuCount: 2,
+        memFrac: 0.9,
+        bwGbps: 3350,
+        pricePerGpuHr: 3.0,
+        ctxLen: 131072,
+        activationsGb: 4.0
       }
     ]
   };
 
-  // Pure math helper used by both simulator UI and verification tests
+  // Pure math helper used by both simulator UI and verification tests.
+  // Memory is in binary GiB throughout: GPU GB (decimal, as sold) -> GiB, then memFrac once,
+  // minus weights (GiB) and working memory (activationsGb, GiB). The *Gb key names are kept for callers.
+  var GIB = 1024 * 1024 * 1024;
   function calcCapacity(cfg) {
-    var totalVram = cfg.gpuMemGb * cfg.gpuCount;
+    var totalVram = (cfg.gpuMemGb * 1e9 * cfg.gpuCount) / GIB;
     var usableVram = totalVram * cfg.memFrac;
-    var weightsGb = cfg.paramsB * cfg.weightBytes;
+    var weightsDecimalGb = cfg.paramsB * cfg.weightBytes;
+    var weightsGb = (weightsDecimalGb * 1e9) / GIB;
     var kvRoomGb = Math.max(0, usableVram - weightsGb - (cfg.activationsGb || 0));
     var kvBytesPerTok = 2 * cfg.layers * cfg.kvHeads * cfg.headDim * cfg.kvBytes;
     var kvKiBPerTok = kvBytesPerTok / 1024;
-    var kvTokens = kvBytesPerTok > 0 ? Math.floor((kvRoomGb * 1024 * 1024 * 1024) / kvBytesPerTok) : 0;
+    var kvTokens = kvBytesPerTok > 0 ? Math.floor((kvRoomGb * GIB) / kvBytesPerTok) : 0;
     var maxUsers = cfg.ctxLen > 0 ? Math.floor(kvTokens / cfg.ctxLen) : 0;
     var totalBw = cfg.bwGbps * cfg.gpuCount;
-    var decodeCeiling = weightsGb > 0 ? totalBw / weightsGb : 0;
+    // Bandwidth is decimal GB/s, so the ceiling divides by decimal GB of weights.
+    var decodeCeiling = weightsDecimalGb > 0 ? totalBw / weightsDecimalGb : 0;
     return {
       totalVram: totalVram,
       usableVram: usableVram,
@@ -213,12 +235,12 @@
       id: 'math-12',
       moduleId: 'm3',
       title: '8B Concurrent Requests on 24 GB GPU',
-      prompt: 'On a 24 GB GPU, ~4 GiB remains for KV cache (~30,000 cached tokens at 128 KiB/tok). At 4,000 context tokens per request, how many concurrent users fit?',
+      prompt: 'On a 24 GB GPU, ~3.7 GiB remains for KV cache (~30,000 cached tokens at 128 KiB/tok). At 4,000 context tokens per request, how many concurrent users fit?',
       formula: 'floor(30,000 / 4,000)',
       unit: 'users',
       expected: 7,
       tolerance: 1,
-      steps: '4 GiB = 4,194,304 KiB / 128 KiB ≈ 32,768 (~30,000 conservative). 30,000 / 4,000 = 7.5 -> 7 concurrent users!'
+      steps: '3.7 GiB = 3,879,731 KiB / 128 KiB ≈ 30,310 (~30,000). 30,000 / 4,000 = 7.5 -> 7 concurrent users!'
     },
     {
       id: 'math-13',
@@ -270,12 +292,12 @@
       id: 'math-17',
       moduleId: 'm7',
       title: 'Sample Size to Catch a 5-Point Drop',
-      prompt: 'Around 90% pass rate, roughly how many independent cases per version are needed to reliably detect a 5-point drop (95% confidence, 80% power)?',
-      formula: 'Lecture 7 two-proportion sample size around 90% -> 85%',
+      prompt: 'Around 90% pass rate, roughly how many independent (unpaired) cases per version are needed to reliably detect a 5-point drop (95% confidence, 80% power)?',
+      formula: 'Unpaired two-proportion n = (1.96*sqrt(2*p*(1-p)) + 0.84*sqrt(p1*q1 + p2*q2))^2 / d^2, p1 0.90, p2 0.85, p 0.875',
       unit: 'cases',
       expected: 690,
       tolerance: 15,
-      steps: 'Lecture 7 worked example: ~690 cases per version (run ~200 on PR for big breaks, 700+ paired before release).'
+      steps: '(1.96*sqrt(0.21875) + 0.84*sqrt(0.2175))^2 / 0.05^2 = (0.917 + 0.393)^2 / 0.0025 ~ 686 -> ~690 unpaired cases per version. Paired on the same prompts (McNemar), only discordant pairs (cases that flip between versions) add noise: n = (1.96*sqrt(p_d) + 0.84*sqrt(p_d - d^2))^2 / d^2, so the paired n depends on the discordant rate p_d (5-pt drop with 10% flipping ~ 310).'
     },
     {
       id: 'math-18',
@@ -338,7 +360,7 @@
       id: 'math-23',
       moduleId: 'm8',
       title: 'Capacity Planning Replicas & Monthly Bill',
-      prompt: 'Peak load = 40 req/s, measured goodput = 6 req/s per replica (2 GPUs/rep). Apply `ceil(40/6)` -> `+25% headroom (ceil)` -> `+1 spare`. Each GPU costs 3 EUR/h for 730 h/month. What is the monthly bill in EUR?',
+      prompt: 'Peak load = 40 req/s, measured goodput = 6 req/s per replica (2 GPUs/rep). Apply `replicas = ceil(40 / 6 * 1.25) + 1` (25% headroom rounded up, then 1 spare). Each GPU costs 3 EUR/h for 730 h/month. What is the monthly bill in EUR?',
       formula: '(ceil((40 / 6) * 1.25) + 1) * 2 GPUs * 730h * 3 EUR',
       unit: 'EUR / mo',
       expected: 43800,
@@ -349,34 +371,34 @@
       id: 'math-24',
       moduleId: 'm10',
       title: 'Worked 70B Interview Design GPU Count',
-      prompt: 'Serve 70B FP8 (70 GB on 2x 80 GB H100 TP=2 -> 70 GB KV -> 210k tokens -> ~100 users/replica) to 500 concurrent users: 5 base replicas + ~25% headroom + 1 spare = 7 replicas. How many total H100 GPUs?',
-      formula: '7 replicas * 2 H100 GPUs per replica',
+      prompt: 'Serve 70B FP8 (65.8 GiB on 2x 80 GB H100 TP=2 -> 64.4 GiB KV -> ~211k tokens at 2,000 tokens/user; plan at 100 users/replica) to 500 concurrent users with `replicas = ceil(peak / users_per_replica * 1.25) + 1`. How many total H100 GPUs?',
+      formula: '(ceil(500 / 100 * 1.25) + 1) replicas * 2 H100 GPUs per replica',
       unit: 'H100 GPUs',
-      expected: 14,
+      expected: 16,
       tolerance: 0,
-      steps: '500 / 100 = 5 base -> +25% headroom (round to 6) + 1 spare for node failure = 7 replicas * 2 H100s (TP=2) = 14 H100 GPUs.'
+      steps: '500 / 100 * 1.25 = 6.25 -> ceil = 7 -> + 1 spare for node failure = 8 replicas * 2 H100s (TP=2) = 16 H100 GPUs (warm min ceil(500 / 100) = 5).'
     },
     {
       id: 'math-25',
       moduleId: 'm3',
       title: '8B INT4 Concurrency Upgrade (24 GB L4)',
-      prompt: 'Quantize 8.03B weights from BF16 to INT4 (`3.74 GiB` weights) on a 24 GB GPU (`20.25 GiB` usable minus `1.5 GiB` work -> `15.0 GiB` KV). At `128 KiB/tok` (~123k tokens) and `4,000` tokens/user, how many concurrent users fit?',
-      formula: '(15.0 * 1024 * 1024 / 128) / 4000',
+      prompt: 'Quantize 8.03B weights from BF16 to INT4 (`3.74 GiB` weights) on a 24 GB GPU (`22.35 GiB * 0.9 = 20.1 GiB` usable minus `1.5 GiB` work -> `14.9 GiB` KV). At `128 KiB/tok` (~122k tokens) and `4,000` tokens/user, how many concurrent users fit?',
+      formula: '(14.9 * 1024 * 1024 / 128) / 4000',
       unit: 'users',
       expected: 30,
       tolerance: 2,
-      steps: '15.0 GiB / 128 KiB = ~123,000 tokens -> 123,000 / 4,000 = ~30 concurrent users (up from 7 in BF16; ~60 with FP8 KV cache!).'
+      steps: '14.9 GiB / 128 KiB = ~122,000 tokens -> 122,000 / 4,000 = ~30 concurrent users (up from 7 in BF16; ~60 at 4k / ~30 at 8k with FP8 KV cache!).'
     },
     {
       id: 'math-26',
       moduleId: 'm3',
       title: '70B FP8 Concurrent Users on 2x 80 GB H100',
-      prompt: '70.6B in FP8 (`65.8 GiB` weights) on `2x 80 GB H100` (`143.3 GiB` total usable minus `4 GiB` work = `73.5 GiB` KV). With `320 KiB/tok` (~241k tokens) at `4,000` tokens/user, roughly how many concurrent users fit?',
-      formula: '(73.5 * 1024 * 1024 / 320) / 4000',
+      prompt: '70.6B in FP8 (`65.8 GiB` weights) on `2x 80 GB H100` (`2 * 74.5 GiB * 0.9 = 134.1 GiB` usable minus `65.8 GiB` weights and `4 GiB` work = `64.4 GiB` KV). With `320 KiB/tok` (~211k tokens) at `4,000` tokens/user, roughly how many concurrent users fit?',
+      formula: '(64.4 * 1024 * 1024 / 320) / 4000',
       unit: 'users',
-      expected: 60,
+      expected: 52,
       tolerance: 2,
-      steps: '73.5 GiB / 320 KiB = ~241,000 tokens -> 241,000 / 4,000 = ~60 concurrent users.'
+      steps: '64.4 GiB / 320 KiB = ~211,000 tokens -> 211,000 / 4,000 = ~52 concurrent users.'
     },
     {
       id: 'math-27',
@@ -443,6 +465,39 @@
       expected: 54,
       tolerance: 1,
       steps: 'sqrt(2 * 2 * 720) = sqrt(2880) = 53.7 -> ~54 minutes (~4% checkpointing overhead, ~27 min expected loss).'
+    },
+    {
+      id: 'math-33',
+      moduleId: 'm3',
+      title: '128k Context KV Cache Per Request (70B, BF16)',
+      prompt: 'A 70B model (80 layers, 8 KV heads, head dim 128, BF16 KV) serves one request with a 131,072-token (128k) context. How many GiB of KV cache does that single request need?',
+      formula: '(2 * 80 * 8 * 128 * 2 * 131,072) / 1024^3',
+      unit: 'GiB',
+      expected: 40,
+      tolerance: 0,
+      steps: '320 KiB/token * 131,072 tokens = 40 GiB for ONE request. FP8 KV halves it to 20 GiB. On 2x H100 with 70B FP8 weights only ~64.4 GiB is left for KV, so BF16 KV fits one 128k user; FP8 KV (160 KiB/tok) fits 3.'
+    },
+    {
+      id: 'math-34',
+      moduleId: 'm5',
+      title: 'Speculative Decoding Net Speedup',
+      prompt: 'A drafter proposes k = 4 tokens per step and each draft token is accepted independently with probability 80% (0.8). One drafter token costs 5% of a target forward pass (0.05). Expected tokens per verification step is (1 - 0.8^5) / (1 - 0.8). What is the net speedup versus plain decoding, rounded to 1 decimal?',
+      formula: '[(1 - a^(k+1)) / (1 - a)] / (1 + k * c)',
+      unit: 'x speedup',
+      expected: 2.8,
+      tolerance: 0.1,
+      steps: 'Tokens per step = (1 - 0.8^5) / 0.2 = 3.36 (accepted drafts plus the bonus token). Step cost = 1 + 4 * 0.05 = 1.2 target passes. Speedup = 3.36 / 1.2 = 2.8x. At large batch the extra verification compute is no longer free, so measure real acceptance and throughput.'
+    },
+    {
+      id: 'math-35',
+      moduleId: 'm3',
+      title: 'MoE Resident Weights (140B total, 20B active)',
+      prompt: 'A MoE model has 140B total parameters and 20B active per token, stored in FP8 (1 byte per parameter). How many GiB of weights must be resident in VRAM?',
+      formula: '(140e9 * 1) / 1024^3',
+      unit: 'GiB',
+      expected: 130.4,
+      tolerance: 0.5,
+      steps: 'Every expert stays resident: 140e9 bytes / 1024^3 = 130.4 GiB, so plan GPUs for TOTAL parameters. Decode reads only the ~20B active parameters per token: on 2x H100 (2 * 3350 GB/s) the ceiling is 6,700 / 20 = 335 tok/s, versus ~48 tok/s for a dense 140B FP8 model.'
     }
   ];
 

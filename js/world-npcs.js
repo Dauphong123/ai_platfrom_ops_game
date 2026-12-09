@@ -44,12 +44,12 @@
     },
     {
       id: 'k-exit-137',
-      keywords: ['137', 'oom', 'oom_kill', 'memory', 'cgroup', 'cpu.max', 'nr_throttled', 'omp', 'omp_num_threads', 'throttled'],
+      keywords: ['137', 'oom', 'oom_kill', 'memory', 'cgroup', 'cpu.max', 'nr_throttled', 'omp', 'proxy_workers', 'cpu_limit_cores', 'throttled'],
       ownerNpc: 'maya',
       file: 'apps/proxy/Dockerfile',
       shellCmd: 'docker inspect proxy',
       station: 'desk',
-      answer: 'Exit code `137` (`128 + 9` SIGKILL) usually comes from the kernel OOM killer hitting a cgroup `memory.max` ceiling (`oom_kill > 0`), while CPU throttling spikes when `OMP_NUM_THREADS` (`8`) exceeds cgroup `cpu.max` quota (`1-4` cores). Inspect with `docker inspect proxy` and match `CPU_QUOTA_CORES` to `OMP_NUM_THREADS`.'
+      answer: 'Exit code `137` (`128 + 9` SIGKILL) usually comes from the kernel OOM killer hitting a cgroup `memory.max` ceiling (`oom_kill > 0`), while CPU throttling spikes when `proxy_workers` (`8` uvicorn workers) exceed the cgroup `cpu.max` quota set by `resources.limits.cpu` (`cpu_limit_cores`, `1-4`). Inspect with `docker inspect proxy` and keep `proxy_workers <= cpu_limit_cores` in `platform/k8s/deployment.yaml`.'
     },
     {
       id: 'k-pid1-exec',
@@ -67,7 +67,7 @@
       file: 'apps/proxy/Dockerfile',
       shellCmd: 'ulimit -n',
       station: 'desk',
-      answer: 'Each streaming client consumes both an inbound FD and an upstream FD. Default `ulimit -n` = `1024` hits `EMFILE: Too many open files` around 500 concurrent SSE streams; raise `ULIMIT_NOFILE=65536` in `apps/proxy/Dockerfile`.'
+      answer: 'Each streaming client consumes both an inbound FD and an upstream FD. The soft `ulimit -n` of `1024` that containers inherit from containerd hits `EMFILE: Too many open files` around 500 concurrent SSE streams. Kubernetes has no nofile field in the Pod spec, so set `NOFILE_SOFT_LIMIT=65536` in `apps/proxy/Dockerfile`: `entrypoint.sh` runs `ulimit -n 65536`, then `exec uvicorn`.'
     },
     {
       id: 'k-sse-keepalive',
@@ -103,16 +103,16 @@
       file: 'platform/gpu/fleet.yaml',
       shellCmd: 'cat runbooks/capacity-math.md',
       station: 'rack',
-      answer: 'Paper capacity rule: `2 * layers * kv_heads * head_dim * dtype_bytes`. At 8k context: Llama-3-8B KV = `128 KiB/tok` (~`1.05 GB`/user) and 70B GQA = `320 KiB/tok` (~`2.62 GB`/user). On a single `24 GB` L4 (`22.35 GiB`), `INT4` weights (~4.5 GB) + `FP8` KV leaves ~16 GiB KV (~`60` concurrent 8k users vs ~15 unoptimized). Remember `2.22 EUR` -> `0.67 EUR/1M` tokens with right-sized batching!'
+      answer: 'Paper capacity rule: `2 * layers * kv_heads * head_dim * dtype_bytes`. Llama-3-8B KV = `128 KiB/tok` (`1 GiB` per 8k-token user) and 70B GQA = `320 KiB/tok` (`2.5 GiB` per 8k-token user). On a single `24 GB` L4 (`22.35 GiB`, `20.1 GiB` usable at 0.9), `INT4` weights (`3.74 GiB`) leave ~`14.9 GiB` KV; with `FP8` KV (`64 KiB/tok`) that is ~`60` concurrent users at 4k or ~`30` at 8k (vs ~7 at 4k in BF16). Remember `2.22 EUR` -> `0.67 EUR/1M` tokens with right-sized batching!'
     },
     {
       id: 'k-70b-h100',
-      keywords: ['70b', '500', 'h100', '14', 'replicas', 'sizing', 'concurrent'],
+      keywords: ['70b', '500', 'h100', '16', 'replicas', 'sizing', 'concurrent'],
       ownerNpc: 'priya',
       file: 'platform/gateway/timeouts.yaml',
       shellCmd: 'cat runbooks/capacity-math.md',
       station: 'whiteboard',
-      answer: 'Llama-3-70B @ 500 concurrent 8k users needs ~70 GB weights + `(320 KiB/tok * 8192 = 2.62 GB/user) * 500 = 1,310 GB` total KV cache (~1,080+ GB minimum with headroom). Across 80 GB H100s (~80 GB usable memory with 14 GPUs = `1,120 GB` VRAM total across `TP=2` pairs = 7 replicas), **`14` H100s** holds weights + KV safely inside budget.'
+      answer: 'Llama-3-70B @ 500 concurrent users at 2,000-token context: FP8 weights are 65.8 GiB, so one replica is a `TP=2` pair of 80 GB H100s (134.1 GiB usable) with 64.4 GiB left for KV (`320 KiB/tok` -> ~211k tokens -> ~105 users by memory). Plan at **100 users/replica**: `ceil(500 / 100 * 1.25) + 1` = 8 replicas (25% headroom + 1 spare) = **`16` H100s**, warm min 5.'
     },
     {
       id: 'k-sm-active',
@@ -128,27 +128,27 @@
       keywords: ['mig', 'mps', 'time-slicing', 'timeslicing', 'isolation', 'multi-tenant', 'tenant', 'whole'],
       ownerNpc: 'lukas',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'cat runbooks/gpu-operations.md',
+      shellCmd: 'cat runbooks/gpu-operator.md',
       station: 'rack',
-      answer: 'Time-slicing and basic MPS share fault domains and suffer noisy-neighbor OOMs. On A100/H100 hardware, set `gpu_isolation: mig` (`Multi-Instance GPU`) to hard-partition compute + memory slices across tenants (or Whole GPU / DRA for full jobs).'
+      answer: 'Time-slicing and basic MPS share fault domains and suffer noisy-neighbor OOMs. On the H100 pool, set `gpu_isolation: mig` (`Multi-Instance GPU`) to hard-partition compute + memory slices across tenants (or Whole GPU / DRA for full jobs). L4 has no MIG (only A100/H100/H200/Blackwell do), so set `l4_isolation: whole` for the L4 pool.'
     },
     {
       id: 'k-xid79',
       keywords: ['xid', 'xid79', '79', 'bus', 'fallen', 'gpu-2', 'cordon', 'taint', 'auto-taint'],
       ownerNpc: 'maya',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'dmesg | grep XID',
+      shellCmd: 'dmesg | grep -i xid',
       station: 'rack',
       answer: '`NVRM XID 79` means a GPU has fallen off the PCIe/NVLink bus and requires host-level intervention. Enable `xid79_action: auto-taint` in `platform/gpu/fleet.yaml` AND cordon `GPU-2` in the Rack Topology panel so Kubernetes stops scheduling pods onto the broken card.'
     },
     {
       id: 'k-vllm-llmd',
-      keywords: ['prefix', 'prefix_cache', 'chunked', 'chunked_prefill', 'llm-d', 'llmd', 'vllm', 'round-robin', 'ttft', 'head-of-line'],
+      keywords: ['prefix', 'prefix_cache', 'prompt_layout', 'chunked', 'max_num_batched_tokens', 'batched tokens', 'llm-d', 'llmd', 'vllm', 'round-robin', 'ttft', 'head-of-line'],
       ownerNpc: 'elena',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'cat runbooks/llm-serving.md',
+      shellCmd: 'cat runbooks/serving-vllm.md',
       station: 'rack',
-      answer: 'Naive `round-robin` routes repeated system prompts blindly across pods (causing 320ms cold prefills vs 20ms warm hits), and unchunked prefills freeze streaming decodes (`head-of-line` blocking). Set `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware`.'
+      answer: 'Naive `round-robin` routes repeated system prompts blindly across pods (causing 320ms cold prefills vs 20ms warm hits), and a timestamp at token 0 makes every prefix unique. vLLM V1 already runs prefix caching and chunked prefill; you just feed them well. Set `prompt_layout: static-first`, `max_num_batched_tokens: 2048` (256 crawls through long prefills), and `routing_pool: llmd-kv-aware`.'
     },
     {
       id: 'k-modelcar',
@@ -193,7 +193,7 @@
       file: 'platform/llmops/gateway.yaml',
       shellCmd: 'cat runbooks/llmops-gateway.md',
       station: 'desk',
-      answer: 'Synchronous SQL writes on token completion freeze gateway threads (`gateway_usage_db: async-buffer` fixes it). Meanwhile, 200 unpaired eval samples suffer `+/-4.2%` noise that hides real `-3%` regressions—require `ci_eval_cases >= 686` (`690`) with `ci_eval_mode: paired`.'
+      answer: 'Synchronous SQL writes on token completion freeze gateway threads (`gateway_usage_db: async-buffer` fixes it). Meanwhile, 200 unpaired eval samples suffer `+/-4.2%` noise that hides real `-3%` regressions. `686` is the unpaired size for a 5-pt drop; set `ci_eval_cases >= 686` with `ci_eval_mode: paired` so 690 paired cases also catch `-3%` while <= ~8% of cases flip between versions (discordant rate).'
     },
     {
       id: 'k-guardrail-mcp',
@@ -209,16 +209,16 @@
       keywords: ['opencost', '34560', '34,560', 'chargeback', 'min_replicas', 'night', '14.4x', '6x', '3x', 'burn', 'alert'],
       ownerNpc: 'priya',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'opencost query',
+      shellCmd: 'kubectl cost namespace',
       station: 'desk',
-      answer: 'Configure `cost_attribution: opencost` and scale `min_replicas_night: 2` instead of keeping 8 peak GPUs hot 24/7 (`34,560 EUR` monthly leak). Use Google SRE multi-window burn rules: `14.4x-1h-and-6x-6h` pages on-call immediately, while `3x-24h` opens a workday ticket.'
+      answer: 'Configure `cost_attribution: opencost` and scale `min_replicas_night: 2` instead of keeping 8 peak GPUs hot 24/7 (`34,560 EUR` monthly leak). Use Google SRE multi-window burn rules: `14.4x-1h-5m-or-6x-6h-30m` pages on-call (14.4x over 1h AND 5m, OR 6x over 6h AND 30m), while `3x-24h-2h-or-1x-3d-6h` opens a workday ticket.'
     },
     {
       id: 'k-supply-chain',
       keywords: ['safetensors', 'pickle', 'rce', 'cosign', 'kyverno', 'syft', 'sbom', 'supply', 'malware', 'outbound'],
       ownerNpc: 'lukas',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'cosign verify proxy:prod',
+      shellCmd: 'cosign verify ghcr.io/kestrel/proxy:prod',
       station: 'desk',
       answer: 'Legacy `.bin` / `pickle` checkpoints execute arbitrary Python on load (RCE risk!). Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign` (signature verification before pod admission), and Cilium egress blocks (`network_policy: cilium-default-deny`).'
     },
@@ -227,9 +227,54 @@
       keywords: ['eu', 'act', '26', '26(6)', '25', 'compliance', 'audit', 'retention', '6', 'lineage', 'deployer', 'provider'],
       ownerNpc: 'lukas',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'cat runbooks/security-compliance.md',
+      shellCmd: 'cat runbooks/governance-eu.md',
       station: 'desk',
-      answer: 'EU AI Act `Art. 26(6)` requires deployers to retain high-risk automatically generated logs >= `6 months` (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), rebranding, modifying intended purpose, or substantially fine-tuning a GPAI system shifts provider obligations onto Kestrel AI.'
+      answer: 'Our People team screens job applicants with a vendor CV-screening system through the gateway. Employment screening is high-risk (Annex III point 4) and we are its deployer, so EU AI Act `Art. 26(6)` requires us to keep its automatically generated logs >= `6 months`. I apply the same floor to all gateway logs as internal policy (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), putting our name on that high-risk system, substantially modifying it, or changing its intended purpose would make Kestrel its provider. Fine-tuned GPAI models are a separate question: GPAI provider duties sit in Art. 53ff, and under the Commission GPAI guidelines a fine-tuner becomes provider of the modified model only if the modification uses more than one third of the original model\'s training compute, with duties limited to the modification.'
+    },
+    {
+      id: 'k-mcp-auth',
+      keywords: ['oauth', 'authenticate', 'passthrough', 'audience', '8707', 'allow-list', 'allowlist', 'credential', 'mcp server', 'admin token', 'least privilege'],
+      ownerNpc: 'lukas',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'kubectl logs deploy/support-agent',
+      station: 'desk',
+      answer: 'Remote MCP servers are OAuth 2.1 resource servers: the client asks for a token for that one server (RFC 8707 `resource` parameter), the server checks the token audience is itself, and token passthrough to downstream APIs is forbidden. Set `mcp_token_scope: per-user-audience` (short-lived, per-user tokens; exchange for a separate CRM token) and `mcp_tool_policy: allow-list` so each agent only sees its own tools. One shared admin token makes every agent an admin and hides who really asked.'
+    },
+    {
+      id: 'k-prompt-injection',
+      keywords: ['injection', 'prompt injection', 'indirect', 'jailbreak', 'prompt guard', 'llama guard', 'nemo', 'approval', 'poisoned', 'tool output', 'exfiltrat'],
+      ownerNpc: 'lukas',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'kubectl logs deploy/support-agent',
+      station: 'desk',
+      answer: 'Indirect prompt injection hides instructions in what the agent reads: web pages, emails, RAG chunks, any tool output. A prompt rule will not stop it. Set `tool_output_guard: classifier` (Prompt Guard 2 on tool output and RAG chunks, Llama Guard 4 or NeMo Guardrails on replies), keep tools least-privilege, and set `risky_tool_approval: human` so send, pay, delete and outbound calls wait for a person.'
+    },
+    {
+      id: 'k-eval-gate',
+      keywords: ['eval gate', 'prompt change', 'gate a', 'judge', 'kappa', 'calibrat', 'human label', 'pinned', 'holdout', 'contaminat', 'dataset'],
+      ownerNpc: 'devon',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'promptfoo eval',
+      station: 'desk',
+      answer: 'Pin the eval set by content hash (`eval_dataset_ref: pinned-hash`) with a frozen holdout and a contamination check, so a score change means the prompt changed and not the questions. Run candidate and baseline paired on the same cases and gate on the 95% CI of the difference. Trust an LLM judge only after ~100-200 human labels give Cohen kappa >= 0.6 (`judge_min_kappa: 0.6`), and re-calibrate it whenever the judge model or rubric changes.'
+    },
+    {
+      id: 'k-agent-evals',
+      keywords: ['agent eval', 'evaluate tool', 'tool-calling', 'tool calling', 'task success', 'tool-call', 'trajectory', 'pass^k', 'pass@'],
+      ownerNpc: 'devon',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'promptfoo eval',
+      station: 'desk',
+      answer: 'Score what the agent did: task success (is the end state right), tool-call correctness (right tool, arguments valid against the schema, right order) and the trajectory (no forbidden or needless steps within `mcp_max_steps`). Repeat each task and report pass^k next to pass@1: at 90% per run, pass^3 is only 73%.'
+    },
+    {
+      id: 'k-genai-tracing',
+      keywords: ['trace', 'traceparent', 'split', 'span', 'gen_ai', 'opentelemetry', 'otel', 'jaeger', 'langfuse'],
+      ownerNpc: 'maya',
+      file: 'platform/llmops/gateway.yaml',
+      shellCmd: 'kubectl logs deploy/llm-gateway',
+      station: 'desk',
+      answer: 'A trace splits when one hop drops the W3C `traceparent` (00-<trace-id>-<parent-id>-<flags>) and starts a new trace-id. Set `trace_context: w3c-traceparent` so app, gateway and vLLM share one trace-id. Then every model call is a `chat {model}` span with `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` / `gen_ai.response.model` and `gen_ai.usage.input_tokens` / `output_tokens`, and every tool call an `execute_tool` span. Prompt text stays opt-in.'
     },
     {
       id: 'k-econnreset-6step',
@@ -247,7 +292,7 @@
       file: 'Makefile',
       shellCmd: 'help',
       station: 'desk',
-      answer: 'Walk to Your Desk (`[E]`) to run real commands like `docker inspect proxy`, `kubectl describe pod proxy`, `tcpdump`, or `cat runbooks/...` (Tab completes commands, up/down scrolls history). Real diagnostic traces automatically enter your **Evidence Bag** so teammates reward proof when you present it.'
+      answer: 'Walk to the Desk (`[E]`) to run real commands like `docker inspect proxy`, `kubectl describe pod proxy`, `tcpdump`, or `cat runbooks/...` (Tab completes commands, up/down scrolls history). Real diagnostic traces automatically enter your **Evidence Bag** so teammates reward proof when you present it.'
     },
     {
       id: 'k-git-workflow',
@@ -307,7 +352,7 @@
       shellCmd: 'git status',
       station: 'desk',
       simple: 'Editing a file with set only changes your local Working Tree. To put it live, run docker build + docker push (for Dockerfile) and kubectl apply -f . (or git add/commit/push with Argo CD).',
-      answer: '`set` and `echo >>` edit your local **Working Tree** without touching the **Live Cluster**. If `apps/proxy/Dockerfile` changed, run `docker build` + `docker push` before `kubectl apply -f .` (otherwise `ImagePullBackOff`). For YAML/Makefile changes, run `kubectl apply -f <file>` or `git add . && git commit -m "fix" && git push`.'
+      answer: '`set` and `echo >>` edit your local **Working Tree** without touching the **Live Cluster**. A Dockerfile is never applied: run `docker build` + `docker push`, set `image:` in `platform/k8s/deployment.yaml` to the digest `docker push` printed, then apply the deployment (a digest that is not in the registry gives `ImagePullBackOff`). For YAML/Makefile changes, run `kubectl apply -f <file>` or `git add . && git commit -m "fix" && git push`.'
     },
     {
       id: 'k-llm-fundamentals',
@@ -327,7 +372,80 @@
       shellCmd: 'promptfoo eval',
       station: 'desk',
       simple: 'RAG looks up relevant company documents using vector search before asking the LLM, so answers stay accurate and cite real sources instead of guessing.',
-      answer: '**RAG** (Retrieval-Augmented Generation) chunks docs into vector embeddings, retrieves top matches, optionally reranks them, and injects them into the LLM prompt so replies stay grounded with citations. Always measure retrieval + generation together with paired `ci_eval_cases >= 686`.'
+      answer: '**RAG** (Retrieval-Augmented Generation) chunks docs into vector embeddings, retrieves top matches, optionally reranks them, and injects them into the LLM prompt so replies stay grounded with citations. Retrieval quality has its own ops: hybrid search, reranking, index freshness, pinned embeddings and tenant ACLs (see `platform/rag/retrieval.yaml`). Always measure retrieval + generation together with paired `ci_eval_cases >= 686`.'
+    },
+    {
+      id: 'k-rag-hybrid',
+      keywords: ['hybrid', 'bm25', 'reranker', 'rerank', 'rrf', 'cross-encoder', 'retrieval_mode'],
+      ownerNpc: 'devon',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'cat platform/rag/retrieval.yaml',
+      station: 'desk',
+      answer: 'Vector search blurs exact tokens such as IDs and error codes, so set `retrieval_mode: hybrid-bm25-vector`: run BM25 and vector search together and fuse the two rankings with RRF (score = sum of 1/(60 + rank)). Then set `reranker: cross-encoder` to rescore the top 50-100 candidates, which reads query and chunk together, before a few chunks reach the prompt.'
+    },
+    {
+      id: 'k-rag-ops',
+      keywords: ['stale', 'last month', 'cite last', 'index freshness', 'freshness', 'cdc', 'index_sync', 'reindex', 'old policy', 'out of date'],
+      ownerNpc: 'devon',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'kubectl logs job/reindex-nightly',
+      station: 'desk',
+      answer: 'The bot cites last month\'s policy because the index is stale: a nightly batch can fail silently while retrieval keeps answering. Set `index_sync: cdc` so changes and deletes stream into the index, and alert on freshness lag (now minus the newest indexed source update).'
+    },
+    {
+      id: 'k-rag-reembed',
+      keywords: ['upgrade the embedding', 'embedding model', 're-embed', 'reembed', 'embedding_model_pin', 'recall@', 'recall', 'new index'],
+      ownerNpc: 'devon',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'curl localhost:6333/collections/docs',
+      station: 'desk',
+      answer: 'Vectors from different embedding models are not comparable, even at the same dimensions, and nothing errors. Set `embedding_model_pin: pinned-version`; on a change build a new index beside the old one (re-embed everything), run the labelled query set and require recall@k >= `recall_at_k_min` (0.8-1.0, target 0.9), then switch the alias and keep the old index for rollback.'
+    },
+    {
+      id: 'k-rag-acl',
+      keywords: ['another tenant', 'other tenant', 'cross-tenant', 'acl', 'pre-filter', 'access control', 'acl_filter'],
+      ownerNpc: 'lukas',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'cat platform/rag/retrieval.yaml',
+      station: 'desk',
+      answer: 'Set `acl_filter: pre-filter-tenant` so the tenant and ACL filter runs inside the vector search and another tenant\'s chunk is never a candidate. A post-filter on the top-k leaks into scoring and returns too few results, and the model is not an access control. Test it with a cross-tenant canary query.'
+    },
+    {
+      id: 'k-gpu-node-scaleup',
+      keywords: ['not scale up', 'gpu nodes', 'scale up', 'karpenter', 'nodepool', 'insufficientinstancecapacity', 'quota', 'capacity error'],
+      ownerNpc: 'priya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'terraform plan',
+      station: 'desk',
+      simple: 'When GPU pods cannot start, the cloud may have no spare GPU machines of that type. Retrying does not create them; you must ask for a different type or more quota.',
+      answer: 'A GPU pod stuck `Pending` with `Insufficient nvidia.com/gpu` is the signal for a new node, and `Karpenter` (a `NodePool`) or `cluster-autoscaler` should add one. If the pool cannot grow, read the autoscaler log: `InsufficientInstanceCapacity` means the cloud has no stock of that instance type in that zone, and a quota error means your account limit is reached. Retrying never helps. Widen the pool by choosing another `gpu_pool_instance_type` in `platform/terraform/main.tf`, set `gpu_pool_capacity_type: on-demand` when spot stock is gone, or request a quota increase, then `terraform plan` and `terraform apply`.'
+    },
+    {
+      id: 'k-gpu-spot',
+      keywords: ['spot gpu', 'spot node', 'reclaimed', 'interruption', 'interrupted', 'preempted', 'spot instance'],
+      ownerNpc: 'priya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'cat platform/terraform/main.tf',
+      station: 'desk',
+      answer: 'A spot node is reclaimed with a **2-minute** notice. Cordon and drain it through the eviction API so a `PodDisruptionBudget` and `terminationGracePeriod` are respected: finish streams, flush a training checkpoint, and let replicas start elsewhere. Karpenter reads the notice from an SQS queue and drains for you. Keep baseline serving capacity on `on-demand` (`gpu_pool_capacity_type: on-demand`) and use spot only for burst or restartable jobs.'
+    },
+    {
+      id: 'k-gpu-cold-start',
+      keywords: ['new gpu node', 'gpu node take', 'how long does a new', 'serve traffic', 'node cold start', 'warm capacity', 'warm pool', 'scale-up time'],
+      ownerNpc: 'priya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'cat platform/terraform/main.tf',
+      station: 'desk',
+      answer: 'A node that is `Running` is not serving yet. The **cold start** adds instance launch and join (2-5 min), driver and GPU Operator readiness, a multi-GB container image pull, then the model load: often 5-10 minutes end to end. Scale on a leading signal such as queue depth, pre-pull the image, cache the weights, and keep warm capacity with `gpu_pool_min_size >= 1` for serving pools so the first request does not wait for a node.'
+    },
+    {
+      id: 'k-terraform-drift',
+      keywords: ['terraform plan', 'terraform', 'drift', 'changes i did not make', 'did not make', 'state file', 'outside of terraform', 'console'],
+      ownerNpc: 'maya',
+      file: 'platform/terraform/main.tf',
+      shellCmd: 'terraform plan',
+      station: 'desk',
+      answer: 'A plan that shows changes you did not write is **drift**: someone edited the resource in the cloud console, so real infrastructure no longer matches the `state` and `main.tf`. Decide which side is right. To keep the console change, edit `platform/terraform/main.tf` to match it; to undo it, review the plan and run `terraform apply`. Always `terraform init`, `terraform plan`, then `terraform apply` the reviewed plan, keep the state in a remote backend with locking, and stop console edits so the next plan stays quiet.'
     }
   ];
 
@@ -500,20 +618,27 @@
     if (!ev) return { ok: false, reply: 'Evidence item not found.' };
 
     var map = {
-      'ev-oom-137': { npc: 'maya', msg: 'Good catch capturing that Exit 137 / PID 1 trace! Patch `ENTRYPOINT_FORM=exec`, raise `ULIMIT_NOFILE=65536`, and balance `CPU_QUOTA_CORES >= OMP_NUM_THREADS` in `apps/proxy/Dockerfile`.', file: 'apps/proxy/Dockerfile' },
-      'ev-fd-emfile': { npc: 'maya', msg: 'Yes—1024 descriptors triggers EMFILE under live SSE load. Set `ULIMIT_NOFILE=65536` right now.', file: 'apps/proxy/Dockerfile' },
+      'ev-oom-137': { npc: 'maya', msg: 'Good catch capturing that Exit 137 / PID 1 trace! Patch `ENTRYPOINT_FORM=exec` and `NOFILE_SOFT_LIMIT=65536` in `apps/proxy/Dockerfile`, then keep `proxy_workers <= cpu_limit_cores` in `platform/k8s/deployment.yaml`.', file: 'apps/proxy/Dockerfile' },
+      'ev-fd-emfile': { npc: 'maya', msg: 'Yes—1024 descriptors triggers EMFILE under live SSE load. Set `NOFILE_SOFT_LIMIT=65536` so the entrypoint raises it right now.', file: 'apps/proxy/Dockerfile' },
       'ev-probe-crashloop': { npc: 'maya', msg: 'That confirms why pods keep restarting! Give `startupProbe_sec >= 180` (`300`) and pair `preStop_sleep_sec >= 10` with `pdb_min_available >= 1`.', file: 'platform/k8s/deployment.yaml' },
       'ev-sse-drop': { npc: 'elena', msg: 'Proof positive our UX drop was proxy buffering! Set `SSE_KEEPALIVE_SEC=15` in `apps/proxy/Dockerfile` so streams never stall.', file: 'apps/proxy/Dockerfile' },
-      'ev-kv-math': { npc: 'devon', msg: 'Exact capacity math! Apply `l4_quantization: int4` + `kv_cache_dtype: fp8` in `platform/gpu/fleet.yaml` (~60 users on L4) and remember 14 H100s for 70B @ 500.', file: 'platform/gpu/fleet.yaml' },
+      'ev-kv-math': { npc: 'devon', msg: 'Exact capacity math! Apply `l4_quantization: int4` + `kv_cache_dtype: fp8` in `platform/gpu/fleet.yaml` (~60 users at 4k on L4) and remember 16 H100s for 70B @ 500.', file: 'platform/gpu/fleet.yaml' },
       'ev-sm-active-idle': { npc: 'priya', msg: 'Showing SM_ACTIVE exposes the 1,728 EUR weekend leak `gpu-util` hid! Set `dcgm_alert_metric: sm-active` and lower `min_replicas_night` later in governance.', file: 'platform/gpu/fleet.yaml' },
       'ev-xid79': { npc: 'maya', msg: 'Confirmed XID 79 bus fault on GPU-2. Make sure BOTH `gpu2Cordoned` (tainted) AND `xid79_action: auto-taint` are active!', file: 'platform/gpu/fleet.yaml', station: 'rack' },
-      'ev-prefix-miss': { npc: 'elena', msg: 'Dynamic token-0 prompts + round-robin crushed our speed. Enable `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware`.', file: 'platform/gpu/fleet.yaml' },
+      'ev-prefix-miss': { npc: 'elena', msg: 'Dynamic token-0 prompts + round-robin crushed our speed. Put the static prompt first (`prompt_layout: static-first`) and set `routing_pool: llmd-kv-aware`.', file: 'platform/gpu/fleet.yaml' },
       'ev-kueue-deadlock': { npc: 'devon', msg: 'This explains the NCCL hang and answer skew. Switch to `queue_scheduler: kueue-gang`, Young `54m` `atomic-last3`, and `mlflow-sha-pin`.', file: 'platform/train/kueue-mlflow.yaml' },
-      'ev-eval-power': { npc: 'devon', msg: '200 unpaired evals hide -3% regressions in +/-4.2% noise! Raise CI to `>= 686` (`690`) `paired` cases.', file: 'platform/llmops/gateway.yaml' },
+      'ev-eval-power': { npc: 'devon', msg: '200 unpaired evals hide -3% regressions in +/-4.2% noise! Raise CI to `>= 686` `paired` cases: 690 paired catch -3% if <= ~8% of cases flip (discordant rate).', file: 'platform/llmops/gateway.yaml' },
       'ev-mcp-loop': { npc: 'priya', msg: 'Solid proof of the runaway agent! Cap `mcp_max_steps` (`4-12`) and `team_budget_cap_eur` (`300`) in `platform/llmops/gateway.yaml` immediately.', file: 'platform/llmops/gateway.yaml' },
       'ev-opencost-waste': { npc: 'priya', msg: 'That breaks down our 34,560 EUR spike clearly. Set `min_replicas_night: 2` and `cost_attribution: opencost` in `platform/ops/governance.yaml`.', file: 'platform/ops/governance.yaml' },
       'ev-pickle-rce': { npc: 'lukas', msg: 'Blocking proof! Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign`, and `network_policy: cilium-default-deny`.', file: 'platform/ops/governance.yaml' },
-      'ev-eu-audit-gap': { npc: 'lukas', msg: 'External auditors require `audit_retention_months >= 6` (EU AI Act Art. 26(6)) plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
+      'ev-agent-injection': { npc: 'lukas', msg: 'That hidden ASSISTANT line in a fetched page is indirect prompt injection! Set `tool_output_guard: classifier` and `risky_tool_approval: human` in `platform/llmops/gateway.yaml`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-mcp-admin-token': { npc: 'lukas', msg: 'Every CRM call runs as `svc-mcp-admin`: that is token passthrough with a shared admin token. Set `mcp_token_scope: per-user-audience` and `mcp_tool_policy: allow-list`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-split-trace': { npc: 'maya', msg: 'In and out trace-ids differ, so the gateway starts a new trace and the vLLM queue time hides in another one. Set `trace_context: w3c-traceparent` before blaming any hop.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-judge-uncalibrated': { npc: 'devon', msg: 'Our judge was never re-checked against human labels and the eval set moves with every refresh. Set `eval_dataset_ref: pinned-hash` and `judge_min_kappa: 0.6`, then re-calibrate the judge.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-stale-index': { npc: 'devon', msg: 'The nightly re-index aborted and the newest indexed document is 22 days old, so the bot cites a replaced policy. Set `index_sync: cdc` in `platform/rag/retrieval.yaml` and alert on freshness lag.', file: 'platform/rag/retrieval.yaml', station: 'desk' },
+      'ev-embed-mismatch': { npc: 'maya', msg: 'The index holds embed-v2.1 vectors while queries use embed-v3.0 at the same 1024 dimensions: no error, but recall collapses. Set `embedding_model_pin: pinned-version`, build a new index beside it and switch the alias after a recall@k check.', file: 'platform/rag/retrieval.yaml', station: 'desk' },
+      'ev-tf-drift': { npc: 'maya', msg: 'Someone resized the node pool in the cloud console during an incident, so reality no longer matches `platform/terraform/main.tf`. Decide which side is right: edit main.tf to keep the new size, or run `terraform apply` to put the configured size back. Then ban console edits.', file: 'platform/terraform/main.tf', station: 'desk' },
+      'ev-eu-audit-gap': { npc: 'lukas', msg: 'Auditors require `audit_retention_months >= 6`: the CV-screening tenant is high-risk, so Art. 26(6) applies to us as deployer, plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
       'ev-tcpdump-rst': { npc: 'maya', msg: 'Gold-standard packet evidence before touching pods! `gateway_idle_timeout_sec` (30s) > `uvicorn_keepalive_sec` (5s) causes FIN/RST. Lower gateway timeout to `4s` and set `regression_test_10s: true`!', file: 'platform/gateway/timeouts.yaml' }
     };
 
@@ -635,12 +760,12 @@
       msg = 'Kubernetes cannot schedule GPU pods yet because the NVIDIA Device Plugin has not advertised `nvidia.com/gpu` capacity.';
       cmd = 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml';
     } else if (outLow.indexOf('imagepullbackoff') !== -1) {
-      msg = '`ImagePullBackOff` happened because `apps/proxy/Dockerfile` has unpushed Working Tree edits. Build and push the new image to `ghcr.io` before applying.';
+      msg = '`ImagePullBackOff` happened because `image:` in `platform/k8s/deployment.yaml` points at an image that is not in `ghcr.io`. Build and push it first, then use the exact digest `docker push` printed.';
       cmd = 'docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && kubectl apply -f .';
       file = 'apps/proxy/Dockerfile';
     } else if (outLow.indexOf('pending') !== -1) {
       msg = 'Your pod is `Pending` because no GPU worker node (`worker-gpu-1`) has joined the cluster yet.';
-      cmd = 'kubeadm join 10.0.0.1:6443 --token kestrel';
+      cmd = 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH';
     } else if (outLow.indexOf('503') !== -1) {
       msg = '`503 Service Unavailable` means `kestrel-gw` has no `HTTPRoute` pointing at `svc/llm-proxy` yet.';
       cmd = 'kubectl apply -f platform/k8s/gateway.yaml';
@@ -719,12 +844,12 @@
       if (sc > 0 && kt.ownerNpc === npcId) sc += 1.5;
       if (sc > bestScore) {
         bestScore = sc;
-        var matchedIssue = !world.inAcademyStage && (issues.find(function (it) { return it.file === kt.file && it.ownerNpc === kt.ownerNpc; }) ||
+        var matchedIssue = world.eraIdx !== 0 && (issues.find(function (it) { return it.file === kt.file && it.ownerNpc === kt.ownerNpc; }) ||
           issues.find(function (it) { return it.file === kt.file; }));
         var suffix = matchedIssue
           ? ' On your live cluster (`' + matchedIssue.file + '`), `' + matchedIssue.title + '` is open: ' + (matchedIssue.why || matchedIssue.detail)
-          : (!world.inAcademyStage && kt.file && world.files && world.files[kt.file] ? ' That check in `' + kt.file + '` currently looks clean on your cluster.' : '');
-        var act = world.inAcademyStage && kt.station && kt.station.indexOf('s0-') === 0
+          : (world.eraIdx !== 0 && kt.file && world.files && world.files[kt.file] ? ' That check in `' + kt.file + '` currently looks clean on your cluster.' : '');
+        var act = world.eraIdx === 0 && kt.station && kt.station.indexOf('s0-') === 0
           ? { label: 'Walk to Foundation ->', station: kt.station }
           : (kt.file
               ? { label: 'Open ' + kt.file.split('/').pop() + ' ->', file: kt.file, station: 'desk' }
@@ -743,7 +868,7 @@
     });
 
     // 3. Direct open-issue text match (Era 1-5)
-    if (!world.inAcademyStage) {
+    if (world.eraIdx !== 0) {
       issues.forEach(function (it) {
         var titleLow = it.title.toLowerCase();
         var hay = (titleLow + ' ' + (it.symptom || '') + ' ' + (it.why || '') + ' ' + it.file).toLowerCase();
@@ -909,7 +1034,7 @@
     var wantCmd = wantsExactCommand(qLower);
     var wantSimple = wantsSimpler(qLower);
 
-    if (world.inAcademyStage && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
       var s0r = stage0Reply(world, qLower, firstName, npcId, tokens, rawQ, wantCmd, wantSimple);
       rememberNpcTopic(world, npcId, s0r);
       return s0r;
@@ -981,7 +1106,7 @@
     if (hasWholeWord(qLower, ['hi', 'hello', 'hey', 'yo', 'greetings', 'morning']) && tokens.length <= 1 && !matchedFile && !kbMatch) {
       var topOpen = ownIssues[0] || issues[0];
       return {
-        text: preNote + 'Hey! I am ' + meta.name + ' (' + meta.role + '). In Era ' + ((world.eraIdx || 0) + 1) + ', our mission is: ' + (eraObj.missionPurpose || eraObj.subtitle || '') + ' ' +
+        text: preNote + 'Hey! I am ' + meta.name + ' (' + meta.role + '). In Era ' + (world.eraIdx || 0) + ', our mission is: ' + (eraObj.missionPurpose || eraObj.subtitle || '') + ' ' +
           (topOpen ? 'Right now my biggest worry is `' + topOpen.title + '`: ' + topOpen.symptom + ' Ask why any check matters or click Quick Questions!' : 'My queue looks green (`TTFT ' + m.ttftMs + 'ms`, `' + m.monthlyBurnEur + ' EUR/mo`).'),
         action: topOpen ? { label: 'Open ' + topOpen.file.split('/').pop() + ' ->', file: topOpen.file, station: 'desk' } : { label: 'Walk to Desk ->', station: 'desk' },
         topicKey: 'greet:' + npcId
@@ -991,7 +1116,7 @@
     // 2. Era Mission / "What is this task for?" Intent
     if (hasAnyPhrase(qLower, ['what is this task', 'what is the task', 'what is our task', 'what is this era', 'task for', 'mission', 'goal', 'purpose', 'why am i', 'what are we doing', 'what are we building', 'what are we trying'])) {
       var topRisk = ownIssues[0] || issues[0];
-      var missionTxt = 'Our mission in Era ' + ((world.eraIdx || 0) + 1) + ' (' + (eraObj.name || 'Platform') + '): ' + (eraObj.missionPurpose || eraObj.subtitle || '');
+      var missionTxt = 'Our mission in Era ' + (world.eraIdx || 0) + ' (' + (eraObj.name || 'Platform') + '): ' + (eraObj.missionPurpose || eraObj.subtitle || '');
       if (topRisk) {
         missionTxt += ' Biggest risk open now — `' + topRisk.title + '`: ' + topRisk.symptom + ' (' + topRisk.why + ')';
       } else {
@@ -1295,7 +1420,7 @@
   }
 
   function getSuggestedQuestions(world, npcId) {
-    if (world && world.inAcademyStage) {
+    if (world && world.eraIdx === 0) {
       return [
         'What should I build next?',
         'Why does this room start empty?',
@@ -1307,7 +1432,7 @@
     var issues = m.issues || [];
     var ownIssues = issues.filter(function (i) { return i.ownerNpc === npcId; });
     var topOwn = ownIssues.find(function (i) { return i.severity === 'crit'; }) || ownIssues[0] || issues[0];
-    var prompts = ['What is our mission in Era ' + ((world.eraIdx || 0) + 1) + '?'];
+    var prompts = ['What is our mission in Era ' + (world.eraIdx || 0) + '?'];
 
     if (topOwn) {
       prompts.push('Why does ' + topOwn.title.toLowerCase() + ' matter?');
@@ -1321,13 +1446,20 @@
       devon: ['How does KV cache math work?', 'Why use Kueue gang + 686 evals?'],
       elena: ['Why do SSE streams drop?', 'How does vLLM prefix cache help?'],
       priya: ['How many H100s for 70B @ 500?', 'Why use SM_ACTIVE over gpu-util?'],
-      lukas: ['Why safetensors over pickle?', 'What does EU AI Act Art. 26(6) require?']
+      lukas: ['How do we stop indirect prompt injection?', 'What does EU AI Act Art. 26(6) require?']
     };
-    var extra = eraPrompts[npcId] || ['What should I fix next?'];
+    var era3Prompts = {
+      maya: ['Why did the trace split at the gateway?'],
+      devon: ['How do we gate a prompt change in CI?', "Why does the bot cite last month's policy?"],
+      lukas: ["How do we stop RAG returning another tenant's documents?"]
+    };
+    var extra = (eraPrompts[npcId] || ['What should I fix next?']).slice();
+    if (world.eraIdx === 3 && era3Prompts[npcId]) extra = era3Prompts[npcId].concat(extra);
     extra.forEach(function (q) {
       if (prompts.indexOf(q) === -1) prompts.push(q);
     });
-    return prompts.slice(0, 4);
+    // Era 3 carries the LLMOps prompts (evals, tracing, RAG) on top of the usual four.
+    return prompts.slice(0, world.eraIdx === 3 ? 6 : 4);
   }
 
   function explainIssueInChat(world, npcId, issueId) {
@@ -1349,7 +1481,7 @@
   }
 
   function buildNpcLlmContext(world, npcId) {
-    if (world.inAcademyStage && AIPE.BeginnerGuide) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide) {
       var pr = AIPE.BeginnerGuide.getStage0Progress(world);
       var pad = (world.activeStation && world.activeStation.indexOf('s0-') === 0)
         ? AIPE.BeginnerGuide.getStage0Component(world.activeStation)
@@ -1363,7 +1495,7 @@
     var cfgFiles = world.files ? Object.keys(world.files).join(', ') : '';
     var unapp = (AIPE.WorldSim && AIPE.WorldSim.getUnappliedFiles) ? AIPE.WorldSim.getUnappliedFiles(world) : [];
     var lt1 = world.lastTerminal;
-    return 'Era ' + ((world.eraIdx || 0) + 1) + ', TTFT ' + m.ttftMs + 'ms, Err ' + m.errorRatePct + '%, Monthly ' + m.monthlyBurnEur + ' EUR, Sec ' + m.securityScore +
+    return 'Era ' + (world.eraIdx || 0) + ', TTFT ' + m.ttftMs + 'ms, Err ' + m.errorRatePct + '%, Monthly ' + m.monthlyBurnEur + ' EUR, Sec ' + m.securityScore +
       '/100, Files: ' + cfgFiles +
       ', Unapplied Working Tree: ' + (unapp.length ? unapp.join(', ') : 'none') +
       ', Open Issues: ' + (m.issues || []).slice(0, 5).map(function (i) { return i.title + ' (' + i.file + ')'; }).join('; ') +

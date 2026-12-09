@@ -42,8 +42,9 @@
   }
 
   function formatShiftClock(world) {
-    var eraIdx = Math.max(0, Math.min(4, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min(5, world.eraIdx || 0));
     var bases = [
+      { h: 8, m: 0 },
       { h: 9, m: 0 },
       { h: 11, m: 15 },
       { h: 14, m: 30 },
@@ -59,7 +60,7 @@
   }
 
   function getAppTitle(tab, evCount, inboxCount) {
-    if (tab === 'alerts') return 'On-Call Pager';
+    if (tab === 'alerts') return 'Pager';
     if (tab === 'inbox') return 'Dialog Inbox (' + (inboxCount || 0) + ')';
     if (tab === 'timeline') return 'Era Timeline';
     if (tab === 'evidence') return 'Evidence (' + evCount + ')';
@@ -168,14 +169,14 @@
         attrs: 'data-action="open-checkpoints"'
       },
       {
-        label: 'Drills',
+        label: 'Practice Drills',
         cls: 'app-drills',
         ico: 'trophy',
         badge: '',
         attrs: 'data-action="phone-open-tool" data-tool="campaign"'
       },
       {
-        label: 'Your Desk',
+        label: 'Desk',
         cls: 'app-desk',
         ico: 'terminal',
         badge: '',
@@ -323,12 +324,13 @@
         : '<div class="phone-widget-card muted">Zero alerts right now. Walk around and inspect Station monitors or check back during incidents.</div>';
     } else if (phoneUi.tab === 'timeline') {
       var s0Prog = AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress ? AIPE.BeginnerGuide.getStage0Progress(world) : { builtCount: 0, totalCount: 5, allBuilt: false };
-      var isInEra0 = !!world.inAcademyStage;
+      var isInEra0 = (world.eraIdx === 0);
+      var era0Skipped = !isInEra0 && Array.isArray(world.jumpedEras) && world.jumpedEras.indexOf(0) !== -1;
       var era0Node =
-        '<div class="timeline-node' + (isInEra0 ? ' is-current' : '') + '">' +
+        '<div class="timeline-node' + (isInEra0 ? ' is-current' : era0Skipped ? ' is-skipped' : '') + '">' +
         '<div class="summary-top"><strong>Era 0: Ground Zero</strong>' +
         '<span class="pill ' + (isInEra0 ? 'pill-accent' : (s0Prog.allBuilt ? 'pill-ok' : 'pill-muted')) + ' mono">' +
-        (isInEra0 ? 'ACTIVE' : (s0Prog.builtCount + '/' + s0Prog.totalCount + ' BUILT')) + '</span></div>' +
+        (isInEra0 ? 'ACTIVE' : era0Skipped ? 'SKIPPED' : (s0Prog.builtCount + '/' + s0Prog.totalCount + ' BUILT')) + '</span></div>' +
         '<div class="muted mt-4">Build the 5 bare-ground Foundations into your Persistent Stack.</div>' +
         (!isInEra0
           ? '<div class="pane-actions mt-8"><button type="button" class="btn btn-secondary btn-sm" data-action="phone-open-era0">' + icon('book', 15) + '<span>Revisit Era 0</span></button></div>'
@@ -336,13 +338,14 @@
         '</div>';
 
       var nodes = era0Node + eras.map(function (e, idx) {
+        if (idx === 0) return ''; // Era 0 has its own node above
         var out = carry.eraOutcomes && carry.eraOutcomes[e.id];
         var isCur = !isInEra0 && idx === (world.eraIdx || 0);
         var hasSaved = (world.timelineNodes || []).some(function (n) { return n.eraIdx === idx; });
         return (
-          '<div class="timeline-node' + (isCur ? ' is-current' : '') + '">' +
+          '<div class="timeline-node' + (isCur ? ' is-current' : out === 'skipped' ? ' is-skipped' : '') + '">' +
           '<div class="summary-top"><strong>Era ' + e.num + ': ' + esc(e.name) + '</strong>' +
-          '<span class="pill ' + (out === 'clean' ? 'pill-ok' : out === 'debt' ? 'pill-warn' : isCur ? 'pill-accent' : '') + ' mono">' +
+          '<span class="pill ' + (out === 'clean' ? 'pill-ok' : out === 'debt' ? 'pill-warn' : out === 'skipped' ? 'pill-muted' : isCur ? 'pill-accent' : '') + ' mono">' +
           (isCur ? 'ACTIVE' : out ? out.toUpperCase() : 'UPCOMING') + '</span></div>' +
           '<div class="muted mt-4">' + esc(e.subtitle) + '</div>' +
           ((hasSaved || world.freeExplore) && !isCur
@@ -359,6 +362,32 @@
         );
       }).join('');
 
+      // Timeline Branches: the active one is the live world, inactive ones are read from their head.
+      var tl = world.timeline || { activeId: 'main', branches: [] };
+      var branchRows = (tl.branches || []).map(function (b) {
+        var isActive = b.id === tl.activeId;
+        var bw = isActive ? world : (b.head && b.head.world) || {};
+        var bEra = eras[bw.eraIdx || 0] || { num: bw.eraIdx || 0, name: '' };
+        var bRank = AIPE.State && AIPE.State.getCareerTitle ? AIPE.State.getCareerTitle({ world: bw }) : '';
+        var bEnding = bw.endingId && AIPE.CAREER_ENDINGS && AIPE.CAREER_ENDINGS[bw.endingId];
+        return (
+          '<div class="timeline-branch' + (isActive ? ' is-active' : '') + '" data-branch="' + esc(b.id) + '">' +
+          '<div class="summary-top"><strong>' + esc(b.label) + '</strong>' +
+          '<span class="pill ' + (isActive ? 'pill-accent' : '') + ' mono">' + (isActive ? 'ACTIVE' : 'Era ' + bEra.num) + '</span></div>' +
+          '<div class="muted mt-4">Era ' + bEra.num + (bEra.name ? ': ' + esc(bEra.name) : '') + ' · ' + esc(bRank) +
+          (bEnding ? ' · Ending: ' + esc(bEnding.rank) : '') + '</div>' +
+          (!isActive && b.head
+            ? '<div class="pane-actions mt-8"><button type="button" class="btn btn-secondary btn-sm" data-action="phone-switch-branch" data-branch="' + esc(b.id) + '">' + icon('refresh', 15) + '<span>Switch</span></button></div>'
+            : '') +
+          '</div>'
+        );
+      }).join('');
+      var saveBytes = 0;
+      try { saveBytes = JSON.stringify(AIPE.State.get()).length; } catch (e) { saveBytes = 0; }
+      var sizeWarn = saveBytes > 3 * 1024 * 1024
+        ? '<div class="phone-widget-card timeline-size-warn mt-8">Your save is ' + (saveBytes / 1048576).toFixed(1) + ' MB, close to the browser storage limit. Every Timeline Branch keeps its own snapshot.</div>'
+        : '';
+
       bodyHtml =
         '<div class="summary-top">' +
         '<span class="pill mono">Tech Debt: ' + (carry.techDebt || 0) + '</span>' +
@@ -368,6 +397,8 @@
         '<button type="button" class="btn btn-sm phone-app-btn ' + (world.freeExplore ? 'btn-primary' : 'btn-secondary') + '" data-action="phone-toggle-free">' +
         icon('sliders', 16) + '<span>All-Access Free Explore: ' + (world.freeExplore ? 'ON' : 'OFF') + '</span></button>' +
         '</div>' +
+        '<h4 class="mt-12">Timeline Branches</h4>' +
+        '<div class="timeline-branches mt-8">' + branchRows + '</div>' + sizeWarn +
         '<div class="timeline-tree mt-12">' + nodes + '</div>';
     } else if (phoneUi.tab === 'evidence') {
       bodyHtml = evs.length
@@ -381,12 +412,12 @@
             );
           }).join('') +
           '</div>'
-        : '<div class="phone-widget-card muted">' + rich('Evidence Bag empty. Run diagnostic commands at Your Desk (`docker inspect`, `kubectl describe`, `nvidia-smi`, `dcgm dmon`, `tcpdump`, `opencost report`) to capture proof!') + '</div>';
+        : '<div class="phone-widget-card muted">' + rich('Evidence Bag empty. Run diagnostic commands at the Desk (`docker inspect`, `kubectl describe`, `nvidia-smi`, `dcgmi dmon`, `tcpdump`, `opencost report`) to capture proof!') + '</div>';
     } else if (phoneUi.tab === 'stations') {
       var stDefs = (AIPE.WORLD_STATIONS || []).map(function (s) {
         return { id: s.id, ico: s.icon, name: s.phoneName };
       });
-      if (world.inAcademyStage && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
+      if (world.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.STAGE0_COMPONENTS) {
         var s0prog = AIPE.BeginnerGuide.getStage0Progress(world);
         var unlockedS0 = AIPE.BeginnerGuide.getUnlockedStage0Ids ? AIPE.BeginnerGuide.getUnlockedStage0Ids(world) : [];
         stDefs = AIPE.BeginnerGuide.STAGE0_COMPONENTS.map(function (c, i) {
@@ -404,18 +435,19 @@
           icon(s.ico, 17) + '<span>' + esc(s.name) + '</span></button>'
         );
       }).join('');
-      var stageBtn = world.inAcademyStage
+      var stageBtn = world.eraIdx === 0
         ? '<button type="button" class="btn btn-accent btn-sm phone-app-btn" data-action="world-academy-skip">' + icon('arrowRight', 17) + '<span>Skip to Era 1 Live Floor</span></button>'
         : '<button type="button" class="btn btn-accent btn-sm phone-app-btn" data-action="phone-open-era0">' + icon('book', 17) + '<span>Revisit Era 0: Ground Zero</span></button>';
 
       bodyHtml =
-        '<h3>' + (world.inAcademyStage ? 'Era 0 Foundations' : 'Quick Walk To Station') + '</h3>' +
+        '<h3>' + (world.eraIdx === 0 ? 'Era 0 Foundations' : 'Quick Walk To Station') + '</h3>' +
         '<div class="phone-stack mt-8">' + stBtns + stageBtn + '</div>' +
         '<h3 class="mt-16">Reference &amp; Saves</h3>' +
         '<div class="phone-stack mt-8">' +
         '<button type="button" class="btn btn-primary btn-sm phone-app-btn" data-action="open-career-dossier">' + icon('book', 17) + '<span>Open Career Codex &amp; Manual</span></button>' +
         '<button type="button" class="btn btn-secondary btn-sm phone-app-btn" data-action="open-checkpoints">' + icon('download', 17) + '<span>Checkpoints &amp; Save Snapshots</span></button>' +
         '<button type="button" class="btn btn-ghost btn-sm phone-app-btn" data-action="phone-open-tool" data-tool="campaign">' + icon('trophy', 17) + '<span>Open Practice Drills</span></button>' +
+        '<button type="button" class="btn btn-ghost btn-sm phone-app-btn" data-action="phone-open-tool" data-tool="codelab">' + icon('terminal', 17) + '<span>Open Code Labs</span></button>' +
         '</div>';
     } else {
       var llmCfg = AIPE.OptionalLLM ? AIPE.OptionalLLM.getConfig() : { enabled: false, provider: 'ollama', endpoint: '', model: '', apiKey: '' };
@@ -643,11 +675,22 @@
     }
     if (action === 'phone-rewind') {
       var rIdx = parseInt(el.getAttribute('data-era'), 10) || 0;
-      AIPE.WorldSim.rewindToTimeline(world, rIdx);
+      AIPE.WorldSim.rewindToTimeline(world, rIdx, { profile: AIPE.State.get().profile });
       if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) AIPE.WorldNav.ensurePlayerUnstuck(world);
       phoneUi.open = false;
       if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ fullFloor: true });
       else { AIPE.State.save(); AIPE.WorldView && AIPE.WorldView.renderStationOnly(); render(); }
+      return true;
+    }
+    if (action === 'phone-switch-branch') {
+      var bId = el.getAttribute('data-branch');
+      var sw = AIPE.WorldSim.switchBranch(world, bId, { profile: AIPE.State.get().profile });
+      if (!sw.ok) return true;
+      if (AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck) AIPE.WorldNav.ensurePlayerUnstuck(world);
+      phoneUi.open = false;
+      if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ fullFloor: true });
+      else { AIPE.State.save(); AIPE.WorldView && AIPE.WorldView.renderStationOnly(); render(); }
+      AIPE.toast && AIPE.toast('Switched to Timeline Branch ' + sw.branch.label + '.', 'info');
       return true;
     }
     if (action === 'phone-jump-era') {

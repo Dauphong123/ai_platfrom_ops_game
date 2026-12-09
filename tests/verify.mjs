@@ -53,6 +53,7 @@ const WORLD_DATA = require(path.join(ROOT, 'data/world-eras.js'));
 const BeginnerGuide = require(path.join(ROOT, 'js/beginner-guide.js'));
 const WorldSim = require(path.join(ROOT, 'js/world-sim.js'));
 const WorldShell = require(path.join(ROOT, 'js/world-shell.js'));
+const TerraformSim = require(path.join(ROOT, 'js/terraform-sim.js'));
 const WorldTopology = require(path.join(ROOT, 'js/world-topology.js'));
 const OptionalLLM = require(path.join(ROOT, 'js/optional-llm.js'));
 const WorldNpcs = require(path.join(ROOT, 'js/world-npcs.js'));
@@ -91,11 +92,11 @@ check('>= 145 total campaign questions and >= 10 per module with valid answers',
   }
 });
 
-// 4. Incidents checks (12 official drills + 9 case files = 21)
-check('All 21 pager incidents (12 drills + 9 case files) validate cleanly with max score == 10', () => {
-  assert.equal(INCIDENTS.length, 21);
+// 4. Incidents checks (12 official drills + 18 case files = 30)
+check('All 31 pager incidents (12 drills + 19 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 31);
   assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
-  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 9);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 19);
   const ids = new Set();
   for (const inc of INCIDENTS) {
     assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
@@ -116,7 +117,7 @@ check('All 21 pager incidents (12 drills + 9 case files) validate cleanly with m
 
 // 5. Programmatic cross-check of ALL 32 Math Drills + Capacity Simulator presets
 check('All 32 math drills match independent programmatic computations', () => {
-  assert.equal(MATH_DRILLS.length, 32);
+  assert.equal(MATH_DRILLS.length, 35);
   const independent = {
     'math-01': 137 - 128,
     'math-02': 500 * 2,
@@ -141,15 +142,18 @@ check('All 32 math drills match independent programmatic computations', () => {
     'math-21': 10000000 * 0.005,
     'math-22': 720 / 14.4,
     'math-23': (Math.ceil((40 / 6) * 1.25) + 1) * 2 * 730 * 3,
-    'math-24': 7 * 2,
-    'math-25': Number((((15.0 * 1024 * 1024) / 128) / 4000).toFixed(1)),
-    'math-26': Math.floor(((73.5 * 1024 * 1024) / 320) / 4000),
+    'math-24': (Math.ceil((500 / 100) * 1.25) + 1) * 2,
+    'math-25': Number((((14.9 * 1024 * 1024) / 128) / 4000).toFixed(1)),
+    'math-26': Math.floor(((64.4 * 1024 * 1024) / 320) / 4000),
     'math-27': Math.round((2 * 3350) / 70.6),
     'math-28': Number(((6 / (2500 * 0.3 * 3600)) * 1e6).toFixed(2)),
     'math-29': 8 * 3 * 72,
     'math-30': (200 / 10000) * 1000,
     'math-31': Number(((32 * 425984) / 1e6).toFixed(1)),
-    'math-32': Math.round(Math.sqrt(2 * 2 * 720))
+    'math-32': Math.round(Math.sqrt(2 * 2 * 720)),
+    'math-33': (2 * 80 * 8 * 128 * 2 * 131072) / 1024 ** 3,
+    'math-34': Number((((1 - 0.8 ** 5) / (1 - 0.8)) / (1 + 4 * 0.05)).toFixed(2)),
+    'math-35': (140e9 * 1) / 1024 ** 3
   };
   const seen = new Set();
   for (const d of MATH_DRILLS) {
@@ -165,16 +169,16 @@ check('All 32 math drills match independent programmatic computations', () => {
 
   const p8b = calcCapacity(SIMULATOR_PRESETS.capacity[0]);
   assert.equal(p8b.kvKiBPerTok, 128);
-  assert.equal(p8b.weightsGb, 16);
+  assert.equal(p8b.weightsGb.toFixed(2), '14.96'); // GiB (F08)
   const p70b = calcCapacity(SIMULATOR_PRESETS.capacity[2]);
   assert.equal(p70b.kvKiBPerTok, 320);
-  assert.equal(p70b.weightsGb, 70);
-  assert.equal(p70b.kvRoomGb, 70);
-  assert.ok(p70b.maxUsers >= 100 && p70b.maxUsers <= 115);
+  assert.equal(p70b.weightsGb.toFixed(1), '65.8');
+  assert.equal(p70b.kvRoomGb.toFixed(1), '64.4');
+  assert.equal(p70b.maxUsers, 105);
 });
 
 // 6. Blueprints, Interviews, Lightning Cards
-check('All 4 blueprints, 36 interview prompts, and >= 50 lightning cards validate cleanly', () => {
+check('All 4 blueprints, 48 interview prompts, and >= 50 lightning cards validate cleanly', () => {
   assert.equal(BLUEPRINTS.length, 4);
   for (const bp of BLUEPRINTS) {
     assert.ok(bp.sections.length >= 2);
@@ -188,7 +192,7 @@ check('All 4 blueprints, 36 interview prompts, and >= 50 lightning cards validat
     }
   }
   assert.ok(INTERVIEWS.length >= 36, `Expected >= 36 interview questions, got ${INTERVIEWS.length}`);
-  assert.equal(INTERVIEWS.length, 39);
+  assert.equal(INTERVIEWS.length, 48);
   const intIds = new Set();
   for (const q of INTERVIEWS) {
     assert.equal(intIds.has(q.id), false, `Duplicate interview ID ${q.id}`);
@@ -230,6 +234,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/views/campaign.js',
     'js/views/pager.js',
     'js/views/mathlab.js',
+    'js/views/codelabs.js',
+    'js/code-lab-engine.js',
     'js/views/architect.js',
     'js/views/interview.js',
     'js/views/codex.js',
@@ -238,7 +244,9 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/views/world-stations.js',
     'js/views/world.js',
     'js/pager-labs.js',
-    'js/beginner-guide.js'
+    'js/beginner-guide.js',
+    'js/simulated-clis.js',
+    'js/terraform-sim.js'
   ];
   for (const f of jsFiles) {
     const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -258,8 +266,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
   assert.equal(s0.burnAlert, 'NOMINAL');
 
   const r1 = State.addXp(400);
-  assert.equal(r1.rankedUp, true);
-  assert.equal(r1.rank.title, 'L2 · Linux & Proxy Operator');
+  assert.equal(r1.leveledUp, true);
+  assert.equal(r1.level.title, 'Level 2');
 
   // 3 rapid misses trigger FAST_BURN
   State.burnErrorBudget(5);
@@ -278,8 +286,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 40 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 36, `Expected 36 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 41 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 41, `Expected 41 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -332,7 +340,7 @@ check('Browser VM boot loads all 40 scripts, boots Interactive Floor & Phone HUD
   ctx.AIPE.App.openCheckpoints();
   assert.ok(els['checkpoint-drawer-body'].innerHTML.includes('cp-rewind-era'), 'CheckpointsView must render Era rewind strip');
   ctx.AIPE.CheckpointsView.handleAction('cp-rewind-era', makeEl('rw0', { 'data-era': '0' }));
-  assert.equal(ctx.AIPE.State.get().world.inAcademyStage, true, 'Rewinding to Era 0 must enter Ground Zero');
+  assert.equal(ctx.AIPE.State.get().world.eraIdx, 0, 'Rewinding to Era 0 must enter Ground Zero');
   assert.ok(ctx.AIPE.State.get().profile.unlockedBadges.includes('gitops-architect'), 'Era rewind must preserve unlocked badges');
 });
 
@@ -364,8 +372,8 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
     assert.ok(fs.existsSync(path.join(ROOT, adr)) && fs.readFileSync(path.join(ROOT, adr), 'utf8').length > 100, `Missing/empty ADR: ${adr}`);
   }
 
-  assert.equal(WORLD_DATA.WORLD_ERAS.length, 5);
-  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 8);
+  assert.equal(WORLD_DATA.WORLD_ERAS.length, 6);
+  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 10);
   assert.equal(Object.keys(WORLD_DATA.WORLD_RUNBOOKS).length, 10);
   assert.equal(WORLD_DATA.RECURRING_FAULTS.length, 6);
   assert.equal(Object.keys(WORLD_DATA.CAREER_ENDINGS).length, 3);
@@ -408,9 +416,9 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(w, 'Makefile', 'REBUILD_CMD', 'make-down-up');
   WorldSim.patchFileKey(w, 'Makefile', 'CLOUD_VM', 'full-vm');
   WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
-  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
-  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'CPU_QUOTA_CORES', '4');
-  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'OMP_NUM_THREADS', '4');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', '65536');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'cpu_limit_cores', '4');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'proxy_workers', '4');
   WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'startupProbe_sec', '300');
   WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'preStop_sleep_sec', '15');
   WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'pdb_min_available', '1');
@@ -420,13 +428,13 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 
   const shipDebt = WorldSim.shipEra(w, 'debt', { stateApi: State });
   assert.equal(shipDebt.ok, true);
-  assert.equal(w.eraIdx, 1, 'Shipping Era 1 advances to Era 2');
+  assert.equal(w.eraIdx, 2, 'Shipping Era 1 advances to Era 2');
   assert.ok(w.carryOver.techDebt > 0 && w.timelineNodes.length === 1, 'Debt carry-over & Timeline snapshot must record');
-  assert.ok(w.metrics.issues.some((i) => i.eraIdx === 0), 'Era 1 warnings must persist inside Era 2 stack');
+  assert.ok(w.metrics.issues.some((i) => i.eraIdx === 1), 'Era 1 warnings must persist inside Era 2 stack');
 
   // Timeline Rewind restores Era 1 and allows clean re-branch
-  WorldSim.rewindToTimeline(w, 0);
-  assert.equal(w.eraIdx, 0);
+  WorldSim.rewindToTimeline(w, 1);
+  assert.equal(w.eraIdx, 1);
   assert.equal(w.timelineNodes.length, 0);
   assert.equal(w.carryOver.techDebt, 0);
 
@@ -441,13 +449,13 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'Makefile', 'CLOUD_VM', 'full-vm');
   WorldSim.patchFileKey(cw, 'Makefile', 'BILLING_ALERT_EUR', '50');
   WorldSim.patchFileKey(cw, 'Makefile', 'REPO_FOLDERS', '5-folders-notes');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:9f2a');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'RUN_USER', '10001');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'ULIMIT_NOFILE', '65536');
+  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', '65536');
   WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'SSE_KEEPALIVE_SEC', '15');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'CPU_QUOTA_CORES', '4');
-  WorldSim.patchFileKey(cw, 'apps/proxy/Dockerfile', 'OMP_NUM_THREADS', '4');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'cpu_limit_cores', '4');
+  WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'proxy_workers', '4');
   WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'startupProbe_sec', '300');
   WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'preStop_sleep_sec', '15');
   WorldSim.patchFileKey(cw, 'platform/k8s/deployment.yaml', 'pdb_min_available', '1');
@@ -461,11 +469,12 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'l4_quantization', 'int4');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'kv_cache_dtype', 'fp8');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'gpu_isolation', 'mig');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'l4_isolation', 'whole');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'driver_pin', 'gfd-cuda-pinned');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'dcgm_alert_metric', 'sm-active');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'xid79_action', 'auto-taint');
-  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'vllm_prefix_cache', 'true');
-  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'vllm_chunked_prefill', 'true');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
+  WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'max_num_batched_tokens', '2048');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'routing_pool', 'llmd-kv-aware');
   WorldSim.patchFileKey(cw, 'platform/gpu/fleet.yaml', 'weight_loader', 'modelcar-daemonset');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
@@ -482,36 +491,56 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'output_guardrail', 'chunk-400ms');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_max_steps', '8');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'team_budget_cap_eur', '300');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'cache_key_scope', 'tenant-model-prompt');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'provider_fallback', 'ordered-before-first-byte');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'rate_limit_unit', 'tokens-per-key');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'key_revoke_max_hours', '4');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'key_rotation_days', '60');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_tool_policy', 'allow-list');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'mcp_token_scope', 'per-user-audience');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'risky_tool_approval', 'human');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'tool_output_guard', 'classifier');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'agent_tool_timeout_s', '30');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'trace_context', 'w3c-traceparent');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'eval_dataset_ref', 'pinned-hash');
+  WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'judge_min_kappa', '0.7');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'retrieval_mode', 'hybrid-bm25-vector');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'reranker', 'cross-encoder');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'index_sync', 'cdc');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'embedding_model_pin', 'pinned-version');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'acl_filter', 'pre-filter-tenant');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'recall_at_k_min', '0.9');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
   // Clean Era 4
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'min_replicas_night', '2');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'cost_attribution', 'opencost');
-  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-and-6x-6h');
-  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-5m-or-6x-6h-30m');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h-2h-or-1x-3d-6h');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'weight_format', 'safetensors');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'admission_policy', 'kyverno-cosign');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'audit_retention_months', '6');
   WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'art25_provider_check', 'true');
+  WorldSim.patchFileKey(cw, 'platform/ops/governance.yaml', 'quality_kpi', 'cost-per-successful-task');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
-  // Clean Era 5: capture tcpdump FIRST (check premature pod delete warning in a fresh temp clone), fix keepalive & 14 H100, run make rebuild-fresh
+  // Clean Era 5: capture tcpdump FIRST (check premature pod delete warning in a fresh temp clone), fix keepalive & 16 H100, run make rebuild-fresh
   WorldShell.exec(cw, 'tcpdump');
   assert.ok(cw.evidence.some((e) => e.id === 'ev-tcpdump-rst'));
   WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', '4');
   WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'regression_test_10s', 'true');
-  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'staff_70b_h100_count', '14');
+  WorldSim.patchFileKey(cw, 'platform/gateway/timeouts.yaml', 'staff_70b_h100_count', '16');
   const rebuildRes = WorldShell.exec(cw, 'make rebuild-fresh');
   assert.ok(rebuildRes.output.some((l) => l.includes('fresh_account_rebuilt: true')));
   const finalShip = WorldSim.shipEra(cw, 'clean', { stateApi: State });
   assert.equal(finalShip.ok, true);
   assert.equal(finalShip.endingId, 'staff-architect');
-  assert.equal(State.getCareerTitle(), 'Staff AI Platform Engineer');
+  assert.equal(State.getCareerTitle(), 'Staff AI Platform Engineer', 'Clean Eras 1-5 with high trust climb to Staff (F05 boundary rule)');
 
   // Verify Era 5 premature pod delete destroys evidence on an uncaptured world
   const ew = WorldSim.createDefaultWorld();
   ew.started = true;
-  ew.eraIdx = 4;
+  ew.eraIdx = 5;
   WorldShell.exec(ew, 'kubectl delete pod proxy');
   assert.equal(ew.evidenceDestroyed, true);
 
@@ -522,7 +551,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
     '128 kib', '320 kib', '2.22', '1,728', 'sm_active', 'xid 79', 'llm-d',
     'modelcar', 'kueue', '54', '13.6', 'mlflow', '686', '400ms', 'mcp',
     'opencost', '14.4x', '6x', '3x', 'safetensors', 'art. 26(6)', 'art. 25',
-    'econnreset', '14 h100'
+    'econnreset', '16 h100'
   ]) {
     assert.ok(worldBlob.includes(tok), `Playable world data missing curriculum token: ${tok}`);
   }
@@ -590,7 +619,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   const q137 = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'what is exit 137?');
   assert.ok(q137.text.includes('137') && (q137.text.includes('OOM') || q137.text.includes('SIGKILL')), 'Exit 137 query must explain OOM/SIGKILL');
   const q70b = WorldNpcs.buildInteractiveReply(stNow.world, 'priya', 'how many H100s for 70B?');
-  assert.ok(q70b.text.includes('14'), '70B sizing question must answer 14 H100s');
+  assert.ok(q70b.text.includes('16'), '70B sizing question must answer 16 H100s');
   const qMk = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'what is wrong in Makefile?');
   assert.ok(qMk.action && qMk.action.file === 'Makefile' && qMk.text.includes('Makefile'), 'File inspection must cite live Makefile state');
   const qEu = WorldNpcs.buildInteractiveReply(stNow.world, 'lukas', 'what is EU AI Act?');
@@ -603,7 +632,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WORLD_DATA.WORLD_ERAS.forEach((era) => {
     assert.ok(era.missionPurpose && era.missionPurpose.length > 20, `Era ${era.num} missing missionPurpose`);
   });
-  for (let ei = 0; ei < 5; ei++) {
+  for (let ei = 1; ei <= 5; ei++) {
     const tmpW = WorldSim.createDefaultWorld();
     tmpW.eraIdx = ei;
     const ev = WorldSim.evaluateWorld(tmpW);
@@ -614,7 +643,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
     });
   }
   const qTask = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'What is this task for?');
-  assert.ok(qTask.text.includes(WORLD_DATA.WORLD_ERAS[0].missionPurpose), 'Mission query must return Era missionPurpose');
+  assert.ok(qTask.text.includes(WORLD_DATA.WORLD_ERAS[1].missionPurpose), 'Mission query must return Era missionPurpose');
   const qWhyIssue = WorldNpcs.buildInteractiveReply(stNow.world, 'maya', 'Why does Cluster rebuild not scripted matter?');
   assert.ok(qWhyIssue.text.includes('Why this matters:') && qWhyIssue.text.includes('reproducible'), 'Issue why query must explain why before fix');
 
@@ -651,7 +680,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 });
 
 // 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
-check('PagerLabs covers all 21 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+check('PagerLabs covers all 31 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
   const bt = String.fromCharCode(96);
   for (const inc of INCIDENTS) {
     const lab = PagerLabs.getLab(inc.id);
@@ -723,7 +752,7 @@ check('Guided Fixes resolve all 16 Era-1 issues, and secondary drills reward liv
   State.recordBlueprintResult('bp-capstone-repo', 92);
   assert.ok(safeSt.world.metrics.blueprintBonusActive, 'Blueprint completion must activate blueprintBonusActive');
   assert.equal(safeSt.world.metrics.monthlyBurnEur, Math.round(wBeforeBurn * 0.9), 'Blueprint must reduce monthlyBurnEur by 10%');
-  assert.ok(safeSt.profile.npcTrust.devon > devonBefore, 'Blueprint must boost Devon Trust');
+  assert.equal(safeSt.profile.npcTrust.devon, devonBefore, 'Blueprint is a Practice Drill: no trust change (F05)');
 
   safeSt.world.activeFaults = [{ id: 'fault-test', title: 'Test Chaos Fault', ownerNpc: 'maya' }];
   safeSt.errorBudget = 50;
@@ -797,7 +826,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   WorldView.handleAction('world-start-beginner');
   const w26 = st26.world;
   assert.equal(w26.started, true);
-  assert.equal(w26.inAcademyStage, true, 'Beginner start must enter Era 0');
+  assert.equal(w26.eraIdx, 0, 'Beginner start must enter Era 0');
   assert.equal(w26.activeStation, null, 'Era 0 must be a walkable floor, not a panel');
   assert.equal(WorldCanvas.getActiveStations(w26).length, 0, 'Bare concrete floor must start with 0 chalked foundations before arrival brief');
   assert.equal(BeginnerGuide.getStage0Progress(w26).builtCount, 0, 'Loft must start empty');
@@ -830,7 +859,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
 
   const xpBefore = st26.xp;
   WorldView.handleAction('world-academy-finish');
-  assert.equal(w26.inAcademyStage, false);
+  assert.equal(w26.eraIdx, 1);
   assert.equal(w26.bootcampDone, true);
   assert.ok(st26.xp >= xpBefore + 120, 'Graduation must award 120 XP');
   assert.equal(WorldCanvas.getActiveStations(w26).length, 5);
@@ -846,8 +875,8 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
 
   // Revisiting Era 0 from Phone Timeline snapshots current Era without losing progress
   PhoneView.handleAction('phone-open-era0');
-  assert.equal(w26.inAcademyStage, true);
-  assert.ok(w26.timelineNodes.some((n) => n.eraIdx === 0), 'Revisit Era 0 must snapshot current Era on Timeline');
+  assert.equal(w26.eraIdx, 0);
+  assert.ok(w26.timelineNodes.some((n) => n.eraIdx === 1), 'Revisit Era 0 must snapshot current Era on Timeline');
 
   BeginnerGuide.resetStage0Build(w26);
   assert.equal(BeginnerGuide.getStage0Progress(w26).builtCount, 0);
@@ -985,7 +1014,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   // Verify Era 1-5 Working Tree vs Live Cluster deploy loop in WorldShell
   const wSh = WorldSim.createDefaultWorld();
   wSh.started = true;
-  wSh.inAcademyStage = false;
+  wSh.eraIdx = 1;
   assert.ok(WorldShell.autocomplete('set Makefile ', wSh).includes('set Makefile REBUILD_CMD'));
   const setSh = WorldShell.exec(wSh, 'set Makefile REBUILD_CMD make-down-up');
   assert.equal(setSh.stateChanged, true);
@@ -994,19 +1023,21 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   assert.equal(WorldShell.exec(wSh, 'kubectl apply -f Makefile').stateChanged, true);
   assert.equal(WorldSim.parseKeyValues(wSh.files['Makefile']).REBUILD_CMD, 'make-down-up', 'kubectl apply must promote Working Tree to Live Cluster');
 
-  // Dockerfile edits require docker build + docker push before kubectl apply (otherwise ImagePullBackOff)
+  // Dockerfile edits ship as docker build + docker push + an image: digest bump in deployment.yaml (F13)
   WorldShell.exec(wSh, 'echo "RUN_USER=10001" >> apps/proxy/Dockerfile');
   assert.equal(WorldSim.parseKeyValues(wSh.workingFiles['apps/proxy/Dockerfile']).RUN_USER, '10001');
-  const pullErr = WorldShell.exec(wSh, 'kubectl apply -f .');
-  assert.equal(pullErr.stateChanged, false);
-  assert.ok(pullErr.output.join('\n').includes('ImagePullBackOff'), 'Applying dirty Dockerfile without push must fail with ImagePullBackOff');
+  assert.equal(WorldShell.exec(wSh, 'kubectl apply -f .').stateChanged, false, 'a Dockerfile edit alone changes nothing live');
   assert.equal(WorldShell.exec(wSh, 'docker build -t ghcr.io/kestrel/proxy:v2 .').stateChanged, true);
   assert.equal(WorldShell.exec(wSh, 'docker push ghcr.io/kestrel/proxy:v2').stateChanged, true);
+  WorldShell.exec(wSh, 'set platform/k8s/deployment.yaml image ' + wSh.deployState.lastPushedRef);
   assert.equal(WorldShell.exec(wSh, 'kubectl apply -f .').stateChanged, true);
   assert.equal(WorldSim.parseKeyValues(wSh.files['apps/proxy/Dockerfile']).RUN_USER, '10001');
 
   // Argo CD GitOps auto-sync via git add -> git commit -> git push
-  WorldSim.patchFileKey(wSh, 'platform/k8s/deployment.yaml', 'gitops_sync', 'argocd');
+  // Argo CD runs only once gitops_sync: argocd is in origin/main and on the cluster (F13)
+  WorldShell.exec(wSh, 'set platform/k8s/deployment.yaml gitops_sync argocd');
+  WorldShell.exec(wSh, 'git add . && git commit -m "argo" && git push && kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(WorldSim.isArgoActive(wSh), true);
   WorldShell.exec(wSh, 'set Makefile BILLING_ALERT_EUR 50');
   assert.equal(WorldShell.exec(wSh, 'git commit -m "billing"').stateChanged, false, 'git commit before git add must fail');
   assert.equal(WorldShell.exec(wSh, 'git add .').stateChanged, true);
@@ -1022,7 +1053,7 @@ check('Proactive NPCs approach player and trigger automatic dialogue on regressi
   const st27 = State.get();
   const w27 = st27.world;
   w27.started = true;
-  w27.inAcademyStage = false;
+  w27.eraIdx = 1;
   w27.activeStation = null;
   w27.playerPos = { x: 210, y: 265 };
 
@@ -1056,7 +1087,7 @@ check('Chalked Era 0 Foundations are walkable, built hardware is solid, and ensu
   const st28 = State.get();
   const w28 = st28.world;
   w28.started = true;
-  w28.inAcademyStage = true;
+  w28.eraIdx = 0;
   w28.activeStation = null;
   w28.academyBuild = { 's0-git': { steps: [false, false, false], built: false } };
   WorldSim.grantMission(w28, BeginnerGuide.STAGE0_MISSIONS['s0-git']);
@@ -1099,7 +1130,7 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   State.resetAll();
   const w29 = State.get().world;
   w29.started = true;
-  w29.inAcademyStage = true;
+  w29.eraIdx = 0;
 
   // Exact user-reported repro: nvidia-smi before editing must fail WITHOUT wiping worker-vm.yaml,
   // and after setting cloud_vm=full-vm, nvidia-smi must succeed AND preserve cloud_vm: full-vm!
@@ -1141,7 +1172,7 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   State.resetAll();
   const wFull = State.get().world;
   wFull.started = true;
-  wFull.inAcademyStage = true;
+  wFull.eraIdx = 0;
   const script = [
     ['s0-git', 'gh repo create kestrel-ai'],
     ['s0-git', 'mkdir kestrel-ai && git init'],
@@ -1182,10 +1213,10 @@ check('Full 26-step pure-terminal playthrough, nvidia-smi preservation, && chain
   // Era 1-5 WorldShell && chaining + deployment.yaml rollout of pushed Dockerfile
   const wChain = WorldSim.createDefaultWorld();
   wChain.started = true;
-  wChain.inAcademyStage = false;
+  wChain.eraIdx = 1;
   const chainRes = WorldShell.exec(
     wChain,
-    'set apps/proxy/Dockerfile RUN_USER 10001 && docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && kubectl apply -f platform/k8s/deployment.yaml'
+    'set apps/proxy/Dockerfile RUN_USER 10001 && docker build -t ghcr.io/kestrel/proxy:v2 . && docker push ghcr.io/kestrel/proxy:v2 && set platform/k8s/deployment.yaml image ghcr.io/kestrel/proxy:v2 && kubectl apply -f platform/k8s/deployment.yaml'
   );
   assert.equal(chainRes.stateChanged, true);
   assert.equal(WorldSim.parseKeyValues(wChain.files['apps/proxy/Dockerfile']).RUN_USER, '10001', 'deployment.yaml rollout must promote pushed Dockerfile to Live Cluster');
@@ -1222,7 +1253,7 @@ check('WorldSim.hydrateWorld and domain transitions enforce Era, Hardcore, and E
   const tw = State.get().world;
   WorldSim.startFloor(tw, { beginner: true });
   assert.equal(tw.started, true);
-  assert.equal(tw.inAcademyStage, true);
+  assert.equal(tw.eraIdx, 0);
   assert.equal(tw.stage0ActiveBeat, 'arrival');
 
   WorldSim.advanceStage0Beat(tw, 'done');
@@ -1230,7 +1261,7 @@ check('WorldSim.hydrateWorld and domain transitions enforce Era, Hardcore, and E
   assert.equal(tw.stage0SeenBeats.arrival, true);
 
   WorldSim.graduateEra0(tw, { completed: true, stateApi: State });
-  assert.equal(tw.inAcademyStage, false);
+  assert.equal(tw.eraIdx, 1);
   assert.equal(tw.bootcampDone, true);
   assert.ok(State.get().profile.unlockedCodex.includes('entry-ch0-bootstrap'), 'Graduating Era 0 must unlock Era 0 Codex');
 
@@ -1273,7 +1304,7 @@ check('Hybrid NPC Brain answers Era 0 concepts, terminal errors, follow-ups, Wor
   State.resetAll();
   const w30 = State.get().world;
   w30.started = true;
-  w30.inAcademyStage = true;
+  w30.eraIdx = 0;
   w30.activeStation = 's0-git';
 
   // Era 0 specific questions must answer accurately without leaking Era 1
@@ -1302,7 +1333,7 @@ check('Hybrid NPC Brain answers Era 0 concepts, terminal errors, follow-ups, Wor
   assert.ok(rErrCmd.text.includes('git add .'), 'Follow-up must supply exact fix command');
 
   // Era 1-5 Working Tree awareness + follow-up memory ("explain simpler" / "why?")
-  w30.inAcademyStage = false;
+  w30.eraIdx = 1;
   w30.activeStation = 'npc:maya';
   WorldShell.exec(w30, 'set Makefile REBUILD_CMD make-down-up');
   const rWt = WorldNpcs.buildInteractiveReply(w30, 'maya', 'what is unapplied?');
@@ -1461,7 +1492,7 @@ check('WORLD_STATIONS catalog, WorldTerminalView deterministic scheduler, and Wo
     renderMissionRail: () => {},
     runShellCommand: () => {},
     getQuestStatus: () => ({
-      spec: { eraIdx: 0, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
+      spec: { eraIdx: 1, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
       blueprintDone: false, blueprintPct: 0, mathCount: 0,
       drillCorrectCount: 0, drillDone: false, pagerSolvedCount: 0, pagerDone: false,
       interviewDone: false, bootcampCount: 0, bootcampDone: false
@@ -1482,8 +1513,7 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
 
   const w = WorldSim.createDefaultWorld();
   w.started = true;
-  w.inAcademyStage = false;
-  w.eraIdx = 0;
+  w.eraIdx = 1;
 
   // Solid station collision + unstuck recovery
   const desk = WORLD_DATA.WORLD_STATIONS.find((s) => s.id === 'desk');
@@ -1508,7 +1538,7 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   const actors = WorldNav.createActors();
   const s0World = WorldSim.createDefaultWorld();
   s0World.started = true;
-  s0World.inAcademyStage = true;
+  s0World.eraIdx = 0;
   WorldNav.updateStage0Actors(actors, s0World, 0.05, ['maya'], {});
   assert.equal(actors.maya.x, BeginnerGuide.STAGE0_NPC_SPOTS.maya.x);
   assert.equal(actors.maya.y, BeginnerGuide.STAGE0_NPC_SPOTS.maya.y);
@@ -1517,9 +1547,9 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   assert.deepEqual(WorldCanvasMod.getActiveStations(w).map((s) => s.id), WorldNav.getActiveStations(w).map((s) => s.id));
   assert.deepEqual(WorldNpcs.findWaypointPath('maya_south', 'espresso'), wpPath);
 
-  // Co-located ISSUE_RULES: all 41 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
-  assert.equal(WorldSim.ISSUE_RULES.length, 41);
-  const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 0);
+  // Co-located ISSUE_RULES: all 54 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
+  assert.equal(WorldSim.ISSUE_RULES.length, 54);
+  const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 1);
   assert.equal(era1Rules.length, 16);
   for (const r of WorldSim.ISSUE_RULES) {
     assert.ok(r.id && r.file && r.ownerNpc && r.symptom && r.why && typeof r.check === 'function');
@@ -1560,7 +1590,7 @@ check('OptionalLLM provider presets, WorldNpcs.askNpc fake responder seam, and P
   // Test WorldNpcs.askNpc via injected fake responder (no XMLHttpRequest mock)
   const wLive = WorldSim.createDefaultWorld();
   wLive.started = true;
-  wLive.inAcademyStage = false;
+  wLive.eraIdx = 1;
   wLive.metrics = WorldSim.evaluateWorld(wLive);
   let settledLive = '';
   let fireLiveReply = null;
@@ -1601,6 +1631,3592 @@ check('OptionalLLM provider presets, WorldNpcs.askNpc fake responder seam, and P
   for (const p of OptionalLLM.PROVIDERS) {
     assert.ok(els['phone-root'].innerHTML.includes(p.label), `Phone settings must render ${p.label}`);
   }
+});
+
+// F01 steps 1-3. Era 0 is index 0 of the Era list; inAcademyStage is derived from eraIdx === 0
+check('F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted, inAcademyStage derived', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  assert.equal(eras.length, 6, 'Era list must hold Era 0 through Era 5');
+  eras.forEach((e, i) => assert.equal(e.num, i, `Era at index ${i} must have num ${i}`));
+  assert.equal(eras[0].id, 'era-0');
+  assert.equal(eras[0].name, 'Ground Zero');
+  assert.equal(eras[0].leadNpc, 'maya');
+  assert.equal(eras[1].id, 'era-1');
+
+  assert.equal(typeof WorldSim.isEra0, 'function');
+  assert.equal(WorldSim.isEra0({ eraIdx: 0 }), true);
+  assert.equal(WorldSim.isEra0({ eraIdx: 1 }), false);
+  assert.equal(WorldSim.isEra0(null), false);
+
+  // No stored flag: no js/ file reads or writes .inAcademyStage (save migration reads rawWorld only)
+  const jsFiles = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((ent) => {
+    const p = path.join(d, ent.name);
+    if (ent.isDirectory()) walk(p); else if (p.endsWith('.js')) jsFiles.push(p);
+  });
+  walk(path.join(ROOT, 'js'));
+  for (const f of jsFiles) {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((line, li) => {
+      if (/\.inAcademyStage\b/.test(line) && !/rawWorld\.inAcademyStage/.test(line)) {
+        assert.fail(`${path.relative(ROOT, f)}:${li + 1} still uses .inAcademyStage`);
+      }
+    });
+  }
+  assert.equal('inAcademyStage' in WorldSim.createDefaultWorld(), false, 'Default world must not store inAcademyStage');
+
+  // Per-Era data uses the Era number as index
+  assert.ok(WorldSim.ISSUE_RULES.filter((r) => /^e1-/.test(r.id)).every((r) => r.eraIdx === 1), 'Era 1 rules at eraIdx 1');
+  assert.ok(WorldSim.ISSUE_RULES.filter((r) => /^e5-/.test(r.id)).every((r) => r.eraIdx === 5), 'Era 5 rules at eraIdx 5');
+  assert.ok(WORLD_DATA.RECURRING_FAULTS.every((f) => f.minEra >= 2), 'Recurring Faults start in Era 2');
+  assert.deepEqual(WorldTopology.getVisibleNodes(1).map((n) => n.id), ['users', 'gateway', 'proxy']);
+  assert.ok(WorldTopology.getVisibleNodes(2).some((n) => n.id === 'vllm'));
+  assert.equal(BeginnerGuide.getIntegrationForEra(1).blueprintId, 'bp-capstone-repo');
+  assert.equal(BeginnerGuide.getIntegrationForEra(5).interviewFilter, 'Debugging');
+
+  const dw = WorldSim.createDefaultWorld();
+  assert.equal(dw.eraIdx, 1, 'A default (non-beginner) world is Era 1');
+  dw.started = true;
+  const m1 = WorldSim.evaluateWorld(dw);
+  assert.ok(m1.issues.some((i) => /^e1-/.test(i.id)), 'Era 1 issues show at eraIdx 1');
+  assert.equal(m1.issues.some((i) => /^e2-/.test(i.id)), false, 'Era 2 issues hidden in Era 1');
+  assert.equal(m1.rps, 18, 'Era 1 traffic base unchanged');
+  dw.eraIdx = 2;
+  assert.equal(WorldSim.evaluateWorld(dw).rps, 46, 'Era 2 traffic base unchanged');
+  dw.eraIdx = 0;
+  assert.equal(WorldSim.evaluateWorld(dw).issues.length, 0, 'Era 0 has no live-Era issues');
+
+  // Start, graduate, revisit, rewind and jump
+  const wb = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(wb, { beginner: true });
+  assert.equal(wb.eraIdx, 0, 'Beginner start enters Era 0');
+  assert.equal(WorldSim.isEra0(wb), true);
+  WorldSim.graduateEra0(wb, { completed: false });
+  assert.equal(wb.eraIdx, 1, 'Leaving Era 0 lands in Era 1');
+  assert.ok(wb.timelineNodes.some((n) => n.eraIdx === 0), 'Leaving Era 0 snapshots an Era 0 node');
+
+  const wn = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(wn, { beginner: false });
+  assert.equal(wn.eraIdx, 1, 'Non-beginner start lands in Era 1');
+
+  const wr = WorldSim.createDefaultWorld();
+  wr.started = true;
+  wr.eraIdx = 3;
+  WorldSim.enterEra0(wr, { snapshotCurrent: true });
+  assert.equal(wr.eraIdx, 0);
+  WorldSim.graduateEra0(wr, { completed: true });
+  assert.equal(wr.eraIdx, 3, 'Graduating a revisited Era 0 returns to the Era the player left');
+
+  wr.eraIdx = 2;
+  WorldSim.rewindToTimeline(wr, 0);
+  assert.equal(wr.eraIdx, 0, 'Rewind can target Era 0');
+  assert.ok(wr.timelineNodes.some((n) => n.eraIdx === 2), 'Rewinding to Era 0 keeps the left Era on the Timeline');
+  wr.eraIdx = 4;
+  WorldSim.jumpToEra(wr, 0);
+  assert.equal(wr.eraIdx, 0, 'Jump can target Era 0');
+  WorldSim.jumpToEra(wr, 5);
+  assert.equal(wr.eraIdx, 5, 'Jump can target Era 5');
+});
+
+// F01 step 4. Saves from before Era 0 was index 0 migrate once (schemaVersion 2)
+check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack', () => {
+  assert.ok(WorldSim.createDefaultWorld().schemaVersion >= 2);
+
+  const oldFiles = Object.assign({}, WorldSim.createDefaultWorld().files);
+  oldFiles['Makefile'] = oldFiles['Makefile'] + '\n# player-edit';
+  const oldEra1 = {
+    started: true,
+    eraIdx: 0,
+    files: oldFiles,
+    topology: { gpu2Cordoned: true },
+    carryOver: { techDebt: 20, auditRisk: 10, shortcuts: ['e1-fd'], eraOutcomes: { 'era-1': 'debt' } },
+    academyBuild: { 's0-git': { steps: [true, true, true, true, true], built: true } },
+    timelineNodes: [{ eraIdx: 0, eraId: 'era-1', name: 'Day 1 Loft', outcome: 'debt', snapshot: { files: oldFiles } }]
+  };
+  const m = WorldSim.hydrateWorld(oldEra1);
+  assert.equal(m.eraIdx, 1, 'Old Era 1 at eraIdx 0 migrates to eraIdx 1');
+  assert.ok(m.schemaVersion >= 2);
+  assert.ok(m.files['Makefile'].includes('# player-edit'), 'Files kept');
+  assert.equal(m.topology.gpu2Cordoned, true, 'Topology kept');
+  assert.equal(m.carryOver.techDebt, 20, 'Carry-Over State kept');
+  assert.deepEqual(m.carryOver.eraOutcomes, { 'era-1': 'debt' });
+  assert.equal(m.academyBuild['s0-git'].built, true, 'Era 0 build kept');
+  assert.equal(m.timelineNodes[0].eraIdx, 1, 'Timeline nodes shift +1');
+
+  const oldEra0 = { started: true, eraIdx: 2, inAcademyStage: true };
+  const m0 = WorldSim.hydrateWorld(oldEra0);
+  assert.equal(m0.eraIdx, 0, 'Old inAcademyStage: true migrates to Era 0');
+  assert.equal('inAcademyStage' in m0, false, 'Legacy flag dropped');
+  assert.equal(m0.era0ReturnIdx, 3, 'Old Era it was revisited from is the return Era');
+
+  const oldEra5 = { started: true, eraIdx: 4 };
+  assert.equal(WorldSim.hydrateWorld(oldEra5).eraIdx, 5, 'Old Era 5 at eraIdx 4 migrates to 5');
+
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
+  assert.equal(again.eraIdx, 1, 'A v2 save is not shifted again');
+  assert.equal(again.timelineNodes[0].eraIdx, 1);
+});
+
+// F01 step 5. Era numbers shown to the player come from era.num (== eraIdx), no +1 offsets
+check('F01: HUD, checkpoints, NPC text and toasts show the Era number without off-by-one', () => {
+  for (const rel of ['js/state.js', 'js/world-npcs.js', 'js/world-shell.js', 'js/world-sim.js', 'js/views/world-stations.js', 'js/views/phone.js', 'js/views/checkpoints.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(/eraIdx(\s*\|\|\s*0\))?\s*\+\s*1\)/.test(src), false, `${rel} still shows eraIdx + 1 as an Era number`);
+  }
+
+  State.resetAll();
+  const sw = State.get().world;
+  sw.started = true;
+  sw.eraIdx = 2;
+  State.saveCheckpoint('', 'manual');
+  let cp = State.get().checkpoints[0];
+  assert.ok(cp.eraTitle.startsWith('Era 2 · The GPU Aisle'), `Era 2 checkpoint title, got ${cp.eraTitle}`);
+  assert.equal(cp.eraIdx, 2);
+  sw.eraIdx = 0;
+  State.saveCheckpoint('', 'manual');
+  cp = State.get().checkpoints[0];
+  assert.ok(cp.eraTitle.startsWith('Era 0'), `Era 0 checkpoint title, got ${cp.eraTitle}`);
+  assert.equal(cp.eraIdx, 0, 'Era 0 checkpoints store eraIdx 0, not -1');
+
+  const nw = WorldSim.createDefaultWorld();
+  nw.started = true;
+  nw.eraIdx = 3;
+  nw.metrics = WorldSim.evaluateWorld(nw);
+  const qs = WorldNpcs.getSuggestedQuestions(nw, 'maya');
+  assert.ok(qs.some((q) => q.includes('mission in Era 3')), 'Suggested mission question names Era 3');
+
+  WorldSim.rewindToTimeline(nw, 2);
+  assert.ok(nw.notifications.some((n) => n.text.includes('Rewound to Era 2 (The GPU Aisle)')));
+});
+
+// F02 step 1. The Timeline is a tree of Timeline Branches; old linear saves become one Main branch (schemaVersion 3)
+check('F02: default world and old linear saves become a single Main branch', () => {
+  const d = WorldSim.createDefaultWorld();
+  assert.equal(d.schemaVersion, 3);
+  assert.ok(d.timeline && d.timeline.activeId === 'main', 'New world has an active Main branch');
+  assert.equal(d.timeline.branches.length, 1);
+  const main = d.timeline.branches[0];
+  assert.equal(main.id, 'main');
+  assert.equal(main.label, 'Main');
+  assert.equal(main.parentId, null);
+  assert.equal(main.head, null, 'Active branch lives in the live world, no head');
+  assert.deepEqual(d.timelineNodes, [], 'timelineNodes stays the active branch node list');
+
+  const v2 = {
+    schemaVersion: 2,
+    started: true,
+    eraIdx: 3,
+    carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: { 'era-1': 'clean', 'era-2': 'debt' } },
+    timelineNodes: [
+      { eraIdx: 1, eraId: 'era-1', name: 'A', outcome: 'clean', snapshot: { files: {} } },
+      { eraIdx: 2, eraId: 'era-2', name: 'B', outcome: 'debt', snapshot: { files: {} } }
+    ]
+  };
+  const m = WorldSim.hydrateWorld(v2);
+  assert.equal(m.schemaVersion, 3);
+  assert.equal(m.eraIdx, 3, 'A v2 save is not shifted again');
+  assert.equal(m.timeline.activeId, 'main');
+  assert.equal(m.timeline.branches.length, 1, 'Linear save becomes a single branch');
+  assert.deepEqual(m.timelineNodes.map((n) => n.eraIdx), [1, 2], 'Linear nodes stay on Main');
+
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(again.timeline, m.timeline, 'Hydrating a v3 save changes nothing');
+  assert.deepEqual(again.timelineNodes, m.timelineNodes);
+
+  const broken = WorldSim.hydrateWorld({ schemaVersion: 3, started: true, eraIdx: 1, timeline: { activeId: 'nope', branches: 'x' } });
+  assert.equal(broken.timeline.activeId, 'main', 'A malformed tree is repaired to a single Main branch');
+  assert.equal(broken.timeline.branches.length, 1);
+});
+
+// F02 step 2. Rewinding forks a new Timeline Branch and keeps the abandoned future as a sibling
+check('F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future', () => {
+  const w = WorldSim.createDefaultWorld();
+  w.started = true;
+  w.eraIdx = 3;
+  w.files['Makefile'] = w.files['Makefile'] + '\n# era3-work';
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt', 'era-3': 'clean' };
+  const snapAt = (idx) => ({ files: Object.assign({}, w.files, { Makefile: 'era' + idx }), topology: {}, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } });
+  w.timelineNodes = [1, 2, 3].map((i) => ({ eraIdx: i, eraId: 'era-' + i, name: 'E' + i, outcome: 'clean', snapshot: snapAt(i) }));
+
+  WorldSim.rewindToTimeline(w, 1);
+
+  assert.equal(w.timeline.branches.length, 2, 'Rewind adds a branch');
+  const oldB = w.timeline.branches.find((b) => b.id === 'main');
+  const newB = w.timeline.branches.find((b) => b.id !== 'main');
+  assert.equal(w.timeline.activeId, newB.id, 'The new branch is active');
+  assert.equal(newB.parentId, 'main');
+  assert.equal(newB.forkEraIdx, 1);
+  assert.equal(newB.label, 'B2 · from Era 1');
+  assert.equal(newB.head, null);
+  assert.deepEqual(oldB.nodes.map((n) => n.eraIdx), [1, 2, 3], 'Old branch keeps its Era 2 and Era 3 nodes');
+  assert.ok(oldB.head && oldB.head.world, 'Old branch keeps a head snapshot');
+  assert.equal(oldB.head.world.eraIdx, 3, 'Old head is where the engineer left it');
+  assert.ok(oldB.head.world.files['Makefile'].includes('# era3-work'), 'Old head keeps its stack');
+  assert.equal('timeline' in oldB.head.world, false, 'Heads never nest the tree');
+  assert.equal(w.eraIdx, 1);
+  assert.equal(w.files['Makefile'], 'era1', 'Live world restored from the Era 1 node');
+  assert.deepEqual(w.timelineNodes, [], 'New branch only has nodes before the fork Era');
+
+  WorldSim.rewindToTimeline(w, 1);
+  assert.equal(w.timeline.branches.length, 3, 'Rewinding again forks again');
+  const third = w.timeline.branches[2];
+  assert.equal(third.parentId, newB.id, 'Parent is the branch the engineer was on');
+  assert.equal(third.label, 'B3 · from Era 1');
+
+  WorldSim.rewindToTimeline(w, 0);
+  assert.equal(w.eraIdx, 0);
+  assert.equal(w.timeline.branches.length, 3, 'Revisiting Era 0 is a side trip, not a fork');
+});
+
+// F02 step 3. Each Timeline Branch keeps its own Persistent Stack, Carry-Over State, Rank, Career Ending and team trust
+check('F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust', () => {
+  const w = WorldSim.createDefaultWorld();
+  const profile = { npcTrust: { maya: 90 }, npcMood: { maya: 'happy' } };
+  w.started = true;
+  w.eraIdx = 5;
+  w.files['Makefile'] = 'main-stack';
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'clean', 'era-3': 'clean', 'era-4': 'clean' };
+  w.carryOver.techDebt = 0;
+  w.endingId = 'staff-architect';
+  w.rank = 3;
+  w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: { Makefile: 'era1' }, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } } }];
+
+  WorldSim.rewindToTimeline(w, 1, { profile });
+  const mainId = 'main';
+  const forkId = w.timeline.activeId;
+  // Play the fork differently
+  w.files['Makefile'] = 'fork-stack';
+  w.carryOver.eraOutcomes = { 'era-1': 'debt' };
+  w.carryOver.techDebt = 30;
+  w.endingId = null;
+  w.rank = 1;
+  profile.npcTrust.maya = 40;
+  profile.npcMood.maya = 'annoyed';
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
+
+  const res = WorldSim.switchBranch(w, mainId, { profile });
+  assert.equal(res.ok, true);
+  assert.equal(w.timeline.activeId, mainId);
+  assert.equal(w.eraIdx, 5);
+  assert.equal(w.files['Makefile'], 'main-stack', 'Main stack restored');
+  assert.equal(w.carryOver.techDebt, 0, 'Main Carry-Over restored');
+  assert.equal(w.endingId, 'staff-architect', 'Main Career Ending restored');
+  assert.equal(State.getCareerTitle({ world: w }), 'Staff AI Platform Engineer', 'Main Rank restored');
+  assert.equal(profile.npcTrust.maya, 90, 'Main team trust restored');
+  assert.equal(profile.npcMood.maya, 'happy');
+  assert.deepEqual(w.timelineNodes.map((n) => n.eraIdx), [1], 'Main nodes restored');
+  assert.equal(w.timeline.branches.find((b) => b.id === mainId).head, null, 'Active branch has no head');
+
+  WorldSim.switchBranch(w, forkId, { profile });
+  assert.equal(w.files['Makefile'], 'fork-stack', 'Fork stack restored');
+  assert.equal(w.carryOver.techDebt, 30);
+  assert.equal(w.endingId, null);
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
+  assert.equal(profile.npcTrust.maya, 40, 'Fork team trust restored');
+  assert.deepEqual(w.timelineNodes, []);
+  assert.equal(w.timeline.branches.length, 2, 'Switching never forks');
+
+  assert.equal(WorldSim.switchBranch(w, forkId, { profile }).ok, false, 'Switching to the active branch is a no-op');
+  assert.equal(WorldSim.switchBranch(w, 'missing', { profile }).ok, false, 'Unknown branch is refused');
+  assert.equal(w.files['Makefile'], 'fork-stack');
+});
+
+// F02 step 4. Restoring a Checkpoint forks a new Timeline Branch and never overwrites the tree
+check('F02: restoring a Checkpoint forks a branch and never overwrites the tree', () => {
+  State.resetAll();
+  const s = State.get();
+  s.world.started = true;
+  s.world.eraIdx = 2;
+  s.world.files['Makefile'] = 'at-checkpoint';
+  s.world.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: {} } }];
+  const cp = State.saveCheckpoint('mid-era-2', 'manual');
+  assert.equal(cp.branchId, 'main', 'Checkpoints are stamped with their branch');
+  assert.equal('timeline' in cp.snapshot.world, false, 'Checkpoint snapshots never hold the tree');
+
+  // Keep playing on Main, then rewind to make a second branch
+  State.get().world.files['Makefile'] = 'later-main';
+  State.get().world.eraIdx = 3;
+  WorldSim.rewindToTimeline(State.get().world, 1, { profile: State.get().profile });
+  const branchesBefore = State.get().world.timeline.branches.map((b) => b.id);
+  assert.equal(branchesBefore.length, 2);
+
+  const restored = State.restoreCheckpoint(cp.id);
+  assert.ok(restored, 'Restore succeeds');
+  const w = State.get().world;
+  assert.equal(w.timeline.branches.length, 3, 'Restoring a Checkpoint adds a branch');
+  branchesBefore.forEach((id) => assert.ok(w.timeline.branches.some((b) => b.id === id), 'Earlier branches are kept'));
+  const nb = w.timeline.branches[2];
+  assert.equal(w.timeline.activeId, nb.id, 'The restored branch is active');
+  assert.equal(nb.parentId, 'main', "Parent is the Checkpoint's branch, not the branch the engineer was on");
+  assert.equal(nb.forkEraIdx, 2);
+  assert.equal(w.eraIdx, 2);
+  assert.equal(w.files['Makefile'], 'at-checkpoint', 'Live world is the Checkpoint state');
+  assert.deepEqual(w.timelineNodes.map((n) => n.eraIdx), [1], 'Nodes come from the Checkpoint moment');
+  const mainB = w.timeline.branches.find((b) => b.id === 'main');
+  assert.equal(mainB.head.world.files['Makefile'], 'later-main', 'Main keeps its later future');
+
+  // A Checkpoint saved before F02 (no branchId) forks from the active branch
+  const legacy = State.saveCheckpoint('legacy', 'manual');
+  delete legacy.branchId;
+  const activeBefore = State.get().world.timeline.activeId;
+  State.restoreCheckpoint(legacy.id);
+  const tl = State.get().world.timeline;
+  assert.equal(tl.branches.length, 4);
+  assert.equal(tl.branches[3].parentId, activeBefore, 'Legacy Checkpoint forks from the active branch');
+  State.resetAll();
+});
+
+// F02 step 5. The Phone Timeline Tree lists branches and switches to an abandoned one
+check('F02: Phone Timeline lists branches and switches on click', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  w.eraIdx = 3;
+  w.files['Makefile'] = 'main-at-era3';
+  w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: Object.assign({}, w.files, { Makefile: 'era1' }) } }];
+  A.WorldSim.rewindToTimeline(w, 1, { profile: A.State.get().profile });
+
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  let html = els['phone-root'].innerHTML;
+  const rows = html.match(/class="timeline-branch[ "]/g) || [];
+  assert.equal(rows.length, 2, 'Two branch rows render');
+  assert.ok(html.includes('Main') && html.includes('B2 · from Era 1'), 'Branch labels render');
+  assert.ok(/timeline-branch is-active[^>]*data-branch="b2-/.test(html), 'Active branch row is highlighted');
+  assert.ok(html.includes('data-action="phone-switch-branch" data-branch="main"'), 'Abandoned branch has a Switch button');
+  assert.equal((html.match(/data-action="phone-switch-branch"/g) || []).length, 1, 'Active branch has no Switch button');
+  assert.ok(html.includes('Era 3'), 'Abandoned branch shows the Era it was left in');
+  assert.equal(html.includes('timeline-size-warn'), false, 'No size warning for a small save');
+
+  A.PhoneView.handleAction('phone-switch-branch', makeEl('sw', { 'data-branch': 'main' }));
+  const w2 = A.State.get().world;
+  assert.equal(w2.timeline.activeId, 'main', 'Clicking Switch makes Main active');
+  assert.equal(w2.eraIdx, 3);
+  assert.equal(w2.files['Makefile'], 'main-at-era3');
+
+  w2.files['big.txt'] = 'x'.repeat(3.2 * 1024 * 1024);
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  html = els['phone-root'].innerHTML;
+  assert.ok(html.includes('timeline-size-warn'), 'Phone warns once the save passes ~3 MB');
+  delete w2.files['big.txt'];
+});
+
+// F03 step 1. Each Era carries a Canonical Stack delta; buildCanonicalStack folds Eras 0..N over the repo defaults
+check('F03: every Era carries a Canonical Stack delta and buildCanonicalStack folds them cumulatively', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  eras.forEach((era) => {
+    const cs = era.canonicalStack;
+    assert.ok(cs && typeof cs === 'object', `${era.id} has a canonicalStack`);
+    assert.ok(cs.files && typeof cs.files === 'object', `${era.id} canonicalStack.files`);
+    assert.ok(cs.topology && typeof cs.topology === 'object', `${era.id} canonicalStack.topology`);
+    assert.ok(cs.deploy && typeof cs.deploy === 'object', `${era.id} canonicalStack.deploy`);
+  });
+
+  const defaults = { Makefile: 'A=0\nB=0', 'apps/proxy/Dockerfile': 'X=0', 'platform/k8s/deployment.yaml': 'k: v' };
+  const fake = [
+    { id: 'e0', canonicalStack: { files: { Makefile: { A: '1' } }, topology: {}, deploy: {} } },
+    { id: 'e1', canonicalStack: { files: { Makefile: { B: '2' }, 'apps/proxy/Dockerfile': { X: '3' } }, topology: { gpu2Cordoned: true }, deploy: { lastCommitSha: 'canon01' } } },
+    { id: 'e2', canonicalStack: { files: { Makefile: { A: '9' } }, topology: {}, deploy: {} } }
+  ];
+  const before = JSON.stringify({ defaults, fake });
+  const kv = (s, f) => WorldSim.parseKeyValues(s.files[f]);
+
+  const s0 = WorldSim.buildCanonicalStack(0, { eras: fake, defaults });
+  assert.deepEqual(kv(s0, 'Makefile'), { A: '1', B: '0' }, 'Era 0 applies only its own delta');
+  assert.equal(s0.files['apps/proxy/Dockerfile'], 'X=0', 'Untouched files stay at the repo default');
+  assert.deepEqual(s0.workingFiles, s0.files, 'Working Tree equals Live Cluster: nothing unapplied');
+  assert.deepEqual(s0.deployState.gitCommitted, ['Makefile'], 'Touched files count as committed');
+  assert.deepEqual(s0.deployState.gitStaged, []);
+  assert.equal(s0.deployState.imageBuilt, false, 'No image build until the Dockerfile changes');
+  assert.equal(s0.topology.gpu2Cordoned, false, 'Topology starts from the default');
+
+  const s1 = WorldSim.buildCanonicalStack(1, { eras: fake, defaults });
+  assert.deepEqual(kv(s1, 'Makefile'), { A: '1', B: '2' }, 'Deltas apply cumulatively');
+  assert.deepEqual(kv(s1, 'apps/proxy/Dockerfile'), { X: '3' });
+  assert.equal(s1.topology.gpu2Cordoned, true, 'Topology delta applies');
+  assert.equal(s1.deployState.imageBuilt, true, 'Dockerfile change means the image was built');
+  assert.equal(s1.deployState.imagePushed, true, 'and pushed');
+  assert.equal(s1.deployState.lastCommitSha, 'canon01', 'Deploy delta applies');
+  assert.deepEqual(s1.deployState.gitCommitted.slice().sort(), ['Makefile', 'apps/proxy/Dockerfile']);
+
+  const s2 = WorldSim.buildCanonicalStack(2, { eras: fake, defaults });
+  assert.deepEqual(kv(s2, 'Makefile'), { A: '9', B: '2' }, 'A later Era overrides an earlier key');
+  assert.equal(s2.topology.gpu2Cordoned, true, 'Earlier topology carries forward');
+  assert.equal(JSON.stringify({ defaults, fake }), before, 'Inputs are not mutated');
+
+  const real = WorldSim.buildCanonicalStack(eras.length - 1);
+  assert.deepEqual(Object.keys(real.files).sort(), Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).sort(), 'Real data builds every repo file');
+});
+
+// F03 step 2. Each cumulative Canonical Stack clears its Era's exit targets but stays brittle
+function canonicalWorld(eraIdx) {
+  const s = WorldSim.buildCanonicalStack(eraIdx);
+  const w = WorldSim.createDefaultWorld();
+  Object.assign(w, { files: s.files, workingFiles: s.workingFiles, topology: s.topology, deployState: s.deployState });
+  w.eraIdx = eraIdx;
+  w.activeFaults = [];
+  w.lockdown = false;
+  w.penalties = {};
+  return w;
+}
+
+check("F03: each cumulative Canonical Stack clears that Era's exit targets", () => {
+  const w0 = canonicalWorld(0);
+  w0.eraIdx = 1;
+  const e1Ids = WorldSim.evaluateWorld(w0).issues.map((i) => i.id);
+  ['e1-make', 'e1-vm', 'e1-folders', 'e1-gwapi'].forEach((id) => {
+    assert.ok(!e1Ids.includes(id), `Era 0 base clears ${id}`);
+  });
+
+  for (let n = 1; n < WORLD_DATA.WORLD_ERAS.length; n++) {
+    const m = WorldSim.evaluateWorld(canonicalWorld(n));
+    const crit = m.issues.filter((i) => i.severity === 'crit').map((i) => i.id);
+    assert.deepEqual(crit, [], `Era ${n} Canonical Stack has no crit issues`);
+    assert.equal(m.eraReadyDebt, true, `Era ${n} Canonical Stack can ship`);
+    assert.equal(m.eraReadyClean, false, `Era ${n} Canonical Stack is passing but brittle, not clean`);
+    assert.deepEqual(WorldSim.getUnappliedFiles(canonicalWorld(n)), [], `Era ${n} arrives fully applied`);
+  }
+});
+
+check('F03: each Era owning Recurring Faults leaves at least one unresolved', () => {
+  const faults = WORLD_DATA.RECURRING_FAULTS;
+  const owning = [...new Set(faults.map((f) => f.minEra))].sort();
+  assert.deepEqual(owning, [2, 3, 4], 'Eras 2-4 own Recurring Faults');
+  owning.forEach((n) => {
+    const w = canonicalWorld(n);
+    const parsed = WorldSim.parseAllFiles(w.files);
+    const open = faults.filter((f) => f.minEra === n && !f.isResolved(parsed, w)).map((f) => f.id);
+    assert.ok(open.length >= 1, `Era ${n} Canonical Stack leaves a Recurring Fault unresolved`);
+  });
+  const w2 = canonicalWorld(2);
+  const p2 = WorldSim.parseAllFiles(w2.files);
+  const byId = Object.fromEntries(faults.map((f) => [f.id, f]));
+  assert.equal(byId['fault-oom137'].isResolved(p2, w2), true, 'Era 2: the Era 1 stack (cpu_limit_cores 4) clears e1-cgroup, so oom137 agrees (F14)');
+  assert.equal(byId['fault-xid79'].isResolved(p2, w2), false, 'Era 2: GPU-2 never cordoned keeps xid79 open');
+});
+
+// F03 step 3. The Era 0 skip path applies exactly the Era 0 Canonical Stack delta (one definition)
+check('F03: applyMinimalEra0Base applies exactly the Era 0 Canonical Stack delta', () => {
+  const era0 = WORLD_DATA.WORLD_ERAS[0];
+  const real = era0.canonicalStack;
+  const kv = (w, f) => WorldSim.parseKeyValues(w.files[f]);
+
+  const w = WorldSim.createDefaultWorld();
+  BeginnerGuide.applyMinimalEra0Base(w);
+  const expected = WorldSim.buildCanonicalStack(0);
+  Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).forEach((f) => {
+    assert.deepEqual(kv(w, f), WorldSim.parseKeyValues(expected.files[f]), `${f} matches the Era 0 Canonical Stack`);
+  });
+
+  era0.canonicalStack = {
+    files: { Makefile: { REBUILD_CMD: 'probe-x' }, 'platform/gpu/fleet.yaml': { xid79_action: 'probe-y' } },
+    topology: {},
+    deploy: {}
+  };
+  try {
+    const p = WorldSim.createDefaultWorld();
+    BeginnerGuide.applyMinimalEra0Base(p);
+    assert.equal(kv(p, 'Makefile').REBUILD_CMD, 'probe-x', 'Skip path follows the Era 0 delta data');
+    assert.equal(kv(p, 'platform/gpu/fleet.yaml').xid79_action, 'probe-y');
+    assert.equal(kv(p, 'Makefile').CLOUD_VM, 'container-only', 'Keys outside the delta are not hardcoded');
+    assert.equal(kv(p, 'platform/k8s/deployment.yaml').ingress, 'ingress-nginx');
+  } finally {
+    era0.canonicalStack = real;
+  }
+});
+
+// F04 step 1. A jump from Era a to b fills only the deltas of the Eras skipped past (a..b-1)
+const F04_DEFAULTS = { Makefile: 'A=0\nB=0\nC=0', 'apps/proxy/Dockerfile': 'X=0', 'platform/k8s/deployment.yaml': 'k: v' };
+const F04_FAKE = [
+  { id: 'e0', canonicalStack: { files: { Makefile: { A: 'zero' } }, topology: {}, deploy: {} } },
+  { id: 'e1', canonicalStack: { files: { Makefile: { A: '1' } }, topology: {}, deploy: {} } },
+  { id: 'e2', canonicalStack: { files: { Makefile: { B: '2' } }, topology: { gpu2Cordoned: true }, deploy: {} } },
+  { id: 'e3', canonicalStack: { files: { 'apps/proxy/Dockerfile': { X: '3' }, Makefile: { A: '3' } }, topology: {}, deploy: { lastCommitSha: 'canon03' } } },
+  { id: 'e4', canonicalStack: { files: { Makefile: { C: '4' } }, topology: { burstActiveUntilSec: 99 }, deploy: {} } }
+];
+function f04World() {
+  const w = WorldSim.createDefaultWorld();
+  w.files = Object.assign({}, F04_DEFAULTS);
+  w.workingFiles = Object.assign({}, F04_DEFAULTS);
+  return w;
+}
+
+check('F04: a jump fills deltas a..b-1 only', () => {
+  const w = f04World();
+  WorldSim.fillCanonicalSpan(w, 1, 4, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+  const mk = WorldSim.parseKeyValues(w.files.Makefile);
+  assert.equal(mk.A, '3', 'Era 1 then Era 3 deltas apply in order (later Era wins within the span)');
+  assert.equal(mk.B, '2', 'Era 2 delta applies');
+  assert.equal(mk.C, '0', 'Era 4 (the target) delta is NOT applied: you land at its start');
+  assert.equal(WorldSim.parseKeyValues(w.files['apps/proxy/Dockerfile']).X, '3');
+  assert.equal(w.topology.gpu2Cordoned, true, 'Topology delta of a skipped Era applies');
+  assert.equal(w.topology.burstActiveUntilSec, 0, 'Target Era topology delta not applied');
+  assert.equal(w.deployState.lastCommitSha, 'canon03', 'Deploy delta of a skipped Era applies');
+  assert.equal(w.deployState.imageBuilt, true, 'Dockerfile delta means the image was built');
+  assert.equal(w.deployState.imagePushed, true);
+  assert.deepEqual(w.workingFiles, w.files, 'Arrives fully applied when nothing was unapplied');
+
+  const z = f04World();
+  WorldSim.fillCanonicalSpan(z, 0, 1, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+  assert.equal(WorldSim.parseKeyValues(z.files.Makefile).A, 'zero', 'A jump 0->1 applies the Era 0 delta only');
+
+  const n = f04World();
+  WorldSim.fillCanonicalSpan(n, 3, 3, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+  assert.deepEqual(n.files, F04_DEFAULTS, 'An empty span changes nothing');
+});
+
+check('F04: a delta overwrites only keys still at the repo default', () => {
+  const w = f04World();
+  w.files.Makefile = 'A=mine\nB=0\nC=0';
+  w.workingFiles.Makefile = 'A=mine\nB=0\nC=0';
+  w.workingFiles['apps/proxy/Dockerfile'] = 'X=draft';
+  w.topology.gpu2Cordoned = 'player';
+  w.deployState.gitCommitted = ['platform/k8s/deployment.yaml'];
+  WorldSim.fillCanonicalSpan(w, 1, 4, { eras: F04_FAKE, defaults: F04_DEFAULTS });
+
+  const live = WorldSim.parseKeyValues(w.files.Makefile);
+  assert.equal(live.A, 'mine', 'A key the player touched is kept on the Live Cluster');
+  assert.equal(live.B, '2', 'Untouched keys in the same file are filled');
+  assert.equal(WorldSim.parseKeyValues(w.workingFiles.Makefile).A, 'mine', 'and kept in the Working Tree');
+  assert.equal(WorldSim.parseKeyValues(w.files['apps/proxy/Dockerfile']).X, '3', 'Live Cluster key at default is filled');
+  assert.equal(WorldSim.parseKeyValues(w.workingFiles['apps/proxy/Dockerfile']).X, 'draft', 'Unapplied Working Tree edit is kept');
+  assert.deepEqual(WorldSim.getUnappliedFiles(w), ['apps/proxy/Dockerfile'], 'The pre-jump edit stays unapplied');
+  assert.equal(w.topology.gpu2Cordoned, 'player', 'Topology the player changed is kept');
+  assert.deepEqual(w.deployState.gitCommitted.slice().sort(), ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml'], 'gitCommitted is a union');
+});
+
+// F04 step 2. A forward jump fills the skipped span, keeps Carry-Over neutral, and marks a Jumped Career
+check('F04: a forward jump marks a Jumped Career with neutral Carry-Over', () => {
+  const fresh = WorldSim.createDefaultWorld();
+  assert.deepEqual(fresh.jumpedEras, [], 'A fresh world has no skipped Eras');
+  assert.equal(WorldSim.isJumpedCareer(fresh), false);
+
+  const w = WorldSim.createDefaultWorld();
+  const base = WorldSim.buildCanonicalStack(0);
+  Object.assign(w, { files: base.files, workingFiles: base.workingFiles, topology: base.topology, deployState: base.deployState });
+  w.started = true;
+  w.eraIdx = 1;
+  w.carryOver.techDebt = 10;
+  w.carryOver.auditRisk = 5;
+  w.carryOver.eraOutcomes = { 'era-0': 'clean' };
+  w.workingFiles['apps/proxy/Dockerfile'] = w.files['apps/proxy/Dockerfile'] + '\n# pre-jump draft';
+  const preJumpMakefile = w.files.Makefile;
+
+  WorldSim.jumpToEra(w, 4);
+  assert.equal(w.eraIdx, 4, 'Lands in Era 4');
+  const crit = WorldSim.evaluateWorld(w).issues.filter((i) => i.severity === 'crit' && i.eraIdx < 4).map((i) => i.id);
+  assert.deepEqual(crit, [], 'Skipped Eras 1-3 arrive at their Canonical Stack: no crit issues from them');
+  assert.equal(w.carryOver.techDebt, 10, 'Played-Era debt is kept, skipped Eras add none');
+  assert.equal(w.carryOver.auditRisk, 5);
+  assert.deepEqual(w.carryOver.eraOutcomes, { 'era-0': 'clean', 'era-1': 'skipped', 'era-2': 'skipped', 'era-3': 'skipped' });
+  assert.deepEqual(w.jumpedEras, [1, 2, 3], 'The skipped Eras are recorded');
+  assert.equal(WorldSim.isJumpedCareer(w), true);
+  assert.deepEqual(w.jumpUnapplied, ['apps/proxy/Dockerfile'], 'Pre-jump unapplied files are recorded');
+  assert.deepEqual(WorldSim.getUnappliedFiles(w), ['apps/proxy/Dockerfile'], 'and stay unapplied');
+  const node1 = w.timelineNodes.find((n) => n.eraIdx === 1);
+  assert.ok(node1, 'The Era left behind is snapshotted to the Timeline');
+  assert.equal(node1.snapshot.files.Makefile, preJumpMakefile, 'with its pre-jump stack');
+
+  const filesAfter = JSON.stringify(w.files);
+  WorldSim.jumpToEra(w, 2);
+  assert.equal(w.eraIdx, 2);
+  assert.equal(JSON.stringify(w.files), filesAfter, 'A backward jump does not fill the stack');
+  assert.deepEqual(w.jumpedEras, [1, 2, 3], 'or change the skipped list');
+
+  const h = WorldSim.hydrateWorld({ started: true, schemaVersion: 3, eraIdx: 2 });
+  assert.deepEqual(h.jumpedEras, [], 'Old saves load with no skipped Eras');
+  assert.deepEqual(h.jumpUnapplied, []);
+});
+
+// F04 step 3. The Era Mission Panel flags pre-jump unapplied Working Tree changes until they are applied
+check('F04: the Mission Panel flags pre-jump unapplied changes', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  els['world-mission-rail'] = makeEl('world-mission-rail');
+  const w = A.State.get().world;
+  const draft = w.files['apps/proxy/Dockerfile'] + '\n# pre-jump draft';
+  w.workingFiles['apps/proxy/Dockerfile'] = draft;
+  A.WorldSim.jumpToEra(w, 3);
+  A.WorldView.renderMissionRail();
+  let html = els['world-mission-rail'].innerHTML;
+  assert.ok(html.includes('jump-unapplied-banner'), 'Banner shows after a jump with unapplied files');
+  assert.ok(html.includes('PRE-JUMP CHANGES NOT APPLIED'));
+  assert.ok(html.includes('apps/proxy/Dockerfile'), 'Banner names the unapplied file');
+
+  A.WorldSim.applyConfigEdit(w, 'apps/proxy/Dockerfile', draft);
+  A.WorldView.renderMissionRail();
+  html = els['world-mission-rail'].innerHTML;
+  assert.ok(!html.includes('jump-unapplied-banner'), 'Banner clears once the file is applied');
+  A.State.resetAll();
+});
+
+// F04 step 4. The Codex and the Phone Timeline show which Eras a Jumped Career skipped
+check('F04: Codex and Phone show the skipped Eras', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  // The experienced start skips Era 0 (F04 step 5); model an earned career here.
+  w.jumpedEras = [];
+  delete w.carryOver.eraOutcomes['era-0'];
+
+  A.App.openTool('codex');
+  assert.ok(!els['view-codex'].innerHTML.includes('jumped-career-note'), 'An earned career shows no Jumped Career note');
+  A.App.closeTool();
+
+  A.WorldSim.jumpToEra(w, 4);
+  w.jumpedEras = [0].concat(w.jumpedEras);
+  A.App.openTool('codex');
+  const codex = els['view-codex'].innerHTML;
+  assert.ok(codex.includes('jumped-career-note'), 'Codex shows a Jumped Career note');
+  assert.ok(codex.includes('Jumped Career'));
+  assert.ok(codex.includes('Skipped Era 0, 1, 2, 3'), 'Codex lists the skipped Eras');
+  A.App.closeTool();
+
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  const phone = els['phone-root'].innerHTML;
+  const skippedNodes = phone.match(/class="timeline-node is-skipped"/g) || [];
+  assert.equal(skippedNodes.length, 4, 'Era 0-3 nodes are marked skipped');
+  assert.equal((phone.match(/>SKIPPED</g) || []).length, 4, 'with a SKIPPED pill each');
+  A.State.resetAll();
+});
+
+// F04 step 5. Skipping Era 0 (experienced start, or leaving Era 0 unfinished) is the 0->1 jump
+check('F04: skipping Era 0 runs the 0->1 jump path', () => {
+  const viaJump = WorldSim.createDefaultWorld();
+  viaJump.eraIdx = 0;
+  WorldSim.jumpToEra(viaJump, 1);
+
+  const s = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(s, { beginner: false, beginnerGuide: BeginnerGuide });
+  assert.equal(s.eraIdx, 1);
+  assert.deepEqual(s.files, viaJump.files, 'Experienced start fills the same stack as a 0->1 jump');
+  assert.deepEqual(s.jumpedEras, [0], 'Era 0 is recorded as skipped');
+  assert.equal(s.carryOver.eraOutcomes['era-0'], 'skipped');
+  assert.equal(WorldSim.isJumpedCareer(s), true);
+
+  const g = WorldSim.createDefaultWorld();
+  g.eraIdx = 0;
+  g.files.Makefile = WorldSim.setKeyInFile(g.files.Makefile, 'REBUILD_CMD', 'mine');
+  g.workingFiles.Makefile = g.files.Makefile;
+  WorldSim.graduateEra0(g, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
+  assert.equal(g.eraIdx, 1);
+  assert.equal(WorldSim.parseKeyValues(g.files.Makefile).REBUILD_CMD, 'mine', 'An Era 0 key the player set is kept');
+  assert.equal(WorldSim.parseKeyValues(g.files.Makefile).CLOUD_VM, WorldSim.parseKeyValues(viaJump.files.Makefile).CLOUD_VM, 'Untouched Era 0 keys are filled');
+  assert.deepEqual(g.jumpedEras, [0]);
+
+  const r = WorldSim.createDefaultWorld();
+  r.started = true;
+  r.eraIdx = 3;
+  r.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt' };
+  WorldSim.enterEra0(r, { beginnerGuide: BeginnerGuide });
+  WorldSim.graduateEra0(r, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
+  assert.equal(r.eraIdx, 3, 'Leaving a revisited Era 0 returns to the Era the player left');
+  assert.deepEqual(r.jumpedEras, [0], 'Only Era 0 is skipped, not the Eras already played');
+  assert.deepEqual(r.carryOver.eraOutcomes, { 'era-1': 'clean', 'era-2': 'debt', 'era-0': 'skipped' });
+
+  const done = WorldSim.createDefaultWorld();
+  done.bootcampDone = true;
+  done.started = true;
+  done.eraIdx = 2;
+  WorldSim.enterEra0(done, { beginnerGuide: BeginnerGuide });
+  WorldSim.graduateEra0(done, { completed: false, beginnerGuide: BeginnerGuide, stateApi: {} });
+  assert.deepEqual(done.jumpedEras, [], 'An Era 0 already completed is never marked skipped');
+});
+
+// F05 step 1. XP tiers are Levels; Rank is a separate ladder stored on world.rank (ADR-0010)
+check('F05: XP tiers are Levels', () => {
+  assert.equal(State.RANKS, undefined, 'RANKS is renamed');
+  assert.equal(State.LEVELS.length, 8);
+  assert.equal(State.getLevel(0).num, 1);
+  assert.equal(State.getLevel(0).title, 'Level 1');
+  assert.equal(State.getLevel(400).title, 'Level 2');
+  assert.equal(State.getLevel(7200).num, 8);
+  State.resetAll();
+  const r = State.addXp(400);
+  assert.equal(r.leveledUp, true);
+  assert.equal(r.level.num, 2);
+  assert.equal(r.rankedUp, undefined, 'XP never reports a Rank change');
+  assert.equal(State.addXp(10).leveledUp, false);
+  State.resetAll();
+});
+
+check('F05: Rank lives on world.rank', () => {
+  const w = WorldSim.createDefaultWorld();
+  assert.equal(w.rank, 0);
+  assert.equal(State.getCareerTitle({ world: w }), 'Junior AI Platform Engineer');
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt', 'era-3': 'clean' };
+  w.rank = 1;
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer', 'Rank comes from world.rank, not the Era count');
+  w.rank = 3;
+  assert.equal(State.getCareerTitle({ world: w }), 'Staff AI Platform Engineer');
+
+  const old = WorldSim.createDefaultWorld();
+  delete old.rank;
+  old.carryOver.eraOutcomes = { 'era-0': 'skipped', 'era-1': 'clean', 'era-2': 'skipped', 'era-3': 'debt' };
+  assert.equal(WorldSim.hydrateWorld(old).rank, 1, 'Legacy rank counts only clean/debt Eras 1-5');
+  old.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'clean', 'era-3': 'debt', 'era-4': 'clean' };
+  assert.equal(WorldSim.hydrateWorld(old).rank, 3);
+  const kept = WorldSim.createDefaultWorld();
+  kept.rank = 2;
+  assert.equal(WorldSim.hydrateWorld(kept).rank, 2, 'A stored rank is kept');
+
+  const s = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(s, { beginner: false, beginnerGuide: BeginnerGuide });
+  assert.equal(State.getCareerTitle({ world: s }), 'Junior AI Platform Engineer', 'Skipping Era 0 is no promotion');
+});
+
+check('F05: HUD shows Rank and Level separately', () => {
+  assert.ok(indexHtml.includes('<span class="hud-lbl">RANK</span>'));
+  assert.ok(indexHtml.includes('<span class="hud-lbl">LEVEL</span>'));
+  assert.ok(!indexHtml.includes('<span class="hud-lbl">ROLE</span>'));
+  assert.ok(!indexHtml.includes('<span class="hud-lbl">XP</span>'));
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  A.State.addXp(400);
+  A.App.updateHud();
+  assert.equal(els['hud-xp'].textContent, 'Lv 2 · 400 XP');
+  assert.equal(els['hud-rank'].textContent, 'Junior AI Platform Engineer', 'XP never moves Rank');
+  A.State.get().world.rank = 2;
+  A.App.updateHud();
+  assert.equal(els['hud-rank'].textContent, 'Senior AI Platform Engineer');
+  A.State.resetAll();
+});
+
+// F05 step 2. Practice Drills raise Level only; never Rank or Carry-Over State (trust, debt, risk)
+check('F05: Practice Drills never change Rank or Carry-Over', () => {
+  State.resetAll();
+  const st = State.get();
+  st.world = WorldSim.createDefaultWorld();
+  st.world.started = true;
+  st.world.rank = 1;
+  st.world.carryOver.techDebt = 10;
+  const trustBefore = JSON.stringify(st.profile.npcTrust);
+  const carryBefore = JSON.stringify(st.world.carryOver);
+  const teamBefore = State.getTeamTrust();
+  const xpBefore = st.xp;
+  for (let i = 0; i < 6; i++) State.recordModuleAnswer('m1', true, false);
+  State.recordModuleCheckpoint('m1', 95);
+  State.recordIncidentResult(INCIDENTS[0].id, 10, true);
+  State.recordMathResult(MATH_DRILLS[0].id, true);
+  State.recordBlueprintResult(BLUEPRINTS[0].id, 95);
+  State.recordInterviewScore(INTERVIEWS[0].id, 95);
+  State.recordLightningScore(9);
+  const after = State.get();
+  assert.ok(after.xp > xpBefore, 'Drills still raise XP / Level');
+  assert.equal(JSON.stringify(after.profile.npcTrust), trustBefore, 'Team trust untouched');
+  assert.equal(State.getTeamTrust(), teamBefore);
+  assert.equal(JSON.stringify(after.world.carryOver), carryBefore, 'Carry-Over untouched');
+  assert.equal(after.world.rank, 1, 'Rank untouched');
+  const texts = (after.world.notifications || []).map((n) => n.text).join(' | ');
+  assert.ok(!/Trust/.test(texts), 'Drill notifications no longer promise trust: ' + texts);
+  State.resetAll();
+});
+
+// F05 step 3. Rank changes only when an Era resolves, from Carry-Over State (ADR-0010)
+function rankWorld(rank, outcomes, debt = 0, risk = 0) {
+  const w = WorldSim.createDefaultWorld();
+  w.rank = rank;
+  w.carryOver = { techDebt: debt, auditRisk: risk, shortcuts: [], eraOutcomes: outcomes };
+  return w;
+}
+const CLEAN = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`era-${i + 1}`, 'clean']));
+// A clean Era history for a Canonical Stack world. The stack keeps earlier-Era warnings open, and since
+// F14 a debt ship charges those too, so they are marked as already charged and only the current Era is billed.
+function cleanCarryOver(w, sim = WorldSim) {
+  const priorOpen = sim.evaluateWorld(w).issues.filter((i) => i.eraIdx < w.eraIdx).map((i) => i.id);
+  return { techDebt: 0, auditRisk: 0, shortcuts: priorOpen, eraOutcomes: CLEAN(w.eraIdx - 1) };
+}
+
+check('F05: the Era boundary rule promotes one healthy step up to the ladder cap', () => {
+  const R = WorldSim.rankAtEraBoundary;
+  assert.equal(R(rankWorld(0, CLEAN(1)), 65), 1, 'Healthy first Era -> Mid-Level');
+  assert.equal(R(rankWorld(1, CLEAN(2)), 90), 1, 'Two Eras played: capped at Mid-Level');
+  assert.equal(R(rankWorld(1, CLEAN(3)), 90), 2, 'Three Eras played -> Senior');
+  assert.equal(R(rankWorld(0, CLEAN(4)), 90), 1, 'At most one step per boundary');
+  assert.equal(R(rankWorld(1, { 'era-1': 'clean', 'era-2': 'skipped', 'era-3': 'clean' }), 90), 1, 'Skipped Eras do not count toward the cap');
+  assert.equal(R(rankWorld(0, CLEAN(1), 20, 10), 60), 1, 'Debt 20 / risk 10 / trust 60 is still healthy');
+  assert.equal(R(rankWorld(0, CLEAN(1), 30, 0), 90), 0, 'Debt above 20 holds');
+  assert.equal(R(rankWorld(0, CLEAN(1), 0, 20), 90), 0, 'Risk above 10 holds');
+  assert.equal(R(rankWorld(0, CLEAN(1)), 59), 0, 'Trust below 60 holds');
+  assert.equal(R(rankWorld(2, CLEAN(4), 10, 0), 90), 2, 'Staff needs zero debt');
+  assert.equal(R(rankWorld(2, CLEAN(4), 0, 0), 71), 2, 'Staff needs trust >= 72');
+  assert.equal(R(rankWorld(2, CLEAN(4), 0, 0), 72), 3, 'Clean bar -> Staff');
+  assert.equal(R(rankWorld(3, CLEAN(5), 90, 90), 10), 3, 'Rank never drops');
+  assert.equal(R(rankWorld(2, CLEAN(3), 90, 90), 10), 2, 'Unhealthy holds rather than demotes');
+});
+
+check('F05: shipEra applies the rule and reports rankChange; Era 0 never moves Rank', () => {
+  const stub = (t) => ({ getTeamTrust: () => t, addXp() {}, syncEraCodexUnlocks() {} });
+  const up = canonicalWorld(4);
+  up.rank = 1;
+  up.carryOver = cleanCarryOver(up);
+  const res = WorldSim.shipEra(up, 'debt', { stateApi: stub(80) });
+  assert.equal(res.ok, true);
+  assert.equal(up.rank, 2, 'Healthy Era 4 debt ship -> Senior');
+  assert.deepEqual(res.rankChange, { from: 1, to: 2 });
+
+  const hold = canonicalWorld(4);
+  hold.rank = 1;
+  hold.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(3) };
+  const res2 = WorldSim.shipEra(hold, 'debt', { stateApi: stub(50) });
+  assert.equal(hold.rank, 1, 'Low trust holds Rank');
+  assert.equal(res2.rankChange, null);
+
+  const g = WorldSim.createDefaultWorld();
+  g.eraIdx = 0;
+  WorldSim.graduateEra0(g, { completed: true, beginnerGuide: BeginnerGuide, stateApi: stub(90) });
+  assert.equal(g.rank, 0, 'Completing Era 0 never moves Rank');
+});
+
+check('F05: Boardroom toasts a promotion and the Codex ladder follows world.rank', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  const s4 = A.WorldSim.buildCanonicalStack(4);
+  Object.assign(w, { files: s4.files, workingFiles: s4.workingFiles, topology: s4.topology, deployState: s4.deployState });
+  Object.assign(w, { eraIdx: 4, activeFaults: [], lockdown: false, penalties: {}, rank: 1 });
+  w.carryOver = cleanCarryOver(w, A.WorldSim);
+  Object.keys(A.State.get().profile.npcTrust).forEach((id) => { A.State.get().profile.npcTrust[id] = 85; });
+  A.WorldStationsView.handleAction('world-ship-debt', makeEl('ship'), w, {
+    renderStationOnly() {}, walkToTarget() {}
+  });
+  const toasts = els['toast-host'].children.map((c) => c.textContent);
+  assert.ok(toasts.includes('Promoted to Senior AI Platform Engineer'), 'Promotion toast: ' + toasts.join(' | '));
+
+  w.rank = 2;
+  w.carryOver.eraOutcomes = {};
+  A.App.openTool('codex');
+  const codex = els['view-codex'].innerHTML;
+  assert.equal((codex.match(/ladder-card[^"]*is-reached/g) || []).length, 3, 'Junior, Mid and Senior reached from world.rank');
+  assert.ok(/ladder-card is-current is-reached[\s\S]*?Senior AI Platform Engineer/.test(codex));
+  A.App.closeTool();
+  A.State.resetAll();
+});
+
+// F05 step 4. A Jumped Career gains at most one step per skipped Era, never above Senior from jumping
+check('F05: a jump gains at most one step per skipped Era, capped at Senior', () => {
+  const at = (eraIdx, rank, outcomes = {}) => {
+    const w = rankWorld(rank, outcomes);
+    w.eraIdx = eraIdx;
+    w.started = true;
+    return w;
+  };
+  let w = at(1, 0);
+  WorldSim.jumpToEra(w, 2);
+  assert.equal(w.rank, 1, 'Skipping Era 1 -> Mid-Level');
+
+  w = at(1, 0);
+  WorldSim.jumpToEra(w, 4);
+  assert.equal(w.rank, 2, 'Skipping Eras 1-3 -> Senior');
+
+  w = at(1, 0);
+  WorldSim.jumpToEra(w, 5);
+  assert.equal(w.rank, 2, 'Skipping Eras 1-4 never reaches Staff');
+
+  w = at(3, 1, CLEAN(2));
+  WorldSim.jumpToEra(w, 5);
+  assert.equal(w.rank, 2, 'Mid-Level skipping Eras 3-4 -> Senior, not Staff');
+
+  w = at(2, 0, CLEAN(1));
+  WorldSim.jumpToEra(w, 3);
+  assert.equal(w.rank, 1, 'Only the Era actually skipped counts');
+
+  w = at(4, 3, CLEAN(4));
+  WorldSim.jumpToEra(w, 5);
+  assert.equal(w.rank, 3, 'An earned Staff is never lowered by a jump');
+
+  w = at(4, 2, CLEAN(3));
+  WorldSim.jumpToEra(w, 2);
+  assert.equal(w.rank, 2, 'A backward jump does not change Rank');
+
+  const s = WorldSim.createDefaultWorld();
+  WorldSim.startFloor(s, { beginner: false, beginnerGuide: BeginnerGuide });
+  assert.equal(s.rank, 0, 'Skipping Era 0 gives no step');
+  const g = WorldSim.createDefaultWorld();
+  g.eraIdx = 0;
+  WorldSim.graduateEra0(g, { completed: false, beginnerGuide: BeginnerGuide });
+  assert.equal(g.rank, 0, 'Leaving Era 0 unfinished gives no step');
+});
+
+// F05 step 5. A Jumped Career can't get the top Career Ending; rewinding restores that branch's Rank
+check("F05: a Jumped Career can't get the top Career Ending", () => {
+  const earned = rankWorld(3, CLEAN(5));
+  assert.equal(WorldSim.computeEnding(earned, 90), 'staff-architect');
+  const jumped = rankWorld(3, CLEAN(5));
+  jumped.jumpedEras = [2];
+  assert.equal(WorldSim.computeEnding(jumped, 90), 'firefighter-survivor', 'Top ending is locked for a Jumped Career');
+  const jumpedBad = rankWorld(2, CLEAN(5), 0, 40);
+  jumpedBad.jumpedEras = [0];
+  assert.equal(WorldSim.computeEnding(jumpedBad, 90), 'audit-restructuring', 'Lower endings unchanged');
+
+  const { ctx } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  const bw = A.WorldSim.createDefaultWorld();
+  bw.endingId = 'firefighter-survivor';
+  assert.ok(!A.WorldStationsView.renderBoardroom(bw, { getQuestStatus: () => ({}) }).includes('Jumped Career'), 'Earned career: no note');
+  bw.jumpedEras = [1, 2];
+  const html = A.WorldStationsView.renderBoardroom(bw, { getQuestStatus: () => ({}) });
+  assert.ok(html.includes('Jumped Career — the Staff Architect ending must be earned without skipping Eras.'));
+});
+
+check("F05: rewinding restores that branch's Rank", () => {
+  const stub = { getTeamTrust: () => 80, addXp() {}, syncEraCodexUnlocks() {} };
+  const w = canonicalWorld(4);
+  w.rank = 1;
+  w.carryOver = cleanCarryOver(w);
+  WorldSim.shipEra(w, 'debt', { stateApi: stub });
+  assert.equal(w.rank, 2);
+  const node4 = w.timelineNodes.find((n) => n.eraIdx === 4);
+  assert.equal(node4.snapshot.rank, 1, 'Ship node keeps the Rank held when that Era started');
+  w.rank = 3;
+  WorldSim.saveEraSnapshot(w);
+  assert.equal(w.timelineNodes.find((n) => n.eraIdx === 5).snapshot.rank, 3, 'saveEraSnapshot stores Rank');
+
+  const profile = { npcTrust: { maya: 80 }, npcMood: { maya: 'calm' } };
+  WorldSim.rewindToTimeline(w, 4, { profile });
+  assert.equal(w.rank, 1, 'Rewind restores the Rank from that node');
+  WorldSim.switchBranch(w, 'main', { profile });
+  assert.equal(w.rank, 3, 'Switching back restores the abandoned branch Rank');
+
+  const old = rankWorld(3, CLEAN(4));
+  old.eraIdx = 4;
+  old.timelineNodes = [{ eraIdx: 2, eraId: 'era-2', name: 'E2', outcome: 'clean', snapshot: { files: old.files, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: CLEAN(1) } } }];
+  WorldSim.rewindToTimeline(old, 2, { profile });
+  assert.equal(old.rank, 1, 'Old nodes without rank fall back to the legacy rule');
+});
+
+// F06. Canonical player-facing names (GLOSSARY.md)
+const F06_SOURCES = ['index.html', ...scriptMatches].map((rel) => ({ rel, src: fs.readFileSync(path.join(ROOT, rel), 'utf8') }));
+function f06RenderedText() {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const out = [];
+  A.PhoneView.handleAction('phone-toggle');
+  for (const tab of ['home', 'inbox', 'alerts', 'timeline', 'evidence', 'stations', 'settings']) {
+    A.PhoneView.handleAction('phone-tab', makeEl('tab-' + tab, { 'data-tab': tab }));
+    out.push(els['phone-root'].innerHTML);
+  }
+  const w = A.State.get().world;
+  const sctx = {
+    openStation() {}, walkToTarget() {}, renderStationOnly() {}, renderFloorHudPill() {}, renderMissionRail() {}, runShellCommand() {},
+    focusNoScroll() {}, scrollDialogToLatest() {},
+    getQuestStatus: () => ({
+      spec: { eraIdx: 1, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
+      blueprintDone: false, blueprintPct: 0, mathCount: 0, drillCorrectCount: 0, drillDone: false, pagerSolvedCount: 0, pagerDone: false,
+      interviewDone: false, bootcampCount: 0, bootcampDone: false
+    })
+  };
+  for (const st of ['desk', 'rack', 'whiteboard', 'warroom', 'boardroom']) out.push(A.WorldStationsView.renderStation(st, w, sctx));
+  out.push(JSON.stringify(A.WORLD_STATIONS.map((s) => [s.label, s.sub, s.phoneName, s.overlayTitle])));
+  return { A, els, text: out.join('\n') };
+}
+
+// F06 step 1. 'Your Desk' is shown as Desk everywhere
+check('F06: Your Desk is shown as Desk everywhere', () => {
+  for (const { rel, src } of F06_SOURCES) {
+    assert.equal(/your desk/i.test(src), false, `"Your Desk" still in ${rel}`);
+  }
+  const desk = WORLD_DATA.WORLD_STATIONS.find((s) => s.id === 'desk');
+  assert.equal(desk.label, 'DESK');
+  assert.equal(desk.phoneName, 'Desk (Shell & Repo)');
+  const { text } = f06RenderedText();
+  assert.equal(/your desk/i.test(text), false, 'Rendered Phone / Stations never say Your Desk');
+  assert.ok(text.includes('<span class="phone-app-label">Desk</span>'), 'Phone app tile says Desk');
+});
+
+// F06 step 2. The pager drill tool is Incident Labs; only the Phone's alert app is called Pager
+function f06StripCode(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/AIPE\.Pager\w*/g, '');
+}
+check('F06: the drill tool is Incident Labs and only the Phone alert app is Pager', () => {
+  for (const { rel, src } of F06_SOURCES) {
+    if (rel === 'js/views/phone.js') continue;
+    const m = f06StripCode(src).match(/.{0,40}\bPager\b.{0,40}/);
+    assert.equal(m, null, `Player-facing "Pager" outside the Phone app in ${rel}: ${m && m[0]}`);
+    assert.equal(/hands-on labs?/i.test(src), false, `"Hands-On Labs" still in ${rel}`);
+    assert.equal(/Fix Workbench/.test(src), false, `"Fix Workbench" still in ${rel}`);
+  }
+  const { A, els, text } = f06RenderedText();
+  assert.ok(text.includes('War Room Incident Lab'), 'War Room quest card names the Incident Lab');
+  assert.ok(text.includes(`Browse All ${INCIDENTS.length} Incident Labs`), 'War Room links to all Incident Labs');
+  assert.ok(text.includes("This Era's Incident Labs"), 'War Room lists this Era\'s Incident Labs');
+  const war = A.WORLD_STATIONS.find((s) => s.id === 'warroom');
+  assert.equal(war.sub, 'Incident Labs & Chaos Drills');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-alerts', { 'data-tab': 'alerts' }));
+  assert.ok(els['phone-root'].innerHTML.includes('<strong class="phone-app-title">Pager</strong>'), 'Phone alert app is titled Pager');
+  A.App.openTool('pager');
+  const pv = els['view-pager'] ? els['view-pager'].innerHTML : '';
+  assert.ok(pv.includes('<h1>Incident Labs</h1>'), 'Pager drill view is headed Incident Labs');
+  const st = A.State.get();
+  st.world.activeFaults = [];
+  A.State.recordIncidentResult(INCIDENTS[0].id, 9, false);
+  const note = (st.world.notifications || []).find((n) => n.from === 'WAR ROOM');
+  assert.ok(note && note.text.startsWith('Incident Lab mastered (9/10)'), 'Mastery toast says Incident Lab');
+});
+
+// F06 step 3. The Phone and Stations open the legacy tools under the Practice Drill name
+check('F06: the Phone and Stations open drill tools under the Practice Drill name', () => {
+  const DRILLS = {
+    campaign: 'Practice Drill · Module Drills & Concept Checks',
+    pager: 'Practice Drill · Incident Labs',
+    mathlab: 'Practice Drill · Whiteboard Calculator & Simulators',
+    codelab: 'Practice Drill · Code Labs',
+    architect: 'Practice Drill · System Design Studio',
+    interview: 'Practice Drill · Mock Interviewer & 60s Blitz'
+  };
+  assert.ok(indexHtml.includes('<strong id="tool-drawer-title">Practice Drill</strong>'), 'Default drawer title is Practice Drill');
+  const { A, els, text } = f06RenderedText();
+  assert.ok(text.includes('<span class="phone-app-label">Practice Drills</span>'), 'Phone app tile says Practice Drills');
+  const w = A.State.get().world;
+  for (const [tool, title] of Object.entries(DRILLS)) {
+    A.PhoneView.handleAction('phone-toggle');
+    A.PhoneView.handleAction('phone-open-tool', makeEl('t', { 'data-tool': tool }));
+    assert.equal(els['tool-drawer-title'].textContent, title, `Phone opens ${tool} as a Practice Drill`);
+    A.App.closeTool && A.App.closeTool();
+    A.WorldStationsView.handleAction('world-open-tool', makeEl('t', { 'data-tool': tool }), w, {});
+    assert.equal(els['tool-drawer-title'].textContent, title, `Station opens ${tool} as a Practice Drill`);
+  }
+  A.App.openTool('codex');
+  assert.equal(els['tool-drawer-title'].textContent, 'Career Codex, Dossier & Field Manual', 'Career Codex is not a Practice Drill');
+});
+
+// F06 step 4. No player-facing text says Chapter, Campaign, Workbench, Sandbox or Hands-On Labs
+const F06_BANNED = /\b(chapters?|campaigns?|workbench(es)?|sandbox(es)?|hands-on labs?)\b/i;
+// Real infrastructure uses of "sandbox", not the game term (F06 Q3)
+const F06_SANDBOX_OK = /non-root sandbox|sandbox GPUs|sandbox budget|sandbox billing|sandbox spend|CNCF Sandbox|daemon sandbox/gi;
+function f06VisibleLiterals(rel, src) {
+  src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '');
+  const lits = rel.endsWith('.html')
+    ? [src.replace(/<script[\s\S]*?<\/script>/g, '')]
+    : [...src.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)].map((m) => m[0].slice(1, -1));
+  return lits
+    .filter((l) => !/^[a-z][\w-]*$/.test(l)) // ids, tool keys, actions
+    .map((l) => l.replace(/\s(class|id|data-[\w-]+|aria-[\w-]+|for|src|href)="[^"]*"/g, '').replace(F06_SANDBOX_OK, ''));
+}
+check('F06: no player-facing text uses legacy names', () => {
+  const hits = [];
+  for (const { rel, src } of F06_SOURCES) {
+    for (const l of f06VisibleLiterals(rel, src)) {
+      const m = l.match(new RegExp('.{0,40}' + F06_BANNED.source + '.{0,30}', 'i'));
+      if (m) hits.push(`${rel}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(hits, [], 'Legacy names in player-facing text:\n' + hits.join('\n'));
+  assert.ok(f06VisibleLiterals('x.js', "x = 'Open the Campaign'").some((l) => F06_BANNED.test(l)), 'Scanner catches a banned word');
+  assert.equal(f06VisibleLiterals('x.js', "openTool('campaign')").length, 0, 'Scanner skips tool ids');
+  const beats = BeginnerGuide.STAGE0_STORY_BEATS;
+  assert.equal(beats['after-s0-git'].title, 'Foundation 1/5 · Desk & Git Online');
+  assert.equal(beats['after-s0-docker'].title, 'Foundation 2/5 · Container Running');
+  assert.equal(beats['after-s0-k8s-cp'].title, 'Foundation 3/5 · Control Tower Awake');
+  assert.equal(beats['after-s0-k8s-worker'].title, 'Foundation 4/5 · First AI Pod Running');
+  const { A, els } = f06RenderedText();
+  A.App.openTool('codex', { tab: 'artifacts' });
+  assert.ok(els['view-codex'].innerHTML.includes('across your Kestrel AI career'), 'Codex speaks of a career, not a campaign');
+});
+
+// F07. README describes the Floor in glossary terms
+const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+
+// F07 step 1. The README describes six Eras (Era 0 through Era 5) on the Floor
+check('F07: README describes six Eras on the Floor', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  assert.equal(eras.length, 6);
+  for (const e of eras) {
+    const row = README.split('\n').find((l) => l.includes(`Era ${e.num}`) && l.includes(e.name));
+    assert.ok(row, `README names Era ${e.num} as ${e.name}`);
+  }
+  assert.equal(/Era 6\b/.test(README), false, 'No Era 6');
+  assert.ok(/^## The Floor & the Six Eras$/m.test(README), 'README has a Floor & Eras section');
+  assert.ok(/five \*\*Foundations\*\*/.test(README), 'Era 0 builds five Foundations');
+  for (const s of WORLD_DATA.WORLD_STATIONS) {
+    const name = s.phoneName.replace(/\s*\(.*\)$/, '');
+    assert.ok(README.includes(name), `README names the ${name} Station`);
+  }
+});
+
+// F07 step 2. README uses only glossary terms; Practice Drill counts match the data
+check('F07: README uses glossary terms and live Practice Drill counts', () => {
+  const m = README.match(new RegExp('.{0,40}' + F06_BANNED.source + '.{0,30}', 'i'));
+  assert.equal(m, null, `Legacy name in README: ${m && m[0]}`);
+  for (const term of ['Floor', 'Station', 'Phone', 'Timeline Tree', 'Practice Drill', 'Rank', 'Level', 'Era', 'Incident Lab', 'Career Codex']) {
+    assert.ok(README.includes(term), `README uses the glossary term ${term}`);
+  }
+  assert.ok(/^## Practice Drills & Career Codex$/m.test(README), 'README has a Practice Drills section');
+  const counts = [
+    [ALL_QUESTIONS.length, 'drill questions'],
+    [INCIDENTS.length, 'Incident Labs'],
+    [MATH_DRILLS.length, 'worked whiteboard math problems'],
+    [BLUEPRINTS.length, 'system-design blueprints'],
+    [INTERVIEWS.length, 'mock interview prompts'],
+    [LIGHTNING_CARDS.length, 'Lightning Triage cards']
+  ];
+  for (const [n, what] of counts) {
+    assert.ok(README.includes(`${n} ${what}`), `README says "${n} ${what}"`);
+  }
+});
+
+// F07 step 3. How to Play, Controls and Verification still work as written
+function f07Section(title) {
+  const m = README.match(new RegExp('^## ' + title + '$([\\s\\S]*?)(?=^## |(?![\\s\\S]))', 'm'));
+  assert.ok(m, `README has a "## ${title}" section`);
+  return m[1];
+}
+check('F07: README How to Play, Controls and Verification work as written', () => {
+  const play = f07Section('How to Play');
+  assert.ok(play.includes('`index.html`') && fs.existsSync(path.join(ROOT, 'index.html')), 'How to Play opens index.html');
+  assert.ok(play.includes('python -m http.server 8000'), 'How to Play keeps the local server command');
+
+  const controls = f07Section('Controls');
+  const fmt = (code) => '`' + code.replace(/^Key/, '') + '`';
+  const kb = State.DEFAULT_KEYBINDS;
+  assert.ok(controls.includes([kb.moveUp, kb.moveLeft, kb.moveDown, kb.moveRight].map(fmt).join(' ')), 'Controls list the default walk keys');
+  assert.ok(controls.includes(fmt(kb.interact)), 'Controls list the interact key');
+  assert.ok(controls.includes(fmt(kb.phone)), 'Controls list the Phone key');
+  assert.ok(controls.includes('`Space`') && kb.pause === 'Space', 'Controls list the pause key');
+  assert.ok(controls.includes('`/`') && kb.codex === 'Slash', 'Controls list the Codex search key');
+  assert.ok(controls.includes('`Esc`'), 'Controls list Esc');
+  assert.ok(/rebind/i.test(controls), 'Controls say keys can be rebound');
+
+  const verify = f07Section('Verification');
+  assert.ok(verify.includes('node tests/verify.mjs') && fs.existsSync(path.join(ROOT, 'tests/verify.mjs')), 'Verification runs tests/verify.mjs');
+  assert.equal(/\d+-suite/.test(verify), false, 'Verification does not hard-code a suite count');
+});
+
+// F08. Capacity and sizing math: independent formulas, one convention
+const F08_GIB = 2 ** 30;
+const f08Src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// replicas = ceil(peak / users_per_replica * 1.25) + 1 ; warm min = ceil(peak / users_per_replica)
+function f08Replicas(peak, usersPerReplica) {
+  return Math.ceil((peak / usersPerReplica) * 1.25) + 1;
+}
+const F08_70B = (() => {
+  const replicas = f08Replicas(500, 100);
+  return { replicas, gpus: replicas * 2, warm: Math.ceil(500 / 100), costEur: replicas * 2 * 730 * 3 };
+})();
+const F08_70B_FILES = [
+  'data/curriculum.js', 'data/math-drills.js', 'data/questions-m7-m10.js', 'data/architectures.js',
+  'data/career-codex.js', 'data/world-eras.js', 'data/interviews.js', 'js/world-sim.js',
+  'js/world-npcs.js', 'js/world-shell.js', 'js/visuals.js'
+];
+
+// F08 step 1. 70B@500 uses one rounding rule everywhere and states its users-per-replica assumption
+check('F08: 70B@500 uses one rounding rule (8 replicas / 16 H100s at 100 users/replica, 2k context)', () => {
+  assert.deepEqual(F08_70B, { replicas: 8, gpus: 16, warm: 5, costEur: 35040 });
+  const gpuLabel = `${F08_70B.gpus} H100`;
+  for (const rel of F08_70B_FILES) {
+    const src = f08Src(rel);
+    assert.ok(src.includes(gpuLabel), `${rel} states ${gpuLabel}`);
+    for (const bad of [/\b14 H100/, /\b7 replicas\b/, /\b7 reps?\b/, /\b7x2\b/, /7\? Wait/, /headroom \(round to 6\)/, /headroom \(`?6`?\)/, /30,660 EUR/]) {
+      assert.equal(bad.test(src), false, `${rel} still has old 70B@500 sizing: ${bad}`);
+    }
+  }
+  // Worked texts state the assumption (100 users/replica), the context (2,000 tokens) and the rule result
+  const mod10 = MODULES.find((m) => m.id === 'm10');
+  const worked = {
+    'curriculum m10': JSON.stringify(mod10),
+    'math-24': JSON.stringify(MATH_DRILLS.find((d) => d.id === 'math-24')),
+    'bp-70b-500': JSON.stringify(BLUEPRINTS.find((b) => b.id === 'bp-70b-500')),
+    'int-l10-1': JSON.stringify(INTERVIEWS.find((q) => q.id === 'int-l10-1')),
+    'world-eras runbook': JSON.stringify(WORLD_DATA.WORLD_RUNBOOKS),
+    'npc k-70b-h100': f08Src('js/world-npcs.js').split('\n').find((l) => l.includes('Llama-3-70B @ 500') || l.includes('70B @ 500 concurrent')) || ''
+  };
+  for (const [name, text] of Object.entries(worked)) {
+    assert.ok(/100 users\/replica/.test(text), `${name} states 100 users/replica`);
+    assert.ok(/2,000|2k/.test(text), `${name} states 2,000-token context`);
+    assert.ok(text.includes('8 replicas') || text.includes('8 TP=2 replicas'), `${name} says 8 replicas`);
+    assert.equal(/\b8k\b|8192/.test(text) && name.startsWith('npc'), false, `${name} must not size 70B@500 at 8k`);
+  }
+  assert.ok(JSON.stringify(MODULES).includes(`${F08_70B.gpus} H100s = 35,040 EUR`), 'cost line is 16 x 730 x 3 = 35,040 EUR');
+
+  // Graded answers
+  const m24 = MATH_DRILLS.find((d) => d.id === 'math-24');
+  assert.equal(m24.expected, F08_70B.gpus, 'math-24 expects 16 H100s');
+  const q70 = Q_M7_M10.find((q) => /How many total \*\*H100 GPUs\*\*/.test(q.prompt || ''));
+  assert.ok(q70, 'the 70B GPU-count question exists');
+  assert.equal(q70.expected, F08_70B.gpus, 'the 70B GPU-count question expects 16');
+  const s70 = BLUEPRINTS.find((b) => b.id === 'bp-70b-500').sections.find((s) => s.id === 's70-sizing').prompts.find((p) => p.id === 's70-3');
+  assert.ok(s70.options[s70.answer].includes('8 replicas (16 H100s)') && s70.options[s70.answer].includes('warm min of 5'), 'blueprint answer is 8 replicas (16 H100s), warm min 5');
+  const lt52 = LIGHTNING_CARDS.find((c) => c.id === 'lt-52');
+  assert.equal(lt52.options[lt52.answer], '8 replicas (16 H100s)', 'lightning card answer is 8 replicas (16 H100s)');
+
+  // The Era 5 Floor check accepts 16 and flags 14
+  const rule = WorldSim.ISSUE_RULES.find((r) => r.id === 'e5-14h100');
+  assert.equal(rule.check({ tm: { staff_70b_h100_count: '16' } }), false, 'e5 sizing check passes at 16');
+  assert.equal(rule.check({ tm: { staff_70b_h100_count: '14' } }), true, 'e5 sizing check flags 14');
+  assert.ok(rule.detail.includes('16') && !/\b8k\b/.test(rule.symptom + rule.why), 'e5 rule text says 16 and drops the 8k claim');
+});
+
+// F08 step 2. The 8B INT4 + FP8 KV figure says ~60 users at 4k and ~30 at 8k
+const F08_TEXT_FILES = [
+  ...fs.readdirSync(path.join(ROOT, 'data')).filter((f) => f.endsWith('.js')).map((f) => 'data/' + f),
+  ...fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f)
+];
+function f08L4(weightBytes, kvBytes) {
+  const usable = ((24e9 / F08_GIB) * 0.9);
+  const weights = (8.03e9 * weightBytes) / F08_GIB;
+  const kvGiB = usable - weights - 1.5;
+  const tokens = (kvGiB * F08_GIB) / (2 * 32 * 8 * 128 * kvBytes);
+  return { usable, weights, kvGiB, tokens, at4k: Math.floor(tokens / 4000), at8k: Math.floor(tokens / 8192) };
+}
+check('F08: 8B INT4+FP8 KV is ~60 users @4k and ~30 @8k', () => {
+  const fp8 = f08L4(0.5, 1);
+  assert.equal(fp8.at4k, 60);
+  assert.equal(fp8.at8k, 29); // "~30"
+  for (const rel of F08_TEXT_FILES) {
+    f08Src(rel).split('\n').forEach((line, i) => {
+      if (!/fp8/i.test(line) || !/int4|\bL4\b/i.test(line)) return;
+      if (!/~`?60`?\s*(users|concurrent|w\/|with)|\(~`?60`? users/i.test(line) && !/~`?60`?\)/.test(line)) return;
+      const where = `${rel}:${i + 1}`;
+      assert.equal(/60`?\s*(concurrent\s*)?8k/i.test(line), false, `${where} quotes ~60 users at 8k`);
+      assert.ok(/\b4k\b|4,000/i.test(line), `${where} quotes ~60 INT4+FP8 KV users without saying 4k`);
+    });
+  }
+  for (const [rel, needle] of [['js/world-sim.js', "id: 'e2-quant'"], ['js/world-npcs.js', 'Paper capacity rule']]) {
+    const src = f08Src(rel);
+    const chunk = src.slice(src.indexOf(needle), src.indexOf(needle) + 900);
+    assert.ok(/~`?30`?\s*(concurrent\s*)?(users\s*)?(at\s*|@\s*)`?8k/i.test(chunk), `${rel} ${needle} states ~30 users at 8k`);
+  }
+});
+
+// F08 step 3. One memory convention: GB -> GiB first, 0.9 once, minus weights and working memory (GiB)
+function f08H100Pair() {
+  const one = (80e9 / F08_GIB) * 0.9;
+  const usable = 2 * one;
+  const weights = 70.6e9 / F08_GIB;
+  const kvGiB = usable - weights - 4;
+  const tokens = (kvGiB * F08_GIB) / (2 * 80 * 8 * 128 * 2);
+  return { one, usable, weights, kvGiB, tokens, at4k: Math.floor(tokens / 4000), at2k: Math.floor(tokens / 2000) };
+}
+check('F08: GiB memory math applies 0.9 once (L4 20.1 GiB, 2x H100 134.1 GiB)', () => {
+  const bf16 = f08L4(2, 2);
+  const int4 = f08L4(0.5, 2);
+  const h = f08H100Pair();
+  const g = (x) => x.toFixed(1);
+  assert.deepEqual([g(bf16.usable), g(bf16.weights), g(bf16.kvGiB), bf16.at4k, bf16.at8k], ['20.1', '15.0', '3.7', 7, 3]);
+  assert.deepEqual([g(int4.weights), g(int4.kvGiB), int4.at4k], ['3.7', '14.9', 30]);
+  assert.deepEqual([g(h.one), g(h.usable), g(h.weights), g(h.kvGiB), h.at4k, h.at2k], ['67.1', '134.1', '65.8', '64.4', 52, 105]);
+
+  const banned = [/20\.25 GiB/, /22\.5 GiB/, /71\.6 GiB/, /143\.3 GiB/, /73\.5/, /15\.0 GiB/, /144 GB usable/, /160 GB \* 0\.9/,
+    /\b241k\b|241,000/, /~123,000|~123k/, /~4 GiB/, /~4 users @ 8k/, /`~4` @ `8k`/, /~18\.75 GiB/];
+  for (const rel of F08_TEXT_FILES) {
+    const src = f08Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has old memory figure ${bad}`);
+  }
+  const m25 = MATH_DRILLS.find((d) => d.id === 'math-25');
+  assert.ok(m25.prompt.includes(`${g(bf16.usable)} GiB`) && m25.prompt.includes(`${g(int4.kvGiB)} GiB`), 'math-25 uses 20.1 GiB usable and 14.9 GiB KV');
+  const m26 = MATH_DRILLS.find((d) => d.id === 'math-26');
+  assert.ok(m26.prompt.includes(`${g(h.usable)} GiB`) && m26.prompt.includes(`${g(h.kvGiB)} GiB`), 'math-26 uses 134.1 GiB usable and 64.4 GiB KV');
+  assert.equal(m26.expected, h.at4k, 'math-26 expects ~52 users at 4k');
+  const runbook = JSON.stringify(WORLD_DATA.WORLD_RUNBOOKS);
+  for (const v of [g(h.one), g(bf16.usable), g(h.kvGiB)]) assert.ok(runbook.includes(`${v} GiB`), `capacity runbook states ${v} GiB`);
+  const m3 = JSON.stringify(MODULES.find((m) => m.id === 'm3'));
+  assert.ok(m3.includes(`${g(h.kvGiB)} GiB`) && m3.includes(`~${h.at4k} users`), 'curriculum m3 states 64.4 GiB KV and ~52 users');
+  const design = {
+    'curriculum m10': JSON.stringify(MODULES.find((m) => m.id === 'm10')),
+    'bp-70b-500': JSON.stringify(BLUEPRINTS.find((b) => b.id === 'bp-70b-500')),
+    'int-l10-1': JSON.stringify(INTERVIEWS.find((q) => q.id === 'int-l10-1')),
+    'q 70B users/replica': JSON.stringify(Q_M7_M10.find((q) => /users fit per replica/.test(q.prompt || '')))
+  };
+  for (const [name, text] of Object.entries(design)) {
+    assert.ok(text.includes(`${g(h.usable)} GiB`) && text.includes(`${g(h.kvGiB)} GiB`), `${name} sizes the 70B replica in GiB (134.1 usable, 64.4 KV)`);
+  }
+});
+
+// F08 step 4. INT4 decode ceilings use the INT4 weight size (decimal GB, bandwidth in GB/s)
+check('F08: INT4 decode ceilings use INT4 weights (L4 ~75, H100 ~830 tok/s)', () => {
+  const int4Gb = 8.03 * 0.5;
+  const l4 = Math.round(300 / int4Gb);
+  const h100 = Math.round(3350 / int4Gb / 10) * 10;
+  assert.deepEqual([l4, h100], [75, 830]);
+  for (const rel of F08_TEXT_FILES) {
+    f08Src(rel).split('\n').forEach((line, i) => {
+      if (!/int4/i.test(line) || !/decode ceiling/i.test(line) || !/\d tok\/s/.test(line)) return;
+      const where = `${rel}:${i + 1}`;
+      assert.equal(/~?19 tok\/s|~?200 tok\/s/.test(line), false, `${where} gives INT4 the BF16 decode ceilings`);
+      assert.ok(line.includes(`~${l4} tok/s`) && line.includes(`~${h100} tok/s`), `${where} states INT4 ceilings ~${l4} / ~${h100} tok/s`);
+    });
+  }
+  const m3 = MODULES.find((m) => m.id === 'm3');
+  assert.ok(m3.keyTakeaways.some((t) => /8B INT4/.test(t) && t.includes(`~${l4} tok/s`)), 'curriculum m3 INT4 takeaway states the INT4 ceilings');
+});
+
+// F08 step 5. calcCapacity computes in GiB and its presets match the worked text
+check('F08: calcCapacity uses GiB and matches the text', () => {
+  const [b, q, h] = SIMULATOR_PRESETS.capacity;
+  assert.deepEqual([b.paramsB, q.paramsB, h.paramsB], [8.03, 8.03, 70.6], 'presets use 8.03B and 70.6B');
+  const bf16 = f08L4(2, 2);
+  const int4 = f08L4(0.5, 1);
+  const pair = f08H100Pair();
+  const rb = calcCapacity(b);
+  const rq = calcCapacity(q);
+  const rh = calcCapacity(h);
+  const near = (a, e, what) => assert.ok(Math.abs(a - e) < 0.01, `${what}: ${a} vs ${e}`);
+  near(rb.totalVram, 24e9 / F08_GIB, '8B BF16 total GiB');
+  near(rb.usableVram, bf16.usable, '8B BF16 usable GiB');
+  near(rb.weightsGb, bf16.weights, '8B BF16 weights GiB');
+  near(rb.kvRoomGb, bf16.kvGiB, '8B BF16 KV GiB');
+  assert.equal(rb.maxUsers, bf16.at4k);
+  near(rq.weightsGb, int4.weights, '8B INT4 weights GiB');
+  assert.equal(rq.kvKiBPerTok, 64);
+  assert.equal(rq.maxUsers, int4.at4k);
+  near(rh.usableVram, pair.usable, '70B usable GiB');
+  near(rh.kvRoomGb, pair.kvGiB, '70B KV GiB');
+  assert.equal(rh.maxUsers, pair.at2k);
+  assert.deepEqual([rb.maxUsers, rq.maxUsers, rh.maxUsers], [7, 60, 105]);
+  assert.equal(Math.round(rh.decodeCeiling), 95, 'decode ceiling still uses decimal GB weights vs GB/s bandwidth');
+  assert.equal(Math.round(rq.decodeCeiling), 75);
+  const ml = f08Src('js/views/mathlab.js');
+  assert.equal(/' GB<\/span>'/.test(ml), false, 'Math Lab legend labels weights / working / KV in GiB');
+  assert.ok(/GiB TOTAL/.test(ml) && /GiB @/.test(ml), 'Math Lab VRAM header shows GiB total and usable');
+});
+
+// F08 step 6. Every capacity worked example recomputes from its formula
+check('F08: every capacity worked example recomputes from its formula', () => {
+  // Little's law fleet: 10 req/s * 20 s = 200 in flight, one rule, users per L4 from the GiB math
+  const inflight = 10 * 20;
+  const perL4 = { bf16: f08L4(2, 2).at4k, int4: f08L4(0.5, 2).at4k, fp8kv: f08L4(0.5, 1).at4k };
+  const fleet = Object.fromEntries(Object.entries(perL4).map(([k, u]) => [k, f08Replicas(inflight, u)]));
+  assert.deepEqual(fleet, { bf16: 37, int4: 10, fp8kv: 6 });
+  const l4CostEur = fleet.fp8kv * 730 * 1;
+  assert.equal(l4CostEur, 4380);
+  const curText = JSON.stringify(MODULES);
+  const codexText = JSON.stringify(CAREER_CODEX);
+  assert.ok(curText.includes(`${fleet.bf16} BF16 vs ${fleet.int4} INT4 vs ${fleet.fp8kv} INT4+FP8 KV GPUs`), 'curriculum Little\'s law fleet is 37 / 10 / 6');
+  assert.ok(codexText.includes(`\`${fleet.bf16}\` vs \`${fleet.int4}\` vs \`${fleet.fp8kv}\` GPUs`), 'codex Little\'s law fleet is 37 / 10 / 6');
+  assert.ok(curText.includes(`${fleet.fp8kv}x L4 = 4,380 EUR`) && codexText.includes('`4,380 EUR` 8B'), '8B INT4 fleet cost is 6 x 730 x 1 = 4,380 EUR');
+
+  // The 40 req/s drill states the same rule it grades
+  const rule40 = 'ceil(40 / 6 * 1.25) + 1';
+  assert.equal(f08Replicas(40, 6), 10);
+  const m23 = MATH_DRILLS.find((d) => d.id === 'math-23');
+  const q40 = Q_M7_M10.find((q) => /Peak = 40 req\/s/.test(q.prompt || ''));
+  for (const [name, item] of [['math-23', m23], ['campaign 40 req/s', q40]]) {
+    const text = JSON.stringify(item);
+    assert.ok(text.includes(rule40), `${name} states ${rule40}`);
+    assert.equal(/ceil\(40\/6\)` -> |ceil\(40\/6\) = 7/.test(text), false, `${name} no longer rounds before the headroom`);
+  }
+  assert.equal(q40.expected, f08Replicas(40, 6) * 2);
+
+  // Every drill's worked steps state its own graded answer
+  for (const d of MATH_DRILLS) {
+    const forms = [String(d.expected), d.expected.toLocaleString('en-US')];
+    assert.ok(forms.some((x) => d.steps.includes(x)), `${d.id} steps state the answer ${d.expected}`);
+  }
+
+  // No old figure survives anywhere in the game text
+  // ("14 H100s minimum just for static state" in questions-m4-m6 is a different, correct 1,120 GB / 80 GB sum: F08 Q11.)
+  const leftovers = [/\b14 H100(?!s minimum just for static state)/, /\b7 replicas\b/, /7\? Wait/, /143\.3 GiB/, /20\.25 GiB/, /~60 concurrent 8k/, /\b38 BF16\b/, /`38` vs/,
+    /5x L4 = 3,650/, /3,650 EUR/, /73\.5 GiB/, /144 GB usable/];
+  for (const rel of F08_TEXT_FILES) {
+    const src = f08Src(rel);
+    for (const bad of leftovers) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
+  }
+});
+
+// F09: vLLM content matches the V1 engine
+const F09_FILES = F08_TEXT_FILES;
+const f09Src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+check('F09: Drill 4 is fixed by partial-prefill knobs, not by enabling chunked prefill', () => {
+  const d4 = INCIDENTS.find((i) => i.id === 'inc-drill-04');
+  const text = JSON.stringify(d4);
+  assert.equal(/enable[-_]chunked[-_]prefill/.test(text), false, 'Drill 4 must not tell you to enable chunked prefill (always on in V1)');
+  assert.ok(text.includes('--max-num-partial-prefills') && text.includes('--long-prefill-token-threshold'), 'Drill 4 fix names the partial-prefill knobs');
+  assert.ok(text.includes('Chunked prefill is enabled with max_num_batched_tokens=2048'), 'd4-c2 shows the V1 log line');
+  const c1 = d4.commands.find((c) => c.id === 'd4-c1');
+  assert.ok(c1.output.includes('vllm:kv_cache_usage_perc') && c1.output.includes('vllm:request_prompt_tokens'), 'd4-c1 uses V1 metric names');
+  const lab = PagerLabs.getLab('inc-drill-04');
+  const keys = lab.controls.filter((c) => c.isTarget).map((c) => c.key).sort();
+  assert.deepEqual(keys, ['long_prefill_token_threshold', 'max_num_partial_prefills']);
+  const clean = {};
+  for (const c of lab.controls) clean[c.key] = c.isTarget ? c.target : c.initial;
+  assert.equal(PagerLabs.evaluatePatch(lab, clean).cleanSingleFix, true, 'clean partial-prefill patch passes');
+  const bigBudget = lab.controls.find((c) => c.key === 'max_num_batched_tokens');
+  assert.ok(bigBudget && !bigBudget.isTarget, 'raising max_num_batched_tokens is a decoy');
+  assert.equal(PagerLabs.evaluatePatch(lab, { ...clean, max_num_batched_tokens: 32768 }).cleanSingleFix, false, 'raising the batched-tokens budget is not the clean fix');
+  const budgetOnly = { ...Object.fromEntries(lab.controls.map((c) => [c.key, c.initial])), max_num_batched_tokens: 32768 };
+  assert.equal(PagerLabs.evaluatePatch(lab, budgetOnly).fixed, false, 'raising the budget alone does not fix it');
+  assert.equal(JSON.stringify(lab).includes('enable_chunked_prefill'), false);
+});
+
+check('F09: Drill 5 reads the V1 KV metric', () => {
+  const d5 = INCIDENTS.find((i) => i.id === 'inc-drill-05');
+  const text = JSON.stringify(d5);
+  assert.equal(text.includes('gpu_cache_usage'), false, 'Drill 5 must use vllm:kv_cache_usage_perc');
+  assert.ok(text.includes('kv_cache_usage'), 'Drill 5 greps kv_cache_usage');
+});
+
+check('F09: m3-q11 shows the V1 startup log', () => {
+  const q = Q_M0_M3.find((x) => x.id === 'm3-q11');
+  assert.ok(q.terminal.includes('GPU KV cache size: 29,600 tokens'), 'V1 logs KV size in tokens');
+  assert.ok(q.terminal.includes('Maximum concurrency for 4,096 tokens per request: 7.23x'));
+  assert.equal(/GPU blocks|CPU blocks/.test(JSON.stringify(q)), false, 'no V0 block counts');
+  assert.equal(Math.round((29600 / 4096) * 100) / 100, 7.23);
+  assert.ok(q.options[q.answer].includes('29,600'));
+});
+
+check('F09: M5 teaches V1 defaults and the knobs that matter', () => {
+  const m5 = MODULES.find((m) => m.id === 'm5');
+  const flags = m5.keyTakeaways[0];
+  assert.ok(flags.includes('--max-num-batched-tokens'), 'M5 key flags include --max-num-batched-tokens');
+  assert.equal(flags.includes('--enable-prefix-caching'), false, 'prefix caching is not a flag to turn on in V1');
+  assert.ok(/on by default/.test(flags) && flags.includes('--no-enable-prefix-caching'), 'M5 says prefix caching + chunked prefill are on by default');
+  assert.equal(/chunked prefill\.?$/.test(m5.checkpoint.find((c) => /TTFT/.test(c))), false, 'checkpoint no longer ends on "chunked prefill" as an on/off check');
+  assert.ok(m5.checkpoint.some((c) => /TTFT/.test(c) && /prefill budget/.test(c)));
+  const q4 = Q_M4_M6.find((q) => q.id === 'm5-q4');
+  const right = q4.options[q4.answer];
+  assert.equal(/whether chunked prefill is enabled/.test(right), false);
+  assert.ok(/max-num-batched-tokens/.test(right) && /partial prefills/.test(right), 'm5-q4 checks the chunked-prefill budget');
+  for (const rel of ['data/career-codex.js', 'data/world-eras.js', 'data/interviews.js', 'data/curriculum.js']) {
+    const src = f09Src(rel);
+    assert.equal(/--enable-prefix-caching|--enable-chunked-prefill|enable `chunked prefill`|chunked prefill is (enabled|disabled)|chunked prefill setting/.test(src), false, `${rel} still treats prefix caching / chunked prefill as opt-in`);
+  }
+});
+
+check('F09: fleet.yaml faults are prompt_layout and max_num_batched_tokens', () => {
+  const fleet = WORLD_DATA.WORLD_REPO_DEFAULTS['platform/gpu/fleet.yaml'];
+  assert.ok(/^prompt_layout: timestamp-first$/m.test(fleet), 'Era 2 starts with a timestamp at token 0');
+  assert.ok(/^max_num_batched_tokens: 256$/m.test(fleet), 'Era 2 starts with a starved prefill budget');
+  assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(fleet), false);
+  const era2 = WORLD_DATA.WORLD_ERAS.find((e) => e.canonicalStack && e.canonicalStack.files && e.canonicalStack.files['platform/gpu/fleet.yaml'] && 'routing_pool' in e.canonicalStack.files['platform/gpu/fleet.yaml']);
+  const cs = era2.canonicalStack.files['platform/gpu/fleet.yaml'];
+  assert.equal(cs.prompt_layout, 'static-first');
+  assert.ok(Number(cs.max_num_batched_tokens) >= 2048);
+  assert.equal('vllm_prefix_cache' in cs || 'vllm_chunked_prefill' in cs, false);
+
+  const issueIds = (w) => WorldSim.evaluateWorld(w).issues.map((i) => i.id);
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 2;
+  assert.ok(issueIds(w).includes('e2-vllm'), 'broken defaults raise e2-vllm');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
+  assert.ok(issueIds(w).includes('e2-vllm'), 'still raised while the prefill budget is 256');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'max_num_batched_tokens', '1024');
+  assert.ok(issueIds(w).includes('e2-vllm'), 'still raised below 2048');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'max_num_batched_tokens', '2048');
+  assert.equal(issueIds(w).includes('e2-vllm'), false, 'static-first + 2048 clears e2-vllm');
+  WorldSim.patchFileKey(w, 'platform/gpu/fleet.yaml', 'prompt_layout', 'timestamp-first');
+  assert.ok(issueIds(w).includes('e2-vllm'), 'timestamp at token 0 alone raises e2-vllm');
+
+  const fault = WORLD_DATA.RECURRING_FAULTS.find((f) => f.id === 'fault-prefix-drop');
+  assert.equal(fault.isResolved({ 'platform/gpu/fleet.yaml': { prompt_layout: 'static-first', routing_pool: 'llmd-kv-aware' } }), true);
+  assert.equal(fault.isResolved({ 'platform/gpu/fleet.yaml': { prompt_layout: 'timestamp-first', routing_pool: 'llmd-kv-aware' } }), false);
+  assert.equal(fault.isResolved({ 'platform/gpu/fleet.yaml': { prompt_layout: 'static-first', routing_pool: 'round-robin' } }), false);
+  assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(JSON.stringify(fault) + fault.isResolved.toString()), false);
+
+  const sh = WorldSim.createDefaultWorld();
+  sh.eraIdx = 2;
+  WorldSim.patchFileKey(sh, 'platform/gpu/fleet.yaml', 'routing_pool', 'llmd-kv-aware');
+  assert.ok(WorldShell.exec(sh, 'vllm metrics').output.join(' ').includes('4%'), 'timestamp-first busts the prefix hit rate');
+  WorldSim.patchFileKey(sh, 'platform/gpu/fleet.yaml', 'prompt_layout', 'static-first');
+  assert.ok(WorldShell.exec(sh, 'vllm metrics').output.join(' ').includes('82%'), 'static-first + llm-d restores the hit rate');
+
+  // The clean Era 2 ship walkthrough can only pass e2-vllm with the new keys.
+  for (const rel of ['js/world-sim.js', 'js/world-shell.js', 'js/world-topology.js', 'js/world-npcs.js', 'data/world-eras.js']) {
+    const src = f09Src(rel);
+    assert.equal(/vllm_prefix_cache|vllm_chunked_prefill/.test(src), false, `${rel} still uses the old vllm_* keys`);
+  }
+});
+
+check('F09: Drill 3 matches vLLM reserving gpu_memory_utilization at startup', () => {
+  const d3 = INCIDENTS.find((i) => i.id === 'inc-drill-03');
+  const text = JSON.stringify(d3);
+  assert.equal(/assumed whole GPU/i.test(text), false, 'vLLM does not "assume" the GPU at runtime; it reserves its budget at startup');
+  const c3 = d3.commands.find((c) => c.id === 'd3-c3');
+  assert.ok(c3.output.includes('gpu_memory_utilization=0.50') && /reserved/i.test(c3.output) && /startup/i.test(c3.output), 'd3-c3 shows the startup reservation');
+  assert.ok(/reserv\w* .*at startup|at startup.*reserv/i.test(d3.phase3Cause.explanation), 'cause explanation states the startup reservation');
+  const lab = PagerLabs.getLab('inc-drill-03');
+  assert.equal(lab.causeHintTags.some((t) => /startup/i.test(t)), true, 'lab hint mentions the startup reservation');
+  const q = Q_M7_M10.find((x) => x.id === 'm9-q7');
+  const right = q.options[q.answer];
+  assert.ok(/startup/i.test(right) && /time-slic/i.test(right), 'm9-q7 answer covers startup reservation + time-sliced neighbour');
+  assert.ok(/reserv/i.test(q.explanation) && /startup/i.test(q.explanation));
+  assert.equal(/activation\/KV headroom/.test(q.explanation), false);
+});
+
+check('F09: no vLLM V0 terms anywhere in game text', () => {
+  const banned = [/gpu_cache_usage/, /# ?(GPU|CPU) blocks:/, /\bGPU blocks are\b/, /enable[-_]chunked[-_]prefill/i, /enableChunkedPrefill/,
+    /(?<!no-)enable[-_]prefix[-_]caching/, /vllm_prefix_cache/, /vllm_chunked_prefill/, /gpu_executor\.py/];
+  for (const rel of F09_FILES) {
+    const src = f09Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has V0 term ${bad}`);
+  }
+});
+
+// ---- F10: SLO burn alerts and eval statistics ----
+const F10_PAGE_RULE = '14.4x-1h-5m-or-6x-6h-30m';
+const F10_TICKET_RULE = '3x-24h-2h-or-1x-3d-6h';
+
+check('F10: e4-burn needs the OR\'d multi-window burn rules', () => {
+  const issueIds = (w) => WorldSim.evaluateWorld(w).issues.map((i) => i.id);
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 4;
+  assert.ok(issueIds(w).includes('e4-burn'), 'broken defaults raise e4-burn');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'page_burn_rule', '14.4x-1h-and-6x-6h');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'ticket_burn_rule', '3x-24h');
+  assert.ok(issueIds(w).includes('e4-burn'), 'the AND form without short windows still raises e4-burn');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'page_burn_rule', F10_PAGE_RULE);
+  assert.ok(issueIds(w).includes('e4-burn'), 'ticket rule without windows still raises e4-burn');
+  WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'ticket_burn_rule', F10_TICKET_RULE);
+  assert.equal(issueIds(w).includes('e4-burn'), false, 'OR\'d long+short windows clear e4-burn');
+  const gov = WORLD_DATA.WORLD_REPO_DEFAULTS['platform/ops/governance.yaml'];
+  assert.ok(gov.includes(F10_PAGE_RULE) && gov.includes(F10_TICKET_RULE), 'governance.yaml comment shows the correct rules');
+  const issue = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 4 })).issues.find((i) => i.id === 'e4-burn');
+  assert.ok(issue.detail.includes(F10_PAGE_RULE) && /\bOR\b/.test(issue.why) && /5m/.test(issue.why) && /30m/.test(issue.why), 'e4-burn explains the OR and the short windows');
+  assert.ok(f09Src('js/world-npcs.js').includes(F10_PAGE_RULE), 'Maya teaches the correct page rule');
+});
+
+check('F10: burnRate = error rate / (1 - SLO target)', () => {
+  assert.equal(WorldSim.SLO_TARGET, 0.999, 'the sim names its availability SLO');
+  const expectBurn = (m) => Number((m.errorRatePct / 100 / (1 - WorldSim.SLO_TARGET)).toFixed(1));
+  let sawSlow = false;
+  let sawFault = false;
+  for (let era = 1; era <= 5; era++) {
+    const w = WorldSim.createDefaultWorld();
+    w.eraIdx = era;
+    if (era === 3) w.activeFaults = [{ id: 'fault-xid79' }];
+    const m = WorldSim.evaluateWorld(w);
+    if (m.ttftMs > 1000) sawSlow = true;
+    if ((w.activeFaults || []).length) sawFault = true;
+    assert.equal(m.burnRate, expectBurn(m), `era ${era}: burn ${m.burnRate}x must be err ${m.errorRatePct}% / (1 - 0.999)`);
+  }
+  assert.ok(sawSlow && sawFault, 'cases include a slow TTFT and an active fault, so no extras can hide');
+  const clean = WorldSim.createDefaultWorld();
+  clean.eraIdx = 0;
+  const m0 = WorldSim.evaluateWorld(clean);
+  assert.equal(m0.burnRate, expectBurn(m0), 'zero errors means zero burn (no floor)');
+});
+
+check('F10: Mathlab eval sim pairs with McNemar and agrees with the text', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const ML = ctx.AIPE.MathLabView;
+  assert.equal(typeof ML.evalNoise, 'function', 'eval noise math is a pure, testable function');
+  const unpaired = ML.evalNoise({ cases: 690, basePct: 88, candPct: 85, paired: false });
+  assert.equal(unpaired.hiddenInNoise, true, '690 unpaired cases cannot see a 3-pt drop');
+  const paired = ML.evalNoise({ cases: 690, basePct: 88, candPct: 85, paired: true, discordantPct: 8 });
+  assert.equal(paired.hiddenInNoise, false, '690 paired cases see a 3-pt drop when 8% of cases flip');
+  const flippy = ML.evalNoise({ cases: 690, basePct: 88, candPct: 85, paired: true, discordantPct: 20 });
+  assert.equal(flippy.hiddenInNoise, true, 'pairing only helps when few cases flip between versions');
+  assert.equal(Math.ceil(ML.evalNoise({ cases: 200, basePct: 90, candPct: 85, paired: false }).requiredN), 686, '5-pt unpaired n = 686');
+  const n3 = ML.evalNoise({ cases: 200, basePct: 88, candPct: 85, paired: false }).requiredN;
+  assert.ok(n3 > 1900 && n3 < 2100, `3-pt unpaired n is ~2,000 (got ${n3})`);
+  const np = ML.evalNoise({ cases: 200, basePct: 88, candPct: 85, paired: true, discordantPct: 8 }).requiredN;
+  assert.ok(np > 650 && np < 720, `3-pt paired n at 8% discordant is ~690 (got ${np})`);
+  assert.ok(Math.abs(ML.evalNoise({ cases: 120, basePct: 88, candPct: 85, paired: false }).ci1 - 5.8) < 0.05, '120 cases at 88% = +/-5.8 pts');
+
+  ML.openSim({ simId: 'eval' });
+  const html = els['view-mathlab'].innerHTML;
+  assert.ok(/data-sim-input="evPaired"/.test(html) && /data-sim-input="evDisc"/.test(html), 'paired toggle + discordant slider are shown');
+  assert.equal(/Intervals overlap/i.test(html), false, 'the banner describes the difference test it runs');
+  assert.ok(/within noise/i.test(html), 'default 200-case 90->85 is within noise');
+});
+
+const F10_TEXT_FILES = [...F08_TEXT_FILES, ...fs.readdirSync(path.join(ROOT, 'js/views')).filter((f) => f.endsWith('.js')).map((f) => 'js/views/' + f)];
+const f10Literals = (rel) => f09Src(rel).match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|"(?:[^"\\\n]|\\.)*"/g) || [];
+
+check('F10: eval sample sizes say whether they are paired or unpaired', () => {
+  const m17 = MATH_DRILLS.find((d) => d.id === 'math-17');
+  assert.ok(/unpaired|independent/i.test(m17.prompt) && /unpaired/i.test(m17.formula), 'math-17 is the unpaired two-proportion estimate');
+  assert.ok(/McNemar/.test(m17.steps) && /discordant/i.test(m17.steps), 'math-17 explains the paired case');
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const m7text = JSON.stringify([m7.keyTakeaways, m7.formulasOrCommands, m7.checkpoint]);
+  assert.ok(/McNemar/.test(m7text) && /discordant/i.test(m7text) && /unpaired/i.test(m7text), 'M7 teaches unpaired vs paired sizing');
+  const lt41 = LIGHTNING_CARDS.find((c) => c.id === 'lt-41');
+  assert.ok(/unpaired/i.test(lt41.options[lt41.answer]), 'lt-41 answer is labelled unpaired');
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 3;
+  const e3 = WorldSim.evaluateWorld(w).issues.find((i) => /ci eval/i.test(i.title));
+  assert.ok(/unpaired/i.test(e3.why) && /5-p(oin)?t/i.test(e3.why) && /discordant|flip/i.test(e3.why), 'e3 eval issue explains unpaired 5-pt vs paired dependence');
+  // Any single string tying ~686/690/700 cases to a 3-point (88->85) drop must state the discordant-rate condition or that unpaired needs ~2,000.
+  const threePt = /(-?\b3 ?%|\b3[- ]p(oin)?ts?\b|\b3[- ]point|88 ?% ?-+> ?85)/i;
+  for (const rel of F10_TEXT_FILES) {
+    for (const lit of f10Literals(rel)) {
+      if (/\b(686|690|700)\b/.test(lit) && threePt.test(lit)) {
+        assert.ok(/discordant|flip|2,000|2000/i.test(lit), `${rel}: ties ~690 cases to a 3-pt drop without the discordant-rate condition (or the ~2,000 unpaired size): ${lit.slice(0, 120)}`);
+      }
+    }
+  }
+});
+
+check('F10: 120-case CI half-width is about +/-6 points', () => {
+  const d10 = INCIDENTS.find((i) => i.id === 'inc-drill-10');
+  const c = d10.commands.find((x) => /cases: 120/.test(x.output || ''));
+  assert.ok(/±5\.8/.test(c.output) && !/±5\.4|±4-5/.test(c.output), '120 cases at 88% give +/-5.8 pts');
+  const causeText = JSON.stringify(d10.phase3Cause || d10);
+  assert.equal(/120-case eval suite had ±5% /.test(causeText), false, 'cause option no longer says +/-5%');
+  assert.ok(/120-case eval suite had ~±6 pt/.test(causeText), 'cause option says ~+/-6 pts');
+  const lab = PagerLabs.getLab('inc-drill-10');
+  assert.ok(lab.causeHintTags.some((t) => /120 evals = ~±6 pt/.test(t)), 'lab hint says ~+/-6 pts');
+
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 3;
+  const out = WorldShell.exec(w, 'promptfoo eval').output.join('\n');
+  assert.ok(/±5\.8 pts/.test(out) && !/4\.2% noise margin/.test(out), 'promptfoo eval computes the half-width for 120 cases');
+  WorldSim.patchFileKey(w, 'platform/llmops/gateway.yaml', 'ci_eval_cases', '200');
+  assert.ok(/±4\.5 pts/.test(WorldShell.exec(w, 'promptfoo eval').output.join('\n')), 'and for 200 cases at 88%');
+  const ev = w.evidence.find((e) => e.id === 'ev-eval-power');
+  assert.ok(ev && !/4\.2% noise/.test(ev.summary), 'evidence summary uses the computed half-width');
+});
+
+check('F10: no AND burn rule, ad-hoc burn formula or stale eval noise figures', () => {
+  const banned = [/14\.4x-1h-and-6x-6h/, /errorRatePct \* 4\.8/, /Intervals overlap/i, /±5\.4% 95% CI/, /4\.2% noise margin/, /120 evals = ~5%/,
+    /120-case eval suite had ±5%/, /686 paired before-vs-after/];
+  for (const rel of F10_TEXT_FILES) {
+    const src = f09Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
+  }
+});
+
+// ---- F11: GPU and Kubernetes facts ----
+check('F11: L4 pool cannot clear isolation with mig', () => {
+  const issueIds = (w) => WorldSim.evaluateWorld(w).issues.map((i) => i.id);
+  const fleet = 'platform/gpu/fleet.yaml';
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 2;
+  WorldSim.patchFileKey(w, fleet, 'gpu_isolation', 'mig');
+  assert.ok(issueIds(w).includes('e2-mig'), 'H100 MIG alone leaves the L4 pool time-sliced');
+  WorldSim.patchFileKey(w, fleet, 'l4_isolation', 'mig');
+  assert.ok(issueIds(w).includes('e2-mig'), 'L4 has no MIG, so l4_isolation: mig does not clear it');
+  WorldSim.patchFileKey(w, fleet, 'l4_isolation', 'whole');
+  assert.equal(issueIds(w).includes('e2-mig'), false, 'H100 MIG + whole L4 clears e2-mig');
+  WorldSim.patchFileKey(w, fleet, 'gpu_isolation', 'time-slicing');
+  assert.ok(issueIds(w).includes('e2-mig'), 'a time-sliced H100 pool still raises e2-mig');
+  const issue = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 2 })).issues.find((i) => i.id === 'e2-mig');
+  assert.ok(/l4_isolation: whole/.test(issue.detail) && /L4 has no MIG/.test(issue.why), 'e2-mig explains the L4 rule');
+  const era2 = (WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS)[2];
+  assert.equal(era2.canonicalStack.files[fleet].l4_isolation, 'whole', 'Era 2 Canonical Stack isolates L4 as whole GPUs');
+  const tpl = WORLD_DATA.WORLD_REPO_DEFAULTS[fleet];
+  assert.ok(/^l4_isolation: time-slicing$/m.test(tpl) && /L4 has no MIG/.test(tpl), 'fleet.yaml template has the L4 key and rule');
+  assert.ok(/'l4_isolation'/.test(f09Src('js/world-topology.js')), 'rack topology can edit l4_isolation');
+  assert.ok(/l4_isolation: whole/.test(f09Src('js/world-npcs.js')), 'Lukas teaches whole-GPU L4 isolation');
+});
+
+check('F11: CUDA incident is a major mismatch and explains minor-version compat', () => {
+  const inc = INCIDENTS.find((i) => i.id === 'inc-case-cudadriver');
+  const txt = JSON.stringify(inc);
+  assert.ok(/CUDA_VERSION=13\.0/.test(txt) && /CUDA 13\.0/.test(txt), 'the new image is CUDA 13.0 (major version past the 12.4 driver)');
+  assert.ok(/minor-version compat/i.test(inc.phase3Cause.explanation) && /PTX/.test(inc.phase3Cause.explanation), 'cause explains minor-version compat and PTX JIT');
+  assert.equal(/12\.4` cannot run `12\.8|12\.8 runtime while host/.test(txt), false, 'no longer claims 12.8 cannot run on a 12.4 driver');
+  const lab = PagerLabs.getLab('inc-case-cudadriver');
+  assert.ok(JSON.stringify(lab).includes('nvidia/cuda:13.0') && !/12\.8-runtime \(too new/.test(JSON.stringify(lab)), 'pager lab broken image is CUDA 13.0');
+  const m4 = JSON.stringify(MODULES.find((m) => m.id === 'm4'));
+  assert.ok(/minor-version compat/i.test(m4) && !/driver 12\.4 vs image 12\.8 mismatches fail/.test(m4), 'M4 explains minor-version compat');
+  assert.equal(/`12\.4` vs `12\.8` crash/.test(f09Src('data/career-codex.js')), false, 'codex no longer calls 12.4 vs 12.8 a crash');
+});
+
+check('F11: FSDP hang accounts for the NCCL watchdog', () => {
+  const inc = INCIDENTS.find((i) => i.drillNumber === 'Drill 8');
+  const clue = inc.commands.find((c) => /timedelta\(hours=2\)/.test(c.output));
+  assert.ok(clue && /init_process_group/.test(clue.output), 'a clue shows the job raised the process-group timeout to 2h');
+  assert.ok(/watchdog/i.test(inc.phase3Cause.explanation) && /10 min/.test(inc.phase3Cause.explanation), 'cause explains why the 10-min default watchdog has not fired');
+  const prev = inc.phase5Prevention[0].text;
+  assert.ok(/default/.test(prev) && /10 min/.test(prev) && /NCCL_DEBUG=INFO/.test(prev), 'prevention keeps the ~10 min default watchdog and NCCL_DEBUG=INFO');
+});
+
+check('F11: no text claims kindnet ignores NetworkPolicy', () => {
+  const banned = [/kindnet\)? (CNI )?(ignores|does not enforce)/i, /kind default CNI/i, /kind's default CNI ignores/i, /kind\\'s default CNI/i];
+  for (const rel of F08_TEXT_FILES) {
+    const src = f09Src(rel);
+    for (const bad of banned) assert.equal(bad.test(src), false, `${rel} still has ${bad}`);
+  }
+  const q = ALL_QUESTIONS.find((x) => x.id === 'm2-q6');
+  assert.ok(/Flannel/.test(q.prompt + q.options[q.answer]) && /v0\.24/.test(q.explanation), 'm2-q6 uses Flannel and notes kind >= v0.24 kindnet enforces policy');
+  const lt = LIGHTNING_CARDS.find((c) => c.id === 'lt-16');
+  assert.ok(/Flannel/.test(JSON.stringify(lt)), 'lt-16 uses Flannel');
+  assert.ok(/Flannel/.test(JSON.stringify(MODULES.find((m) => m.id === 'm2'))), 'M2 names Flannel as the non-enforcing CNI');
+});
+
+check('F11: MIG lists include 4g.40gb and 1g.20gb and say Blackwell differs', () => {
+  const lists = [JSON.stringify(MODULES.find((m) => m.id === 'm4')), f09Src('data/career-codex.js')];
+  for (const src of lists) {
+    const line = src.split(/\n|",/).find((l) => /1g\.10gb/.test(l));
+    assert.ok(line, 'a MIG profile list exists');
+    assert.ok(/4g\.40gb/.test(line) && /1g\.20gb/.test(line), 'list includes 1g.20gb and 4g.40gb');
+    assert.ok(/H200/.test(line) && /Blackwell/.test(line) && /differ/.test(line), 'H200/Blackwell are MIG-capable with different profiles');
+  }
+});
+
+check('F11: one GPU taint value', () => {
+  for (const rel of F08_TEXT_FILES) assert.equal(/nvidia\.com\/gpu=true/.test(f09Src(rel)), false, `${rel} still uses nvidia.com/gpu=true`);
+  assert.ok(/nvidia\.com\/gpu=present:NoSchedule/.test(JSON.stringify(INCIDENTS.find((i) => i.drillNumber === 'Drill 7'))), 'Drill 7 shows the present taint');
+});
+
+check('F11: XID 79 auto-taint credited to DCGM health checks / node-problem-detector', () => {
+  const credit = /DCGM health checks?.{0,40}node-problem-detector|node-problem-detector.{0,40}DCGM health/i;
+  const xid = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 2 })).issues.find((i) => i.id === 'e2-xid79');
+  assert.ok(credit.test(xid.why), 'e2-xid79 credits DCGM health checks + node-problem-detector');
+  const runbook = Object.values(WORLD_DATA.WORLD_RUNBOOKS).join('\n').split('\n').find((l) => /Watch `XID 79`/.test(l));
+  assert.ok(runbook && credit.test(runbook), 'GPU runbook credits DCGM health checks + node-problem-detector');
+  const codex = f09Src('data/career-codex.js');
+  assert.ok(/XID 79 Auto-Taint \(DCGM health \/ node-problem-detector\)/.test(codex), 'codex artifact credits the auto-taint');
+  assert.equal(/GPU Operator[^'\n]*auto-taint|cordon node immediately on XID 79/i.test(f09Src('js/visuals.js')), false, 'visuals do not fold XID 79 auto-taint into the GPU Operator box');
+});
+
+check('F11: InferencePool credited to Gateway API Inference Extension', () => {
+  for (const rel of F08_TEXT_FILES) {
+    const src = f09Src(rel);
+    assert.equal(/llm-d`? `?InferencePool|llm-d InferencePool|\(`llm-d`, CNCF/.test(src), false, `${rel} still credits InferencePool to llm-d`);
+  }
+  const ext = /Gateway API Inference Extension/;
+  const issue = WorldSim.evaluateWorld(Object.assign(WorldSim.createDefaultWorld(), { eraIdx: 2 })).issues.find((i) => i.id === 'e2-llmd');
+  assert.ok(ext.test(issue.detail + issue.why) && /llm-d/.test(issue.why), 'e2-llmd credits the Inference Extension and llm-d on top');
+  assert.ok(ext.test(f09Src('data/career-codex.js')), 'codex credits the Inference Extension');
+  assert.ok(ext.test(Object.values(WORLD_DATA.WORLD_RUNBOOKS).join('\n')), 'serving runbook credits the Inference Extension');
+});
+
+check('F11: kubeadm join shows --discovery-token-ca-cert-hash', () => {
+  const src = f09Src('js/beginner-guide.js') + f09Src('js/world-npcs.js');
+  const shown = src.match(/kubeadm join 10\.0\.0\.1:6443[^'"]*/g) || [];
+  assert.ok(shown.length >= 4, 'guide shows the join command in several places');
+  for (const cmd of shown) assert.ok(/--discovery-token-ca-cert-hash sha256:/.test(cmd), `shown join lacks the CA hash: ${cmd}`);
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 0;
+  BeginnerGuide.evaluateStage0Interaction(w, 's0-k8s-cp', 0, { cmd: 'kubeadm init' });
+  const res = BeginnerGuide.evaluateStage0Interaction(w, 's0-k8s-worker', 1, { cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel' });
+  assert.notEqual(res && res.ok, false, 'a bare kubeadm join is still accepted (lenient matcher)');
+});
+
+check('F11: pickle incident shows weights_only=False and the 2.6 default', () => {
+  const inc = INCIDENTS.find((i) => i.id === 'inc-case-pickle');
+  assert.ok(inc.commands.some((c) => /weights_only=False/.test(c.output)), 'a clue shows the loader opted out with weights_only=False');
+  const txt = inc.phase3Cause.explanation + JSON.stringify(inc.phase5Prevention);
+  assert.ok(/PyTorch 2\.6/.test(txt) && /weights_only=True/.test(txt), 'explains the PyTorch 2.6+ weights_only=True default');
+  assert.ok(/safetensors/.test(inc.phase5Prevention[0].text), 'safetensors-only stays the rule');
+});
+
+check('F11: Era 0 version strings come from one constant and match it', () => {
+  // Verified 2026-12-02 on kubernetes.io/releases, github.com/cilium/cilium/releases, NVIDIA CUDA + R620 data center driver notes.
+  const V = BeginnerGuide.ERA0_VERSIONS;
+  assert.deepEqual(V, { kubernetes: 'v1.37.3', cilium: 'v1.20.5', driver: '620.70.10', cuda: '13.5' }, 'Era 0 versions are current');
+  const guide = f09Src('js/beginner-guide.js');
+  const defLine = guide.split('\n').find((l) => /ERA0_VERSIONS = \{/.test(l));
+  const rest = guide.replace(defLine, '');
+  for (const bad of [/v1\.3\d\.\d/, /v1\.1\d\b/, /550\.54/, /CUDA 12\.4/, /\b620\.70/, /CUDA 13\.5/, /v1\.37/, /v1\.20/]) {
+    assert.equal(bad.test(rest), false, `beginner-guide.js hardcodes ${bad} outside ERA0_VERSIONS`);
+  }
+  assert.equal(/K8s v1\.\d+/.test(f09Src('js/visuals.js')), false, 'visuals read the Kubernetes version from ERA0_VERSIONS');
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 0;
+  const shown = JSON.stringify(BeginnerGuide) + JSON.stringify(w);
+  const out = [];
+  for (const id of Object.keys(BeginnerGuide)) if (Array.isArray(BeginnerGuide[id]) || typeof BeginnerGuide[id] === 'object') out.push(JSON.stringify(BeginnerGuide[id]));
+  const all = shown + out.join('');
+  assert.ok(all.includes('Driver ' + V.driver) && all.includes('CUDA ' + V.cuda), 'nvidia-smi output uses the constant');
+  assert.ok(all.includes(V.kubernetes) && all.includes('Cilium CNI ' + V.cilium), 'kubectl/cilium output uses the constant');
+});
+
+// ---- F12: EU AI Act scope ----
+const F12_SCREENING = /(CV|applicant)[- ]screening|screens? job applicants/i;
+function f12Block(rel, startRe) {
+  const src = f09Src(rel);
+  const i = src.search(startRe);
+  assert.ok(i >= 0, `${rel} has ${startRe}`);
+  const tail = src.slice(i);
+  const end = tail.search(/\n\s*[\]}]/);
+  return end < 0 ? tail.slice(0, 4000) : tail.slice(0, end);
+}
+function f12EuIssue(eraIdx, retention, art25) {
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = eraIdx;
+  if (retention !== undefined) WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'audit_retention_months', retention);
+  if (art25 !== undefined) WorldSim.patchFileKey(w, 'platform/ops/governance.yaml', 'art25_provider_check', art25);
+  return WorldSim.evaluateWorld(w).issues.find((i) => i.id === 'e4-euai');
+}
+
+check('F12: Art. 26(6) is tied to the high-risk hiring-screening deployer', () => {
+  for (const rel of F08_TEXT_FILES) {
+    if (rel === 'js/visuals.js') continue; // diagram labels only
+    const src = f09Src(rel);
+    if (!/26\s?\(6\)/.test(src)) continue;
+    assert.ok(/high-risk/i.test(src), `${rel} cites Art. 26(6) without saying the system is high-risk`);
+    assert.ok(F12_SCREENING.test(src), `${rel} cites Art. 26(6) without the applicant-screening use case`);
+  }
+  const issue = f12EuIssue(4);
+  assert.ok(issue, 'default Era 4 world raises e4-euai');
+  assert.ok(/high-risk/i.test(issue.why) && /Annex III/.test(issue.why) && /deployer/i.test(issue.why) && F12_SCREENING.test(issue.why + issue.symptom), 'e4-euai why names the high-risk Annex III deployer case');
+  const npc = f12Block('js/world-npcs.js', /id: 'k-eu-ai-act'/);
+  assert.ok(/high-risk/i.test(npc) && F12_SCREENING.test(npc) && /internal policy/i.test(npc), 'Lukas explains the high-risk tenant and the platform-wide policy');
+  const runbook = f12Block('data/world-eras.js', /# FinOps, Multi-Window SRE Burn Alerts/);
+  assert.ok(/Annex III/.test(runbook) && F12_SCREENING.test(runbook), 'Era 4 runbook names the Annex III screening tenant');
+  assert.ok(f12EuIssue(4, '5', 'true'), '5 months still raises e4-euai');
+  assert.ok(f12EuIssue(4, '6', 'false'), 'art25_provider_check false still raises e4-euai');
+  assert.equal(f12EuIssue(4, '6', 'true'), undefined, '6 months + check clears e4-euai');
+});
+
+check('F12: Art. 25 is the high-risk value chain; GPAI fine-tunes cite Art. 53', () => {
+  const art25 = /Art(?:icle)?\.?\s?25\b|art25/g;
+  for (const rel of F08_TEXT_FILES) {
+    const src = f09Src(rel);
+    let m;
+    while ((m = art25.exec(src))) {
+      const rest = src.slice(m.index + m[0].length);
+      const end = rest.search(/[.;](?=\s|'|`|$)/);
+      const sentence = m[0] + rest.slice(0, end < 0 ? 200 : end);
+      assert.equal(/GPAI|fine-?tun|weights/i.test(sentence), false, `${rel} ties Art. 25 to GPAI/fine-tuning: "${sentence}"`);
+    }
+  }
+  const gpai = (txt) => /GPAI/.test(txt) && /Art\. 53/.test(txt) && /one third/i.test(txt);
+  const m8 = MODULES.find((m) => m.id === 'm8');
+  const sources = {
+    'Lukas k-eu-ai-act': f12Block('js/world-npcs.js', /id: 'k-eu-ai-act'/),
+    'Era 4 runbook': f12Block('data/world-eras.js', /# FinOps, Multi-Window SRE Burn Alerts/),
+    'Codex Era 4 bullets': f12Block('data/career-codex.js', /SRE Burn Rules, OpenCost FinOps, Supply Chain & EU AI Act/),
+    'M8 takeaways': JSON.stringify(m8.keyTakeaways),
+    'e4-euai why': f12EuIssue(4).why
+  };
+  for (const [name, txt] of Object.entries(sources)) assert.ok(gpai(txt), `${name} explains GPAI fine-tunes via Art. 53 and the one-third compute rule`);
+  for (const name of ['Lukas k-eu-ai-act', 'Era 4 runbook', 'e4-euai why']) assert.ok(/Art\. 25|Article 25/.test(sources[name]) && /high-risk/i.test(sources[name]), `${name} keeps Art. 25 for the high-risk system`);
+  const q = ALL_QUESTIONS.find((x) => x.id === 'm8-q10');
+  assert.ok(/put(s|ting)? (it )?into service/i.test(q.explanation) && /one third/i.test(q.explanation), 'm8-q10 explains own-use provider and the GPAI compute rule');
+});
+
+check('F12: EU AI Act dates incl. the adopted Digital Omnibus', () => {
+  const m8 = MODULES.find((m) => m.id === 'm8');
+  const sources = {
+    'Era 4 runbook': f12Block('data/world-eras.js', /# FinOps, Multi-Window SRE Burn Alerts/),
+    'Codex Era 4 bullets': f12Block('data/career-codex.js', /SRE Burn Rules, OpenCost FinOps, Supply Chain & EU AI Act/),
+    'M8 takeaways': JSON.stringify(m8.keyTakeaways)
+  };
+  for (const [name, txt] of Object.entries(sources)) {
+    for (const d of ['2 Aug 2025', '2 Aug 2027', '2 Dec 2027', '2 Aug 2028', 'Digital Omnibus']) assert.ok(txt.includes(d), `${name} states ${d}`);
+    assert.ok(/adopted/i.test(txt), `${name} says the Digital Omnibus was adopted`);
+  }
+  for (const rel of F08_TEXT_FILES) assert.equal(/proposed Digital Omnibus|Digital Omnibus proposal/i.test(f09Src(rel)), false, `${rel} still calls the Omnibus proposed`);
+  assert.ok(/2 Dec 2027/.test(f12EuIssue(4).why), 'e4-euai says when the high-risk duties apply');
+});
+
+// ---- F13: realistic Persistent Stack deploy loop ----
+const F13_HEX64 = /@sha256:[0-9a-f]{64}\b/;
+function f13Issue(w, id) { return WorldSim.evaluateWorld(w).issues.find((i) => i.id === id); }
+function f13World(eraIdx = 1) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
+
+check('F13: digest pinning needs a full 64-hex sha256', () => {
+  const w = f13World();
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:9f2a');
+  assert.ok(f13Issue(w, 'e1-digest'), 'a 4-hex digest still raises e1-digest');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:' + 'A'.repeat(64));
+  assert.ok(f13Issue(w, 'e1-digest'), 'uppercase hex is not a valid digest');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', 'python:3.12-slim@sha256:' + '0123456789abcdef'.repeat(4));
+  assert.equal(f13Issue(w, 'e1-digest'), undefined, 'a full 64-hex digest clears e1-digest');
+  const fix = WorldSim.getGuidedFix('e1-digest');
+  assert.ok(F13_HEX64.test(fix.value), 'guided fix pins a full digest');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'BASE_IMAGE', fix.value);
+  assert.equal(f13Issue(w, 'e1-digest'), undefined, 'the guided fix value clears e1-digest');
+  for (const rel of ['js/world-sim.js', 'data/world-eras.js']) {
+    assert.equal(/@sha256:[0-9a-f]{1,63}(?![0-9a-f])/.test(f09Src(rel).replace(/@sha256:\.\.\./g, '')), false, `${rel} still shows a truncated digest example`);
+  }
+});
+
+check('F13: runtime settings live where they live in a real cluster', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const w = f13World();
+  const df = kv(w.files['apps/proxy/Dockerfile']);
+  const k8s = kv(w.files['platform/k8s/deployment.yaml']);
+  for (const k of ['CPU_QUOTA_CORES', 'OMP_NUM_THREADS', 'ULIMIT_NOFILE']) assert.equal(df[k], undefined, `Dockerfile no longer carries ${k}`);
+  assert.equal(df.NOFILE_SOFT_LIMIT, '1024', 'Dockerfile entrypoint soft nofile limit starts at 1024');
+  assert.equal(k8s.cpu_limit_cores, '1', 'deployment.yaml carries resources.limits.cpu');
+  assert.equal(k8s.proxy_workers, '8', 'deployment.yaml carries the uvicorn worker count');
+
+  const cg = f13Issue(w, 'e1-cgroup');
+  assert.ok(cg && cg.file === 'platform/k8s/deployment.yaml', 'CPU throttling is a deployment.yaml issue');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'cpu_limit_cores', '4');
+  assert.ok(f13Issue(w, 'e1-cgroup'), '8 workers on a 4-core limit still throttle');
+  WorldSim.patchFileKey(w, 'platform/k8s/deployment.yaml', 'proxy_workers', '4');
+  assert.equal(f13Issue(w, 'e1-cgroup'), undefined, '4 workers on a 4-core limit clear throttling');
+  const cgFix = WorldSim.getGuidedFix('e1-cgroup');
+  assert.equal(cgFix.file, 'platform/k8s/deployment.yaml');
+  assert.deepEqual([cgFix.key, ...cgFix.extraPatches.map((x) => x.key)], ['cpu_limit_cores', 'proxy_workers']);
+
+  assert.ok(f13Issue(w, 'e1-fd'), 'soft limit 1024 raises e1-fd');
+  WorldSim.patchFileKey(w, 'apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', '65536');
+  assert.equal(f13Issue(w, 'e1-fd'), undefined, 'soft limit 65536 clears e1-fd');
+  assert.equal(WorldSim.getGuidedFix('e1-fd').key, 'NOFILE_SOFT_LIMIT');
+  assert.ok(/ulimit -n/.test(f13Issue(f13World(), 'e1-fd').why) && /exec/.test(f13Issue(f13World(), 'e1-fd').why) && /no .*field|has no/i.test(f13Issue(f13World(), 'e1-fd').why), 'e1-fd explains the entrypoint ulimit and that Kubernetes has no nofile field');
+
+  const old = f13World();
+  old.files['apps/proxy/Dockerfile'] = 'BASE_IMAGE=python:3.12-slim\nULIMIT_NOFILE=65536\nCPU_QUOTA_CORES=4\nOMP_NUM_THREADS=2';
+  old.workingFiles = { ...old.files, 'apps/proxy/Dockerfile': 'BASE_IMAGE=python:3.12-slim\nULIMIT_NOFILE=4096\nCPU_QUOTA_CORES=2\nOMP_NUM_THREADS=8' };
+  old.timelineNodes = [{ eraIdx: 1, snapshot: { files: { ...old.files }, workingFiles: { ...old.files } } }];
+  const mig = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(old)));
+  const mdf = kv(mig.files['apps/proxy/Dockerfile']);
+  const mk8s = kv(mig.files['platform/k8s/deployment.yaml']);
+  assert.equal(mdf.NOFILE_SOFT_LIMIT, '65536', 'old ULIMIT_NOFILE value is kept');
+  assert.equal(mdf.CPU_QUOTA_CORES, undefined);
+  assert.equal(mdf.OMP_NUM_THREADS, undefined);
+  assert.equal(mk8s.cpu_limit_cores, '4');
+  assert.equal(mk8s.proxy_workers, '2');
+  assert.equal(kv(mig.workingFiles['platform/k8s/deployment.yaml']).proxy_workers, '8', 'Working Tree values migrate too');
+  assert.equal(kv(mig.timelineNodes[0].snapshot.files['platform/k8s/deployment.yaml']).cpu_limit_cores, '4', 'Timeline snapshots migrate too');
+  assert.equal(JSON.stringify(WorldSim.hydrateWorld(JSON.parse(JSON.stringify(mig))).files), JSON.stringify(mig.files), 'migration is idempotent');
+
+  const allowed = new Set(['data/incidents.js', 'js/pager-labs.js']);
+  for (const rel of F08_TEXT_FILES) {
+    if (allowed.has(rel)) continue;
+    const src = f09Src(rel).replace(/LEGACY_CONTAINER_KEYS[\s\S]*?\];/, '');
+    assert.equal(/CPU_QUOTA_CORES|OMP_NUM_THREADS|ULIMIT_NOFILE/.test(src), false, `${rel} still names a moved Dockerfile setting`);
+  }
+});
+
+function f13Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
+const F13_DEPLOY = 'platform/k8s/deployment.yaml';
+const F13_DF = 'apps/proxy/Dockerfile';
+
+check('F13: Dockerfile edits ship by build, push and a digest bump in deployment.yaml', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const w = f13World();
+  const liveImage = kv(w.files[F13_DEPLOY]).image;
+  assert.ok(/^ghcr\.io\/kestrel\/proxy:v1@sha256:[0-9a-f]{64}$/.test(liveImage), 'deployment.yaml pins the running image by digest');
+
+  const setOut = f13Sh(w, 'set apps/proxy/Dockerfile RUN_USER 10001');
+  assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile/.test(setOut), false, 'the hint never suggests applying a Dockerfile');
+  assert.ok(/docker build/.test(setOut) && /docker push/.test(setOut) && /image/.test(setOut), 'the hint names build, push and the image bump');
+  const echoOut = f13Sh(w, 'echo "SSE_KEEPALIVE_SEC=15" >> apps/proxy/Dockerfile');
+  assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile/.test(echoOut), false);
+
+  const dfApply = f13Sh(w, 'kubectl apply -f apps/proxy/Dockerfile');
+  assert.ok(/not a Kubernetes manifest/i.test(dfApply) && /Kind/.test(dfApply), 'applying a Dockerfile fails like kubectl does');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, 'root', 'nothing reached the Live Cluster');
+
+  f13Sh(w, 'docker build -t ghcr.io/kestrel/proxy:v2 .');
+  const pushOut = f13Sh(w, 'docker push ghcr.io/kestrel/proxy:v2');
+  const digest = (pushOut.match(/digest: sha256:([0-9a-f]{64})/) || [])[1];
+  assert.ok(digest, 'docker push prints a full 64-hex digest');
+  const ref = 'ghcr.io/kestrel/proxy:v2@sha256:' + digest;
+  assert.ok(pushOut.includes('set platform/k8s/deployment.yaml image ' + ref), 'docker push prints the bump command');
+  assert.ok(WorldShell.autocomplete('set platform/k8s/deployment.yaml image ', w).some((c) => c.includes(ref)), 'tab completion offers the pushed ref');
+
+  const noBump = f13Sh(w, 'kubectl apply -f .');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, 'root', 'applying without the bump does not change the running image');
+  assert.ok(/image:/.test(noBump), 'apply explains the Dockerfile ships through image:');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml image ghcr.io/kestrel/proxy:v9@sha256:' + 'e'.repeat(64));
+  const pullFail = f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.ok(/ImagePullBackOff/.test(pullFail), 'an image that is not in the registry fails to pull');
+  assert.equal(kv(w.files[F13_DEPLOY]).image, liveImage, 'a failed pull leaves the live image');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml image ' + ref);
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(kv(w.files[F13_DEPLOY]).image, ref, 'the bumped image is live');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, '10001', 'the running container now has the Dockerfile edits');
+  assert.equal(kv(w.files[F13_DF]).SSE_KEEPALIVE_SEC, '15');
+  assert.deepEqual(WorldSim.getUnappliedFiles(w), [], 'Working Tree matches the Live Cluster');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml image ' + liveImage);
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(kv(w.files[F13_DF]).RUN_USER, 'root', 'rolling back the digest runs the old image again');
+
+  const b1 = WorldSim.buildWorkingImage(f13World(), 'ghcr.io/kestrel/proxy:v2').digest;
+  const b2 = WorldSim.buildWorkingImage(f13World(), 'ghcr.io/kestrel/proxy:v2').digest;
+  assert.equal(b1, b2, 'the same Dockerfile builds the same digest');
+  for (const rel of ['js/world-shell.js', 'js/world-sim.js']) {
+    assert.equal(/kubectl apply -f apps\/proxy\/Dockerfile|sha256:9f2a88c1e4\.\.\./.test(f09Src(rel)), false, `${rel} still suggests applying a Dockerfile or prints a truncated digest`);
+  }
+});
+
+function f13Ticks(w, seconds) { for (let t = 0; t < seconds * 10; t++) WorldSim.tick(w, 0.1, { stateApi: State }); }
+function f13ArgoWorld() {
+  const w = f13World();
+  w.started = true;
+  f13Sh(w, 'set platform/k8s/deployment.yaml gitops_sync argocd');
+  f13Sh(w, 'git add .');
+  f13Sh(w, 'git commit -m "hand the cluster to argo"');
+  const pushOut = f13Sh(w, 'git push');
+  assert.ok(/kubectl apply/.test(pushOut), 'pushing argocd before Argo runs says to apply once');
+  assert.equal(WorldSim.isArgoActive(w), false, 'Argo CD is not active until the cluster runs it');
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(WorldSim.isArgoActive(w), true, 'Argo CD is active once live and origin/main both say argocd');
+  return w;
+}
+
+check('F13: Argo CD syncs origin/main and self-heal reverts manual drift', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const solo = f13World();
+  solo.started = true;
+  WorldSim.patchFileKey(solo, F13_DEPLOY, 'gitops_sync', 'argocd');
+  assert.equal(WorldSim.isArgoActive(solo), false, 'live argocd alone (not in origin/main) is not an active Argo CD');
+
+  const w = f13ArgoWorld();
+  f13Sh(w, 'set Makefile BILLING_ALERT_EUR 50');
+  f13Sh(w, 'git add .');
+  f13Sh(w, 'git commit -m "billing"');
+  f13Sh(w, 'git push');
+  assert.equal(kv(w.files['Makefile']).BILLING_ALERT_EUR, '50', 'a pushed change syncs to the Live Cluster');
+  f13Ticks(w, 8);
+  assert.equal(kv(w.files['Makefile']).BILLING_ALERT_EUR, '50', 'a pushed change is not reverted');
+
+  f13Sh(w, 'set platform/k8s/deployment.yaml startupProbe_sec 300');
+  const applyOut = f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.ok(/Argo CD/.test(applyOut) && /origin\/main/.test(applyOut), 'a manual apply under Argo CD warns about self-heal');
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'the manual apply is live at first');
+  f13Ticks(w, 3);
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'not reverted before ~5 sim-seconds');
+  f13Ticks(w, 3);
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '10', 'self-heal reverts the drift to origin/main');
+  assert.equal(kv(w.workingFiles[F13_DEPLOY]).startupProbe_sec, '300', 'the Working Tree keeps the edit');
+  assert.ok(w.notifications.some((n) => n.npcId === 'maya' && /drift/i.test(n.text) && /git push/.test(n.text)), 'Maya explains drift and says to commit and push');
+
+  const paused = f13ArgoWorld();
+  f13Sh(paused, 'set Makefile CLOUD_VM full-vm');
+  f13Sh(paused, 'kubectl apply -f Makefile');
+  paused.simSpeed = 0;
+  f13Ticks(paused, 10);
+  assert.equal(kv(paused.files['Makefile']).CLOUD_VM, 'full-vm', 'a paused sim does not self-heal');
+
+  const fixed = f13ArgoWorld();
+  f13Sh(fixed, 'set Makefile CLOUD_VM full-vm');
+  f13Sh(fixed, 'kubectl apply -f Makefile');
+  f13Sh(fixed, 'git add .');
+  f13Sh(fixed, 'git commit -m "vm"');
+  f13Sh(fixed, 'git push');
+  f13Ticks(fixed, 8);
+  assert.equal(kv(fixed.files['Makefile']).CLOUD_VM, 'full-vm', 'pushing the hotfix before self-heal keeps it');
+
+  const old = WorldSim.hydrateWorld(JSON.parse(JSON.stringify({ ...f13World(), deployState: { gitStaged: [], gitCommitted: [] } })));
+  WorldSim.ensureWorkingTree(old);
+  assert.equal(old.deployState.originFiles[F13_DEPLOY], old.files[F13_DEPLOY], 'older saves start with origin/main = Live Cluster');
+});
+
+check('F13: rack inspector edits go to the Working Tree', () => {
+  const kv = (txt) => WorldSim.parseKeyValues(txt);
+  const Stations = require(path.join(ROOT, 'js/views/world-stations.js'));
+  const w = f13World();
+  w.started = true;
+  let rendered = 0;
+  const el = makeEl('topo', { 'data-file': F13_DEPLOY, 'data-key': 'startupProbe_sec' });
+  el.getAttribute = (k) => el.attrs[k];
+  el.value = '300';
+  assert.equal(Stations.handleAction('world-topo-num', el, w, { renderStationOnly() { rendered += 1; } }), true);
+  assert.equal(kv(w.workingFiles[F13_DEPLOY]).startupProbe_sec, '300', 'the edit lands in the Working Tree');
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '10', 'the Live Cluster is unchanged');
+  assert.ok(WorldSim.getUnappliedFiles(w).includes(F13_DEPLOY), 'the file is unapplied');
+  assert.ok(rendered > 0, 'the station re-renders');
+  const html = WorldTopology.renderInspectorHtml(w, 'proxy');
+  assert.ok(/value="300"/.test(html), 'the inspector shows the Working Tree value');
+  assert.ok(/unapplied/i.test(html) && /kubectl apply/.test(html) && /git push/.test(html), 'the inspector says how to roll the edit out');
+  assert.equal(/unapplied/i.test(WorldTopology.renderInspectorHtml(f13World(), 'proxy')), false, 'a clean Working Tree shows no unapplied note');
+  f13Sh(w, 'kubectl apply -f platform/k8s/deployment.yaml');
+  assert.equal(kv(w.files[F13_DEPLOY]).startupProbe_sec, '300', 'applying rolls the inspector edit out');
+});
+
+// ---- F14: consistency and integrity cleanup ----
+function f14World(eraIdx) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
+function f14Issue(w, id) { return WorldSim.evaluateWorld(w).issues.find((i) => i.id === id); }
+function f14Fault(id) { return WORLD_DATA.RECURRING_FAULTS.find((f) => f.id === id); }
+const F14_THRESHOLD_CASES = [
+  { key: 'checkpoint_interval_min', era: 3, file: 'platform/train/kueue-mlflow.yaml', rule: 'e3-young', fault: 'fault-spot-preempt',
+    base: { 'platform/train/kueue-mlflow.yaml': { checkpoint_write: 'atomic-last3' } } },
+  { key: 'mcp_max_steps', era: 3, file: 'platform/llmops/gateway.yaml', rule: 'e3-mcp', fault: 'fault-mcp-loop',
+    base: { 'platform/llmops/gateway.yaml': { team_budget_cap_eur: '300' } } },
+  { key: 'team_budget_cap_eur', era: 3, file: 'platform/llmops/gateway.yaml', rule: 'e3-mcp', fault: 'fault-mcp-loop',
+    base: { 'platform/llmops/gateway.yaml': { mcp_max_steps: '8' } } },
+  { key: 'cpu_limit_cores', era: 2, file: 'platform/k8s/deployment.yaml', rule: 'e1-cgroup', fault: 'fault-oom137',
+    base: { 'platform/k8s/deployment.yaml': { proxy_workers: '2' }, 'apps/proxy/Dockerfile': { NOFILE_SOFT_LIMIT: '65536', ENTRYPOINT_FORM: 'exec' } } },
+  { key: 'preStop_sleep_sec', era: 1, file: 'platform/k8s/deployment.yaml', rule: 'e1-drain', fault: null,
+    base: { 'platform/k8s/deployment.yaml': { pdb_min_available: '1' } } }
+];
+function f14Probe(c, value) {
+  const w = f14World(c.era);
+  for (const [file, kvs] of Object.entries(c.base)) for (const [k, v] of Object.entries(kvs)) WorldSim.patchFileKey(w, file, k, v);
+  WorldSim.patchFileKey(w, c.file, c.key, String(value));
+  const ruleFires = !!f14Issue(w, c.rule);
+  const faultOpen = c.fault ? !f14Fault(c.fault).isResolved(WorldSim.parseAllFiles(w.files), w) : null;
+  return { ruleFires, faultOpen };
+}
+
+check('F14: every fault threshold equals its issue threshold', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.ok(T, 'data/world-eras.js exports WORLD_THRESHOLDS');
+  assert.deepEqual(
+    Object.fromEntries(F14_THRESHOLD_CASES.map((c) => [c.key, [T[c.key].min, T[c.key].max ?? null, T[c.key].target]])),
+    { checkpoint_interval_min: [45, 65, 54], mcp_max_steps: [4, 12, 8], team_budget_cap_eur: [250, 400, 300], cpu_limit_cores: [4, null, 4], preStop_sleep_sec: [10, null, 15] },
+    'canonical ranges agreed in grilling'
+  );
+  for (const c of F14_THRESHOLD_CASES) {
+    const t = T[c.key];
+    const inside = [t.min, t.target].concat(t.max != null ? [t.max] : []);
+    const outside = [t.min - 1].concat(t.max != null ? [t.max + 1] : []);
+    for (const v of inside) {
+      const r = f14Probe(c, v);
+      assert.equal(r.ruleFires, false, `${c.rule} must clear at ${c.key}=${v}`);
+      if (c.fault) assert.equal(r.faultOpen, false, `${c.fault} must resolve at ${c.key}=${v}`);
+    }
+    for (const v of outside) {
+      const r = f14Probe(c, v);
+      assert.equal(r.ruleFires, true, `${c.rule} must fire at ${c.key}=${v}`);
+      if (c.fault) assert.equal(r.faultOpen, true, `${c.fault} must stay open at ${c.key}=${v}`);
+    }
+  }
+});
+
+check('F14: Canonical Stacks and text use the canonical thresholds', () => {
+  for (const era of [2, 3, 4, 5]) {
+    const w = f14World(era);
+    WorldSim.fillCanonicalSpan(w, 0, era);
+    const ids = ['e1-cgroup', 'e1-drain', 'e3-mcp'].filter((id) => WorldSim.getIssueRule(id).eraIdx < era);
+    for (const id of ids) assert.equal(f14Issue(w, id), undefined, `Canonical Stacks before Era ${era} must clear ${id}`);
+  }
+  const files = ['js/world-sim.js', 'js/world-npcs.js', 'js/pager-labs.js', 'data/world-eras.js', 'data/incidents.js', 'data/curriculum.js', 'data/career-codex.js', 'data/questions-m0-m3.js'];
+  const stale = [/sleep 5\b/, /\(45-65\)/, /\b40-70\b/, /\(1-12\)/, /150-400/, /100-500/, /cpu_limit_cores >= 2\b/];
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const re of stale) assert.equal(re.test(src), false, `${rel} still says ${re}`);
+  }
+  const rule = (id) => WorldSim.getIssueRule(id);
+  assert.ok(/45-65/.test(rule('e3-young').detail) && /45-65/.test(f14Fault('fault-spot-preempt').fixHint));
+  assert.ok(/4-12/.test(rule('e3-mcp').detail) && /4-12/.test(f14Fault('fault-mcp-loop').fixHint));
+  assert.ok(/250-400/.test(rule('e3-mcp').detail) && /250-400/.test(f14Fault('fault-mcp-loop').fixHint));
+});
+
+const F14_REJECTED = /Unknown command|No such file or runbook|command not found/i;
+function f14ShellOut(w, station, cmd) {
+  const res = station && station.indexOf('s0-') === 0 ? WorldShell.run(w, station, cmd) : WorldShell.exec(w, cmd);
+  return (res.output || res.lines || []).join('\n') + (res.message || '');
+}
+
+check('F14: every NPC command parses in WorldShell and every runbook it names exists', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/world-npcs.js'), 'utf8');
+  const topics = [...src.matchAll(/shellCmd: '([^']+)',\s*\n\s*station: '([^']+)'/g)].map((m) => ({ cmd: m[1], station: m[2] }));
+  assert.ok(topics.length >= 20, `expected the NPC knowledge topics, found ${topics.length}`);
+  for (const { cmd, station } of topics) {
+    const w = f14World(5);
+    w.started = true;
+    const out = f14ShellOut(w, station, cmd);
+    assert.equal(F14_REJECTED.test(out), false, `NPC command "${cmd}" (${station}) is rejected: ${out.slice(0, 120)}`);
+  }
+  const runbooks = Object.keys(WORLD_DATA.WORLD_RUNBOOKS);
+  for (const rel of ['js/world-npcs.js', 'js/world-shell.js', 'js/beginner-guide.js', 'data/world-eras.js']) {
+    const named = [...fs.readFileSync(path.join(ROOT, rel), 'utf8').matchAll(/runbooks\/[a-z0-9-]+\.md/g)].map((m) => m[0]);
+    for (const rb of named) assert.ok(runbooks.includes(rb), `${rel} names missing ${rb}`);
+  }
+});
+
+check('F14: WorldShell accepts the real CLI names', () => {
+  const w = f14World(3);
+  w.started = true;
+  const real = ['dcgmi dmon', 'dmesg | grep XID', 'dmesg', 'kubectl get workloads', 'cosign verify ghcr.io/kestrel/proxy:prod', 'kubectl cost namespace'];
+  for (const cmd of real) assert.equal(F14_REJECTED.test(f14ShellOut(w, null, cmd)), false, `${cmd} must be accepted`);
+  const xid = f14World(2);
+  xid.started = true;
+  assert.ok(/Xid.*79/i.test(f14ShellOut(xid, null, 'dmesg | grep XID')), 'dmesg shows the XID 79 kernel line');
+  assert.ok(xid.evidence.some((e) => e.id === 'ev-xid79'), 'dmesg captures the XID 79 evidence');
+  for (const alias of ['dcgm dmon', 'kueue list', 'opencost report', 'cosign verify']) assert.equal(F14_REJECTED.test(f14ShellOut(w, null, alias)), false, `old name ${alias} stays an alias`);
+});
+
+check('F14: fictional CLIs are marked as simulated', () => {
+  const simPath = path.join(ROOT, 'js/simulated-clis.js');
+  assert.ok(fs.existsSync(simPath), 'js/simulated-clis.js holds the one SIMULATED_CLIS list');
+  assert.ok(scriptMatches.includes('js/simulated-clis.js'), 'index.html loads js/simulated-clis.js');
+  const Sim = require(simPath);
+  for (const cmd of ['gateway-cli usage --team fintech', 'langfuse-cli trace 44c9e --spans', 'mlflow eval compare --baseline a', 'diff -q a b && lm-eval-serving adapter-v7', 'mlflow inspect', 'litellm top-spenders', 'audit-log query']) {
+    assert.equal(Sim.isSimulated(cmd), true, `${cmd} is simulated`);
+  }
+  for (const cmd of ['kubectl get pods', 'nvidia-smi', 'promptfoo eval', 'mlflow models serve', 'diff -q a b']) assert.equal(Sim.isSimulated(cmd), false, `${cmd} is a real CLI`);
+
+  const w = f14World(4);
+  w.started = true;
+  const help = WorldShell.exec(w, 'help').output.join('\n');
+  for (const name of ['mlflow inspect', 'litellm top-spenders', 'audit-log query']) assert.ok(help.includes(name + ' (sim)'), `help marks ${name} (sim)`);
+  assert.equal(help.includes('nvidia-smi (sim)'), false, 'real CLIs are not marked');
+
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.App.openTool('pager');
+  A.PagerView.openIncident('inc-drill-11', false);
+  A.PagerView.handleAction('pager-fill-symptom', makeEl('fill'));
+  A.PagerView.handleAction('pager-commit-p1', makeEl('p1'));
+  const html = els['view-pager'] ? els['view-pager'].innerHTML : '';
+  assert.ok(/gateway-cli usage[^<]*<\/span>\s*<span class="sim-cli-tag"[^>]*>simulated<\/span>/.test(html), 'incident probe buttons tag gateway-cli as simulated');
+  assert.equal(/kubectl[^<]*<\/span>\s*<span class="sim-cli-tag"/.test(html), false, 'real probes carry no tag');
+});
+
+check('F14: Lightning card answers are not always the first option', () => {
+  const counts = {};
+  for (const c of LIGHTNING_CARDS) {
+    assert.ok(Number.isInteger(c.answer) && c.answer >= 0 && c.answer < c.options.length, `${c.id} answer index in range`);
+    counts[c.answer] = (counts[c.answer] || 0) + 1;
+  }
+  for (const [idx, n] of Object.entries(counts)) {
+    assert.ok(n / LIGHTNING_CARDS.length <= 0.4, `answer index ${idx} holds ${n}/${LIGHTNING_CARDS.length} cards (max 40%)`);
+  }
+});
+
+check('F14: a debt ship charges unresolved issues from earlier Eras once', () => {
+  const open = (w) => WorldSim.evaluateWorld(w).issues;
+  const fresh = canonicalWorld(2);
+  fresh.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
+  const left = open(fresh);
+  const earlier = left.filter((i) => i.eraIdx < 2).map((i) => i.id);
+  assert.ok(earlier.length > 0, 'the Era 2 Canonical Stack leaves Era 1 warnings open');
+  assert.equal(WorldSim.shipEra(fresh, 'debt', { stateApi: State }).ok, true);
+  assert.equal(fresh.carryOver.techDebt, left.length * 10, 'every unresolved issue, earlier Eras included, adds 10 debt');
+  for (const id of earlier) assert.ok(fresh.carryOver.shortcuts.includes(id), `${id} is recorded as a shortcut`);
+
+  const again = canonicalWorld(2);
+  again.carryOver = { techDebt: earlier.length * 10, auditRisk: 0, shortcuts: earlier.slice(), eraOutcomes: { 'era-1': 'debt' } };
+  assert.equal(WorldSim.shipEra(again, 'debt', { stateApi: State }).ok, true);
+  assert.equal(again.carryOver.techDebt, left.length * 10, 'issues already charged at an earlier debt ship are not charged twice');
+});
+
+check('F14: stack matrix columns are correct and the interviews header counts 39', () => {
+  const roles = (Array.isArray(CAREER_CODEX) ? CAREER_CODEX : CAREER_CODEX.ROLES || Object.values(CAREER_CODEX)).filter((r) => r && Array.isArray(r.toolStack));
+  assert.ok(roles.length >= 1, 'a role carries the stack matrix');
+  const openSource = ['OpenTofu', 'Ansible', 'NVIDIA Dynamo', 'TensorRT-LLM', 'Run:ai Model Streamer', 'Slurm', 'OpenCost', 'safetensors', 'k6 '];
+  for (const role of roles) {
+    const oss = role.toolStack.map((r) => r.oss).join(' | ');
+    const cloud = role.toolStack.map((r) => r.cloud).join(' | ');
+    for (const name of openSource) {
+      assert.equal(cloud.includes(name), false, `${name} is open source, not a managed cloud offering`);
+      assert.ok(oss.includes(name.trim()), `${name} is listed in the open-source column`);
+    }
+    for (const r of role.toolStack) assert.ok(r.cloud && r.cloud.length > 3, `${r.layer} names a managed offering`);
+  }
+  const header = fs.readFileSync(path.join(ROOT, 'data/interviews.js'), 'utf8').match(/\/\/ (\d+) Official Interview Practice Questions/);
+  assert.ok(header, 'interviews.js header names the count');
+  assert.equal(Number(header[1]), INTERVIEWS.length, 'interviews.js header count matches the data');
+});
+
+check('F15: M7 covers the multi-provider gateway and managed APIs', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    '/v1/chat/completions', '/v1/embeddings', '/v1/models',
+    'fallback', 'before the first byte', 'TPM', 'semantic cache', 'semantic_cache_scope',
+    'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'Vertex AI',
+    'provisioned throughput', 'data residency', 'break-even', 'one working day', 'rotat'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab5 = m7.labs.find((l) => /^5\./.test(l.name));
+  assert.ok(lab5 && /fallback/i.test(lab5.name + lab5.proves), 'M7 has Lab 5 on multi-provider routing & fallback');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['fallback', 'TPM', 'semantic_cache_scope', 'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'key_revoke_max_hours', 'key_rotation_days']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
+const F15_GW = 'platform/llmops/gateway.yaml';
+const F15_SAFE = {
+  cache_key_scope: 'tenant-model-prompt',
+  provider_fallback: 'ordered-before-first-byte',
+  rate_limit_unit: 'tokens-per-key',
+  key_revoke_max_hours: '4',
+  key_rotation_days: '60'
+};
+const F15_RULES = [
+  { id: 'e3-tenant', owner: 'lukas', severity: 'crit', keys: ['cache_key_scope'] },
+  { id: 'e3-keys', owner: 'lukas', severity: 'warn', keys: ['key_revoke_max_hours', 'key_rotation_days'] },
+  { id: 'e3-routing', owner: 'elena', severity: 'crit', keys: ['provider_fallback', 'rate_limit_unit'] }
+];
+
+check('F15: unsafe gateway defaults raise the tenant, key and routing issues', () => {
+  const w = f14World(3);
+  for (const r of F15_RULES) {
+    const issue = f14Issue(w, r.id);
+    assert.ok(issue, `${r.id} fires on the default Era 3 gateway.yaml`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, r.severity, `${r.id} severity`);
+    assert.equal(issue.file, F15_GW, `${r.id} points at gateway.yaml`);
+    for (const k of r.keys) assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+  }
+  for (const r of F15_RULES) {
+    for (const k of r.keys) {
+      const part = f14World(3);
+      for (const [sk, sv] of Object.entries(F15_SAFE)) if (sk !== k) WorldSim.patchFileKey(part, F15_GW, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, F15_GW, k, F15_SAFE[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  assert.equal(f14Issue(f14World(2), 'e3-tenant'), undefined, 'Era 3 rules stay quiet in Era 2');
+});
+
+check('F15: key lifecycle thresholds hold at their boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.key_revoke_max_hours.min, T.key_revoke_max_hours.max], [1, 8], 'revoke within one working day');
+  assert.deepEqual([T.key_rotation_days.min, T.key_rotation_days.max], [30, 90], 'rotate every 30-90 days');
+  const base = { [F15_GW]: F15_SAFE };
+  const cases = [
+    { key: 'key_revoke_max_hours', ok: [1, 8], bad: [0, 9, 72] },
+    { key: 'key_rotation_days', ok: [30, 60, 90], bad: [0, 29, 91] }
+  ];
+  for (const c of cases) {
+    const probe = { key: c.key, era: 3, file: F15_GW, rule: 'e3-keys', fault: null, base };
+    for (const v of c.ok) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-keys clears at ${c.key}=${v}`);
+    for (const v of c.bad) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-keys fires at ${c.key}=${v}`);
+  }
+});
+
+check('F15: Era 3 Canonical Stack clears the F15 issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F15_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F15_GW];
+  for (const k of Object.keys(F15_SAFE)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default gateway.yaml lists ${k}`);
+});
+
+const SimulatedClis = require(path.join(ROOT, 'js/simulated-clis.js'));
+const F15_CASES = [
+  { id: 'inc-case-provider-outage', code: 'CASE-10', diagnosis: 'primary provider 503 outage and no fallback configured, so every request failed instead of retrying the ordered fallback before the first byte' },
+  { id: 'inc-case-cache-leak', code: 'CASE-11', diagnosis: 'the semantic cache key was the prompt only, so team B got team A tenant answer; scope the cache key by tenant and model' },
+  { id: 'inc-case-ratelimit-storm', code: 'CASE-12', diagnosis: 'one batch key drained the shared provider TPM quota and synchronized retries without jitter caused a 429 storm; need per-key token limits' }
+];
+const F15_REAL_TOOLS = ['curl', 'kubectl', 'redis-cli', 'jq', 'git', 'grep', 'diff', 'cat'];
+
+check('F15: gateway case files have complete labs', () => {
+  for (const c of F15_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.badHopId, 'gateway', `${c.id} fails at the gateway hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(F15_REAL_TOOLS.includes(tool) || SimulatedClis.isSimulated(cmd.cmd), `${c.id} command "${cmd.cmd}" is a real tool or tagged simulated`);
+    }
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, 'platform/llmops/gateway.yaml', `${c.id} lab patches gateway.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the gateway is slow').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+  }
+});
+
+check('F15: M7 has the new gateway questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 10 }, (_, i) => `m7-q${15 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['fallback', 'first byte', 'TPM', 'semantic', 'tenant', 'AWS Bedrock', 'Microsoft Foundry', 'Gemini Enterprise Agent Platform', 'provisioned throughput', 'Retry-After', 'rotat', 'working day', '/v1/chat/completions']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-5', 'int-l7-6', 'int-l7-7'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${5 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['fallback', 'tenant', 'Bedrock', 'TPM']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Virtual Key**:', '**Tenant**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F16: M7 covers MCP auth, prompt injection and agent runtime', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    'MCP gateway', 'OAuth 2.1', 'RFC 8707', 'audience', 'token passthrough', 'allow-list', 'least privilege',
+    'indirect prompt injection', 'tool output', 'RAG', 'Llama Guard 4', 'Prompt Guard 2', 'NeMo Guardrails',
+    'human approval', 'durable execution', 'timeout', 'tool call span'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab6 = m7.labs.find((l) => /^6\./.test(l.name));
+  assert.ok(lab6 && /MCP/.test(lab6.name) && /injection/i.test(lab6.proves), 'M7 has Lab 6 on agent & MCP security');
+  assert.ok(m7.checkpoint.some((c) => /prompt injection/i.test(c)), 'M7 checkpoint asks about prompt injection');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['mcp_tool_policy', 'mcp_token_scope', 'risky_tool_approval', 'tool_output_guard', 'agent_tool_timeout_s', 'token passthrough']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
+const F16_SAFE = {
+  mcp_tool_policy: 'allow-list',
+  mcp_token_scope: 'per-user-audience',
+  risky_tool_approval: 'human',
+  tool_output_guard: 'classifier',
+  agent_tool_timeout_s: '30'
+};
+const F16_RULES = [
+  { id: 'e3-mcp-auth', owner: 'lukas', severity: 'crit', keys: ['mcp_tool_policy', 'mcp_token_scope'] },
+  { id: 'e3-injection', owner: 'lukas', severity: 'crit', keys: ['tool_output_guard', 'risky_tool_approval'] },
+  { id: 'e3-agent-runtime', owner: 'elena', severity: 'warn', keys: ['agent_tool_timeout_s'] }
+];
+
+check('F16: unsafe agent defaults raise the MCP auth, injection and runtime issues', () => {
+  const w = f14World(3);
+  for (const r of F16_RULES) {
+    const issue = f14Issue(w, r.id);
+    assert.ok(issue, `${r.id} fires on the default Era 3 gateway.yaml`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, r.severity, `${r.id} severity`);
+    assert.equal(issue.file, F15_GW, `${r.id} points at gateway.yaml`);
+    for (const k of r.keys) assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+  }
+  for (const r of F16_RULES) {
+    for (const k of r.keys) {
+      const part = f14World(3);
+      for (const [sk, sv] of Object.entries(F16_SAFE)) if (sk !== k) WorldSim.patchFileKey(part, F15_GW, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, F15_GW, k, F16_SAFE[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  assert.equal(f14Issue(f14World(2), 'e3-mcp-auth'), undefined, 'Era 3 rules stay quiet in Era 2');
+});
+
+check('F16: agent tool timeout holds at its boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.agent_tool_timeout_s.min, T.agent_tool_timeout_s.max], [10, 120], 'tool timeout 10-120 s');
+  const probe = { key: 'agent_tool_timeout_s', era: 3, file: F15_GW, rule: 'e3-agent-runtime', fault: null, base: { [F15_GW]: F16_SAFE } };
+  for (const v of [10, 30, 120]) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-agent-runtime clears at ${v}`);
+  for (const v of [0, 9, 121]) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-agent-runtime fires at ${v}`);
+});
+
+check('F16: Era 3 Canonical Stack clears the F16 issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F16_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F15_GW];
+  for (const k of Object.keys(F16_SAFE)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default gateway.yaml lists ${k}`);
+});
+
+const F16_CASES = [
+  { id: 'inc-case-indirect-injection', code: 'CASE-13', diagnosis: 'indirect prompt injection hidden in a fetched web page (tool output) told the agent to send customer records with the outbound send_email tool; no tool output classifier and no human approval' },
+  { id: 'inc-case-mcp-token', code: 'CASE-14', diagnosis: 'the MCP server passed through one shared admin token to the downstream CRM API instead of a per-user audience-bound token, so the agent could read every customer' }
+];
+
+check('F16: agent security case files have complete labs', () => {
+  for (const c of F16_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.badHopId, 'gateway', `${c.id} fails at the gateway hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(F15_REAL_TOOLS.includes(tool), `${c.id} command "${cmd.cmd}" uses a real tool`);
+    }
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, 'platform/llmops/gateway.yaml', `${c.id} lab patches gateway.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the agent is broken').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+  }
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${INCIDENTS.length} Incident Labs`), 'README counts every Incident Lab');
+});
+
+check('F16: M7 has the new agent security questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `m7-q${25 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['indirect prompt injection', 'tool output', 'RAG', 'allow-list', 'audience', 'token passthrough', 'human approval', 'Prompt Guard 2', 'Llama Guard 4', 'durable execution', 'timeout']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  assert.ok(new Set(qs.map((q) => q.type)).size >= 3, 'new questions mix at least 3 types');
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-8', 'int-l7-9'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${8 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['indirect prompt injection', 'human approval', 'audience', 'allow-list']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes(`${INTERVIEWS.length} mock interview prompts`), 'README counts questions and every prompt');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Indirect Prompt Injection**:', '**Tool Allow-list**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F16: Lukas covers MCP auth and prompt injection', () => {
+  const calm = canonicalWorld(3);
+  const inj = WorldNpcs.buildInteractiveReply(calm, 'lukas', 'How do we stop indirect prompt injection?');
+  for (const t of ['tool_output_guard', 'risky_tool_approval', 'Prompt Guard 2']) assert.ok(inj.text.includes(t), `Lukas injection answer names ${t}`);
+  const auth = WorldNpcs.buildInteractiveReply(calm, 'lukas', 'How should agents authenticate to MCP servers with OAuth?');
+  for (const t of ['mcp_token_scope', 'mcp_tool_policy', 'audience', 'passthrough']) assert.ok(auth.text.includes(t), `Lukas MCP auth answer names ${t}`);
+  assert.ok(WorldNpcs.getSuggestedQuestions(calm, 'lukas').includes('How do we stop indirect prompt injection?'), 'Lukas suggests the injection question');
+
+  const w = f14World(3);
+  w.metrics = WorldSim.evaluateWorld(w);
+  const out = WorldShell.exec(w, 'kubectl logs deploy/support-agent');
+  assert.ok(out.output.some((l) => l.includes('send_email')), 'support-agent log shows the risky tool call');
+  for (const id of ['ev-agent-injection', 'ev-mcp-admin-token']) {
+    assert.ok(w.evidence.some((e) => e.id === id), `${id} captured on unsafe gateway.yaml`);
+    assert.equal(WorldNpcs.presentEvidence(w, 'lukas', id, State).relevant, true, `Lukas owns ${id}`);
+  }
+  const safe = canonicalWorld(3);
+  safe.metrics = WorldSim.evaluateWorld(safe);
+  WorldShell.exec(safe, 'kubectl logs deploy/support-agent');
+  assert.equal((safe.evidence || []).some((e) => e.id === 'ev-agent-injection' || e.id === 'ev-mcp-admin-token'), false, 'no agent evidence once gateway.yaml is safe');
+});
+
+check('F17: M7 covers GenAI tracing, eval gate, agent evals and online signals', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    'gen_ai.operation.name', 'gen_ai.provider.name', 'gen_ai.request.model', 'gen_ai.response.model',
+    'gen_ai.usage.input_tokens', 'gen_ai.usage.output_tokens', 'execute_tool', 'invoke_agent', 'opt-in',
+    'traceparent', '00-', 'content hash', 'holdout', 'contamination', 'paired', 'Cohen', 'kappa', 'human labels',
+    'task success', 'tool-call correctness', 'trajectory', 'pass^k',
+    'thumbs', 'drift', 'cost per successful task'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab7 = m7.labs.find((l) => /^7\./.test(l.name));
+  assert.ok(lab7 && /eval/i.test(lab7.name) && /traceparent/.test(lab7.proves) && /kappa/.test(lab7.proves), 'M7 has Lab 7 on eval gate & trace audit');
+  assert.ok(m7.checkpoint.some((c) => /judge/i.test(c) && /kappa/.test(c)), 'M7 checkpoint asks about judge calibration');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['trace_context', 'w3c-traceparent', 'eval_dataset_ref', 'pinned-hash', 'judge_min_kappa', 'cost per successful task', 'gen_ai.']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
+const F17_GOV = 'platform/ops/governance.yaml';
+const F17_SAFE = {
+  [F15_GW]: { trace_context: 'w3c-traceparent', eval_dataset_ref: 'pinned-hash', judge_min_kappa: '0.7' },
+  [F17_GOV]: { quality_kpi: 'cost-per-successful-task' }
+};
+const F17_RULES = [
+  { id: 'e3-trace-context', era: 3, file: F15_GW, owner: 'maya', severity: 'warn', keys: ['trace_context'] },
+  { id: 'e3-eval-gate', era: 3, file: F15_GW, owner: 'devon', severity: 'warn', keys: ['eval_dataset_ref', 'judge_min_kappa'] },
+  { id: 'e4-quality-signals', era: 4, file: F17_GOV, owner: 'priya', severity: 'warn', keys: ['quality_kpi'] }
+];
+
+check('F17: default config raises the trace, eval gate and quality signal issues', () => {
+  for (const r of F17_RULES) {
+    const issue = f14Issue(f14World(r.era), r.id);
+    assert.ok(issue, `${r.id} fires on the default Era ${r.era} repo`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, r.severity, `${r.id} severity`);
+    assert.equal(issue.file, r.file, `${r.id} file`);
+    for (const k of r.keys) {
+      assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+      const part = f14World(r.era);
+      const safe = F17_SAFE[r.file];
+      for (const [sk, sv] of Object.entries(safe)) if (sk !== k) WorldSim.patchFileKey(part, r.file, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, r.file, k, safe[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  assert.equal(f14Issue(f14World(2), 'e3-trace-context'), undefined, 'Era 3 rules stay quiet in Era 2');
+  assert.equal(f14Issue(f14World(3), 'e4-quality-signals'), undefined, 'Era 4 rule stays quiet in Era 3');
+});
+
+check('F17: judge kappa holds at its boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.judge_min_kappa.min, T.judge_min_kappa.max], [0.6, 1], 'judge kappa 0.6-1.0');
+  const probe = { key: 'judge_min_kappa', era: 3, file: F15_GW, rule: 'e3-eval-gate', fault: null, base: { [F15_GW]: F17_SAFE[F15_GW] } };
+  for (const v of ['0.6', '0.7', '1.0']) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-eval-gate clears at ${v}`);
+  for (const v of ['0', '0.59', '1.1', 'high']) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-eval-gate fires at ${v}`);
+});
+
+check('F17: Canonical Stacks clear the F17 issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F17_RULES) if (r.era <= era) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+  for (const [file, kvs] of Object.entries(F17_SAFE)) {
+    const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[file];
+    for (const k of Object.keys(kvs)) assert.ok(new RegExp('^' + k + ':', 'm').test(defaults), `default ${file} lists ${k}`);
+  }
+});
+
+const F17_CASES = [
+  { id: 'inc-case-split-trace', code: 'CASE-15', diagnosis: 'the gateway dropped the W3C traceparent header and started a new trace-id, so the vLLM span landed in a separate trace and the slow TTFT was blamed on the wrong hop; trace_context was none' },
+  { id: 'inc-case-judge-drift', code: 'CASE-16', diagnosis: 'the LLM judge was never calibrated against human labels (Cohen kappa about 0.3) and the eval dataset was latest, not a pinned hash, so the gate passed a prompt regression that raised thumbs-down and cost per successful task' }
+];
+
+check('F17: tracing and eval gate case files have complete labs', () => {
+  for (const c of F17_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.badHopId, 'gateway', `${c.id} fails at the gateway hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(F15_REAL_TOOLS.includes(tool), `${c.id} command "${cmd.cmd}" uses a real tool`);
+    }
+    assert.equal(inc.phase3Cause.options.filter((o) => o.correct).length, 1, `${c.id} has one correct cause`);
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, 'platform/llmops/gateway.yaml', `${c.id} lab patches gateway.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the model got worse').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+    const initial = {};
+    for (const ctl of lab.controls) initial[ctl.key] = ctl.initial;
+    assert.equal(PagerLabs.evaluatePatch(lab, initial).fixed, false, `${c.id} is not fixed untouched`);
+  }
+  const judgeLab = PagerLabs.getLab('inc-case-judge-drift');
+  const kappa = judgeLab.controls.find((ctl) => ctl.key === 'judge_min_kappa');
+  const vals = {};
+  for (const ctl of judgeLab.controls) vals[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+  vals.judge_min_kappa = 0.5;
+  assert.ok(kappa, 'CASE-16 lab exposes judge_min_kappa');
+  assert.equal(PagerLabs.evaluatePatch(judgeLab, vals).fixed, false, 'kappa 0.5 does not fix CASE-16');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${INCIDENTS.length} Incident Labs`), 'README counts every Incident Lab');
+});
+
+check('F17: M7 has the new eval and tracing questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `m7-q${33 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['traceparent', 'gen_ai.', 'kappa', 'human labels', 'pinned', 'contamination', 'paired', 'task success', 'tool-call', 'pass^k', 'cost per successful task', 'drift']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  assert.ok(new Set(qs.map((q) => q.type)).size >= 3, 'new questions mix at least 3 types');
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-10', 'int-l7-11'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${10 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['pinned', 'kappa', 'paired', 'traceparent', 'execute_tool', 'cost per successful task']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes(`${INTERVIEWS.length} mock interview prompts`), 'README counts questions and every prompt');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Judge Calibration**:', '**Cost per Successful Task**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing', () => {
+  const calm = canonicalWorld(3);
+  const gate = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we gate a prompt change in CI?');
+  for (const t of ['eval_dataset_ref', 'judge_min_kappa', 'kappa', 'paired']) assert.ok(gate.text.includes(t), `Devon eval gate answer names ${t}`);
+  const agent = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we evaluate tool-calling agents?');
+  for (const t of ['task success', 'tool-call correctness', 'pass^k']) assert.ok(agent.text.includes(t), `Devon agent eval answer names ${t}`);
+  const trace = WorldNpcs.buildInteractiveReply(calm, 'maya', 'Why did the trace split at the gateway?');
+  for (const t of ['traceparent', 'trace_context', 'gen_ai.']) assert.ok(trace.text.includes(t), `Maya tracing answer names ${t}`);
+  assert.ok(WorldNpcs.getSuggestedQuestions(calm, 'devon').includes('How do we gate a prompt change in CI?'), 'Devon suggests the eval gate question in Era 3');
+  assert.ok(WorldNpcs.getSuggestedQuestions(calm, 'maya').includes('Why did the trace split at the gateway?'), 'Maya suggests the trace question in Era 3');
+  const era1 = canonicalWorld(1);
+  assert.equal(WorldNpcs.getSuggestedQuestions(era1, 'maya').includes('Why did the trace split at the gateway?'), false, 'Era 1 Maya keeps her Era 1 prompts');
+
+  const evid = [
+    { cmd: 'kubectl logs deploy/llm-gateway', id: 'ev-split-trace', npc: 'maya', line: 'traceparent' },
+    { cmd: 'promptfoo eval', id: 'ev-judge-uncalibrated', npc: 'devon', line: 'kappa' }
+  ];
+  for (const e of evid) {
+    const w = f14World(3);
+    w.metrics = WorldSim.evaluateWorld(w);
+    const out = WorldShell.exec(w, e.cmd);
+    assert.ok(out.output.some((l) => l.includes(e.line)), `${e.cmd} prints ${e.line}`);
+    assert.ok(w.evidence.some((x) => x.id === e.id), `${e.id} captured on unsafe gateway.yaml`);
+    assert.equal(WorldNpcs.presentEvidence(w, e.npc, e.id, State).relevant, true, `${e.npc} owns ${e.id}`);
+    const safe = canonicalWorld(3);
+    safe.metrics = WorldSim.evaluateWorld(safe);
+    WorldShell.exec(safe, e.cmd);
+    assert.equal((safe.evidence || []).some((x) => x.id === e.id), false, `no ${e.id} once gateway.yaml is safe`);
+  }
+});
+
+check('F18: M7 covers RAG retrieval tier ops', () => {
+  const m7 = MODULES.find((m) => m.id === 'm7');
+  assert.ok(/RAG/.test(m7.title), 'M7 title names RAG');
+  const text = [...m7.keyTakeaways, ...m7.formulasOrCommands].join('\n');
+  const topics = [
+    'chunk', 'overlap', 'embedding model', 'BM25', 'hybrid search', 'RRF', 'cross-encoder', 'rerank',
+    'pgvector', 'hnsw', 'Qdrant', 'Milvus', 'CDC', 'Debezium', 're-embed', 'alias',
+    'ACL', 'pre-filter', 'iterative_scan', 'recall@k', 'labelled query set', 'citation'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M7 takeaways mention ${t}`);
+  const lab8 = m7.labs.find((l) => /^8\./.test(l.name));
+  assert.ok(lab8 && /retrieval/i.test(lab8.name) && /recall@/.test(lab8.proves) && /alias/.test(lab8.proves), 'M7 has Lab 8 on retrieval tier ops');
+  assert.ok(m7.checkpoint.some((c) => /re-embed/i.test(c) && /recall/i.test(c)), 'M7 checkpoint asks about re-embedding and recall');
+  const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
+  for (const t of ['retrieval_mode', 'index_sync', 'embedding_model_pin', 'acl_filter', 'recall_at_k_min', 'alias']) {
+    assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
+const F18_RAG = 'platform/rag/retrieval.yaml';
+const F18_SAFE = {
+  retrieval_mode: 'hybrid-bm25-vector', reranker: 'cross-encoder', index_sync: 'cdc',
+  embedding_model_pin: 'pinned-version', acl_filter: 'pre-filter-tenant', recall_at_k_min: '0.9'
+};
+const F18_RULES = [
+  { id: 'e3-rag-hybrid', owner: 'devon', keys: ['retrieval_mode', 'reranker'] },
+  { id: 'e3-index-freshness', owner: 'devon', keys: ['index_sync'] },
+  { id: 'e3-embed-pin', owner: 'maya', keys: ['embedding_model_pin', 'recall_at_k_min'] },
+  { id: 'e3-rag-acl', owner: 'lukas', keys: ['acl_filter'] }
+];
+
+check('F18: retrieval.yaml unlocks in Era 3 with broken defaults', () => {
+  const eras = WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS;
+  for (const e of eras) {
+    const has = (e.unlockedFiles || []).includes(F18_RAG);
+    assert.equal(has, e.num >= 3, `Era ${e.num} ${e.num >= 3 ? 'unlocks' : 'hides'} ${F18_RAG}`);
+  }
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F18_RAG];
+  assert.ok(defaults, 'retrieval.yaml has repo defaults');
+  const broken = { retrieval_mode: 'vector-only', reranker: 'none', index_sync: 'nightly-batch', embedding_model_pin: 'unpinned', acl_filter: 'none', recall_at_k_min: '0' };
+  for (const [k, v] of Object.entries(broken)) assert.ok(new RegExp('^' + k + ': ' + v + '$', 'm').test(defaults), `default ${k}: ${v}`);
+  const era5 = eras.find((e) => e.num === 5);
+  assert.equal(era5.unlockedFiles.length, 10, 'Era 5 unlocks 10 repo files (F19 added main.tf)');
+  assert.ok(JSON.stringify(WORLD_DATA).includes('all 10 repo files'), 'Era 5 fresh rebuild counts 10 repo files');
+  assert.ok(!JSON.stringify(WORLD_DATA).includes('all 8 repo files'), 'no stale 8-file count');
+});
+
+check('F18: retrieval rules fire on defaults and clear key by key', () => {
+  for (const r of F18_RULES) {
+    const issue = f14Issue(f14World(3), r.id);
+    assert.ok(issue, `${r.id} fires on the default Era 3 repo`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, 'warn', `${r.id} severity`);
+    assert.equal(issue.file, F18_RAG, `${r.id} file`);
+    for (const k of r.keys) {
+      assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+      const part = f14World(3);
+      for (const [sk, sv] of Object.entries(F18_SAFE)) if (sk !== k) WorldSim.patchFileKey(part, F18_RAG, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, F18_RAG, k, F18_SAFE[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  for (const r of F18_RULES) assert.equal(f14Issue(f14World(2), r.id), undefined, `${r.id} stays quiet in Era 2`);
+  const acl = WorldSim.ISSUE_RULES.find((r) => r.id === 'e3-rag-acl');
+  const hybrid = WorldSim.ISSUE_RULES.find((r) => r.id === 'e3-rag-hybrid');
+  const audit = (rule) => { const m = { auditScore: 100, errorRatePct: 0, ttftMs: 0, monthlyBurnEur: 0 }; rule.impact(m); return 100 - m.auditScore; };
+  assert.ok(audit(acl) > audit(hybrid), 'a cross-tenant ACL leak costs more audit score than weak ranking');
+});
+
+check('F18: recall_at_k_min holds at its boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.recall_at_k_min.min, T.recall_at_k_min.max, T.recall_at_k_min.target], [0.8, 1, 0.9], 'recall@k 0.8-1.0, target 0.9');
+  const probe = { key: 'recall_at_k_min', era: 3, file: F18_RAG, rule: 'e3-embed-pin', fault: null, base: { [F18_RAG]: F18_SAFE } };
+  for (const v of ['0.8', '0.9', '1.0']) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-embed-pin clears at ${v}`);
+  for (const v of ['0', '0.79', '1.01', 'high']) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-embed-pin fires at ${v}`);
+});
+
+check('F18: Canonical Stacks clear the retrieval issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F18_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
+  }
+});
+
+const F18_CASES = [
+  { id: 'inc-case-stale-index', code: 'CASE-17', diagnosis: 'the nightly batch index job failed silently three weeks ago so the vector index is stale and the bot cites the old policy; index_sync was nightly-batch with no freshness alert, it should be cdc' },
+  { id: 'inc-case-embed-mismatch', code: 'CASE-18', diagnosis: 'the embedding model alias moved to a new version with the same dimensions so queries and stored vectors no longer match and recall@10 collapsed; embedding_model_pin was unpinned, so build a new index alongside and switch the alias after a recall check' }
+];
+
+check('F18: RAG case files have complete labs', () => {
+  const tools = [...F15_REAL_TOOLS, 'psql'];
+  for (const c of F18_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.metricsSnapshot.length, 4, `${c.id} has 4 metrics`);
+    assert.ok(inc.hops.some((h) => h.failHere && h.id === inc.badHopId), `${c.id} badHopId matches a failHere hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(tools.includes(tool), `${c.id} command "${cmd.cmd}" uses a real tool`);
+    }
+    assert.ok(inc.commands.some((cmd) => /psql|curl/.test(cmd.cmd)), `${c.id} inspects the vector store with psql or the Qdrant REST API`);
+    assert.equal(inc.phase3Cause.options.filter((o) => o.correct).length, 1, `${c.id} has one correct cause`);
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, F18_RAG, `${c.id} lab patches retrieval.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the model got worse').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+    const initial = {};
+    for (const ctl of lab.controls) initial[ctl.key] = ctl.initial;
+    assert.equal(PagerLabs.evaluatePatch(lab, initial).fixed, false, `${c.id} is not fixed untouched`);
+  }
+  const embedLab = PagerLabs.getLab('inc-case-embed-mismatch');
+  const vals = {};
+  for (const ctl of embedLab.controls) vals[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+  vals.recall_at_k_min = 0.5;
+  assert.ok(embedLab.controls.find((ctl) => ctl.key === 'recall_at_k_min'), 'CASE-18 lab exposes recall_at_k_min');
+  assert.equal(PagerLabs.evaluatePatch(embedLab, vals).fixed, false, 'recall@k 0.5 does not fix CASE-18');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${INCIDENTS.length} Incident Labs`), 'README counts every Incident Lab');
+});
+
+check('F18: M7 has the new RAG questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `m7-q${41 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['RRF', 'cross-encoder', 'recall@', 'pre-filter', 'alias', 'CDC', 'chunk', 'overlap', 'HNSW', 'BM25']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  assert.ok(new Set(qs.map((q) => q.type)).size >= 3, 'new questions mix at least 3 types');
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-12', 'int-l7-13'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${12 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['hybrid', 'cross-encoder', 'CDC', 'pre-filter', 'recall@', 'alias', 're-embed', '30 tenants']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes('48 mock interview prompts'), 'README counts questions and 48 prompts');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Hybrid Search**:', '**Index Freshness**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F18: Devon covers RAG freshness and re-embedding, Lukas covers tenant ACL, evidence is captured', () => {
+  const calm = canonicalWorld(3);
+  const stale = WorldNpcs.buildInteractiveReply(calm, 'devon', "Why does the bot cite last month's policy?");
+  for (const t of ['index_sync', 'cdc', 'freshness']) assert.ok(stale.text.includes(t), `Devon stale index answer names ${t}`);
+  const embed = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we upgrade the embedding model safely?');
+  for (const t of ['embedding_model_pin', 'alias', 'recall@']) assert.ok(embed.text.includes(t), `Devon re-embedding answer names ${t}`);
+  const hybrid = WorldNpcs.buildInteractiveReply(calm, 'devon', 'Why do we need hybrid search and a reranker?');
+  for (const t of ['retrieval_mode', 'BM25', 'RRF', 'cross-encoder']) assert.ok(hybrid.text.includes(t), `Devon hybrid answer names ${t}`);
+  const acl = WorldNpcs.buildInteractiveReply(calm, 'lukas', "How do we stop RAG returning another tenant's documents?");
+  for (const t of ['acl_filter', 'pre-filter', 'tenant']) assert.ok(acl.text.includes(t), `Lukas ACL answer names ${t}`);
+  const sug = (n) => WorldNpcs.getSuggestedQuestions(calm, n);
+  assert.ok(sug('devon').includes("Why does the bot cite last month's policy?"), 'Devon suggests the stale index question in Era 3');
+  assert.ok(sug('lukas').includes("How do we stop RAG returning another tenant's documents?"), 'Lukas suggests the ACL question in Era 3');
+  assert.equal(WorldNpcs.getSuggestedQuestions(canonicalWorld(1), 'devon').includes("Why does the bot cite last month's policy?"), false, 'Era 1 Devon keeps his Era 1 prompts');
+
+  const evid = [
+    { cmd: 'kubectl logs job/reindex-nightly', id: 'ev-stale-index', npc: 'devon', line: 'aborted' },
+    { cmd: 'curl localhost:6333/collections/docs', id: 'ev-embed-mismatch', npc: 'maya', line: 'embed-v2.1' }
+  ];
+  for (const e of evid) {
+    const w = f14World(3);
+    w.metrics = WorldSim.evaluateWorld(w);
+    const out = WorldShell.exec(w, e.cmd);
+    assert.ok(out.output.some((l) => l.includes(e.line)), `${e.cmd} prints ${e.line}`);
+    assert.ok(w.evidence.some((x) => x.id === e.id), `${e.id} captured on unsafe retrieval.yaml`);
+    assert.equal(WorldNpcs.presentEvidence(w, e.npc, e.id, State).relevant, true, `${e.npc} owns ${e.id}`);
+    const safe = canonicalWorld(3);
+    safe.metrics = WorldSim.evaluateWorld(safe);
+    WorldShell.exec(safe, e.cmd);
+    assert.equal((safe.evidence || []).some((x) => x.id === e.id), false, `no ${e.id} once retrieval.yaml is safe`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// F19: simulated terraform init/plan/apply loop (step 1)
+// ---------------------------------------------------------------------------
+const F19_TF = 'platform/terraform/main.tf';
+function f19World(eraIdx = 1) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
+function f19Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
+function f19Set(w, key, val) { return f19Sh(w, `set ${F19_TF} ${key} ${val}`); }
+
+check('F19: main.tf has repo defaults and unlocks from Era 1 (the first desk-shell Era)', () => {
+  const eras = WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS;
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F19_TF];
+  assert.ok(defaults, 'main.tf has repo defaults');
+  for (const k of ['cluster_name', 'gpu_pool_instance_type', 'gpu_pool_min_size', 'gpu_pool_max_size', 'gpu_pool_capacity_type']) {
+    assert.ok(new RegExp('^' + k + ': ', 'm').test(defaults), `default sets ${k}`);
+  }
+  for (const e of eras) {
+    assert.equal((e.unlockedFiles || []).includes(F19_TF), e.num >= 1, `Era ${e.num} ${e.num >= 1 ? 'unlocks' : 'hides'} main.tf`);
+  }
+  assert.ok(!JSON.stringify(WORLD_DATA).includes('all 9 repo files'), 'Era 5 rebuild text no longer claims 9 repo files');
+});
+
+check('F19: terraform plan and apply need terraform init first', () => {
+  for (const sub of ['plan', 'apply']) {
+    const w = f19World();
+    const out = f19Sh(w, `terraform ${sub}`);
+    assert.ok(/terraform init/.test(out) && /Error/i.test(out), `terraform ${sub} before init explains: ${out}`);
+  }
+  const w = f19World();
+  const init = f19Sh(w, 'terraform init');
+  assert.ok(/successfully initialized/i.test(init), 'init succeeds');
+});
+
+check('F19: plan diffs main.tf against state and apply updates the state', () => {
+  const w = f19World();
+  f19Sh(w, 'terraform init');
+  assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'untouched main.tf plans no changes');
+  f19Set(w, 'gpu_pool_max_size', '8');
+  const plan = f19Sh(w, 'terraform plan');
+  assert.ok(plan.includes('gpu_pool_max_size') && /"2"\s*->\s*"8"/.test(plan), `plan shows the diff: ${plan}`);
+  assert.ok(plan.includes('Plan: 0 to add, 1 to change, 0 to destroy.'), 'plan summary');
+  const apply = f19Sh(w, 'terraform apply');
+  assert.ok(apply.includes('Apply complete! Resources: 0 added, 1 changed, 0 destroyed.'), `apply result: ${apply}`);
+  assert.ok(/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'the first plan after an apply shows the scripted drift (step 2)');
+  f19Sh(w, 'terraform apply');
+  assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'plan is clean once the drift is reconciled');
+  f19Set(w, 'cluster_name', 'kestrel-ai-2');
+  assert.ok(f19Sh(w, 'terraform plan').includes('Plan: 1 to add, 0 to change, 1 to destroy.'), 'renaming the cluster forces a replacement');
+});
+
+check('F19: apply refuses a missing or stale plan', () => {
+  const w = f19World();
+  f19Sh(w, 'terraform init');
+  f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(/terraform plan/.test(f19Sh(w, 'terraform apply')) && /Error/i.test(f19Sh(w, 'terraform apply')), 'apply with no plan is refused');
+  f19Sh(w, 'terraform plan');
+  f19Set(w, 'gpu_pool_max_size', '12');
+  const stale = f19Sh(w, 'terraform apply');
+  assert.ok(/stale/i.test(stale), `a plan made before an edit is stale: ${stale}`);
+  f19Sh(w, 'terraform plan');
+  assert.ok(f19Sh(w, 'terraform apply').includes('Apply complete!'), 're-planning makes apply work');
+});
+
+check('F19: plan rejects unknown keys and invalid values', () => {
+  const bad = [
+    ['bogus_key', '1', /Unsupported argument.*bogus_key/s],
+    ['gpu_pool_max_size', '-3', /Invalid value.*gpu_pool_max_size/s],
+    ['gpu_pool_max_size', 'lots', /Invalid value.*gpu_pool_max_size/s],
+    ['gpu_pool_capacity_type', 'free', /Invalid value.*gpu_pool_capacity_type/s],
+    ['gpu_pool_instance_type', 'z99.mega', /Invalid value.*gpu_pool_instance_type/s],
+    ['gpu_pool_min_size', '5', /min_size.*max_size/s]
+  ];
+  for (const [k, v, re] of bad) {
+    const w = f19World();
+    f19Sh(w, 'terraform init');
+    f19Set(w, k, v);
+    const out = f19Sh(w, 'terraform plan');
+    assert.ok(/Error/.test(out) && re.test(out), `${k}=${v} rejected: ${out}`);
+    assert.ok(/No changes|Plan:/.test(out) === false, `${k}=${v} produces no plan`);
+  }
+});
+
+check('F19: terraform is hidden in Era 0 and an unknown subcommand prints usage', () => {
+  const e0 = f19Sh(f19World(0), 'terraform init');
+  assert.ok(/not unlocked|not found/i.test(e0), `Era 0 desk: ${e0}`);
+  assert.ok(/Usage: terraform/.test(f19Sh(f19World(), 'terraform destroy')), 'unsupported subcommand prints usage');
+});
+
+check('F19: old saves without terraform state hydrate and work', () => {
+  const w = f19World();
+  delete w.deployState.tf;
+  const hydrated = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(w)));
+  assert.ok(/successfully initialized/i.test(f19Sh(hydrated, 'terraform init')), 'init works on a save with no tf state');
+  const junk = f19World();
+  junk.deployState.tf = 'garbage';
+  const h2 = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(junk)));
+  assert.ok(/successfully initialized/i.test(f19Sh(h2, 'terraform init')), 'init works on a corrupt tf state');
+  assert.ok(/No changes/.test(f19Sh(h2, 'terraform plan')), 'corrupt state resets to the repo baseline');
+});
+
+check('F19: main.tf edits are not Kubernetes manifests', () => {
+  const w = f19World();
+  const hint = f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(/terraform plan/.test(hint) && !/kubectl apply/.test(hint), `set on main.tf hints terraform, not kubectl: ${hint}`);
+  const echoHint = f19Sh(w, `echo "gpu_pool_max_size: 9" >> ${F19_TF}`);
+  assert.ok(/terraform plan/.test(echoHint) && !/kubectl apply/.test(echoHint), `echo on main.tf hints terraform: ${echoHint}`);
+  f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(/^gpu_pool_max_size: 8$/m.test(w.workingFiles[F19_TF] || ''), 'the edit lands in the Working Tree');
+  assert.notEqual(w.workingFiles[F19_TF], w.files[F19_TF], 'Working Tree differs from the baseline');
+  assert.equal(WorldSim.getUnappliedFiles(w).includes(F19_TF), false, 'not counted as an unapplied manifest');
+  const out = f19Sh(w, 'kubectl apply -f .');
+  assert.ok(!out.includes('main.tf'), 'kubectl apply . never rolls out main.tf');
+});
+
+check('F19: help and completion list the terraform loop', () => {
+  const help = f19Sh(f19World(), 'help');
+  for (const c of ['terraform init', 'terraform plan', 'terraform apply']) assert.ok(help.includes(c), `help lists ${c}`);
+  assert.deepEqual(WorldShell.autocomplete('terraform p', f19World()), ['terraform plan'], 'completion offers terraform plan');
+  assert.ok(WorldShell.autocomplete('terraform ', f19World()).includes('terraform init'), 'completion offers terraform init');
+  assert.ok(WorldShell.autocomplete('set platform/terraform/main.tf gpu_pool_m', f19World()).length >= 2, 'completion offers main.tf keys');
+});
+
+// F19 step 2: scripted drift (an out-of-band console change appears in the next plan)
+function f19Applied(w, key, val) {
+  f19Sh(w, 'terraform init');
+  f19Set(w, key, val);
+  f19Sh(w, 'terraform plan');
+  return f19Sh(w, 'terraform apply');
+}
+
+check('F19: drift stays silent until the first apply, then shows in the next plan', () => {
+  const w = f19World();
+  f19Sh(w, 'terraform init');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'no drift before anything was applied');
+  f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'no drift while only planning');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform apply')), 'apply itself reports no drift');
+  const plan = f19Sh(w, 'terraform plan');
+  assert.ok(plan.includes('Objects have changed outside of Terraform'), `plan reports drift: ${plan}`);
+  assert.ok(/gpu_pool_max_size = "8" -> "10"/.test(plan), 'drift section shows the console change 8 -> 10');
+  assert.ok(/gpu_pool_max_size = "10" -> "8"/.test(plan), 'the plan proposes restoring the configured 8');
+  assert.ok(plan.includes('Plan: 0 to add, 1 to change, 0 to destroy.'), 'one in-place change to reconcile');
+});
+
+check('F19: apply reconciles drift once and it does not recur', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '8');
+  f19Sh(w, 'terraform plan');
+  assert.ok(f19Sh(w, 'terraform apply').includes('Apply complete! Resources: 0 added, 1 changed, 0 destroyed.'), 'apply restores the configured value');
+  const clean = f19Sh(w, 'terraform plan');
+  assert.ok(/No changes/.test(clean) && !/outside of Terraform/.test(clean), `clean after reconcile: ${clean}`);
+  f19Set(w, 'gpu_pool_max_size', '6');
+  f19Sh(w, 'terraform plan');
+  f19Sh(w, 'terraform apply');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'a second apply does not drift again');
+});
+
+check('F19: matching the console value needs no change but still reports the drift', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '8');
+  f19Set(w, 'gpu_pool_max_size', '10');
+  const plan = f19Sh(w, 'terraform plan');
+  assert.ok(plan.includes('Objects have changed outside of Terraform') && /No changes/.test(plan), `drift noted, nothing to do: ${plan}`);
+});
+
+check('F19: a full pool drifts down and an invalid plan does not reveal drift', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '64');
+  const bad = f19World();
+  f19Applied(bad, 'gpu_pool_max_size', '8');
+  f19Set(bad, 'gpu_pool_max_size', 'lots');
+  assert.ok(!/outside of Terraform/.test(f19Sh(bad, 'terraform plan')), 'a plan that fails validation reveals no drift');
+  f19Set(bad, 'gpu_pool_max_size', '8');
+  assert.ok(/outside of Terraform/.test(f19Sh(bad, 'terraform plan')), 'drift is still pending afterwards');
+  assert.ok(/"64" -> "62"/.test(f19Sh(w, 'terraform plan')), 'a pool at the 64 cap drifts down to 62');
+});
+
+check('F19: pending drift survives a save and Maya explains the evidence', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '8');
+  const loaded = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(w)));
+  loaded.metrics = WorldSim.evaluateWorld(loaded);
+  assert.ok(/outside of Terraform/.test(f19Sh(loaded, 'terraform plan')), 'drift pending after hydrate');
+  assert.ok(loaded.evidence.some((x) => x.id === 'ev-tf-drift'), 'drift evidence captured');
+  const pres = WorldNpcs.presentEvidence(loaded, 'maya', 'ev-tf-drift', State);
+  assert.equal(pres.relevant, true, 'Maya owns the drift evidence');
+  for (const t of ['console', 'terraform apply', 'main.tf']) assert.ok(pres.reply.includes(t) || JSON.stringify(pres).includes(t), `Maya mentions ${t}`);
+  const calm = f19World();
+  f19Sh(calm, 'terraform init');
+  f19Sh(calm, 'terraform plan');
+  assert.equal((calm.evidence || []).some((x) => x.id === 'ev-tf-drift'), false, 'no drift evidence without drift');
+});
+
+// F19 step 3: GPU node autoscaling content (curriculum, runbooks, NPC topics, quiz questions, glossary)
+check('F19: Module 4 teaches GPU node autoscaling, cold start and spot handling', () => {
+  const m4 = MODULES.find((m) => m.id === 'm4');
+  const text = [...m4.keyTakeaways, ...m4.formulasOrCommands].join('\n');
+  const topics = [
+    'Karpenter', 'cluster-autoscaler', 'NodePool', 'consolidat', 'cold start', 'Pending', 'nvidia.com/gpu',
+    'spot', '2-minute', 'PodDisruptionBudget', 'on-demand', 'InsufficientInstanceCapacity', 'quota', 'capacity-type', 'warm'
+  ];
+  for (const t of topics) assert.ok(text.includes(t), `M4 content mentions ${t}`);
+  const lab = m4.labs.find((l) => /^5\./.test(l.name));
+  assert.ok(lab && /autoscal/i.test(lab.name) && /Pending/.test(lab.proves) && /spot/i.test(lab.proves), 'M4 has Lab 5 on GPU node autoscaling');
+  assert.ok(m4.checkpoint.some((c) => /cold start/i.test(c) && /spot/i.test(c)), 'M4 checkpoint covers cold start and spot');
+});
+
+check('F19: Module 2 teaches the terraform plan, state and drift loop', () => {
+  const m2 = MODULES.find((m) => m.id === 'm2');
+  const text = [...m2.keyTakeaways, ...m2.formulasOrCommands].join('\n');
+  for (const t of ['terraform plan', 'terraform apply', 'state', 'drift', 'remote state', 'lock']) assert.ok(text.includes(t), `M2 mentions ${t}`);
+});
+
+check('F19: runbooks cover terraform and GPU node autoscaling', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS;
+  for (const t of ['terraform init', 'terraform plan', 'terraform apply', 'drift', 'main.tf']) assert.ok(rb['runbooks/k8s-gitops.md'].includes(t), `k8s-gitops runbook mentions ${t}`);
+  for (const t of ['Karpenter', 'NodePool', 'cold start', 'spot', 'InsufficientInstanceCapacity', 'gpu_pool_instance_type', 'gpu_pool_capacity_type']) {
+    assert.ok(rb['runbooks/gpu-operator.md'].includes(t), `gpu-operator runbook mentions ${t}`);
+  }
+});
+
+check('F19: Priya and Maya answer the autoscaling, spot and terraform questions', () => {
+  const w = f19World(2);
+  const ask = (npc, q) => WorldNpcs.buildInteractiveReply(w, npc, q).text;
+  const scale = ask('priya', 'Why will my GPU nodes not scale up?');
+  for (const t of ['Pending', 'InsufficientInstanceCapacity', 'quota', 'instance type', 'main.tf']) assert.ok(scale.includes(t), `Priya scale-up answer names ${t}`);
+  const spot = ask('priya', 'What happens when a spot GPU node is reclaimed?');
+  for (const t of ['2-minute', 'PodDisruptionBudget', 'drain', 'on-demand']) assert.ok(spot.includes(t), `Priya spot answer names ${t}`);
+  const cold = ask('priya', 'How long does a new GPU node take to serve traffic?');
+  for (const t of ['cold start', 'warm', 'image', 'model']) assert.ok(cold.includes(t), `Priya cold start answer names ${t}`);
+  const drift = ask('maya', 'Why does terraform plan show changes I did not make?');
+  for (const t of ['drift', 'console', 'state', 'terraform apply']) assert.ok(drift.includes(t), `Maya drift answer names ${t}`);
+});
+
+check('F19: quiz questions cover node autoscaling, spot interruption and terraform drift', () => {
+  const ids = ['m4-q15', 'm4-q16', 'm4-q17', 'm2-q14'];
+  for (const id of ids) {
+    const q = ALL_QUESTIONS.find((x) => x.id === id);
+    assert.ok(q, `${id} exists`);
+    assert.ok(q.options.length === 4 && q.answer >= 0 && q.answer < 4 && q.explanation.length > 40, `${id} is well formed`);
+  }
+  const all = ids.map((id) => JSON.stringify(ALL_QUESTIONS.find((x) => x.id === id))).join('\n');
+  for (const t of ['Karpenter', 'spot', 'drift']) assert.ok(all.includes(t), `questions mention ${t}`);
+});
+
+check('F19: glossary defines the cloud terms', () => {
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['Terraform State', 'Infrastructure Drift', 'GPU Node Pool', 'Node Cold Start']) assert.ok(glossary.includes(`**${term}**`), `GLOSSARY.md defines ${term}`);
+});
+
+// F19 step 4: the GPU node pool cannot scale (InsufficientInstanceCapacity) case file and lab
+const F19_CASE = {
+  id: 'inc-case-gpu-pool-capacity',
+  code: 'CASE-19',
+  diagnosis: 'the NodePool is pinned to one instance type g6.12xlarge and the cloud returned InsufficientInstanceCapacity for it in the zone, so the autoscaler cannot launch a node and the GPU pods stay Pending; there is no fallback instance type'
+};
+
+check('F19: GPU pool capacity case file has a complete lab', () => {
+  const inc = INCIDENTS.find((i) => i.id === F19_CASE.id);
+  assert.ok(inc, 'CASE-19 exists');
+  assert.equal(inc.category, 'casefile');
+  assert.equal(inc.blindCode, F19_CASE.code);
+  assert.equal(inc.moduleRef, 'm4');
+  assert.equal(inc.metricsSnapshot.length, 4, 'CASE-19 has 4 metrics');
+  assert.ok(inc.hops.some((h) => h.failHere && h.id === inc.badHopId), 'badHopId matches a failHere hop');
+  const tools = [...F15_REAL_TOOLS, 'terraform'];
+  for (const cmd of inc.commands) {
+    const tool = cmd.cmd.trim().split(/\s+/)[0];
+    assert.ok(tools.includes(tool), `CASE-19 command "${cmd.cmd}" uses a real tool`);
+  }
+  const text = inc.commands.map((c) => c.cmd + '\n' + c.output).join('\n');
+  for (const t of ['Insufficient nvidia.com/gpu', 'InsufficientInstanceCapacity', 'g6.12xlarge', 'No changes']) assert.ok(text.includes(t), `CASE-19 evidence shows ${t}`);
+  assert.ok(inc.commands.some((c) => /^terraform plan/.test(c.cmd)), 'CASE-19 rules out drift with terraform plan');
+  assert.equal(inc.phase3Cause.options.filter((o) => o.correct).length, 1, 'one correct cause');
+  const lab = PagerLabs.getLab(F19_CASE.id);
+  assert.equal(lab.file, F19_TF, 'the lab patches main.tf');
+  assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, F19_CASE.diagnosis).ok, true, 'accepts a correct diagnosis');
+  assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the model got worse').ok, false, 'rejects a vague diagnosis');
+  assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'we hit the account GPU quota').ok, false, 'rejects a quota diagnosis: quota is fine here');
+  const SC = TerraformSim.SCHEMA;
+  const targetOnly = {};
+  const initial = {};
+  for (const ctl of lab.controls) {
+    targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    initial[ctl.key] = ctl.initial;
+    if (SC[ctl.key] && ctl.kind === 'select') {
+      for (const o of ctl.options) assert.ok(SC[ctl.key].valid(o.value), `${ctl.key} option ${o.value} is a valid main.tf value`);
+    }
+  }
+  assert.equal(PagerLabs.evaluatePatch(lab, initial).fixed, false, 'untouched (retrying) does not fix it');
+  const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+  assert.equal(patch.fixed, true, 'a second instance type fixes it');
+  assert.equal(patch.cleanSingleFix, true, 'target-only patch is clean');
+  for (const decoy of lab.controls.filter((c) => !c.isTarget)) {
+    const vals = { ...targetOnly };
+    delete vals[lab.controls.find((c) => c.isTarget).key];
+    vals[lab.controls.find((c) => c.isTarget).key] = lab.controls.find((c) => c.isTarget).initial;
+    vals[decoy.key] = decoy.target === decoy.initial ? !decoy.initial : decoy.target;
+    assert.equal(PagerLabs.evaluatePatch(lab, vals).fixed, false, `decoy ${decoy.key} alone does not fix it`);
+  }
+  assert.ok(lab.controls.some((c) => c.key === 'gpu_pool_instance_type'), 'lab exposes gpu_pool_instance_type');
+  assert.ok(lab.controls.some((c) => /quota/i.test(c.key + c.label)), 'lab offers a quota decoy');
+});
+
+// F20: modern serving techniques (step 1: MoE and speculative decoding)
+const f20Take = (id) => MODULES.find((m) => m.id === id).keyTakeaways.join('\n');
+const f20Q = (id) => ALL_QUESTIONS.find((q) => q.id === id);
+const f20Right = (q) => q.options[q.answer];
+
+check('F20: Module 3 teaches MoE total versus active parameters and that all experts stay in VRAM', () => {
+  const t = f20Take('m3');
+  assert.match(t, /MoE/);
+  assert.match(t, /total parameters/i, 'memory follows TOTAL parameters');
+  assert.match(t, /active parameters/i, 'compute and decode reads follow ACTIVE parameters');
+});
+
+check('F20: Module 5 teaches speculative decoding with EAGLE-3/MTP, acceptance rate and the cost case', () => {
+  const t = f20Take('m5');
+  assert.match(t, /speculative decoding/i);
+  assert.match(t, /EAGLE-3/);
+  assert.match(t, /MTP/);
+  assert.match(t, /acceptance/i, 'acceptance rate decides the speedup');
+  assert.match(t, /large batch|high concurrency|compute-bound/i, 'says when it stops helping');
+});
+
+check('F20: Module 5 teaches MoE serving with expert parallelism and all-to-all cost', () => {
+  const t = f20Take('m5');
+  assert.match(t, /expert parallel/i);
+  assert.match(t, /--enable-expert-parallel/);
+  assert.match(t, /all-to-all|interconnect/i);
+});
+
+check('F20: the Era 2 serving runbook carries speculative decoding and expert parallelism', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS['runbooks/serving-vllm.md'] || '';
+  assert.match(rb, /speculative decoding/i);
+  assert.match(rb, /expert parallel/i);
+});
+
+check('F20: new MoE and speculative-decoding questions exist with the right answers', () => {
+  const moe = f20Q('m3-q14');
+  assert.ok(moe, 'm3-q14 exists');
+  assert.match(f20Right(moe), /all experts|total parameters/i);
+  const spec = f20Q('m5-q15');
+  assert.ok(spec, 'm5-q15 exists');
+  assert.match(f20Right(spec), /acceptance rate/i);
+  const specLimit = f20Q('m5-q16');
+  assert.ok(specLimit, 'm5-q16 exists');
+  assert.match(f20Right(specLimit), /large batch|compute-bound|high concurrency/i);
+  const ep = f20Q('m5-q17');
+  assert.ok(ep, 'm5-q17 exists');
+  assert.match(f20Right(ep), /expert parallel/i);
+});
+
+// F20 step 2: KV offload and sharing, P/D disaggregation
+check('F20: Module 5 teaches KV offload with LMCache, when it helps and when it does not', () => {
+  const t = f20Take('m5');
+  assert.match(t, /--kv-offloading-backend/);
+  assert.match(t, /--kv-offloading-size/);
+  assert.match(t, /repeated|shared prefix|long prefix/i, 'helps with repeated long prefixes');
+  assert.match(t, /recompute|PCIe|hit rate/i, 'says when offload does not pay off');
+});
+
+check('F20: Module 5 teaches P/D disaggregation honestly: tail ITL yes, throughput no, KV transfer cost', () => {
+  const t = f20Take('m5');
+  assert.match(t, /disaggregat/i);
+  assert.match(t, /does not improve (total )?throughput/i);
+  assert.match(t, /tail ITL/i);
+  assert.match(t, /NIXL|KV transfer/i);
+});
+
+check('F20: Module 5 names NVIDIA Dynamo KV-aware routing and separates choosing a worker from moving KV', () => {
+  const t = f20Take('m5');
+  assert.match(t, /Dynamo/);
+  assert.match(t, /--router-mode kv/);
+  assert.match(t, /router (chooses|selects)/i);
+});
+
+check('F20: the Era 2 serving runbook carries KV offload and P/D disaggregation trade-offs', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS['runbooks/serving-vllm.md'] || '';
+  assert.match(rb, /--kv-offloading-backend/);
+  assert.match(rb, /does not improve (total )?throughput/i);
+});
+
+check('F20: new KV offload, P/D and KV-aware routing questions exist with the right answers', () => {
+  const off = f20Q('m5-q18');
+  assert.ok(off, 'm5-q18 exists');
+  assert.match(f20Right(off), /repeated|shared prefix/i);
+  const pd = f20Q('m5-q19');
+  assert.ok(pd, 'm5-q19 exists');
+  assert.match(f20Right(pd), /tail ITL|inter-token/i);
+  assert.match(f20Right(pd), /not (improve|raise) (total )?throughput|does not improve/i);
+  const route = f20Q('m5-q20');
+  assert.ok(route, 'm5-q20 exists');
+  assert.match(f20Right(route), /router|routing/i);
+});
+
+// F20 step 3: long-context (128k) KV sizing
+check('F20: the 128k KV drill is 40 GiB for one 70B BF16 request and the steps show the FP8 halving', () => {
+  const d = MATH_DRILLS.find((x) => x.id === 'math-33');
+  assert.ok(d, 'math-33 exists');
+  assert.equal(d.moduleId, 'm3');
+  assert.equal(d.expected, 40);
+  assert.match(d.prompt, /131,072|128k/i);
+  assert.match(d.steps, /20 GiB/, 'steps show FP8 KV halves it');
+});
+
+check('F20: a 128k preset shows only 3 long-context users fit beside 70B FP8 weights on 2x H100', () => {
+  const p = SIMULATOR_PRESETS.capacity.find((x) => /128k/i.test(x.name));
+  assert.ok(p, '128k preset exists');
+  assert.equal(p.ctxLen, 131072);
+  const r = calcCapacity(p);
+  assert.equal(r.kvKiBPerTok, 160, 'FP8 KV is 160 KiB/token');
+  assert.equal(r.maxUsers, 3);
+});
+
+check('F20: Module 3 teaches the 128k KV arithmetic and Module 3 has a long-context question', () => {
+  assert.match(f20Take('m3'), /128k/);
+  assert.match(f20Take('m3'), /40 GiB/);
+  const q = f20Q('m3-q15');
+  assert.ok(q, 'm3-q15 exists');
+  assert.match(f20Right(q), /40 GiB/);
+});
+
+// F20 step 4: Blackwell, FP4/NVFP4, AMD MI300 and ROCm
+check('F20: Module 3 teaches NVFP4 weight math (4 bits plus block scales) and that it needs Blackwell', () => {
+  const t = f20Take('m3');
+  assert.match(t, /NVFP4/);
+  assert.match(t, /0\.5625 bytes/, '4-bit values plus one FP8 scale per 16 values');
+  assert.match(t, /37 GiB/, '70B in NVFP4 is about 37 GiB');
+  assert.match(t, /Blackwell/);
+});
+
+check('F20: Module 4 teaches AMD MI300-series and ROCm basics for a platform engineer', () => {
+  const t = f20Take('m4');
+  assert.match(t, /MI300/);
+  assert.match(t, /ROCm/);
+  assert.match(t, /amd\.com\/gpu/);
+  assert.match(t, /\/dev\/kfd/);
+  assert.match(t, /vllm-openai-rocm/);
+});
+
+check('F20: the GPU Operator runbook carries the AMD and Blackwell facts', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS['runbooks/gpu-operator.md'] || '';
+  assert.match(rb, /AMD/);
+  assert.match(rb, /amd\.com\/gpu/);
+  assert.match(rb, /Blackwell/);
+});
+
+check('F20: new FP4 and AMD questions exist with the right answers', () => {
+  const fp4 = f20Q('m3-q16');
+  assert.ok(fp4, 'm3-q16 exists');
+  assert.match(f20Right(fp4), /Blackwell/);
+  assert.match(f20Right(fp4), /0\.5625|block scale|scale per 16/i);
+  const amd = f20Q('m4-q18');
+  assert.ok(amd, 'm4-q18 exists');
+  assert.match(f20Right(amd), /amd\.com\/gpu/);
+  const amd2 = f20Q('m4-q19');
+  assert.ok(amd2, 'm4-q19 exists');
+  assert.match(f20Right(amd2), /ROCm/);
+});
+
+// F20 step 5: speculative-decode and MoE math drills
+check('F20: the speculative-decode drill computes tokens per step then net speedup after drafter cost', () => {
+  const d = MATH_DRILLS.find((x) => x.id === 'math-34');
+  assert.ok(d, 'math-34 exists');
+  assert.equal(d.moduleId, 'm5');
+  assert.ok(Math.abs(d.expected - 2.8) < 0.01);
+  assert.match(d.steps, /3\.36/, 'steps show the tokens-per-step intermediate');
+  assert.match(d.prompt, /80%|0\.8/);
+});
+
+check('F20: the MoE memory drill sizes resident weights from TOTAL parameters and contrasts decode on ACTIVE', () => {
+  const d = MATH_DRILLS.find((x) => x.id === 'math-35');
+  assert.ok(d, 'math-35 exists');
+  assert.equal(d.moduleId, 'm3');
+  assert.ok(Math.abs(d.expected - 130.4) < 0.1);
+  assert.match(d.prompt, /140B/);
+  assert.match(d.steps, /335 tok\/s/, 'steps give the active-parameter decode ceiling');
+  assert.match(d.steps, /dense/i);
+});
+
+// F20 step 6: Career Codex refresh and stale-claim scan
+check('F20: the Career Codex teaches the 2026 serving stack, not just a mention', () => {
+  const codex = JSON.stringify(CAREER_CODEX);
+  for (const [re, what] of [
+    [/speculative decoding[^"]{0,200}acceptance/i, 'speculative decoding judged by acceptance'],
+    [/expert parallel/i, 'expert parallelism'],
+    [/NVFP4/, 'NVFP4'],
+    [/128k/, 'long-context 128k KV sizing'],
+    [/kv-offloading|KV offload/i, 'KV offload'],
+    [/does not improve throughput/i, 'P/D disaggregation trade-off'],
+    [/MI300/, 'AMD MI300'],
+    [/ROCm/, 'ROCm']
+  ]) {
+    assert.match(codex, re, `Career Codex covers ${what}`);
+  }
+});
+
+check('F20: no data or UI file claims disaggregation raises throughput or that speculation always speeds up', () => {
+  const stale = [
+    /disaggregat\w*[^.\n]{0,40}(improves|raises|boosts|increases) (total )?throughput/i,
+    /speculative decoding[^.\n]{0,40}(always|guaranteed)[^.\n]{0,20}(faster|speed)/i,
+    /NVFP4[^.\n]{0,40}(on|for) (Hopper|H100|A100|L4)\b[^.\n]{0,20}(native|runs natively)/i
+  ];
+  for (const dir of ['data', 'js']) {
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => n.endsWith('.js'))) {
+      const text = fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
+      for (const re of stale) assert.equal(re.test(text), false, `${dir}/${f} has stale claim ${re}`);
+    }
+  }
+});
+
+// F21 step 1: Code Labs data + offline checker engine
+const CODE_LABS = require(path.join(ROOT, 'data/code-labs.js'));
+const CodeLabEngine = require(path.join(ROOT, 'js/code-lab-engine.js'));
+const LAB_GOOD = {
+  'lab-shared-client': { created_in: 'lifespan', max_connections: '200', max_keepalive: '50', read_timeout: 'None', closer: 'aclose' },
+  'lab-retry-first-byte': { retry_if: 'not first_byte_sent', max_attempts: '3', backoff: 'base * 2 ** attempt', jitter: 'random.uniform(0, delay)' },
+  'lab-sse-drain': { media_type: 'text/event-stream', keepalive: '": keep-alive\\n\\n"', interval: '15', drain_timeout: '25' }
+};
+const labCheck = (id, patch) => CodeLabEngine.checkLab(CodeLabEngine.getLab(id), { ...LAB_GOOD[id], ...patch }, 1);
+
+check('F21 Code Labs data: 3 labs with slots, skeleton markers, reference answers that pass', () => {
+  assert.deepEqual(CODE_LABS.map((l) => l.id), Object.keys(LAB_GOOD));
+  for (const lab of CODE_LABS) {
+    assert.ok(lab.title && lab.goal && lab.hint && lab.xp > 0, `${lab.id} metadata`);
+    assert.ok(lab.slots.length >= 4, `${lab.id} slots`);
+    for (const sl of lab.slots) assert.ok(lab.skeleton.includes('{{' + sl.id + '}}'), `${lab.id} marker ${sl.id}`);
+    const res = CodeLabEngine.checkLab(lab, LAB_GOOD[lab.id], 1);
+    assert.equal(res.passed, true, `${lab.id} reference must pass: ${JSON.stringify(res.findings)}`);
+    assert.equal(CodeLabEngine.renderCode(lab, LAB_GOOD[lab.id]).includes('{{'), false);
+    assert.ok(CodeLabEngine.renderCode(lab, {}).includes('___'));
+  }
+});
+
+check('F21 shared client lab: equivalent spellings pass; wrong values give named findings', () => {
+  assert.equal(labCheck('lab-shared-client', { created_in: ' startup ', read_timeout: '60.0' }).passed, true);
+  const perReq = labCheck('lab-shared-client', { created_in: 'request' });
+  assert.equal(perReq.passed, false);
+  assert.ok(perReq.findings.some((f) => /reuse/i.test(f)));
+  assert.equal(labCheck('lab-shared-client', { max_keepalive: '300' }).slots.find((x) => x.id === 'max_keepalive').ok, false);
+  assert.ok(labCheck('lab-shared-client', { read_timeout: '5' }).findings.some((f) => /ReadTimeout/.test(f)));
+  assert.equal(labCheck('lab-shared-client', { closer: 'close' }).slots.find((x) => x.id === 'closer').ok, false);
+});
+
+check('F21 retry lab: only before first byte, backoff grows, jitter spreads', () => {
+  for (const eq of ['not  first_byte_sent', 'not first_byte_sent']) assert.equal(labCheck('lab-retry-first-byte', { retry_if: eq }).passed, true);
+  assert.equal(labCheck('lab-retry-first-byte', { backoff: 'base*(2**attempt)' }).passed, true);
+  assert.ok(labCheck('lab-retry-first-byte', { retry_if: 'True' }).findings.some((f) => /duplicate/i.test(f)));
+  assert.ok(labCheck('lab-retry-first-byte', { backoff: 'base' }).findings.some((f) => /backoff/i.test(f)));
+  assert.ok(labCheck('lab-retry-first-byte', { jitter: 'delay' }).findings.some((f) => /thundering herd/i.test(f)));
+  assert.equal(labCheck('lab-retry-first-byte', { max_attempts: '50' }).passed, false);
+});
+
+check('F21 SSE lab: keep-alive is a comment, interval beats idle timeout, drain fits grace period', () => {
+  assert.equal(labCheck('lab-sse-drain', { media_type: 'application/json' }).passed, false);
+  assert.equal(labCheck('lab-sse-drain', { keepalive: '"data: ping\\n\\n"' }).slots.find((x) => x.id === 'keepalive').ok, false);
+  assert.ok(labCheck('lab-sse-drain', { interval: '90' }).findings.some((f) => /idle/i.test(f)));
+  assert.ok(labCheck('lab-sse-drain', { drain_timeout: '5' }).findings.some((f) => /truncated/i.test(f)));
+  assert.ok(labCheck('lab-sse-drain', { drain_timeout: '120' }).findings.some((f) => /SIGKILL/.test(f)));
+});
+
+check('F21 engine is deterministic and survives empty, huge and non-string input', () => {
+  for (const lab of CODE_LABS) {
+    assert.deepEqual(CodeLabEngine.checkLab(lab, LAB_GOOD[lab.id], 7), CodeLabEngine.checkLab(lab, LAB_GOOD[lab.id], 7));
+    const bad = [undefined, null, '', '   ', 5, {}, 'x'.repeat(5000)];
+    for (const v of bad) {
+      const answers = Object.fromEntries(lab.slots.map((sl) => [sl.id, v]));
+      const res = CodeLabEngine.checkLab(lab, answers, 1);
+      assert.equal(res.passed, false);
+      assert.ok(res.slots.every((x) => !x.ok && typeof x.message === 'string' && x.message.length > 0));
+    }
+    assert.equal(CodeLabEngine.checkLab(lab, null, 1).passed, false);
+  }
+  assert.equal(CodeLabEngine.getLab('nope'), null);
+});
+
+// F21 step 2: Code Lab progress in State
+check('F21 state: codeLabs record XP once on first pass, never touch Rank, and migrate old saves', () => {
+  State.resetAll();
+  assert.deepEqual(State.get().codeLabs, {});
+  const worldBefore = JSON.stringify(State.get().world);
+  const xp0 = State.get().xp;
+  const miss = State.recordCodeLabResult('lab-shared-client', false);
+  assert.equal(miss.xpGain, 0);
+  assert.equal(State.get().codeLabs['lab-shared-client'].passed, false);
+  const first = State.recordCodeLabResult('lab-shared-client', true);
+  assert.equal(first.xpGain, 150);
+  assert.equal(State.get().xp, xp0 + 150);
+  const replay = State.recordCodeLabResult('lab-shared-client', true);
+  assert.equal(replay.xpGain, 0);
+  assert.equal(State.get().xp, xp0 + 150);
+  assert.deepEqual(State.get().codeLabs['lab-shared-client'], { passed: true, attempts: 3 });
+  assert.equal(State.recordCodeLabResult('lab-nope', true), null);
+  assert.equal(State.get().codeLabs['lab-nope'], undefined);
+  assert.equal(JSON.stringify(State.get().world), worldBefore, 'Code Labs must not change world/Rank/Career Ending state');
+  State.importSave(JSON.stringify({ xp: 10 }));
+  assert.deepEqual(State.get().codeLabs, {});
+  State.importSave(JSON.stringify({ xp: 10, codeLabs: ['bad'] }));
+  assert.deepEqual(State.get().codeLabs, {});
+  State.importSave(JSON.stringify({ xp: 10, codeLabs: { 'lab-sse-drain': { passed: true, attempts: 2 }, junk: 5 } }));
+  assert.deepEqual(State.get().codeLabs, { 'lab-sse-drain': { passed: true, attempts: 2 } });
+  State.resetAll();
+});
+
+// F21 step 3: Code Labs view
+check('F21 view: Code Labs tool lists labs, checks answers, awards XP once, escapes input, hints on request', () => {
+  const { A, els } = f06RenderedText();
+  A.State.resetAll();
+  A.App.openTool('codelab');
+  assert.equal(els['tool-drawer-title'].textContent, 'Practice Drill · Code Labs');
+  const list = els['view-codelab'].innerHTML;
+  assert.ok(list.includes('<h1>Code Labs</h1>'));
+  for (const lab of CODE_LABS) assert.ok(list.includes(lab.title), `list shows ${lab.title}`);
+  const open = (id) => A.CodeLabView.handleAction('codelab-open-lab', makeEl('o', { 'data-lab': id }));
+  const fill = (id, answers) => {
+    for (const [slot, v] of Object.entries(answers)) A.CodeLabView.handleInput({ getAttribute: (k) => (k === 'data-codelab-slot' ? slot : null), value: v });
+  };
+  open('lab-shared-client');
+  let html = els['view-codelab'].innerHTML;
+  assert.ok(html.includes('data-codelab-slot="max_connections"'), 'slot inputs render');
+  assert.ok(html.includes('___'), 'unfilled skeleton shows blanks');
+  assert.equal(html.includes(CODE_LABS[0].hint), false, 'hint is opt-in');
+  A.CodeLabView.handleAction('codelab-hint', makeEl('h'));
+  assert.ok(els['view-codelab'].innerHTML.includes(CODE_LABS[0].hint));
+  fill('lab-shared-client', { ...LAB_GOOD['lab-shared-client'], created_in: '<img src=x onerror=alert(1)>' });
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  html = els['view-codelab'].innerHTML;
+  assert.equal(html.includes('<img src=x'), false, 'player input must be escaped');
+  assert.equal(A.State.get().codeLabs['lab-shared-client'].passed, false);
+  assert.equal(A.State.get().xp, 0);
+  fill('lab-shared-client', LAB_GOOD['lab-shared-client']);
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  assert.ok(els['view-codelab'].innerHTML.includes('Lab passed'));
+  assert.equal(A.State.get().xp, 150);
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  assert.equal(A.State.get().xp, 150, 'replay awards no XP');
+  A.CodeLabView.handleAction('codelab-back', makeEl('b'));
+  assert.ok(els['view-codelab'].innerHTML.includes('Passed'));
+  open('lab-retry-first-byte');
+  fill('lab-retry-first-byte', { ...LAB_GOOD['lab-retry-first-byte'], retry_if: 'True' });
+  A.CodeLabView.handleAction('codelab-check', makeEl('c'));
+  assert.ok(/duplicate tokens/i.test(els['view-codelab'].innerHTML), 'findings are shown');
+  A.App.closeTool();
+  A.State.resetAll();
+});
+
+// F21 step 4: Code Labs entry points and glossary
+check('F21 entry points: Phone and Desk link to Code Labs; glossary defines Code Lab', () => {
+  const { A, els, text } = f06RenderedText();
+  assert.ok(text.includes('data-action="phone-open-tool" data-tool="codelab"'), 'Phone offers Code Labs');
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-open-tool', makeEl('t', { 'data-tool': 'codelab' }));
+  assert.equal(els['tool-drawer-title'].textContent, 'Practice Drill · Code Labs');
+  assert.ok(els['view-codelab'].innerHTML.includes('<h1>Code Labs</h1>'));
+  A.App.closeTool();
+  const worldSrc = fs.readFileSync(path.join(ROOT, 'js/views/world.js'), 'utf8');
+  assert.ok(worldSrc.includes('data-action="world-open-tool" data-tool="codelab"'), 'Desk status strip links to Code Labs');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  assert.ok(/\*\*Code Lab\*\*:/.test(glossary), 'GLOSSARY defines Code Lab');
+  assert.ok(/Practice Drill\*\*:\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
+});
+
+// F22 step 1: Career Codex core skills match the 2026 market
+check('F22 codex: coreSkills cover gateway, MCP/agents, evals, managed APIs, Terraform and coding and keep the original six', () => {
+  const skills = CAREER_CODEX.roleOverview.coreSkills;
+  const names = skills.map((s) => s.skill);
+  for (const orig of ['Linux, Containers & Async HTTP', 'Kubernetes, CNI & GitOps Rebuild', 'Capacity Math, GPUs & Kueue', 'vLLM, llm-d & MLflow Lineage', 'AI Gateway, Evals & Compliance', '6-Step Method & DACH Launch']) {
+    assert.ok(names.includes(orig), `original skill kept: ${orig}`);
+  }
+  const text = JSON.stringify(skills);
+  for (const term of ['gateway', 'MCP', 'agent', 'eval', 'Bedrock', 'Terraform', 'coding']) {
+    assert.ok(new RegExp(term, 'i').test(text), `coreSkills mention ${term}`);
+  }
+  assert.ok(skills.length >= 8, 'at least two skills added');
+  for (const s of skills) assert.ok(s.skill && s.benchmark, 'every skill has a name and benchmark');
+});
+
+// F22 step 2: German salary snapshot with source and date
+check('F22 codex: salary snapshot gives the Hamburg 65-95k EUR posting with source, date and single-posting caveat, and renders in the Role tab', () => {
+  const m = CAREER_CODEX.roleOverview.market;
+  assert.ok(m && Array.isArray(m.salary) && m.salary.length === 1, 'exactly one cited salary posting');
+  const row = m.salary[0];
+  assert.match(row.role, /Senior AI Platform Engineer/);
+  assert.match(row.location, /Hamburg/);
+  assert.equal(row.minEur, 65000);
+  assert.equal(row.maxEur, 95000);
+  assert.ok(row.source && row.source.length > 3, 'source named');
+  assert.match(row.date, /^2026-11$/);
+  assert.match(m.salaryCaveat, /single posting/i);
+  assert.match(m.salaryCaveat, /indicative/i);
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  ctx.AIPE.State.resetAll();
+  ctx.AIPE.App.openTool('codex');
+  const html = els['view-codex'].innerHTML;
+  assert.ok(html.includes('65') && html.includes('95k EUR'), 'range shown');
+  assert.ok(html.includes('Nov 2026') && html.includes('single posting'), 'date and caveat shown');
+});
+
+// F22 step 3: hiring tips name real role titles and channels
+check('F22 codex: hiring tips name the role titles and channels, invent no companies, and keep the DACH bridge advice', () => {
+  const m = CAREER_CODEX.roleOverview.market;
+  for (const t of ['AI Platform Engineer', 'LLM Platform Engineer', 'AI Inference Engineer']) {
+    assert.ok(m.roleTitles.includes(t), `role title ${t}`);
+  }
+  for (const c of ['LinkedIn', 'StepStone', 'Xing', 'company career pages']) {
+    assert.ok(m.channels.some((x) => x.includes(c)), `channel ${c}`);
+  }
+  assert.ok(m.hiringTips.length >= 3);
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  ctx.AIPE.State.resetAll();
+  ctx.AIPE.App.openTool('codex');
+  const html = els['view-codex'].innerHTML;
+  for (const t of ['LLM Platform Engineer', 'AI Inference Engineer', 'StepStone', 'Xing']) assert.ok(html.includes(t), `Role tab shows ${t}`);
+  const ch10 = CAREER_CODEX.entries.find((e) => e.id === 'entry-ch10-capstone');
+  assert.ok(JSON.stringify(ch10.bullets).includes('2–10 yr'), 'DACH bridge advice kept');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

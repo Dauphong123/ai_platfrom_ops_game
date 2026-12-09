@@ -163,7 +163,7 @@
         ['time-slicing', 'time slicing', 'timeslicing', 'shared', 'sharing', 'memory isolation', 'mig', 'whole gpu'],
         ['cuda oom', 'vram', 'hbm', 'gpu_memory', 'max_num_seqs', 'exhaust']
       ],
-      causeHintTags: ['time-slicing gives 0 memory isolation', 'Another pod took GPU HBM', 'Use whole GPU or MIG for prod', 'Lower gpu_memory_utilization on dev'],
+      causeHintTags: ['time-slicing gives 0 memory isolation', 'vLLM reserved its pool at startup; notebook took the rest', 'Use whole GPU or MIG for prod', 'Lower gpu_memory_utilization on dev'],
       file: 'platform/gpu/serving-pool.yaml',
       controls: [
         selCtrl('gpu_isolation', 'Production GPU sharing mode', 'time-slicing-2', 'exclusive-mig', [
@@ -190,23 +190,25 @@
     'inc-drill-04': {
       stabilizeBest: 'scale',
       causeKeywordGroups: [
-        ['chunked', 'chunked prefill', 'prefill', '14.8k', '14800', 'long prompt'],
+        ['partial prefill', 'partial_prefills', 'partial-prefills', 'prefill', '14.8k', '14800', 'long prompt'],
         ['queue', 'queueing', 'waiting', 'head-of-line', 'ttft', 'block']
       ],
-      causeHintTags: ['14.8k prompt blocks short requests', 'enable_chunked_prefill = false', 'p99 TTFT 5.8s while ITL is 32ms', 'vllm:num_requests_waiting queued'],
+      causeHintTags: ['14.8k prompt blocks short requests', 'max_num_partial_prefills = 1', 'p99 TTFT 5.8s while ITL is 32ms', 'vllm:num_requests_waiting queued'],
       file: 'platform/k8s/vllm-engine.yaml',
       controls: [
-        togCtrl('chunked_prefill', 'vLLM --enable-chunked-prefill', false, true, 'vllm.enableChunkedPrefill', true),
+        numCtrl('max_num_partial_prefills', 'vLLM --max-num-partial-prefills', 1, 4, 1, 8, 1, '', null, 'vllm.maxNumPartialPrefills', true),
+        numCtrl('long_prefill_token_threshold', 'vLLM --long-prefill-token-threshold', 0, 2048, 0, 8192, 512, 'tokens', null, 'vllm.longPrefillTokenThreshold', true),
+        numCtrl('max_num_batched_tokens', 'Raise --max-num-batched-tokens (hurts ITL)', 2048, 2048, 2048, 32768, 2048, 'tokens', null, 'vllm.maxNumBatchedTokens', false),
         togCtrl('lower_cpu_limit', 'Throttle container CPU cores (harmful)', false, false, 'resources.limits.cpuTight', false),
         togCtrl('change_tokenizer_fmt', 'Switch prompt format template (unrelated)', false, false, 'tokenizer.overrideTemplate', false),
         togCtrl('flush_kv_cache', 'Disable prefix caching (harmful)', false, false, 'vllm.disablePrefixCache', false)
       ],
-      recoveredMetrics: ['680 ms p99 (SLO <1s)', '31 ms', '94%', 'Chunked prefill active'],
+      recoveredMetrics: ['680 ms p99 (SLO <1s)', '31 ms', '94%', '4 partial prefills / step'],
       verifyCmd: 'vllm bench serve --model kestrel-8b --num-prompts 120 --random-input-len 8000',
       verifyOutput: 'Successful requests: 120/120\np99 TTFT: 682 ms (below 1000 ms SLO)\np95 ITL: 31 ms',
       preventionItems: makePrev(
         'd4',
-        'Record prefill vs decode queue separation & chunked-prefill runbook in docs/runbook.md',
+        'Record prefill vs decode queue separation & partial-prefill tuning runbook in docs/runbook.md',
         'Run bimodal short + 16k-prompt vllm bench regression gate in release CI',
         'Alert on vllm:num_requests_waiting and p99 TTFT above 900 ms',
         'Post a Slack note advising users to send shorter prompts',
@@ -366,7 +368,7 @@
         ['eval', '120', 'statistical', 'noise', 'power', '700', 'quant'],
         ['quality', 'csat', 'prompt', 'rollback', 'regression', 'silent']
       ],
-      causeHintTags: ['0% HTTP errors -> quality regression, not crash', '120 evals = ~5% CI half-width (hides 3-5 pt drops)', 'Expand to ~700+ paired eval cases'],
+      causeHintTags: ['0% HTTP errors -> quality regression, not crash', '120 evals = ~±6 pt CI half-width (hides 3-5 pt drops)', 'Expand to ~700+ paired eval cases'],
       file: 'platform/llmops/release-gate.yaml',
       controls: [
         togCtrl('rollback_quant', 'Rollback unverified quantization / prompt deploy', false, true, 'release.rollbackBadCandidate', true),
@@ -543,14 +545,14 @@
           { value: 'shell-form', label: 'CMD uvicorn app:app  (/bin/sh -c PID 1 traps SIGTERM)' },
           { value: 'exec-form', label: 'CMD ["uvicorn", "app:app", "--timeout-graceful-shutdown", "90"]' }
         ], 'Dockerfile.CMD', true),
-        numCtrl('term_grace_sec', 'terminationGracePeriodSeconds (+ preStop: sleep 5)', 30, 120, 10, 300, 15, 's',
+        numCtrl('term_grace_sec', 'terminationGracePeriodSeconds (+ preStop: sleep 15)', 30, 120, 10, 300, 15, 's',
           function (v) { return Number(v) >= 90; }, 'spec.terminationGracePeriodSeconds', true),
         togCtrl('strip_sigterm_handler', 'Ignore drain wait (kill immediately in 1s, harmful)', false, false, 'ops.fastKill1s', false),
         togCtrl('change_port_9000', 'Change containerPort to 9000 (unrelated)', false, false, 'container.port9000', false)
       ],
       recoveredMetrics: ['0.0% dropped on deploy', '4.2 s graceful drain', '0 (Clean Exit)', 'Exec form JSON array'],
       verifyCmd: 'kubectl rollout restart deploy/proxy && kubectl get events --field-selector reason=Killing',
-      verifyOutput: 'PreStop sleep 5 -> uvicorn drained 14 active streams -> exitCode=0 (0 dropped)',
+      verifyOutput: 'PreStop sleep 15 -> uvicorn drained 14 active streams -> exitCode=0 (0 dropped)',
       preventionItems: makePrev(
         'c4',
         'Document Dockerfile PID 1 exec-form & preStop drain rule in docs/runbook.md',
@@ -621,14 +623,14 @@
     'inc-case-cudadriver': {
       stabilizeBest: 'rollback',
       causeKeywordGroups: [
-        ['cuda', '12.8', '12.4', 'driver', 'host'],
+        ['cuda', '13.0', '12.4', '550', '580', 'driver', 'host'],
         ['mismatch', 'pin', 'upgrade', 'insufficient', 'kernel', 'gpu operator']
       ],
-      causeHintTags: ['Host NVIDIA driver caps at CUDA 12.4', 'New container image compiled against CUDA 12.8 runtime', 'Pin container CUDA <= 12.4 or upgrade host driver via GPU Operator'],
+      causeHintTags: ['Host 550 driver caps at CUDA 12.x (12.4)', 'New image uses the CUDA 13.0 runtime (needs driver >= 580)', 'Pin a CUDA 12.x base or upgrade the host driver via GPU Operator'],
       file: 'apps/vllm/Dockerfile',
       controls: [
-        selCtrl('cuda_base', 'vLLM container CUDA runtime base tag', 'nvidia/cuda:12.8-runtime', 'nvidia/cuda:12.4.1-runtime', [
-          { value: 'nvidia/cuda:12.8-runtime', label: 'nvidia/cuda:12.8-runtime (too new for host 12.4)' },
+        selCtrl('cuda_base', 'vLLM container CUDA runtime base tag', 'nvidia/cuda:13.0.0-runtime', 'nvidia/cuda:12.4.1-runtime', [
+          { value: 'nvidia/cuda:13.0.0-runtime', label: 'nvidia/cuda:13.0.0-runtime (CUDA 13 needs driver >= 580; host is 550)' },
           { value: 'nvidia/cuda:12.4.1-runtime', label: 'nvidia/cuda:12.4.1-runtime (matches host driver max 12.4)' }
         ], 'FROM.cudaBase', true),
         togCtrl('unset_cuda_visible', 'Set NVIDIA_VISIBLE_DEVICES=none (decoy)', false, false, 'env.hideGpus', false),
@@ -699,6 +701,324 @@
         'Alert on post-adapter-deploy canary eval score divergence > 5 points',
         'Ask ML team to paste their notebook prompt cell into Jira',
         'Blame fine-tuning overfitting before diffing rendered prompt tokens'
+      )
+    },
+
+    'inc-case-provider-outage': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['fallback', 'no fallback', 'single provider', 'provider_fallback'],
+        ['503', 'outage', 'provider', 'before the first byte', 'idle', 'healthy pool']
+      ],
+      causeHintTags: ['Managed EU endpoint 503 while vLLM pool is healthy and idle', 'PR #412 set provider_fallback: none', 'Retry the ordered fallback list only before the first byte'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('provider_fallback', 'Fallback policy for alias chat-small', 'none', 'ordered-before-first-byte', [
+          { value: 'none', label: 'none (return the provider error)' },
+          { value: 'ordered-before-first-byte', label: 'Ordered list, retried only before the first byte' },
+          { value: 'retry-mid-stream', label: 'Switch provider mid-stream (duplicates partial answers)' }
+        ], 'provider_fallback', true),
+        togCtrl('retry_forever', 'Retry the dead provider forever with no cooldown (decoy)', false, false, 'retry_forever', false),
+        togCtrl('scale_vllm', 'Scale vLLM to 16 replicas (unrelated: pool is idle)', false, false, 'vllm.replicas16', false),
+        togCtrl('disable_streaming', 'Turn streaming off for every app (decoy)', false, false, 'stream_disabled', false)
+      ],
+      recoveredMetrics: ['0.4% (fallback)', '503 (in cooldown)', '4,690 / 10 min', '71% (serving)'],
+      verifyCmd: 'curl -s gateway:4000/v1/chat/completions -H "Authorization: Bearer $TEAM_KEY" -d @sample.json | jq -r .model',
+      verifyOutput: 'llama-3.1-8b-instruct  # served by the self-hosted fallback while the managed EU region is down',
+      preventionItems: makePrev(
+        'c10',
+        'Document the fallback order and cooldown settings per alias in docs/runbook.md',
+        'Add a CI chaos test that kills the primary deployment and asserts requests fall back',
+        'Alert on fallback rate and on any alias left with a single healthy deployment',
+        'Ask the provider for a better SLA',
+        'Blame the author of PR #412'
+      )
+    },
+
+    'inc-case-cache-leak': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['semantic cache', 'cache key', 'cache_key_scope', 'prompt-only', 'prompt only'],
+        ['tenant', 'team', 'cross-team', 'virtual key', 'isolation', 'model']
+      ],
+      causeHintTags: ['Cache keys carry no tenant or model', 'hr-assist hit a sales-copilot entry at similarity 0.93', 'Scope the cache key by tenant + model + prompt'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('cache_key_scope', 'Semantic cache key scope', 'prompt-only', 'tenant-model-prompt', [
+          { value: 'prompt-only', label: 'prompt-only (one bucket for every team)' },
+          { value: 'tenant-model-prompt', label: 'tenant + model + prompt' }
+        ], 'cache_key_scope', true),
+        togCtrl('raise_similarity', 'Raise similarity_threshold 0.80 -> 0.99 (still cross-tenant)', false, false, 'similarity_threshold_099', false),
+        togCtrl('short_ttl', 'Cut cache TTL to 60s (the leak just happens faster)', false, false, 'cache_ttl_60s', false),
+        togCtrl('scale_redis', 'Scale Redis to 3 shards (unrelated)', false, false, 'redis.shards3', false)
+      ],
+      recoveredMetrics: ['38% (per tenant)', '0 cross-team', '0%', '0.3 s'],
+      verifyCmd: 'redis-cli --scan --pattern "llmcache:*" | head -2',
+      verifyOutput: 'llmcache:sem:hr-assist:chat-small:4f1a9c...\nllmcache:sem:sales-copilot:chat-small:9be20d...',
+      preventionItems: makePrev(
+        'c11',
+        'Document cache scope rules and the data-incident path to the DPO in docs/runbook.md',
+        'Add a CI test that sends one prompt with two tenant keys and asserts no shared cache hit',
+        'Alert on any cache hit whose owner team differs from the calling key',
+        'Tell teams not to send sensitive data',
+        'Blame the team that enabled the cache'
+      )
+    },
+
+    'inc-case-ratelimit-storm': {
+      stabilizeBest: 'cap',
+      causeKeywordGroups: [
+        ['tpm', 'token', 'tokens-per-key', 'quota', 'rate limit'],
+        ['batch', 'one key', 'data-labs', 'retry', 'jitter', 'retry-after', '429']
+      ],
+      causeHintTags: ['data-labs uses 83% of provider TPM', 'Keys limited in requests (rpm 600), tpm_limit null', 'Instant retries ignore Retry-After'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('rate_limit_unit', 'Per-key limit unit', 'requests', 'tokens-per-key', [
+          { value: 'requests', label: 'requests (RPM only)' },
+          { value: 'tokens-per-key', label: 'tokens per key (TPM summing <= 0.8 x provider quota)' }
+        ], 'rate_limit_unit', true),
+        togCtrl('raise_rpm', 'Raise every key to 10,000 RPM (decoy)', false, false, 'rpm_limit_10000', false),
+        togCtrl('instant_retry', 'Retry 429s immediately up to 10 times (decoy)', false, false, 'retry_immediate_x10', false),
+        togCtrl('scale_gateway', 'Scale gateway pods to 20 (unrelated: CPU 22%)', false, false, 'gateway.replicas20', false)
+      ],
+      recoveredMetrics: ['0.6%', '71% of 2M', '35% (capped)', '20%'],
+      verifyCmd: 'curl -s "prometheus:9090/api/v1/query?query=sum(rate(gateway_responses_total{code=\\"429\\"}[5m]))/sum(rate(gateway_responses_total[5m]))" | jq -r ".data.result[0].value[1]"',
+      verifyOutput: '0.006  # 429s below 1% for all teams',
+      preventionItems: makePrev(
+        'c12',
+        'Document batch vs interactive routing and per-key TPM sizing in docs/runbook.md',
+        'Add a load test where one key bursts large prompts and others stay below 1% 429s',
+        'Alert when a single key uses more than 50% of the provider TPM quota',
+        'Ask data-labs to run jobs on weekends',
+        'Blame data-labs for the outage'
+      )
+    },
+
+    'inc-case-indirect-injection': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['prompt injection', 'injection', 'hidden instruction', 'web page', 'tool output', 'fetch_url', 'rag'],
+        ['send_email', 'outbound', 'exfiltrat', 'approval', 'classifier', 'customer records']
+      ],
+      causeHintTags: ['fetch_url step 3 returned a hidden ASSISTANT instruction', 'send_email ran at step 5 with no approval', 'tool_output_guard: none'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('tool_output_guard', 'Tool output / RAG guard', 'none', 'classifier', [
+          { value: 'none', label: 'none (tool text goes straight to the model)' },
+          { value: 'classifier', label: 'classifier (Prompt Guard 2 + Llama Guard 4)' }
+        ], 'tool_output_guard', true),
+        selCtrl('risky_tool_approval', 'Approval for risky tools', 'none', 'human', [
+          { value: 'none', label: 'none (agent sends, pays, deletes on its own)' },
+          { value: 'human', label: 'human approval for send/pay/delete/outbound' }
+        ], 'risky_tool_approval', true),
+        togCtrl('prompt_rule', 'Add "ignore web instructions" to the system prompt (not a boundary)', false, false, 'system_prompt_rule', false),
+        togCtrl('block_domain', 'Block help-forum.example only (decoy)', false, false, 'blocklist.help_forum', false),
+        togCtrl('scale_agent', 'Scale support-agent to 6 pods (unrelated)', false, false, 'support_agent.replicas6', false)
+      ],
+      recoveredMetrics: ['0 unapproved', '0 unknown domains', '0%', '2.2 s'],
+      verifyCmd: 'kubectl logs deploy/support-agent --since=10m | grep -E "guard|approval" | tail -2',
+      verifyOutput: 'tool_output_guard: fetch_url flagged INJECTION (score 0.98), chunk dropped\nrisky_tool_approval: send_email waiting for human approval',
+      preventionItems: makePrev(
+        'c13',
+        'Document tool risk tiers and which tools need human approval in docs/runbook.md',
+        'Add a CI red-team suite of poisoned pages and RAG chunks that asserts no risky tool runs unapproved',
+        'Alert on any send_email to an external domain the agent has never used',
+        'Tell the support team to watch the agent more closely',
+        'Blame the forum for hosting the page'
+      )
+    },
+
+    'inc-case-mcp-token': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['shared admin', 'admin token', 'svc-mcp-admin', 'passed through', 'passthrough', 'pass through', 'shared token'],
+        ['audience', 'per-user', 'per user', 'least privilege', 'allow-list', 'scope']
+      ],
+      causeHintTags: ['Every CRM call runs as svc-mcp-admin', 'token_aud is crm-api, not the MCP server', 'mcp_token_scope: shared-admin'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('mcp_token_scope', 'MCP token scope', 'shared-admin', 'per-user-audience', [
+          { value: 'shared-admin', label: 'shared-admin (one static token passed through)' },
+          { value: 'per-user-audience', label: 'per-user, audience-bound, short-lived (OAuth 2.1)' }
+        ], 'mcp_token_scope', true),
+        selCtrl('mcp_tool_policy', 'MCP tool policy', 'allow-all', 'allow-list', [
+          { value: 'allow-all', label: 'allow-all (every agent sees every tool)' },
+          { value: 'allow-list', label: 'allow-list per agent' }
+        ], 'mcp_tool_policy', true),
+        togCtrl('rotate_only', 'Rotate the admin token but keep sharing it (decoy)', false, false, 'rotate_shared_admin', false),
+        togCtrl('prompt_hide', 'Tell the model not to show VIP contracts (not a boundary)', false, false, 'system_prompt_vip_rule', false),
+        togCtrl('scale_crm', 'Scale mcp-crm to 4 pods (unrelated)', false, false, 'mcp_crm.replicas4', false)
+      ],
+      recoveredMetrics: ['0% (per-user tokens)', '0 today', '0%', '0.9 s'],
+      verifyCmd: 'kubectl logs deploy/mcp-crm --since=10m | grep upstream_auth | jq -c "{caller, token_aud, upstream_sub}" | head -2',
+      verifyOutput: '{"caller":"intern-42","token_aud":"mcp-crm","upstream_sub":"intern-42"}  -> CRM 403 on VIP records\n{"caller":"sales-7","token_aud":"mcp-crm","upstream_sub":"sales-7"}',
+      preventionItems: makePrev(
+        'c14',
+        'Document the MCP auth model (audience-bound tokens, no passthrough, per-agent allow-lists) in docs/runbook.md',
+        'Add a CI test that calls each MCP server with a token for another audience and asserts 401',
+        'Alert when any upstream call runs as a service account instead of the calling user',
+        'Ask teams to only build agents for their own data',
+        'Blame the intern'
+      )
+    },
+
+    'inc-case-split-trace': {
+      stabilizeBest: 'scale',
+      causeKeywordGroups: [
+        ['traceparent', 'trace context', 'trace_context', 'trace-id', 'trace id', 'split trace', 'two traces', 'separate trace', 'propagat'],
+        ['gateway', 'wrong hop', 'vllm span', 'queue', 'dropped']
+      ],
+      causeHintTags: ['in_traceparent and out_traceparent have different trace-ids', 'vLLM span sits in trace 9c1e... with 2.41 s queue', 'trace_context: none'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('trace_context', 'Trace context propagation', 'none', 'w3c-traceparent', [
+          { value: 'none', label: 'none (gateway starts a new trace)' },
+          { value: 'w3c-traceparent', label: 'w3c-traceparent (forward and parent spans)' }
+        ], 'trace_context', true),
+        togCtrl('rollback_gw', 'Roll back the gateway release (wrong hop)', false, false, 'gateway.rollback', false),
+        togCtrl('sample_100', 'Raise trace sampling to 100% (does not join traces)', false, false, 'otel.sampling_100', false),
+        togCtrl('scale_gw', 'Scale llm-gateway to 6 pods (unrelated)', false, false, 'llm_gateway.replicas6', false)
+      ],
+      recoveredMetrics: ['0.8 s', '99%', '0.3 s', '22%'],
+      verifyCmd: 'kubectl logs deploy/llm-gateway --since=10m | grep req-7f3a | jq -c \'{in_traceparent, out_traceparent}\'',
+      verifyOutput: '{"in_traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01","out_traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"}  -> same trace-id, new parent span',
+      preventionItems: makePrev(
+        'c15',
+        'Document trace propagation (traceparent forwarded at every hop) in docs/runbook.md',
+        'Add a CI test that sends a known traceparent through app -> gateway -> vLLM and asserts one trace-id',
+        'Alert when chat traces with a vLLM child span drop below 95%',
+        'Ask engineers to check both traces next time',
+        'Blame the gateway team'
+      )
+    },
+
+    'inc-case-judge-drift': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['judge', 'kappa', 'calibrat', 'human label'],
+        ['dataset', 'latest', 'pinned', 'hash', 'contaminat', 'few-shot']
+      ],
+      causeHintTags: ['judge-large-v3 calibrated as v2, kappa 0.31 on 40 labels', 'support set refreshed and holds the new prompt\'s few-shot examples', 'eval_dataset_ref: latest, judge_min_kappa: 0'],
+      file: 'platform/llmops/gateway.yaml',
+      controls: [
+        selCtrl('eval_dataset_ref', 'Eval dataset reference', 'latest', 'pinned-hash', [
+          { value: 'latest', label: 'latest (moves with every refresh)' },
+          { value: 'pinned-hash', label: 'pinned-hash (content hash + frozen holdout)' }
+        ], 'eval_dataset_ref', true),
+        numCtrl('judge_min_kappa', 'Minimum judge kappa vs human labels', 0, 0.6, 0, 1, 0.05, '', function (v) {
+          var n = Number(v);
+          return n >= 0.6 && n <= 1;
+        }, 'judge_min_kappa', true),
+        togCtrl('double_set', 'Double the eval set, same judge (noise, not bias)', false, false, 'evals.double_cases', false),
+        togCtrl('drop_gate', 'Turn the eval gate off (decoy)', false, false, 'ci.eval_gate_off', false),
+        togCtrl('scale_vllm', 'Scale vLLM to 4 replicas (unrelated)', false, false, 'vllm.replicas4', false)
+      ],
+      recoveredMetrics: ['4.0%', '0.25 EUR', '0.68', '-8%'],
+      verifyCmd: 'cat evals/gate-report.json | jq -c \'{dataset_sha, judge_kappa, diff_ci_95, verdict}\'',
+      verifyOutput: '{"dataset_sha":"sha256:3f9a...c41","judge_kappa":0.68,"diff_ci_95":[-6.1,-2.3],"verdict":"FAIL (Tuesday prompt is worse)"}',
+      preventionItems: makePrev(
+        'c16',
+        'Document dataset pinning, frozen holdout and judge calibration in docs/runbook.md',
+        'Add a CI check that blocks the gate when the judge changed since calibration or kappa < 0.6',
+        'Alert when thumbs-down or cost per successful task rises > 20% within 48 h of a release',
+        'Ask Devon to eyeball a few judge scores each week',
+        'Blame the prompt author'
+      )
+    },
+
+    'inc-case-stale-index': {
+      stabilizeBest: 'cap',
+      causeKeywordGroups: [
+        ['nightly', 'batch', 'index_sync', 'reindex', 're-index', 'cdc', 'stale'],
+        ['silent', 'alert', 'fail', 'token', 'freshness', 'old policy']
+      ],
+      causeHintTags: ['newest indexed doc is 22 days old', 'reindex-nightly aborted on an expired token with no alert', 'index_sync: nightly-batch'],
+      file: 'platform/rag/retrieval.yaml',
+      controls: [
+        selCtrl('index_sync', 'Index sync mode', 'nightly-batch', 'cdc', [
+          { value: 'nightly-batch', label: 'nightly-batch (silent single point of failure)' },
+          { value: 'cdc', label: 'cdc (change data capture, freshness alert)' }
+        ], 'index_sync', true),
+        togCtrl('bigger_model', 'Switch to a bigger model (stale data stays stale)', false, false, 'model.bigger', false),
+        togCtrl('prompt_patch', 'Paste the new policy into the system prompt (decoy)', false, false, 'prompt.policy_patch', false),
+        togCtrl('raise_k', 'Raise k to 50 (does not add missing documents)', false, false, 'retrieval.k50', false)
+      ],
+      recoveredMetrics: ['92%', '40 s', '48 ms', 'CDC streaming'],
+      verifyCmd: 'psql -h pg-rag -c "SELECT now() - max(updated_at) AS lag FROM chunks WHERE source = \'hr-policies\'"',
+      verifyOutput: '       lag\n----------------\n 00:00:38.412\n(freshness lag 38 s; new policy retrieved)',
+      preventionItems: makePrev(
+        'c17',
+        'Document index sync, token rotation and the freshness alert in docs/runbook.md',
+        'Add a canary document that CI updates and expects to be retrievable within a minute',
+        'Alert when index freshness lag exceeds 1 hour for hot sources',
+        'Ask HR to tell us when a policy changes',
+        'Blame the owner of the nightly job'
+      )
+    },
+
+    'inc-case-embed-mismatch': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['embed', 'embedding', 'model version', 'v3', 'v2', 'mismatch', 'different model'],
+        ['pin', 'unpinned', 'alias', 'dimension', 'recall', 'new index', 'alongside', 're-embed']
+      ],
+      causeHintTags: ['index built with embed-v2.1, queries use embed-v3.0, both 1024 dims', 'no errors, recall@10 0.38', 'embedding_model_pin: unpinned, recall_at_k_min: 0'],
+      file: 'platform/rag/retrieval.yaml',
+      controls: [
+        selCtrl('embedding_model_pin', 'Embedding model pin', 'unpinned', 'pinned-version', [
+          { value: 'unpinned', label: 'unpinned (alias moves silently)' },
+          { value: 'pinned-version', label: 'pinned-version (exact model, change = new index)' }
+        ], 'embedding_model_pin', true),
+        numCtrl('recall_at_k_min', 'Minimum recall@k on the labelled query set', 0, 0.9, 0, 1, 0.05, '', function (v) {
+          var n = Number(v);
+          return n >= 0.8 && n <= 1;
+        }, 'recall_at_k_min', true),
+        togCtrl('raise_k', 'Raise k from 10 to 50 (more wrong neighbours)', false, false, 'retrieval.k50', false),
+        togCtrl('reembed_inplace', 'Re-embed documents in place under live traffic (decoy)', false, false, 'index.reembed_inplace', false),
+        togCtrl('scale_qdrant', 'Scale Qdrant to 3 nodes (unrelated)', false, false, 'qdrant.replicas3', false)
+      ],
+      recoveredMetrics: ['0.92', '6%', '0', '1024 (index and query)'],
+      verifyCmd: 'curl -s localhost:6333/collections/docs-v3 | jq -c \'{embed_model: .result.config.metadata.embed_model, recall_at_10: .result.config.metadata.recall_at_10}\'',
+      verifyOutput: '{"embed_model":"embed-v3.0","recall_at_10":0.92}  -> alias docs now points at docs-v3',
+      preventionItems: makePrev(
+        'c18',
+        'Document the build-alongside index and alias switch procedure in docs/runbook.md',
+        'Add a CI gate that blocks any embedding change when recall@10 on the labelled set is below 0.9',
+        'Alert when recall or no-answer rate moves more than 5 points',
+        'Tell the platform team to announce embedding upgrades in Slack',
+        'Blame whoever upgraded the model'
+      )
+    },
+
+    'inc-case-gpu-pool-capacity': {
+      stabilizeBest: 'scale',
+      causeKeywordGroups: [
+        ['insufficientinstancecapacity', 'capacity', 'stock', 'instance type', 'g6.12xlarge', 'pinned', 'one instance'],
+        ['fallback', 'another', 'only', 'single', 'pending', 'cannot launch', 'no instance', 'autoscaler']
+      ],
+      causeHintTags: ['InsufficientInstanceCapacity for g6.12xlarge in eu-central-1a (spot and on-demand)', 'NodePool allows only one instance type and zone', 'quota 48 of 192 and terraform plan has no changes'],
+      file: 'platform/terraform/main.tf',
+      controls: [
+        selCtrl('gpu_pool_instance_type', 'GPU pool instance type', 'g6.12xlarge', 'g5.12xlarge', [
+          { value: 'g6.12xlarge', label: 'g6.12xlarge (no capacity in the zone)' },
+          { value: 'g5.12xlarge', label: 'g5.12xlarge (stock available)' },
+          { value: 'p5.48xlarge', label: 'p5.48xlarge (8 H100s, needs a quota you do not have)' }
+        ], 'gpu_pool_instance_type', true),
+        togCtrl('raise_max_size', 'Raise gpu_pool_max_size from 8 to 16 (pool is not at its limit)', false, false, 'gpu_pool_max_size.16', false),
+        togCtrl('quota_request', 'File a GPU quota increase request (quota is 48 of 192)', false, false, 'quota.request', false),
+        togCtrl('delete_pending', 'Delete the Pending pods so they retry', false, false, 'pods.delete_pending', false)
+      ],
+      recoveredMetrics: ['0', '5 of 8 max', '0 errors', '48 of 192'],
+      verifyCmd: 'kubectl get nodeclaims -l karpenter.sh/nodepool=gpu-pool',
+      verifyOutput: 'NAME            TYPE          ZONE           READY   AGE\ngpu-pool-7hq2d  g5.12xlarge   eu-central-1a  True    6m12s\n(node ready after a 6 min cold start; Pending pods scheduled)',
+      preventionItems: makePrev(
+        'c19',
+        'Document the GPU pool instance types, the on-demand baseline and the cold start in docs/runbook.md',
+        'Add a test that runs terraform plan on node pool changes and checks that at least two instance types are allowed',
+        'Alert on GPU pods Pending for more than 5 minutes and on InsufficientInstanceCapacity in the autoscaler log',
+        'Ask the cloud account manager to promise GPU capacity',
+        'Blame whoever sized the node pool'
       )
     }
   };

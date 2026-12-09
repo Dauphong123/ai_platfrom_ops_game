@@ -141,7 +141,7 @@
       return AIPE.BeginnerGuide.getEraQuestStatus(world, st);
     }
     return {
-      spec: { eraIdx: 0, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
+      spec: { eraIdx: 1, blueprintId: 'bp-capstone-repo', blueprintTitle: 'Capstone Blueprint', mathSim: { simId: 'scaling', label: 'Capacity Simulator' }, moduleIds: ['m0'], incidentIds: ['inc-drill-01'], interviewFilter: 'Concept' },
       blueprintDone: false, blueprintPct: 0, mathCount: 0,
       drillCorrectCount: 0, drillDone: false, pagerSolvedCount: 0, pagerDone: false,
       interviewDone: false, bootcampCount: 0, bootcampDone: !!(world && world.bootcampDone)
@@ -163,7 +163,7 @@
     var st = AIPE.State.get();
     var playerName = (st.profile && st.profile.playerName) || 'Alex';
 
-    if (world.inAcademyStage && world.stage0ActiveBeat && AIPE.BeginnerGuide) {
+    if (world.eraIdx === 0 && world.stage0ActiveBeat && AIPE.BeginnerGuide) {
       var beat = AIPE.BeginnerGuide.getStage0Beat(world.stage0ActiveBeat);
       if (!beat || !beat.lines || !beat.lines.length) {
         ui.lastBeatHtml = '';
@@ -207,7 +207,7 @@
       return;
     }
 
-    if (!world.inAcademyStage && world.proactiveDialog) {
+    if (world.eraIdx !== 0 && world.proactiveDialog) {
       var pd = world.proactiveDialog;
       var goLabel = pd.kind === 'celebrate' ? 'Walk to Boardroom &rarr;' : 'Let us Fix It &rarr;';
       var pillCls = pd.kind === 'celebrate' ? 'pill-ok' : 'pill-err';
@@ -263,12 +263,12 @@
 
   function grantEra1WelcomeMission(world) {
     if (!world || !AIPE.WorldSim || !AIPE.WorldSim.grantMission) return;
-    var era1 = (AIPE.WORLD_ERAS || [])[0] || { num: 1, name: 'Day 1 Loft', leadNpc: 'maya', missionPurpose: 'Make Kestrel AI reproducible before renting cloud GPUs.' };
+    var era1 = (AIPE.WORLD_ERAS || [])[1] || { num: 1, name: 'Day 1 Loft', leadNpc: 'maya', missionPurpose: 'Make Kestrel AI reproducible before renting cloud GPUs.' };
     AIPE.WorldSim.grantMission(world, {
       id: 'm-era-1-lead',
       scope: 'live',
       kind: 'era-lead',
-      eraIdx: 0,
+      eraIdx: 1,
       targetStation: 'desk',
       givenBy: era1.leadNpc || 'maya',
       title: 'Era 1: ' + era1.name,
@@ -293,7 +293,7 @@
     var world = getWorld();
     if (!host || !world) return;
     AIPE.WorldSim && AIPE.WorldSim.syncMissionStatuses && AIPE.WorldSim.syncMissionStatuses(world);
-    var scope = world.inAcademyStage ? 'stage0' : 'live';
+    var scope = world.eraIdx === 0 ? 'stage0' : 'live';
     var list = (world.missions || []).filter(function (m) {
       if (m.scope !== scope) return false;
       if (scope === 'live' && m.eraIdx < (world.eraIdx || 0) && m.done) return false;
@@ -302,7 +302,7 @@
     var unreadInbox = world.unreadInboxCount || 0;
     var bodyHtml = '';
 
-    if (world.inAcademyStage && AIPE.BeginnerGuide) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide) {
       var openCount = list.filter(function (m) { return !m.done; }).length;
       var activeM = null;
       if (world.activeStation && world.activeStation.indexOf('s0-') === 0) {
@@ -448,6 +448,17 @@
         '</div></div></div>';
     }
 
+    // ADR-0009: Working Tree edits left unapplied when a jump filled the Canonical Stack.
+    var nowUnapplied = (AIPE.WorldSim && AIPE.WorldSim.getUnappliedFiles) ? AIPE.WorldSim.getUnappliedFiles(world) : [];
+    var jumpLeft = (world.jumpUnapplied || []).filter(function (f) { return nowUnapplied.indexOf(f) !== -1; });
+    var jumpBanner = jumpLeft.length
+      ? '<div class="deploy-banner jump-unapplied-banner">' +
+        '<strong>PRE-JUMP CHANGES NOT APPLIED (' + jumpLeft.length + ')</strong>' +
+        '<div class="muted">Your Working Tree edits from before the jump are not on the Live Cluster: ' +
+        jumpLeft.map(function (f) { return '<code>' + esc(f) + '</code>'; }).join(', ') +
+        '. Apply with <code>kubectl apply -f .</code> or discard with a reset.</div></div>'
+      : '';
+
     var restIssues = issues.filter(function (it) { return !focusIssue || it.id !== focusIssue.id; });
     var issueListHtml = restIssues.length
       ? '<div class="mission-list mt-8">' + restIssues.slice(0, 8).map(function (it) {
@@ -466,7 +477,7 @@
       '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
       AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
       '</button></div>' +
-      '<div class="mt-8">' + focusHtml + issueListHtml +
+      '<div class="mt-8">' + jumpBanner + focusHtml + issueListHtml +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="world-open-era-module" data-mod="' + esc(qst.spec.moduleIds[0]) + '">Era Concept Drills</button>' +
       '</div></div>';
@@ -583,7 +594,7 @@
     var host = byId('world-brief-host');
     var world = getWorld();
     if (!host || !world) return;
-    if (world.inAcademyStage && AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress) {
+    if (world.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress) {
       renderStage0HudPill(host, world);
       return;
     }
@@ -595,7 +606,7 @@
     var critRemaining = issues.filter(function (i) { return i.severity === 'crit'; }).length;
     var warnRemaining = issues.filter(function (i) { return i.severity !== 'crit'; }).length;
     var isPaused = (world.simSpeed || 0) === 0;
-    var isSafeMode = !!(world.beginnerSafeMode && (world.eraIdx || 0) === 0 && !world.bootcampDone);
+    var isSafeMode = !!(world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone);
     var nextIssue = issues[0] || null;
 
     var nextBarHtml = '';
@@ -653,7 +664,7 @@
         '<div class="station-quest-card"><span>Whiteboard Blueprint</span>' +
         '<span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-muted') + ' mono">' + (qst.blueprintDone ? 'ACTIVE (-10% Spend)' : 'OPEN') + '</span>' +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="world-open-era-blueprint">Open Blueprint</button></div>' +
-        '<div class="station-quest-card"><span>War Room Pager Lab</span>' +
+        '<div class="station-quest-card"><span>War Room Incident Lab</span>' +
         '<span class="pill ' + (qst.pagerDone ? 'pill-ok' : 'pill-muted') + ' mono">' + qst.pagerSolvedCount + '/' + qst.spec.incidentIds.length + ' Mastered</span>' +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="world-open-era-incident" data-inc="' + esc(qst.spec.incidentIds[0]) + '">Open War Room Lab</button></div>' +
         '<div class="station-quest-card"><span>Era Concept Drills</span>' +
@@ -755,7 +766,7 @@
     if (!host) return;
     var active = world.activeStation;
     if (active === 'academy') {
-      world.inAcademyStage = true;
+      if (AIPE.WorldSim) AIPE.WorldSim.enterEra0(world, { snapshotCurrent: true });
       world.activeStation = null;
       active = null;
     }
@@ -802,6 +813,7 @@
         '<span class="tmux-pill ' + (cCnt ? 'is-err' : 'is-ok') + '">' + cCnt + ' CRIT</span>' +
         '<span class="tmux-pill ' + (wCnt ? 'is-warn' : 'is-ok') + '">' + wCnt + ' WARN</span>' +
         '<span class="tmux-pill is-off">TTFT ' + (mDesk.ttftMs || 0) + 'ms</span>' +
+        '<button type="button" class="tmux-pill is-off" data-action="world-open-tool" data-tool="codelab">Code Labs</button>' +
         '</div>';
     }
 
@@ -981,13 +993,13 @@
 
     if (inInput) return false;
 
-    if (!world.activeStation && ((world.inAcademyStage && world.stage0ActiveBeat) || (!world.inAcademyStage && world.proactiveDialog))) {
+    if (!world.activeStation && ((world.eraIdx === 0 && world.stage0ActiveBeat) || (world.eraIdx !== 0 && world.proactiveDialog))) {
       if (e.key === 'Escape') {
         e.preventDefault();
-        handleAction(world.inAcademyStage ? 'world-s0-beat-dismiss' : 'world-proactive-dismiss');
+        handleAction(world.eraIdx === 0 ? 'world-s0-beat-dismiss' : 'world-proactive-dismiss');
         return true;
       }
-      if (e.key === 'Enter' && world.inAcademyStage && world.stage0ActiveBeat) {
+      if (e.key === 'Enter' && world.eraIdx === 0 && world.stage0ActiveBeat) {
         e.preventDefault();
         var curBeat = AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Beat(world.stage0ActiveBeat);
         var onLast = !!(curBeat && (world.stage0BeatLine || 0) >= curBeat.lines.length - 1);

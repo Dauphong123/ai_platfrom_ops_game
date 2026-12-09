@@ -3,14 +3,14 @@
   var AIPE = (root.AIPE = root.AIPE || {});
 
   var NODES = [
-    { id: 'users', x: 54, y: 120, w: 86, h: 48, title: 'Traffic', minEra: 0, file: null },
-    { id: 'gateway', x: 170, y: 120, w: 106, h: 48, title: 'Edge & CNI', minEra: 0, file: 'platform/k8s/deployment.yaml', issueIds: ['e1-keda', 'e1-gwapi', 'e1-cilium', 'e1-argocd'] },
-    { id: 'proxy', x: 308, y: 120, w: 106, h: 48, title: 'FastAPI Proxy', minEra: 0, file: 'apps/proxy/Dockerfile', issueIds: ['e1-digest', 'e1-nonroot', 'e1-pid1', 'e1-fd', 'e1-sse', 'e1-cgroup', 'e1-startup', 'e1-drain', 'e5-econnreset'] },
-    { id: 'kvrouter', x: 446, y: 74, w: 108, h: 46, title: 'llm-d Router', minEra: 1, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-llmd', 'e2-modelcar'] },
-    { id: 'vllm', x: 446, y: 162, w: 108, h: 48, title: 'vLLM / GPUs', minEra: 1, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-quant', 'e2-kvfp8', 'e2-mig', 'e2-gfd', 'e2-sm', 'e2-xid79', 'e2-vllm'] },
-    { id: 'kueue', x: 590, y: 44, w: 112, h: 46, title: 'Kueue Train', minEra: 2, file: 'platform/train/kueue-mlflow.yaml', issueIds: ['e3-kueue', 'e3-qlora', 'e3-young', 'e3-template'] },
-    { id: 'guardrail', x: 590, y: 120, w: 112, h: 48, title: 'Gateway+Rail', minEra: 2, file: 'platform/llmops/gateway.yaml', issueIds: ['e3-dbbuf', 'e3-evals', 'e3-rail', 'e3-mcp'] },
-    { id: 'governance', x: 590, y: 196, w: 112, h: 48, title: 'FinOps+EU AI', minEra: 3, file: 'platform/ops/governance.yaml', issueIds: ['e4-finops', 'e4-burn', 'e4-supply', 'e4-euai'] }
+    { id: 'users', x: 54, y: 120, w: 86, h: 48, title: 'Traffic', minEra: 1, file: null },
+    { id: 'gateway', x: 170, y: 120, w: 106, h: 48, title: 'Edge & CNI', minEra: 1, file: 'platform/k8s/deployment.yaml', issueIds: ['e1-keda', 'e1-gwapi', 'e1-cilium', 'e1-argocd'] },
+    { id: 'proxy', x: 308, y: 120, w: 106, h: 48, title: 'FastAPI Proxy', minEra: 1, file: 'apps/proxy/Dockerfile', issueIds: ['e1-digest', 'e1-nonroot', 'e1-pid1', 'e1-fd', 'e1-sse', 'e1-cgroup', 'e1-startup', 'e1-drain', 'e5-econnreset'] },
+    { id: 'kvrouter', x: 446, y: 74, w: 108, h: 46, title: 'llm-d Router', minEra: 2, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-llmd', 'e2-modelcar'] },
+    { id: 'vllm', x: 446, y: 162, w: 108, h: 48, title: 'vLLM / GPUs', minEra: 2, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-quant', 'e2-kvfp8', 'e2-mig', 'e2-gfd', 'e2-sm', 'e2-xid79', 'e2-vllm'] },
+    { id: 'kueue', x: 590, y: 44, w: 112, h: 46, title: 'Kueue Train', minEra: 3, file: 'platform/train/kueue-mlflow.yaml', issueIds: ['e3-kueue', 'e3-qlora', 'e3-young', 'e3-template'] },
+    { id: 'guardrail', x: 590, y: 120, w: 112, h: 48, title: 'Gateway+Rail', minEra: 3, file: 'platform/llmops/gateway.yaml', issueIds: ['e3-dbbuf', 'e3-evals', 'e3-rail', 'e3-mcp'] },
+    { id: 'governance', x: 590, y: 196, w: 112, h: 48, title: 'FinOps+EU AI', minEra: 4, file: 'platform/ops/governance.yaml', issueIds: ['e4-finops', 'e4-burn', 'e4-supply', 'e4-euai'] }
   ];
 
   var EDGES = [
@@ -154,7 +154,10 @@
     var sel = selectedId || animState.selectedNodeId || 'proxy';
     animState.selectedNodeId = sel;
     var esc = AIPE.esc || function (x) { return String(x || ''); };
-    var parsed = (world.metrics && world.metrics.parsed) || (AIPE.WorldSim ? AIPE.WorldSim.parseAllFiles(world.files) : {});
+    // Show the Working Tree: that is what the inspector edits.
+    var sim = AIPE.WorldSim;
+    var parsed = sim ? sim.parseAllFiles(world.workingFiles || world.files) : ((world.metrics && world.metrics.parsed) || {});
+    var unapplied = sim && sim.getUnappliedFiles ? sim.getUnappliedFiles(world) : [];
     var df = parsed['apps/proxy/Dockerfile'] || {};
     var k8s = parsed['platform/k8s/deployment.yaml'] || {};
     var gpu = parsed['platform/gpu/fleet.yaml'] || {};
@@ -189,10 +192,12 @@
                row('Cilium Policy', selField('platform/k8s/deployment.yaml', 'network_policy', k8s.network_policy, ['allow-all', 'cilium-default-deny'])) +
                row('GitOps Sync', selField('platform/k8s/deployment.yaml', 'gitops_sync', k8s.gitops_sync, ['manual', 'argocd'])),
       proxy: row('PID 1 Form', selField('apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', df.ENTRYPOINT_FORM, ['shell', 'exec'])) +
-             row('ulimit -n', numField('apps/proxy/Dockerfile', 'ULIMIT_NOFILE', df.ULIMIT_NOFILE || 1024, 256, 131072)) +
+             row('ulimit -n (entrypoint)', numField('apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', df.NOFILE_SOFT_LIMIT || 1024, 256, 524288)) +
+             row('CPU limit (cores)', numField('platform/k8s/deployment.yaml', 'cpu_limit_cores', k8s.cpu_limit_cores || 1, 1, 16)) +
+             row('uvicorn workers', numField('platform/k8s/deployment.yaml', 'proxy_workers', k8s.proxy_workers || 8, 1, 32)) +
              row('startupProbe (s)', numField('platform/k8s/deployment.yaml', 'startupProbe_sec', k8s.startupProbe_sec || 10, 5, 600)) +
              row('preStop drain (s)', numField('platform/k8s/deployment.yaml', 'preStop_sleep_sec', k8s.preStop_sleep_sec || 0, 0, 60)) +
-             ((world.eraIdx || 0) >= 4
+             ((world.eraIdx || 0) >= 5
                ? row('Gateway Idle (s)', numField('platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', tm.gateway_idle_timeout_sec || 30, 1, 60))
                : ''),
       kvrouter: row('Routing Pool', selField('platform/gpu/fleet.yaml', 'routing_pool', gpu.routing_pool, ['round-robin', 'llmd-kv-aware'])) +
@@ -200,8 +205,10 @@
       vllm: row('GPU-2 Node Health', '<button type="button" class="btn btn-secondary btn-sm" data-action="world-topo-cordon">' + (world.topology && world.topology.gpu2Cordoned ? 'Uncordon GPU-2' : 'Cordon/Taint GPU-2 (XID 79)') + '</button>') +
             row('8B L4 Quant', selField('platform/gpu/fleet.yaml', 'l4_quantization', gpu.l4_quantization, ['bf16', 'int4', 'fp8'])) +
             row('KV Dtype', selField('platform/gpu/fleet.yaml', 'kv_cache_dtype', gpu.kv_cache_dtype, ['fp16', 'fp8'])) +
-            row('Isolation', selField('platform/gpu/fleet.yaml', 'gpu_isolation', gpu.gpu_isolation, ['time-slicing', 'mig', 'whole'])) +
-            row('Prefix + Chunk', selField('platform/gpu/fleet.yaml', 'vllm_prefix_cache', gpu.vllm_prefix_cache, ['false', 'true'])),
+            row('H100 Isolation', selField('platform/gpu/fleet.yaml', 'gpu_isolation', gpu.gpu_isolation, ['time-slicing', 'mig', 'whole'])) +
+            row('L4 Isolation', selField('platform/gpu/fleet.yaml', 'l4_isolation', gpu.l4_isolation, ['time-slicing', 'mig', 'whole'])) +
+            row('Prompt Layout', selField('platform/gpu/fleet.yaml', 'prompt_layout', gpu.prompt_layout, ['timestamp-first', 'static-first'])) +
+            row('Batched Tokens', numField('platform/gpu/fleet.yaml', 'max_num_batched_tokens', gpu.max_num_batched_tokens || 256, 256, 16384)),
       kueue: row('Queue Scheduler', selField('platform/train/kueue-mlflow.yaml', 'queue_scheduler', trn.queue_scheduler, ['best-effort', 'kueue-gang'])) +
              row('Checkpoint (min)', numField('platform/train/kueue-mlflow.yaml', 'checkpoint_interval_min', trn.checkpoint_interval_min || 360, 10, 480)) +
              row('Chat Template', selField('platform/train/kueue-mlflow.yaml', 'chat_template_pin', trn.chat_template_pin, ['unpinned', 'mlflow-sha-pin'])),
@@ -221,6 +228,10 @@
       '<div class="summary-top"><strong>Node Inspector: ' + esc(nodeMeta.title) + '</strong>' +
       (nodeMeta.file ? '<span class="pill mono">' + esc(nodeMeta.file) + '</span>' : '') + '</div>' +
       '<div class="topo-ctrl-grid mt-8">' + (blocks[sel] || '') + '</div>' +
+      (unapplied.length
+        ? '<p class="mono muted mt-8">Unapplied Working Tree edits (' + esc(unapplied.join(', ')) + '): roll out with kubectl apply -f &lt;file&gt; or git add, commit and git push.' +
+          (unapplied.indexOf('apps/proxy/Dockerfile') !== -1 ? ' The Dockerfile ships by docker build, docker push and a new image: digest in platform/k8s/deployment.yaml.' : '') + '</p>'
+        : '') +
       '</div>'
     );
   }
