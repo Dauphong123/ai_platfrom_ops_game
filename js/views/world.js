@@ -869,8 +869,9 @@
       AIPE.WorldTerminalView.stopActiveStream(true);
     }
     world.activeStation = targetId || null;
-    if (targetId && targetId.indexOf('npc:') === 0 && world.npcIntercept && world.npcIntercept.npcId === targetId.slice(4)) {
-      world.npcIntercept = null;
+    if (targetId && targetId.indexOf('npc:') === 0 && world.interceptNpc && world.interceptNpc.npcId === targetId.slice(4)) {
+      world.interceptNpc = null;
+      world.lastGlobalInterceptAt = world.simTimeSec || 0;
     }
     AIPE.State && AIPE.State.save();
     renderStationOnly();

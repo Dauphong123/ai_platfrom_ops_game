@@ -5219,6 +5219,30 @@ check('F22 codex: hiring tips name the role titles and channels, invent no compa
   assert.ok(JSON.stringify(ch10.bullets).includes('2–10 yr'), 'DACH bridge advice kept');
 });
 
+// F23 step 1. Phone errorBudget/clock and openStation interception clear
+check('F23: Phone errorBudget, shift clock, and openStation interception clear', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const st = A.State.get();
+  const w = st.world;
+  st.errorBudget = 42;
+  w.simTimeSec = 150;
+  w.eraIdx = 1;
+
+  A.PhoneView.handleAction('phone-toggle');
+  const phoneHtml = els['phone-root'].innerHTML;
+  assert.ok(phoneHtml.includes('42%'), 'Phone must show State.errorBudget (42%), not stale metrics.errorBudget');
+  assert.ok(!phoneHtml.includes('>100%<'), 'Phone battery/meter must not stay stuck at 100%');
+  assert.ok(phoneHtml.includes('09:15'), 'Phone shift clock must advance from 09:00 with world.simTimeSec (150s -> 09:15)');
+
+  w.interceptNpc = { npcId: 'maya', reason: 'test', sinceSec: 10 };
+  A.WorldView.openStation('npc:maya');
+  assert.equal(w.interceptNpc, null, 'openStation("npc:maya") must clear world.interceptNpc');
+  assert.equal(w.lastGlobalInterceptAt, 150, 'openStation("npc:maya") must stamp lastGlobalInterceptAt');
+  A.State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
