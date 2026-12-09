@@ -3083,6 +3083,228 @@
           feedback: 'Not blameless; the gate was built to catch exactly this.'
         }
       ]
+    },
+    {
+      id: 'inc-case-stale-index',
+      drillNumber: 'L7 Case File 11',
+      category: 'casefile',
+      blindCode: 'CASE-17',
+      title: 'The Bot Cites Last Month\'s Policy',
+      moduleRef: 'm7',
+      severity: 'SEV-2',
+      pagerAlert: 'ALERT [Devon · RAG]: HR reports the policy bot quotes the old remote-work policy (replaced 22 days ago). Answer-citation accuracy 91% -> 74% on the weekly spot check.',
+      metricsSnapshot: [
+        { label: 'Citation Accuracy', value: '74% (was 91%)', alert: true },
+        { label: 'Index Freshness Lag', value: '22 days', alert: true },
+        { label: 'Retrieval p95', value: '48 ms', alert: false },
+        { label: 'Nightly Reindex Job', value: 'last success 22 d ago', alert: true }
+      ],
+      hops: [
+        { id: 'client', label: 'Apps' },
+        { id: 'gateway', label: 'LLM Gateway' },
+        { id: 'router', label: 'Retrieval · Index Sync', failHere: true },
+        { id: 'server', label: 'Model' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'router',
+      phase1Symptom: [
+        {
+          text: 'Tell HR to treat bot answers on policy as unverified, then state: "Since 22 days ago the bot cites the replaced remote-work policy; citation accuracy fell from 91% to 74% and retrieval latency is normal, so the index content is stale, not slow."',
+          pts: 2,
+          feedback: 'Warns users first, then separates stale content from a latency or model problem with numbers.'
+        },
+        {
+          text: 'State: "The bot gives old answers sometimes."',
+          pts: 1,
+          feedback: 'No numbers, no age of the data, no mitigation.'
+        },
+        {
+          text: 'Switch to a bigger model so it reasons better about policies.',
+          pts: 0,
+          feedback: 'The model faithfully cites what retrieval gives it; the retrieved text is old.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd29-c1',
+          cmd: 'psql -h pg-rag -c "SELECT max(updated_at) AS newest_doc_indexed, now() - max(updated_at) AS lag FROM chunks WHERE source = \'hr-policies\'"',
+          tier: 'targeted',
+          output: ' newest_doc_indexed   |       lag\n----------------------+-----------------\n 2026-11-17 02:00:41  | 22 days 07:12:09'
+        },
+        {
+          id: 'd29-c2',
+          cmd: 'kubectl logs job/reindex-nightly --tail=3',
+          tier: 'targeted',
+          output: 'ERROR: source API 401 Unauthorized (service token expired)\nreindex aborted after 0 documents, exit code 1\n(no alert rule is attached to this job)'
+        },
+        {
+          id: 'd29-c3',
+          cmd: 'grep index_sync platform/rag/retrieval.yaml',
+          tier: 'useful',
+          output: 'index_sync: nightly-batch'
+        },
+        {
+          id: 'd29-c4',
+          cmd: 'kubectl top pods -l app=retrieval',
+          tier: 'noisy',
+          output: 'retrieval-6c7d   180m   410Mi'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why does the bot cite a policy that was replaced three weeks ago?',
+        options: [
+          { text: 'The nightly batch re-index failed on an expired source token 22 days ago and nothing alerted, so the vector index never saw the new policy and the model cited what retrieval returned', correct: true },
+          { text: 'The embedding model is too small to tell old and new policies apart', correct: false },
+          { text: 'The prompt template tells the model to prefer older documents', correct: false },
+          { text: 'The vector index is out of memory and evicts new chunks', correct: false }
+        ],
+        explanation: 'RAG answers are only as fresh as the index. A nightly batch is a silent single point of failure: when it dies, retrieval keeps working on old data and every metric except freshness looks fine. Stream changes with CDC (change data capture) so updates and deletes reach the index within seconds, and alert on freshness lag (now minus the newest indexed source update).'
+      },
+      phase4Fix: [
+        {
+          text: 'Set `index_sync: cdc`, rotate the expired source token, backfill the 22 days of changes, then run the HR policy query again and confirm the new policy is retrieved; add an alert on freshness lag.',
+          pts: 2,
+          feedback: 'Fixes the sync mechanism, repairs the cause of the failure, backfills the gap and proves it on the failing query.'
+        },
+        {
+          text: 'Re-run the nightly job by hand tonight.',
+          pts: 1,
+          feedback: 'Heals this week; the batch can fail silently again.'
+        },
+        {
+          text: 'Add the new policy to the system prompt.',
+          pts: 0,
+          feedback: 'Hides the stale index behind a hand-edited prompt; every other document is still old.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Alert when index freshness lag exceeds 1 hour for hot sources, add a canary document that CI updates and expects to be retrievable within a minute, and document the index sync and token rotation in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Alert + test + runbook.'
+        },
+        {
+          text: 'Ask HR to tell us when a policy changes.',
+          pts: 1,
+          feedback: 'A request, not a control.'
+        },
+        {
+          text: 'Blame the person who owns the nightly job.',
+          pts: 0,
+          feedback: 'Not blameless; no alert existed on the job.'
+        }
+      ]
+    },
+    {
+      id: 'inc-case-embed-mismatch',
+      drillNumber: 'L7 Case File 12',
+      category: 'casefile',
+      blindCode: 'CASE-18',
+      title: 'Same Dimensions, Wrong Embeddings',
+      moduleRef: 'm7',
+      severity: 'SEV-2',
+      pagerAlert: 'ALERT [Maya · RAG]: after the weekend embedding upgrade, recall@10 on the golden query set fell from 0.91 to 0.38 and users get "I could not find that" answers. No errors in any log.',
+      metricsSnapshot: [
+        { label: 'recall@10 (golden set)', value: '0.38 (was 0.91)', alert: true },
+        { label: 'No-answer Rate', value: '31% (was 6%)', alert: true },
+        { label: 'Retrieval Errors', value: '0', alert: false },
+        { label: 'Vector Dimensions', value: '1024 (index and query)', alert: false }
+      ],
+      hops: [
+        { id: 'client', label: 'Apps' },
+        { id: 'gateway', label: 'LLM Gateway' },
+        { id: 'router', label: 'Retrieval · Embedding Model', failHere: true },
+        { id: 'server', label: 'Model' },
+        { id: 'gpu', label: 'GPU' }
+      ],
+      badHopId: 'router',
+      phase1Symptom: [
+        {
+          text: 'Point the query side back at the previous embedding model version (the old index is still intact), then state: "Since the weekend upgrade recall@10 fell from 0.91 to 0.38 and no-answer rose from 6% to 31% with zero errors and unchanged 1024 dimensions, so query and document vectors probably come from different models."',
+          pts: 2,
+          feedback: 'Mitigates with the safe previous version first and reads the silent failure from the numbers.'
+        },
+        {
+          text: 'State: "Search is worse since the weekend."',
+          pts: 1,
+          feedback: 'No numbers, no link to the upgrade, no mitigation.'
+        },
+        {
+          text: 'Raise k from 10 to 50 so more chunks reach the model.',
+          pts: 0,
+          feedback: 'More wrong neighbours do not fix wrong vectors, and the prompt costs more.'
+        }
+      ],
+      commands: [
+        {
+          id: 'd30-c1',
+          cmd: 'curl -s localhost:6333/collections/docs | jq -c \'{size: .result.config.params.vectors.size, points: .result.points_count, embed_model: .result.config.metadata.embed_model}\'',
+          tier: 'targeted',
+          output: '{"size":1024,"points":1840221,"embed_model":"embed-v2.1"}'
+        },
+        {
+          id: 'd30-c2',
+          cmd: 'kubectl logs deploy/retrieval --since=1h | grep embed_model | jq -c \'{embed_model, dims}\'',
+          tier: 'targeted',
+          output: '{"embed_model":"embed-v3.0","dims":1024}'
+        },
+        {
+          id: 'd30-c3',
+          cmd: 'grep -E "embedding_model_pin|recall_at_k_min" platform/rag/retrieval.yaml',
+          tier: 'useful',
+          output: 'embedding_model_pin: unpinned\nrecall_at_k_min: 0'
+        },
+        {
+          id: 'd30-c4',
+          cmd: 'kubectl top pods -l app=qdrant',
+          tier: 'noisy',
+          output: 'qdrant-0   740m   9.2Gi'
+        }
+      ],
+      phase3Cause: {
+        prompt: 'Why did recall collapse with no error after the embedding upgrade?',
+        options: [
+          { text: 'Queries are embedded with embed-v3.0 while the 1.84M stored vectors were made with embed-v2.1; both are 1024 dimensions so the search runs without error but compares vectors from different spaces, and the model was unpinned so the alias moved with no recall check', correct: true },
+          { text: 'The Qdrant index ran out of memory and dropped points', correct: false },
+          { text: 'The BM25 side of the hybrid search was turned off', correct: false },
+          { text: 'The reranker timed out and returned no results', correct: false }
+        ],
+        explanation: 'Vectors from different embedding models are not comparable even at the same dimensions, and nothing errors, so the only symptom is bad recall. Pin the exact model version in config. On a change build a NEW index alongside (re-embed every document with the new model), measure recall@k on a labelled query set, and only then switch the alias; keep the old index for rollback.'
+      },
+      phase4Fix: [
+        {
+          text: 'Set `embedding_model_pin: pinned-version` and `recall_at_k_min: 0.9`; build `docs-v3` alongside by re-embedding all documents with embed-v3.0, run the golden set against it, switch the alias only when recall@10 >= 0.9, and keep `docs` for rollback.',
+          pts: 2,
+          feedback: 'Pins the model, re-embeds into a parallel index, gates the alias switch on measured recall, keeps a rollback.'
+        },
+        {
+          text: 'Pin the query side to embed-v2.1 and leave it there.',
+          pts: 1,
+          feedback: 'Restores service but blocks the upgrade forever, with no recall gate for the next change.'
+        },
+        {
+          text: 'Re-embed documents in place while users keep querying.',
+          pts: 0,
+          feedback: 'The index mixes both models for hours, so recall is bad for everyone and there is no rollback.'
+        }
+      ],
+      phase5Prevention: [
+        {
+          text: 'Add a CI gate that runs the labelled query set and blocks any embedding change when recall@10 < 0.9, alert when recall or no-answer rate moves > 5 points, and document the build-alongside and alias switch procedure in docs/runbook.md.',
+          pts: 2,
+          feedback: 'Test + alert + runbook.'
+        },
+        {
+          text: 'Tell the platform team to announce embedding upgrades in Slack.',
+          pts: 1,
+          feedback: 'An announcement, not a control.'
+        },
+        {
+          text: 'Blame whoever upgraded the model.',
+          pts: 0,
+          feedback: 'Not blameless; nothing pinned the model or gated the change.'
+        }
+      ]
     }
   ];
 

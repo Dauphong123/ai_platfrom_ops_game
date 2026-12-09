@@ -91,11 +91,11 @@ check('>= 145 total campaign questions and >= 10 per module with valid answers',
   }
 });
 
-// 4. Incidents checks (12 official drills + 16 case files = 28)
-check('All 28 pager incidents (12 drills + 16 case files) validate cleanly with max score == 10', () => {
-  assert.equal(INCIDENTS.length, 28);
+// 4. Incidents checks (12 official drills + 18 case files = 30)
+check('All 30 pager incidents (12 drills + 18 case files) validate cleanly with max score == 10', () => {
+  assert.equal(INCIDENTS.length, 30);
   assert.equal(INCIDENTS.filter((i) => i.category === 'drill').length, 12);
-  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 16);
+  assert.equal(INCIDENTS.filter((i) => i.category === 'casefile').length, 18);
   const ids = new Set();
   for (const inc of INCIDENTS) {
     assert.equal(ids.has(inc.id), false, `Duplicate incident ID: ${inc.id}`);
@@ -673,7 +673,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
 });
 
 // 23. Hands-on 3 A.M. Pager War Room labs coverage & grading engine
-check('PagerLabs covers all 28 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
+check('PagerLabs covers all 30 incidents with hands-on terminal, diagnosis, patch, and prevention checks', () => {
   const bt = String.fromCharCode(96);
   for (const inc of INCIDENTS) {
     const lab = PagerLabs.getLab(inc.id);
@@ -4256,7 +4256,7 @@ check('F17: tracing and eval gate case files have complete labs', () => {
   assert.ok(kappa, 'CASE-16 lab exposes judge_min_kappa');
   assert.equal(PagerLabs.evaluatePatch(judgeLab, vals).fixed, false, 'kappa 0.5 does not fix CASE-16');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes('28 Incident Labs'), 'README counts 28 Incident Labs');
+  assert.ok(readme.includes(`${INCIDENTS.length} Incident Labs`), 'README counts every Incident Lab');
 });
 
 check('F17: M7 has the new eval and tracing questions, interview prompts and glossary terms', () => {
@@ -4393,6 +4393,50 @@ check('F18: Canonical Stacks clear the retrieval issues', () => {
     const w = canonicalWorld(era);
     for (const r of F18_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
   }
+});
+
+const F18_CASES = [
+  { id: 'inc-case-stale-index', code: 'CASE-17', diagnosis: 'the nightly batch index job failed silently three weeks ago so the vector index is stale and the bot cites the old policy; index_sync was nightly-batch with no freshness alert, it should be cdc' },
+  { id: 'inc-case-embed-mismatch', code: 'CASE-18', diagnosis: 'the embedding model alias moved to a new version with the same dimensions so queries and stored vectors no longer match and recall@10 collapsed; embedding_model_pin was unpinned, so build a new index alongside and switch the alias after a recall check' }
+];
+
+check('F18: RAG case files have complete labs', () => {
+  const tools = [...F15_REAL_TOOLS, 'psql'];
+  for (const c of F18_CASES) {
+    const inc = INCIDENTS.find((i) => i.id === c.id);
+    assert.ok(inc, `${c.id} exists`);
+    assert.equal(inc.category, 'casefile');
+    assert.equal(inc.blindCode, c.code);
+    assert.equal(inc.moduleRef, 'm7');
+    assert.equal(inc.metricsSnapshot.length, 4, `${c.id} has 4 metrics`);
+    assert.ok(inc.hops.some((h) => h.failHere && h.id === inc.badHopId), `${c.id} badHopId matches a failHere hop`);
+    for (const cmd of inc.commands) {
+      const tool = cmd.cmd.trim().split(/\s+/)[0];
+      assert.ok(tools.includes(tool), `${c.id} command "${cmd.cmd}" uses a real tool`);
+    }
+    assert.ok(inc.commands.some((cmd) => /psql|curl/.test(cmd.cmd)), `${c.id} inspects the vector store with psql or the Qdrant REST API`);
+    assert.equal(inc.phase3Cause.options.filter((o) => o.correct).length, 1, `${c.id} has one correct cause`);
+    const lab = PagerLabs.getLab(c.id);
+    assert.equal(lab.file, F18_RAG, `${c.id} lab patches retrieval.yaml`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, c.diagnosis).ok, true, `${c.id} accepts a correct diagnosis`);
+    assert.equal(PagerLabs.evaluateDiagnosis(inc, lab, 'the model got worse').ok, false, `${c.id} rejects a vague diagnosis`);
+    const targetOnly = {};
+    for (const ctl of lab.controls) targetOnly[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+    const patch = PagerLabs.evaluatePatch(lab, targetOnly);
+    assert.equal(patch.fixed, true, `${c.id} target controls fix it`);
+    assert.equal(patch.cleanSingleFix, true, `${c.id} target-only patch is clean`);
+    const initial = {};
+    for (const ctl of lab.controls) initial[ctl.key] = ctl.initial;
+    assert.equal(PagerLabs.evaluatePatch(lab, initial).fixed, false, `${c.id} is not fixed untouched`);
+  }
+  const embedLab = PagerLabs.getLab('inc-case-embed-mismatch');
+  const vals = {};
+  for (const ctl of embedLab.controls) vals[ctl.key] = ctl.isTarget ? ctl.target : ctl.initial;
+  vals.recall_at_k_min = 0.5;
+  assert.ok(embedLab.controls.find((ctl) => ctl.key === 'recall_at_k_min'), 'CASE-18 lab exposes recall_at_k_min');
+  assert.equal(PagerLabs.evaluatePatch(embedLab, vals).fixed, false, 'recall@k 0.5 does not fix CASE-18');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('30 Incident Labs'), 'README counts 30 Incident Labs');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

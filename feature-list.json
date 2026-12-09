@@ -1814,9 +1814,22 @@
         {
           "n": 3,
           "title": "CASE-17 stale index and CASE-18 embedding mismatch with labs",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F18: RAG case files have complete labs",
+            "All 30 pager incidents validate cleanly with max score == 10",
+            "PagerLabs covers all 30 incidents"
+          ],
+          "commit": null,
+          "date": "2026-12-09",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 131 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering incidents, labs and README counts, so the full run is the affected set.",
+            "result": "131 passed, 0 failed"
+          }
         },
         {
           "n": 4,

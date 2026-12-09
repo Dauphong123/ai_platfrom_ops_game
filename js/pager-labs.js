@@ -925,6 +925,70 @@
         'Ask Devon to eyeball a few judge scores each week',
         'Blame the prompt author'
       )
+    },
+
+    'inc-case-stale-index': {
+      stabilizeBest: 'cap',
+      causeKeywordGroups: [
+        ['nightly', 'batch', 'index_sync', 'reindex', 're-index', 'cdc', 'stale'],
+        ['silent', 'alert', 'fail', 'token', 'freshness', 'old policy']
+      ],
+      causeHintTags: ['newest indexed doc is 22 days old', 'reindex-nightly aborted on an expired token with no alert', 'index_sync: nightly-batch'],
+      file: 'platform/rag/retrieval.yaml',
+      controls: [
+        selCtrl('index_sync', 'Index sync mode', 'nightly-batch', 'cdc', [
+          { value: 'nightly-batch', label: 'nightly-batch (silent single point of failure)' },
+          { value: 'cdc', label: 'cdc (change data capture, freshness alert)' }
+        ], 'index_sync', true),
+        togCtrl('bigger_model', 'Switch to a bigger model (stale data stays stale)', false, false, 'model.bigger', false),
+        togCtrl('prompt_patch', 'Paste the new policy into the system prompt (decoy)', false, false, 'prompt.policy_patch', false),
+        togCtrl('raise_k', 'Raise k to 50 (does not add missing documents)', false, false, 'retrieval.k50', false)
+      ],
+      recoveredMetrics: ['92%', '40 s', '48 ms', 'CDC streaming'],
+      verifyCmd: 'psql -h pg-rag -c "SELECT now() - max(updated_at) AS lag FROM chunks WHERE source = \'hr-policies\'"',
+      verifyOutput: '       lag\n----------------\n 00:00:38.412\n(freshness lag 38 s; new policy retrieved)',
+      preventionItems: makePrev(
+        'c17',
+        'Document index sync, token rotation and the freshness alert in docs/runbook.md',
+        'Add a canary document that CI updates and expects to be retrievable within a minute',
+        'Alert when index freshness lag exceeds 1 hour for hot sources',
+        'Ask HR to tell us when a policy changes',
+        'Blame the owner of the nightly job'
+      )
+    },
+
+    'inc-case-embed-mismatch': {
+      stabilizeBest: 'rollback',
+      causeKeywordGroups: [
+        ['embed', 'embedding', 'model version', 'v3', 'v2', 'mismatch', 'different model'],
+        ['pin', 'unpinned', 'alias', 'dimension', 'recall', 'new index', 'alongside', 're-embed']
+      ],
+      causeHintTags: ['index built with embed-v2.1, queries use embed-v3.0, both 1024 dims', 'no errors, recall@10 0.38', 'embedding_model_pin: unpinned, recall_at_k_min: 0'],
+      file: 'platform/rag/retrieval.yaml',
+      controls: [
+        selCtrl('embedding_model_pin', 'Embedding model pin', 'unpinned', 'pinned-version', [
+          { value: 'unpinned', label: 'unpinned (alias moves silently)' },
+          { value: 'pinned-version', label: 'pinned-version (exact model, change = new index)' }
+        ], 'embedding_model_pin', true),
+        numCtrl('recall_at_k_min', 'Minimum recall@k on the labelled query set', 0, 0.9, 0, 1, 0.05, '', function (v) {
+          var n = Number(v);
+          return n >= 0.8 && n <= 1;
+        }, 'recall_at_k_min', true),
+        togCtrl('raise_k', 'Raise k from 10 to 50 (more wrong neighbours)', false, false, 'retrieval.k50', false),
+        togCtrl('reembed_inplace', 'Re-embed documents in place under live traffic (decoy)', false, false, 'index.reembed_inplace', false),
+        togCtrl('scale_qdrant', 'Scale Qdrant to 3 nodes (unrelated)', false, false, 'qdrant.replicas3', false)
+      ],
+      recoveredMetrics: ['0.92', '6%', '0', '1024 (index and query)'],
+      verifyCmd: 'curl -s localhost:6333/collections/docs-v3 | jq -c \'{embed_model: .result.config.metadata.embed_model, recall_at_10: .result.config.metadata.recall_at_10}\'',
+      verifyOutput: '{"embed_model":"embed-v3.0","recall_at_10":0.92}  -> alias docs now points at docs-v3',
+      preventionItems: makePrev(
+        'c18',
+        'Document the build-alongside index and alias switch procedure in docs/runbook.md',
+        'Add a CI gate that blocks any embedding change when recall@10 on the labelled set is below 0.9',
+        'Alert when recall or no-answer rate moves more than 5 points',
+        'Tell the platform team to announce embedding upgrades in Slack',
+        'Blame whoever upgraded the model'
+      )
     }
   };
 
