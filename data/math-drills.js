@@ -54,6 +54,23 @@
         pricePerGpuHr: 3.0,
         ctxLen: 2000,
         activationsGb: 4.0
+      },
+      {
+        id: 'cap-70b-fp8-h100-128k',
+        name: '70B FP8 + FP8 KV on 2x H100 at 128k context',
+        paramsB: 70.6,
+        weightBytes: 1,
+        kvBytes: 1,
+        layers: 80,
+        kvHeads: 8,
+        headDim: 128,
+        gpuMemGb: 80,
+        gpuCount: 2,
+        memFrac: 0.9,
+        bwGbps: 3350,
+        pricePerGpuHr: 3.0,
+        ctxLen: 131072,
+        activationsGb: 4.0
       }
     ]
   };
@@ -448,6 +465,17 @@
       expected: 54,
       tolerance: 1,
       steps: 'sqrt(2 * 2 * 720) = sqrt(2880) = 53.7 -> ~54 minutes (~4% checkpointing overhead, ~27 min expected loss).'
+    },
+    {
+      id: 'math-33',
+      moduleId: 'm3',
+      title: '128k Context KV Cache Per Request (70B, BF16)',
+      prompt: 'A 70B model (80 layers, 8 KV heads, head dim 128, BF16 KV) serves one request with a 131,072-token (128k) context. How many GiB of KV cache does that single request need?',
+      formula: '(2 * 80 * 8 * 128 * 2 * 131,072) / 1024^3',
+      unit: 'GiB',
+      expected: 40,
+      tolerance: 0,
+      steps: '320 KiB/token * 131,072 tokens = 40 GiB for ONE request. FP8 KV halves it to 20 GiB. On 2x H100 with 70B FP8 weights only ~64.4 GiB is left for KV, so BF16 KV fits one 128k user; FP8 KV (160 KiB/tok) fits 3.'
     }
   ];
 

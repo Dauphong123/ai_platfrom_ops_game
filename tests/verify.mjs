@@ -117,7 +117,7 @@ check('All 31 pager incidents (12 drills + 19 case files) validate cleanly with 
 
 // 5. Programmatic cross-check of ALL 32 Math Drills + Capacity Simulator presets
 check('All 32 math drills match independent programmatic computations', () => {
-  assert.equal(MATH_DRILLS.length, 32);
+  assert.equal(MATH_DRILLS.length, 33);
   const independent = {
     'math-01': 137 - 128,
     'math-02': 500 * 2,
@@ -150,7 +150,8 @@ check('All 32 math drills match independent programmatic computations', () => {
     'math-29': 8 * 3 * 72,
     'math-30': (200 / 10000) * 1000,
     'math-31': Number(((32 * 425984) / 1e6).toFixed(1)),
-    'math-32': Math.round(Math.sqrt(2 * 2 * 720))
+    'math-32': Math.round(Math.sqrt(2 * 2 * 720)),
+    'math-33': (2 * 80 * 8 * 128 * 2 * 131072) / 1024 ** 3
   };
   const seen = new Set();
   for (const d of MATH_DRILLS) {
@@ -4889,6 +4890,33 @@ check('F20: new KV offload, P/D and KV-aware routing questions exist with the ri
   const route = f20Q('m5-q20');
   assert.ok(route, 'm5-q20 exists');
   assert.match(f20Right(route), /router|routing/i);
+});
+
+// F20 step 3: long-context (128k) KV sizing
+check('F20: the 128k KV drill is 40 GiB for one 70B BF16 request and the steps show the FP8 halving', () => {
+  const d = MATH_DRILLS.find((x) => x.id === 'math-33');
+  assert.ok(d, 'math-33 exists');
+  assert.equal(d.moduleId, 'm3');
+  assert.equal(d.expected, 40);
+  assert.match(d.prompt, /131,072|128k/i);
+  assert.match(d.steps, /20 GiB/, 'steps show FP8 KV halves it');
+});
+
+check('F20: a 128k preset shows only 3 long-context users fit beside 70B FP8 weights on 2x H100', () => {
+  const p = SIMULATOR_PRESETS.capacity.find((x) => /128k/i.test(x.name));
+  assert.ok(p, '128k preset exists');
+  assert.equal(p.ctxLen, 131072);
+  const r = calcCapacity(p);
+  assert.equal(r.kvKiBPerTok, 160, 'FP8 KV is 160 KiB/token');
+  assert.equal(r.maxUsers, 3);
+});
+
+check('F20: Module 3 teaches the 128k KV arithmetic and Module 3 has a long-context question', () => {
+  assert.match(f20Take('m3'), /128k/);
+  assert.match(f20Take('m3'), /40 GiB/);
+  const q = f20Q('m3-q15');
+  assert.ok(q, 'm3-q15 exists');
+  assert.match(f20Right(q), /40 GiB/);
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

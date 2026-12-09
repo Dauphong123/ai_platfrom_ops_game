@@ -696,6 +696,20 @@
       ],
       answer: 1,
       explanation: 'Every expert must be resident because the router can pick any of them, so weight memory follows total parameters. Compute and the per-token weight read follow active parameters, which is why a MoE decodes faster than a dense model of the same total size.'
+    },
+    {
+      id: 'm3-q15',
+      moduleId: 'm3',
+      type: 'choice',
+      prompt: 'A 70B GQA model (320 KiB of BF16 KV per token) must serve 128k-token contexts. How much KV does one request need, and what is the first lever?',
+      options: [
+        'About 40 MiB; no lever is needed',
+        'About 40 GiB per request in BF16; use FP8 KV (about 20 GiB) and plan for very low concurrency per replica',
+        'About 400 GiB; buy a bigger CPU',
+        'The same as a 4k request because KV does not depend on context length'
+      ],
+      answer: 1,
+      explanation: '320 KiB x 131,072 tokens = 40 GiB per request. KV scales linearly with context, so at 128k the question becomes how many such requests fit. FP8 KV halves the cost, and offload, prefix sharing or MLA/sliding-window models are the next levers.'
     }
   ];
 

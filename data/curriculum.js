@@ -131,6 +131,7 @@
         'Adding a 2nd GPU replica scales concurrent users, NOT single-user tok/s speed (requires faster GPU, smaller/quantized weights, TP, or speculative decoding).',
         'Full fine-tune w/ Adam mixed precision uses ~16 bytes/param (weights + gradients + optimizer state) = 128 GB for 8B before activations.',
         '2026 caveats: MLA and sliding-window attention shrink KV cache.',
+        'Long context: KV grows linearly with context. A 70B GQA model costs 320 KiB/token in BF16, so ONE 128k request holds 40 GiB of KV (20 GiB with FP8 KV). On 2x 80 GB H100 with 70B FP8 weights (~64.4 GiB KV room) that is 1 user in BF16 KV or 3 in FP8 KV: long context is a concurrency problem first.',
         'MoE sizing: weight memory follows TOTAL parameters (every expert stays resident in VRAM), while compute and the per-token decode weight read follow ACTIVE parameters (only the routed experts). Check config.json for expert count and top-k before sizing: a MoE fits like its total size but decodes closer to its active size.'
       ],
       formulasOrCommands: [

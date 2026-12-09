@@ -2075,7 +2075,22 @@
         {
           "n": 3,
           "title": "Long-context 128k KV drill",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: 128k KV drill is 40 GiB",
+            "F20: 128k preset fits 3 users",
+            "F20: Module 3 teaches 128k KV and has a long-context question"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 167 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "167 passed, 0 failed"
+          },
+          "notes": "math-33 (m3) added with independent check; capacity preset cap-70b-fp8-h100-128k added (no code change: UI does not read presets). README counts 196 questions / 33 drills."
         },
         {
           "n": 4,
