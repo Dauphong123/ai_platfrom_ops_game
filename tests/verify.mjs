@@ -2317,6 +2317,25 @@ check('F23: Phone errorBudget, shift clock, and openStation interception clear',
   A.State.resetAll();
 });
 
+// F23 step 2. Every NPC shellCmd in world-npcs.js must execute cleanly in WorldShell
+check('F23: all NPC shellCmd actions succeed in WorldShell', () => {
+  const npcsSrc = fs.readFileSync(path.join(ROOT, 'js/world-npcs.js'), 'utf8');
+  const cmds = [...npcsSrc.matchAll(/shellCmd\s*:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  assert.ok(cmds.length >= 25, 'Expected >= 25 NPC shellCmds');
+  const w = WorldSim.createDefaultWorld();
+  w.eraIdx = 5;
+  w.freeExplore = true;
+  const broken = [];
+  for (const c of cmds) {
+    const res = WorldShell.exec(w, c);
+    const out = (res.output || []).join(' | ');
+    if (/Unknown command|Usage:|not unlocked|not found|No such file/i.test(out)) {
+      broken.push(`${c} => ${out}`);
+    }
+  }
+  assert.deepEqual(broken, [], 'Broken NPC shellCmds: ' + broken.join('; '));
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

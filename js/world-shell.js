@@ -788,6 +788,20 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
+    if (low === 'kubectl get nodes') {
+      var cpReady = k8s.network_policy === 'cilium-default-deny' || (world.eraIdx || 0) >= 1;
+      out.push('NAME            STATUS                     ROLES           AGE   VERSION');
+      out.push('control-plane   ' + (cpReady ? 'Ready' : 'NotReady') + '                      control-plane   4d    v1.31.0');
+      out.push('worker-gpu-1    Ready                      worker          4d    v1.31.0');
+      if ((world.eraIdx || 0) >= 2) {
+        var g2Node = (world.topology && world.topology.gpu2Cordoned)
+          ? 'Ready,SchedulingDisabled'
+          : (gpu.xid79_action !== 'auto-taint' ? 'NotReady (XID 79)' : 'Ready');
+        out.push('gpu-2           ' + g2Node + '   gpu-worker      2d    v1.31.0');
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
     if (low === 'kubectl get pods') {
       var crash = (parseInt(k8s.startupProbe_sec, 10) || 0) < 180;
       out.push('NAME                        READY   STATUS             RESTARTS   AGE');
@@ -939,7 +953,32 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'nccl-test') {
+    if (low === 'dmesg' || low.indexOf('dmesg ') === 0) {
+      var xidUnresolved = (world.eraIdx || 0) >= 2 && (gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned));
+      var oomUnresolved = df.ENTRYPOINT_FORM !== 'exec' || (parseInt(df.ULIMIT_NOFILE, 10) || 0) < 65536;
+      if (xidUnresolved) {
+        out.push('[48219.104] NVRM: Xid (PCI:0000:86:00): 79, pid=<unknown>, name=vllm: GPU has fallen off the bus on gpu-2.');
+        recordEv(world, d, {
+          id: 'ev-xid79',
+          title: 'XID 79 Bus Fault in dmesg',
+          source: cmd,
+          summary: 'Kernel dmesg shows NVRM Xid 79 (GPU fallen off bus) on gpu-2.'
+        }, captured);
+      }
+      if (oomUnresolved && low.indexOf('xid') === -1) {
+        out.push('[48102.411] Memory cgroup out of memory: Killed process (uvicorn) total-vm, oom_kill=1 (Exit 137).');
+        recordEv(world, d, {
+          id: 'ev-oom-137',
+          title: 'Cgroup OOM Kill in dmesg',
+          source: cmd,
+          summary: 'dmesg confirms cgroup memory.max oom_kill=1 (Exit 137).'
+        }, captured);
+      }
+      if (!out.length) out.push('dmesg: no recent XID 79 bus faults or cgroup oom_kill events.');
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'nvidia-smi' || low === 'dcgm dmon' || low === 'dcgmi dmon' || low === 'nccl-test') {
       var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
       out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=' + (gpu.gpu_isolation || 'time-slicing'));
       if (hasXid && (world.eraIdx || 0) >= 2) {
@@ -978,7 +1017,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kueue list' || low === 'mlflow inspect') {
+    if (low === 'kueue list' || low === 'mlflow inspect' || low === 'kubectl get workloads') {
       out.push('Scheduler=' + (trn.queue_scheduler || 'best-effort') + ' | Method=' + (trn.finetune_method || 'full-weights') +
         ' | Ckpt=' + (trn.checkpoint_interval_min || '360') + 'm (' + (trn.checkpoint_write || 'overwrite') + ') | ChatTemplate=' + (trn.chat_template_pin || 'unpinned'));
       if (trn.queue_scheduler !== 'kueue-gang' || trn.chat_template_pin !== 'mlflow-sha-pin') {
@@ -1015,7 +1054,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'opencost report') {
+    if (low === 'opencost report' || low === 'opencost query') {
       out.push('Monthly Projected GPU Bill: ' + m.monthlyBurnEur + ' EUR (night minReplicas=' + (gov.min_replicas_night || 8) + ', OpenCost=' + (gov.cost_attribution || 'none') + ')');
       if (m.monthlyBurnEur > 18000 || gov.cost_attribution !== 'opencost') {
         recordEv(world, d, {
@@ -1028,7 +1067,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'cosign verify' || low === 'audit-log query') {
+    if (low === 'cosign verify' || low.indexOf('cosign verify ') === 0 || low === 'audit-log query') {
       out.push('Weights=' + (gov.weight_format || 'pickle-bin') + ' | Admission=' + (gov.admission_policy || 'none') +
         ' | Retention=' + (gov.audit_retention_months || 1) + 'm | Art25Check=' + (gov.art25_provider_check || 'false'));
       if (gov.weight_format !== 'safetensors' || gov.admission_policy !== 'kyverno-cosign') {

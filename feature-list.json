@@ -475,7 +475,7 @@
       "branch": "feature/F23-runtime-bugs-and-pacing",
       "stepStatus": [
         { "n": 1, "title": "Fix live runtime UI bugs (phone.js & world.js)", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-09" },
-        { "n": 2, "title": "Fix broken NPC shellCmd actions and runbook paths", "status": "todo", "tests": [], "commit": null },
+        { "n": 2, "title": "Fix broken NPC shellCmd actions and runbook paths", "status": "done", "tests": ["F23: all NPC shellCmd actions succeed in WorldShell"], "date": "2026-12-09" },
         { "n": 3, "title": "Shuffle Campaign MCQ and terminal-hint options", "status": "todo", "tests": [], "commit": null },
         { "n": 4, "title": "Rebalance Era 1-5 pacing, alerts, and guidance", "status": "todo", "tests": [], "commit": null }
       ]

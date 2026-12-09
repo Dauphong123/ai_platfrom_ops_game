@@ -128,7 +128,7 @@
       keywords: ['mig', 'mps', 'time-slicing', 'timeslicing', 'isolation', 'multi-tenant', 'tenant', 'whole'],
       ownerNpc: 'lukas',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'cat runbooks/gpu-operations.md',
+      shellCmd: 'cat runbooks/gpu-operator.md',
       station: 'rack',
       answer: 'Time-slicing and basic MPS share fault domains and suffer noisy-neighbor OOMs. On A100/H100 hardware, set `gpu_isolation: mig` (`Multi-Instance GPU`) to hard-partition compute + memory slices across tenants (or Whole GPU / DRA for full jobs).'
     },
@@ -146,7 +146,7 @@
       keywords: ['prefix', 'prefix_cache', 'chunked', 'chunked_prefill', 'llm-d', 'llmd', 'vllm', 'round-robin', 'ttft', 'head-of-line'],
       ownerNpc: 'elena',
       file: 'platform/gpu/fleet.yaml',
-      shellCmd: 'cat runbooks/llm-serving.md',
+      shellCmd: 'cat runbooks/serving-vllm.md',
       station: 'rack',
       answer: 'Naive `round-robin` routes repeated system prompts blindly across pods (causing 320ms cold prefills vs 20ms warm hits), and unchunked prefills freeze streaming decodes (`head-of-line` blocking). Set `vllm_prefix_cache: true`, `vllm_chunked_prefill: true`, and `routing_pool: llmd-kv-aware`.'
     },
@@ -227,7 +227,7 @@
       keywords: ['eu', 'act', '26', '26(6)', '25', 'compliance', 'audit', 'retention', '6', 'lineage', 'deployer', 'provider'],
       ownerNpc: 'lukas',
       file: 'platform/ops/governance.yaml',
-      shellCmd: 'cat runbooks/security-compliance.md',
+      shellCmd: 'cat runbooks/governance-eu.md',
       station: 'desk',
       answer: 'EU AI Act `Art. 26(6)` requires deployers to retain high-risk automatically generated logs >= `6 months` (`audit_retention_months: 6`). Under `Art. 25` (`art25_provider_check: true`), rebranding, modifying intended purpose, or substantially fine-tuning a GPAI system shifts provider obligations onto Kestrel AI.'
     },
