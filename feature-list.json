@@ -1879,8 +1879,8 @@
         "Content covers Karpenter / cluster-autoscaler for GPU node pools, node cold start, and spot interruption handling",
         "One incident: GPU node pool cannot scale (quota or capacity) with a lab"
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "created": "2026-12-09",
       "branch": "feature/F19-cloud-gpu-autoscaling",
       "notes": "Agreed 2026-12-09: (1) terraform in Era 0, autoscaling content + incident in Era 2. (2) File-based model platform/terraform/main.tf (gpu pool max_size, instance_type, spot); init required; plan diffs vs persisted state; apply needs fresh plan; no HCL parser, edits via set/echo; invalid keys rejected. (3) One scripted drift: out-of-band console change shows in plan, Maya explains, apply reconciles. (4) Incident: Pending pods Insufficient nvidia.com/gpu, autoscaler log InsufficientInstanceCapacity/quota; fix = alternate instance_type/capacity fallback or quota request, not retry; lab in pager-labs.js, case in incidents.js. (5) Content: Karpenter vs cluster-autoscaler, cold start, spot interruption (2-min notice, PDB, drain, on-demand fallback); curriculum + runbook + NPC topics + questions; facts via Context7. (6) All simulated, no deps, no ADR. Old saves migrate. Tests are F19 checks in tests/verify.mjs. Stacked on F18 branch. AC1 happy plan/apply; AC2 errors; AC3 drift; AC4 migration; AC5 content; AC6 incident.",
@@ -1976,7 +1976,36 @@
           },
           "notes": "CASE-19 inc-case-gpu-pool-capacity (m4): Pending GPU pods, Karpenter InsufficientInstanceCapacity for the only allowed instance type; terraform plan shows no drift, quota 48/192. Single target control gpu_pool_instance_type -> g5.12xlarge on main.tf; raise max_size, quota request and delete-pods are decoys because the evidence shows stock, not quota or the ceiling, is the limit. README Incident Labs 30 -> 31."
         }
-      ]
+      ],
+      "completed": "2026-12-09",
+      "commit": "7338050",
+      "files": [
+        "js/terraform-sim.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "js/world-npcs.js",
+        "js/pager-labs.js",
+        "data/world-eras.js",
+        "data/curriculum.js",
+        "data/incidents.js",
+        "data/questions-m0-m3.js",
+        "data/questions-m4-m6.js",
+        "index.html",
+        "GLOSSARY.md",
+        "README.md",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/verify.mjs: 21 F19 checks (terraform loop 9, drift 5, content 6, incident 1) plus updated count checks"
+      ],
+      "verification": {
+        "escalation": "none",
+        "selected": [
+          "node tests/verify.mjs (all 154 checks, whole branch diff)"
+        ],
+        "why_sufficient": "verify.mjs is the single ~1s suite covering every file in the branch diff; no CI exists, so the full run is the verification.",
+        "result": "154 passed, 0 failed"
+      }
     },
     {
       "id": "F20",
