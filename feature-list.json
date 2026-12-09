@@ -1793,9 +1793,23 @@
         {
           "n": 2,
           "title": "platform/rag/retrieval.yaml, thresholds and 4 issue rules",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F18: retrieval.yaml unlocks in Era 3 with broken defaults",
+            "F18: retrieval rules fire on defaults and clear key by key",
+            "F18: recall_at_k_min holds at its boundaries",
+            "F18: Canonical Stacks clear the retrieval issues"
+          ],
+          "commit": null,
+          "date": "2026-12-09",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 130 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single suite and runs in ~1s; it covers world data, ISSUE_RULES, Canonical Stacks and the clean-playthrough, so the full run is the affected set.",
+            "result": "130 passed, 0 failed"
+          }
         },
         {
           "n": 3,

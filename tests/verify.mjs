@@ -366,7 +366,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   }
 
   assert.equal(WORLD_DATA.WORLD_ERAS.length, 6);
-  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 8);
+  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 9);
   assert.equal(Object.keys(WORLD_DATA.WORLD_RUNBOOKS).length, 10);
   assert.equal(WORLD_DATA.RECURRING_FAULTS.length, 6);
   assert.equal(Object.keys(WORLD_DATA.CAREER_ENDINGS).length, 3);
@@ -497,6 +497,12 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'trace_context', 'w3c-traceparent');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'eval_dataset_ref', 'pinned-hash');
   WorldSim.patchFileKey(cw, 'platform/llmops/gateway.yaml', 'judge_min_kappa', '0.7');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'retrieval_mode', 'hybrid-bm25-vector');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'reranker', 'cross-encoder');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'index_sync', 'cdc');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'embedding_model_pin', 'pinned-version');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'acl_filter', 'pre-filter-tenant');
+  WorldSim.patchFileKey(cw, 'platform/rag/retrieval.yaml', 'recall_at_k_min', '0.9');
   assert.equal(WorldSim.shipEra(cw, 'clean', { stateApi: State }).ok, true);
 
   // Clean Era 4
@@ -1534,8 +1540,8 @@ check('WorldNav headless navigation/collision and WorldSim.ISSUE_RULES co-locati
   assert.deepEqual(WorldCanvasMod.getActiveStations(w).map((s) => s.id), WorldNav.getActiveStations(w).map((s) => s.id));
   assert.deepEqual(WorldNpcs.findWaypointPath('maya_south', 'espresso'), wpPath);
 
-  // Co-located ISSUE_RULES: all 50 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
-  assert.equal(WorldSim.ISSUE_RULES.length, 50);
+  // Co-located ISSUE_RULES: all 54 rules + 16 Era 1 guidedFixes synced with BeginnerGuide
+  assert.equal(WorldSim.ISSUE_RULES.length, 54);
   const era1Rules = WorldSim.ISSUE_RULES.filter((r) => r.eraIdx === 1);
   assert.equal(era1Rules.length, 16);
   for (const r of WorldSim.ISSUE_RULES) {
@@ -4321,6 +4327,71 @@ check('F18: M7 covers RAG retrieval tier ops', () => {
   const runbook = WORLD_DATA.WORLD_RUNBOOKS['runbooks/llmops-gateway.md'];
   for (const t of ['retrieval_mode', 'index_sync', 'embedding_model_pin', 'acl_filter', 'recall_at_k_min', 'alias']) {
     assert.ok(runbook.includes(t), `llmops-gateway runbook mentions ${t}`);
+  }
+});
+
+const F18_RAG = 'platform/rag/retrieval.yaml';
+const F18_SAFE = {
+  retrieval_mode: 'hybrid-bm25-vector', reranker: 'cross-encoder', index_sync: 'cdc',
+  embedding_model_pin: 'pinned-version', acl_filter: 'pre-filter-tenant', recall_at_k_min: '0.9'
+};
+const F18_RULES = [
+  { id: 'e3-rag-hybrid', owner: 'devon', keys: ['retrieval_mode', 'reranker'] },
+  { id: 'e3-index-freshness', owner: 'devon', keys: ['index_sync'] },
+  { id: 'e3-embed-pin', owner: 'maya', keys: ['embedding_model_pin', 'recall_at_k_min'] },
+  { id: 'e3-rag-acl', owner: 'lukas', keys: ['acl_filter'] }
+];
+
+check('F18: retrieval.yaml unlocks in Era 3 with broken defaults', () => {
+  const eras = WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS;
+  for (const e of eras) {
+    const has = (e.unlockedFiles || []).includes(F18_RAG);
+    assert.equal(has, e.num >= 3, `Era ${e.num} ${e.num >= 3 ? 'unlocks' : 'hides'} ${F18_RAG}`);
+  }
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F18_RAG];
+  assert.ok(defaults, 'retrieval.yaml has repo defaults');
+  const broken = { retrieval_mode: 'vector-only', reranker: 'none', index_sync: 'nightly-batch', embedding_model_pin: 'unpinned', acl_filter: 'none', recall_at_k_min: '0' };
+  for (const [k, v] of Object.entries(broken)) assert.ok(new RegExp('^' + k + ': ' + v + '$', 'm').test(defaults), `default ${k}: ${v}`);
+  const era5 = eras.find((e) => e.num === 5);
+  assert.ok(JSON.stringify(era5).includes('all 9 repo files') || JSON.stringify(WORLD_DATA).includes('all 9 repo files'), 'Era 5 fresh rebuild counts 9 repo files');
+  assert.ok(!JSON.stringify(WORLD_DATA).includes('all 8 repo files'), 'no stale 8-file count');
+});
+
+check('F18: retrieval rules fire on defaults and clear key by key', () => {
+  for (const r of F18_RULES) {
+    const issue = f14Issue(f14World(3), r.id);
+    assert.ok(issue, `${r.id} fires on the default Era 3 repo`);
+    assert.equal(issue.ownerNpc, r.owner, `${r.id} owner`);
+    assert.equal(issue.severity, 'warn', `${r.id} severity`);
+    assert.equal(issue.file, F18_RAG, `${r.id} file`);
+    for (const k of r.keys) {
+      assert.ok(issue.detail.includes(k), `${r.id} detail names ${k}`);
+      const part = f14World(3);
+      for (const [sk, sv] of Object.entries(F18_SAFE)) if (sk !== k) WorldSim.patchFileKey(part, F18_RAG, sk, sv);
+      assert.ok(f14Issue(part, r.id), `${r.id} still fires while ${k} is unsafe`);
+      WorldSim.patchFileKey(part, F18_RAG, k, F18_SAFE[k]);
+      assert.equal(f14Issue(part, r.id), undefined, `${r.id} clears once ${k} is safe`);
+    }
+  }
+  for (const r of F18_RULES) assert.equal(f14Issue(f14World(2), r.id), undefined, `${r.id} stays quiet in Era 2`);
+  const acl = WorldSim.ISSUE_RULES.find((r) => r.id === 'e3-rag-acl');
+  const hybrid = WorldSim.ISSUE_RULES.find((r) => r.id === 'e3-rag-hybrid');
+  const audit = (rule) => { const m = { auditScore: 100, errorRatePct: 0, ttftMs: 0, monthlyBurnEur: 0 }; rule.impact(m); return 100 - m.auditScore; };
+  assert.ok(audit(acl) > audit(hybrid), 'a cross-tenant ACL leak costs more audit score than weak ranking');
+});
+
+check('F18: recall_at_k_min holds at its boundaries', () => {
+  const T = WORLD_DATA.WORLD_THRESHOLDS;
+  assert.deepEqual([T.recall_at_k_min.min, T.recall_at_k_min.max, T.recall_at_k_min.target], [0.8, 1, 0.9], 'recall@k 0.8-1.0, target 0.9');
+  const probe = { key: 'recall_at_k_min', era: 3, file: F18_RAG, rule: 'e3-embed-pin', fault: null, base: { [F18_RAG]: F18_SAFE } };
+  for (const v of ['0.8', '0.9', '1.0']) assert.equal(f14Probe(probe, v).ruleFires, false, `e3-embed-pin clears at ${v}`);
+  for (const v of ['0', '0.79', '1.01', 'high']) assert.equal(f14Probe(probe, v).ruleFires, true, `e3-embed-pin fires at ${v}`);
+});
+
+check('F18: Canonical Stacks clear the retrieval issues', () => {
+  for (const era of [3, 4, 5]) {
+    const w = canonicalWorld(era);
+    for (const r of F18_RULES) assert.equal(f14Issue(w, r.id), undefined, `Era ${era} Canonical Stack clears ${r.id}`);
   }
 });
 

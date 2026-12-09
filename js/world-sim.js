@@ -1109,6 +1109,58 @@
       check: function (ctx) { return ctx.gw.eval_dataset_ref !== 'pinned-hash' || !withinThreshold('judge_min_kappa', ctx.gw.judge_min_kappa); },
       impact: function (m) { m.auditScore -= 8; }
     },
+    {
+      id: 'e3-rag-hybrid',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Vector-only retrieval misses exact terms and ranks weakly',
+      detail: 'Set retrieval_mode: hybrid-bm25-vector and reranker: cross-encoder in platform/rag/retrieval.yaml.',
+      symptom: 'The bot cannot find "policy HR-114" or a product SKU, and the right chunk sits at rank 9 so the answer cites the wrong passage.',
+      why: 'Embeddings blur exact tokens such as IDs and error codes, so fuse BM25 with vector search (RRF), then rerank the top 50-100 candidates with a cross-encoder before the top few reach the prompt.',
+      check: function (ctx) { return ctx.rag.retrieval_mode !== 'hybrid-bm25-vector' || ctx.rag.reranker !== 'cross-encoder'; },
+      impact: function (m) { m.auditScore -= 4; }
+    },
+    {
+      id: 'e3-index-freshness',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'devon',
+      severity: 'warn',
+      title: 'Nightly batch index silently serves last month\'s policy',
+      detail: 'Set index_sync: cdc in platform/rag/retrieval.yaml.',
+      symptom: 'The nightly re-index failed three weeks ago with no alert, so the bot keeps citing a policy that was replaced.',
+      why: 'Stream changes into the index with CDC and alert on index freshness lag (newest document age vs source), instead of a batch job whose failure nobody sees.',
+      check: function (ctx) { return ctx.rag.index_sync !== 'cdc'; },
+      impact: function (m) { m.auditScore -= 5; }
+    },
+    {
+      id: 'e3-embed-pin',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'maya',
+      severity: 'warn',
+      title: 'Embedding model can change under the index with no recall check',
+      detail: 'Set embedding_model_pin: pinned-version and recall_at_k_min 0.8-1.0 in platform/rag/retrieval.yaml.',
+      symptom: 'A provider alias moved to a new embedding model with the same dimensions: no error, but queries and stored vectors no longer match and recall@10 collapses.',
+      why: 'Pin the exact embedding model version, and on any change build a new index alongside, gate on recall@k over a labelled query set, then switch the alias. Mixed-model vectors fail silently.',
+      check: function (ctx) { return ctx.rag.embedding_model_pin !== 'pinned-version' || !withinThreshold('recall_at_k_min', ctx.rag.recall_at_k_min); },
+      impact: function (m) { m.auditScore -= 6; }
+    },
+    {
+      id: 'e3-rag-acl',
+      eraIdx: 3,
+      file: 'platform/rag/retrieval.yaml',
+      ownerNpc: 'lukas',
+      severity: 'warn',
+      title: 'Retrieval can return another tenant\'s documents',
+      detail: 'Set acl_filter: pre-filter-tenant in platform/rag/retrieval.yaml.',
+      symptom: 'Tenant A asks a question and a chunk from tenant B\'s contract is in the retrieved context.',
+      why: 'Apply the tenant/ACL filter inside the vector search (pre-filter) so no other tenant\'s chunk is ever a candidate; filtering after top-k leaks and also returns too few results.',
+      check: function (ctx) { return ctx.rag.acl_filter !== 'pre-filter-tenant'; },
+      impact: function (m) { m.auditScore -= 20; }
+    },
 
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {
@@ -1278,6 +1330,7 @@
     var gw = parsed['platform/llmops/gateway.yaml'] || {};
     var gov = parsed['platform/ops/governance.yaml'] || {};
     var tm = parsed['platform/gateway/timeouts.yaml'] || {};
+    var rag = parsed['platform/rag/retrieval.yaml'] || {};
 
     var ctx = {
       eraIdx: eraIdx,
@@ -1290,6 +1343,7 @@
       trn: trn,
       gw: gw,
       gov: gov,
+      rag: rag,
       tm: tm,
       cpuLimitCores: parseFloat(k8s.cpu_limit_cores) || 1,
       proxyWorkers: parseFloat(k8s.proxy_workers) || 8,

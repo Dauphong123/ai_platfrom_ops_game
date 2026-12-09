@@ -116,7 +116,8 @@
         'platform/k8s/deployment.yaml',
         'platform/gpu/fleet.yaml',
         'platform/train/kueue-mlflow.yaml',
-        'platform/llmops/gateway.yaml'
+        'platform/llmops/gateway.yaml',
+        'platform/rag/retrieval.yaml'
       ],
       phoneBrief: [
         '30 product teams and Elena launched on top of your live GPU Aisle while Devon runs LoRA fine-tuning jobs.',
@@ -147,6 +148,14 @@
             trace_context: 'w3c-traceparent',
             eval_dataset_ref: 'pinned-hash',
             judge_min_kappa: '0.7'
+          },
+          'platform/rag/retrieval.yaml': {
+            retrieval_mode: 'hybrid-bm25-vector',
+            reranker: 'cross-encoder',
+            index_sync: 'cdc',
+            embedding_model_pin: 'pinned-version',
+            acl_filter: 'pre-filter-tenant',
+            recall_at_k_min: '0.9'
           }
         },
         topology: {},
@@ -170,6 +179,7 @@
         'platform/gpu/fleet.yaml',
         'platform/train/kueue-mlflow.yaml',
         'platform/llmops/gateway.yaml',
+        'platform/rag/retrieval.yaml',
         'platform/ops/governance.yaml'
       ],
       phoneBrief: [
@@ -212,6 +222,7 @@
         'platform/gpu/fleet.yaml',
         'platform/train/kueue-mlflow.yaml',
         'platform/llmops/gateway.yaml',
+        'platform/rag/retrieval.yaml',
         'platform/ops/governance.yaml',
         'platform/gateway/timeouts.yaml'
       ],
@@ -332,6 +343,21 @@
       'trace_context: none',
       'eval_dataset_ref: latest',
       'judge_min_kappa: 0'
+    ].join('\n'),
+
+    'platform/rag/retrieval.yaml': [
+      '# Era 3: RAG retrieval tier (hybrid search, reranking, index freshness, re-embedding, tenant ACL, recall@k)',
+      '# Hybrid: retrieval_mode: hybrid-bm25-vector (BM25 + vector fused with RRF) | reranker: cross-encoder on the top 50-100 candidates',
+      '# Freshness: index_sync: cdc (change data capture) instead of a nightly batch that can fail silently',
+      '# Re-embedding: embedding_model_pin: pinned-version; on a model change build a new index alongside, check recall@k, then switch the alias',
+      '# Security: acl_filter: pre-filter-tenant (filter by tenant/ACL inside the search, never after top-k)',
+      '# Quality: recall_at_k_min 0.8-1.0 (target 0.9) measured on a labelled query set',
+      'retrieval_mode: vector-only',
+      'reranker: none',
+      'index_sync: nightly-batch',
+      'embedding_model_pin: unpinned',
+      'acl_filter: none',
+      'recall_at_k_min: 0'
     ].join('\n'),
 
     'platform/ops/governance.yaml': [
@@ -493,7 +519,7 @@
     [
       { title: '0.9% ECONNRESET Race', body: 'Never `kubectl delete pod` before capturing `tcpdump`! Keep `gateway_idle_timeout_sec < uvicorn_keepalive_sec` (`4 < 5s`) + `regression_test_10s: true`.' },
       { title: '70B @ 500 Whiteboard', body: '2x H100 FP8, plan `100` users/replica at `2,000` ctx -> `ceil(500 / 100 * 1.25) + 1` = `8 replicas * 2 = 16 H100 GPUs` in `45 min`.' },
-      { title: 'Fresh Account Proof', body: 'Run `make rebuild-fresh` in Desk shell once all 8 repo files are green to prove clean-account reproducibility for the Board.' }
+      { title: 'Fresh Account Proof', body: 'Run `make rebuild-fresh` in Desk shell once all 9 repo files are green to prove clean-account reproducibility for the Board.' }
     ]
   ];
 
@@ -507,7 +533,8 @@
     key_revoke_max_hours: { min: 1, max: 8, target: 4 },
     key_rotation_days: { min: 30, max: 90, target: 60 },
     agent_tool_timeout_s: { min: 10, max: 120, target: 30 },
-    judge_min_kappa: { min: 0.6, max: 1, target: 0.7 }
+    judge_min_kappa: { min: 0.6, max: 1, target: 0.7 },
+    recall_at_k_min: { min: 0.8, max: 1, target: 0.9 }
   };
 
   function withinThreshold(key, value) {
