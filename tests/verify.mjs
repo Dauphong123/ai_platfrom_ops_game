@@ -5161,7 +5161,7 @@ check('F21 entry points: Phone and Desk link to Code Labs; glossary defines Code
   assert.ok(worldSrc.includes('data-action="world-open-tool" data-tool="codelab"'), 'Desk status strip links to Code Labs');
   const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
   assert.ok(/\*\*Code Lab\*\*:/.test(glossary), 'GLOSSARY defines Code Lab');
-  assert.ok(/Practice Drill\*\*:\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
+  assert.ok(/Practice Drill\*\*:\r?\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
 });
 
 // F22 step 1: Career Codex core skills match the 2026 market
