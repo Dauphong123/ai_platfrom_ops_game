@@ -138,6 +138,7 @@
       recentBurns: [],
       moduleStats: {},
       incidentScores: {},
+      codeLabs: {},
       mathSolved: {},
       blueprintScores: {},
       interviewScores: {},
@@ -232,6 +233,7 @@
     base.recentBurns = Array.isArray(raw.recentBurns) ? raw.recentBurns.slice(-6) : [];
     base.moduleStats = raw.moduleStats && typeof raw.moduleStats === 'object' ? raw.moduleStats : {};
     base.incidentScores = raw.incidentScores && typeof raw.incidentScores === 'object' ? raw.incidentScores : {};
+    base.codeLabs = sanitizeCodeLabs(raw.codeLabs);
     base.mathSolved = raw.mathSolved && typeof raw.mathSolved === 'object' ? raw.mathSolved : {};
     base.blueprintScores = raw.blueprintScores && typeof raw.blueprintScores === 'object' ? raw.blueprintScores : {};
     base.interviewScores = raw.interviewScores && typeof raw.interviewScores === 'object' ? raw.interviewScores : {};
@@ -676,6 +678,33 @@
     return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
+  function sanitizeCodeLabs(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach(function (id) {
+      var rec = raw[id];
+      if (rec && typeof rec === 'object') {
+        out[id] = { passed: rec.passed === true, attempts: Math.max(0, Math.floor(Number(rec.attempts) || 0)) };
+      }
+    });
+    return out;
+  }
+
+  // Code Labs are off-path Practice Drills: XP once on the first pass, never Rank or Career Ending.
+  function recordCodeLabResult(labId, passed) {
+    var lab = AIPE.CodeLabEngine && AIPE.CodeLabEngine.getLab(labId);
+    if (!lab) return null;
+    var s = get();
+    var rec = s.codeLabs[labId] || (s.codeLabs[labId] = { passed: false, attempts: 0 });
+    rec.attempts += 1;
+    var firstPass = !!passed && !rec.passed;
+    if (firstPass) rec.passed = true;
+    var xpGain = firstPass ? lab.xp : 0;
+    var levelRes = xpGain ? addXp(xpGain) : null;
+    if (!xpGain) save();
+    return { rec: rec, xpGain: xpGain, levelRes: levelRes };
+  }
+
   function recordMathResult(problemId, isCorrect) {
     var s = get();
     if (!s.mathSolved[problemId]) {
@@ -931,6 +960,7 @@
     recordModuleAnswer: recordModuleAnswer,
     recordModuleCheckpoint: recordModuleCheckpoint,
     recordIncidentResult: recordIncidentResult,
+    recordCodeLabResult: recordCodeLabResult,
     recordMathResult: recordMathResult,
     recordBlueprintResult: recordBlueprintResult,
     recordInterviewScore: recordInterviewScore,

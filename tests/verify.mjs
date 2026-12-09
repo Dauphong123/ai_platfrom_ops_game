@@ -5075,6 +5075,34 @@ check('F21 engine is deterministic and survives empty, huge and non-string input
   assert.equal(CodeLabEngine.getLab('nope'), null);
 });
 
+// F21 step 2: Code Lab progress in State
+check('F21 state: codeLabs record XP once on first pass, never touch Rank, and migrate old saves', () => {
+  State.resetAll();
+  assert.deepEqual(State.get().codeLabs, {});
+  const worldBefore = JSON.stringify(State.get().world);
+  const xp0 = State.get().xp;
+  const miss = State.recordCodeLabResult('lab-shared-client', false);
+  assert.equal(miss.xpGain, 0);
+  assert.equal(State.get().codeLabs['lab-shared-client'].passed, false);
+  const first = State.recordCodeLabResult('lab-shared-client', true);
+  assert.equal(first.xpGain, 150);
+  assert.equal(State.get().xp, xp0 + 150);
+  const replay = State.recordCodeLabResult('lab-shared-client', true);
+  assert.equal(replay.xpGain, 0);
+  assert.equal(State.get().xp, xp0 + 150);
+  assert.deepEqual(State.get().codeLabs['lab-shared-client'], { passed: true, attempts: 3 });
+  assert.equal(State.recordCodeLabResult('lab-nope', true), null);
+  assert.equal(State.get().codeLabs['lab-nope'], undefined);
+  assert.equal(JSON.stringify(State.get().world), worldBefore, 'Code Labs must not change world/Rank/Career Ending state');
+  State.importSave(JSON.stringify({ xp: 10 }));
+  assert.deepEqual(State.get().codeLabs, {});
+  State.importSave(JSON.stringify({ xp: 10, codeLabs: ['bad'] }));
+  assert.deepEqual(State.get().codeLabs, {});
+  State.importSave(JSON.stringify({ xp: 10, codeLabs: { 'lab-sse-drain': { passed: true, attempts: 2 }, junk: 5 } }));
+  assert.deepEqual(State.get().codeLabs, { 'lab-sse-drain': { passed: true, attempts: 2 } });
+  State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
