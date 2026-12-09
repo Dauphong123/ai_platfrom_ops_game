@@ -2209,7 +2209,9 @@
         "Typical German salary ranges are added with source and date (e.g. a Hamburg Senior AI Platform Engineer posting at 65-95k EUR, Nov 2026)",
         "Hiring tips name real channels and role titles (AI Platform, LLM Platform, AI Inference Engineer)"
       ],
-      "passes": false
+      "passes": true,
+      "branch": "feature/F22-codex-2026-refresh",
+      "notes": "Agreed: branch stacked on F21; content-only. coreSkills keeps the original six and adds 'MCP, Agents & Managed APIs' and 'Terraform & Coding'. roleOverview.market holds one cited salary posting (Hamburg Senior AI Platform Engineer, 65-95k EUR, 2026-11, single posting, indicative), role titles, channels and hiring tips; rendered as a '2026 Market Snapshot' panel on the Role tab. No company names added. Chapter 10 DACH bridge bullet kept. Tests: F22 checks in tests/verify.mjs (186 passed)."
     }
   ]
 }
