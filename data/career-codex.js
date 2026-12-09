@@ -46,6 +46,8 @@
         { skill: 'Capacity Math, GPUs & Kueue', benchmark: 'Derive KV concurrency, decode ceilings, MIG slicing, `SM_ACTIVE`, Young `54m` interval, and `13.6M` LoRA sizing on paper.' },
         { skill: 'vLLM, llm-d & MLflow Lineage', benchmark: 'Fix token-0 prefix drops (`320ms->20ms`), 6m cold starts, `GuideLLM` Goodput, and MLflow chat-template skew.' },
         { skill: 'AI Gateway, Evals & Compliance', benchmark: 'Spot `±4.2%` eval noise, size `~690` unpaired vs McNemar paired evals, build streaming chunk rails, and query 6m `Art. 26(6)` logs.' },
+        { skill: 'MCP, Agents & Managed APIs', benchmark: 'Cap MCP tool-call loops, run an OpenAI-compatible gateway with provider routing and fallbacks across self-hosted vLLM and `Bedrock` / `Azure AI Foundry` / `Vertex AI`, and defend self-hosted vs managed with EU residency and per-token vs GPU-hour break-even.' },
+        { skill: 'Terraform & Coding', benchmark: 'Provision GPU clusters and quotas as reviewed `Terraform` / `OpenTofu` code, and write the small Python tooling (async `httpx` clients, retries before first byte, SSE proxies) that postings test in a coding round.' },
         { skill: '6-Step Method & DACH Launch', benchmark: 'Diagnose `0.9% ECONNRESET` via `tcpdump`, prepare 3 weekly stories, bridge via SRE/working-student, ship `1 PR`.' }
       ],
       toolStack: [

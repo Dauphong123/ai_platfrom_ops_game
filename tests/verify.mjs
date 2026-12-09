@@ -5164,6 +5164,21 @@ check('F21 entry points: Phone and Desk link to Code Labs; glossary defines Code
   assert.ok(/Practice Drill\*\*:\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
 });
 
+// F22 step 1: Career Codex core skills match the 2026 market
+check('F22 codex: coreSkills cover gateway, MCP/agents, evals, managed APIs, Terraform and coding and keep the original six', () => {
+  const skills = CAREER_CODEX.roleOverview.coreSkills;
+  const names = skills.map((s) => s.skill);
+  for (const orig of ['Linux, Containers & Async HTTP', 'Kubernetes, CNI & GitOps Rebuild', 'Capacity Math, GPUs & Kueue', 'vLLM, llm-d & MLflow Lineage', 'AI Gateway, Evals & Compliance', '6-Step Method & DACH Launch']) {
+    assert.ok(names.includes(orig), `original skill kept: ${orig}`);
+  }
+  const text = JSON.stringify(skills);
+  for (const term of ['gateway', 'MCP', 'agent', 'eval', 'Bedrock', 'Terraform', 'coding']) {
+    assert.ok(new RegExp(term, 'i').test(text), `coreSkills mention ${term}`);
+  }
+  assert.ok(skills.length >= 8, 'at least two skills added');
+  for (const s of skills) assert.ok(s.skill && s.benchmark, 'every skill has a name and benchmark');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
