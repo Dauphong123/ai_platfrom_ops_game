@@ -1,0 +1,164 @@
+(function (root) {
+  'use strict';
+  var AIPE = (root.AIPE = root.AIPE || {});
+
+  // Simulated terraform (F19). The configuration is platform/terraform/main.tf in the Working Tree;
+  // the "cloud" state lives in world.deployState.tf and only changes through terraform apply.
+  var TF_PATH = 'platform/terraform/main.tf';
+  var NODE_GROUP = 'aws_eks_node_group.gpu';
+  var CLUSTER = 'aws_eks_cluster.main';
+  var MAX_POOL_SIZE = 64;
+  var INSTANCE_TYPES = ['g6.12xlarge', 'g5.12xlarge', 'p4d.24xlarge', 'p5.48xlarge'];
+  var CAPACITY_TYPES = ['on-demand', 'spot'];
+  var USAGE = 'Usage: terraform init | terraform plan | terraform apply';
+
+  function isWholeNumber(v) { return /^\d+$/.test(v) && parseInt(v, 10) <= MAX_POOL_SIZE; }
+
+  // key -> resource it belongs to, whether a change forces replacement, and the value rule.
+  var SCHEMA = {
+    cluster_name: { resource: CLUSTER, replaces: true, rule: 'a lowercase name (letters, digits, hyphens)', valid: function (v) { return /^[a-z][a-z0-9-]{0,38}$/.test(v); } },
+    gpu_pool_instance_type: { resource: NODE_GROUP, rule: 'one of ' + INSTANCE_TYPES.join(', '), valid: function (v) { return INSTANCE_TYPES.indexOf(v) !== -1; } },
+    gpu_pool_min_size: { resource: NODE_GROUP, rule: 'a whole number 0-' + MAX_POOL_SIZE, valid: isWholeNumber },
+    gpu_pool_max_size: { resource: NODE_GROUP, rule: 'a whole number 0-' + MAX_POOL_SIZE, valid: isWholeNumber },
+    gpu_pool_capacity_type: { resource: NODE_GROUP, rule: 'one of ' + CAPACITY_TYPES.join(', '), valid: function (v) { return CAPACITY_TYPES.indexOf(v) !== -1; } }
+  };
+  var KEYS = Object.keys(SCHEMA);
+
+  function pickSettings(kv) {
+    var out = {};
+    KEYS.forEach(function (k) { if (kv[k] != null) out[k] = String(kv[k]); });
+    return out;
+  }
+
+  function fingerprint(settings) {
+    var text = KEYS.map(function (k) { return k + '=' + (settings[k] == null ? '' : settings[k]); }).join('\n');
+    var h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+
+  function validationErrors(kv) {
+    var errs = [];
+    Object.keys(kv).forEach(function (k) {
+      if (!SCHEMA[k]) {
+        errs.push('Error: Unsupported argument "' + k + '" in ' + TF_PATH + '. Supported: ' + KEYS.join(', ') + '.');
+      } else if (!SCHEMA[k].valid(String(kv[k]))) {
+        errs.push('Error: Invalid value "' + kv[k] + '" for ' + k + ' in ' + TF_PATH + ': expected ' + SCHEMA[k].rule + '.');
+      }
+    });
+    if (!errs.length && kv.gpu_pool_min_size != null && kv.gpu_pool_max_size != null
+      && parseInt(kv.gpu_pool_min_size, 10) > parseInt(kv.gpu_pool_max_size, 10)) {
+      errs.push('Error: Invalid node pool: gpu_pool_min_size (' + kv.gpu_pool_min_size + ') must be <= gpu_pool_max_size (' + kv.gpu_pool_max_size + ').');
+    }
+    return errs;
+  }
+
+  function parseConfig(world, parseKV) {
+    return parseKV((world.workingFiles && world.workingFiles[TF_PATH]) || (world.files && world.files[TF_PATH]) || '');
+  }
+
+  // Normalizes deployState.tf; a missing or corrupt value (old saves) resets to the repo baseline.
+  function ensureState(world, parseKV) {
+    if (!world.deployState) world.deployState = {};
+    var tf = world.deployState.tf;
+    var sound = tf && typeof tf === 'object' && tf.applied && typeof tf.applied === 'object';
+    if (!sound) {
+      tf = { initialized: false, applied: pickSettings(parseKV((world.files && world.files[TF_PATH]) || '')), plan: null };
+    }
+    tf.initialized = tf.initialized === true;
+    if (!tf.plan || typeof tf.plan !== 'object' || typeof tf.plan.fingerprint !== 'string') tf.plan = null;
+    world.deployState.tf = tf;
+    return tf;
+  }
+
+  function diff(applied, wanted) {
+    var changes = [];
+    KEYS.forEach(function (k) {
+      if (applied[k] !== wanted[k]) changes.push({ key: k, from: applied[k], to: wanted[k], resource: SCHEMA[k].resource, replaces: !!SCHEMA[k].replaces });
+    });
+    return changes;
+  }
+
+  function renderPlan(changes) {
+    var out = ['Terraform used the selected providers to generate the following execution plan.', ''];
+    var add = 0;
+    var change = 0;
+    var destroy = 0;
+    [CLUSTER, NODE_GROUP].forEach(function (res) {
+      var mine = changes.filter(function (c) { return c.resource === res; });
+      if (!mine.length) return;
+      var replaced = mine.some(function (c) { return c.replaces; });
+      var parts = res.split('.');
+      out.push('  # ' + res + (replaced ? ' must be replaced' : ' will be updated in-place'));
+      out.push((replaced ? '-/+' : '  ~') + ' resource "' + parts[0] + '" "' + parts[1] + '" {');
+      mine.forEach(function (c) {
+        out.push('      ~ ' + c.key + ' = "' + c.from + '" -> "' + c.to + '"' + (c.replaces ? ' # forces replacement' : ''));
+      });
+      out.push('    }', '');
+      if (replaced) { add += 1; destroy += 1; } else { change += 1; }
+    });
+    out.push('Plan: ' + add + ' to add, ' + change + ' to change, ' + destroy + ' to destroy.');
+    return { lines: out, add: add, change: change, destroy: destroy };
+  }
+
+  function doInit(tf) {
+    tf.initialized = true;
+    return { output: ['Initializing the backend...', 'Initializing provider plugins...', '- Installing hashicorp/aws...', '',
+      'Terraform has been successfully initialized!'], stateChanged: true };
+  }
+
+  function doPlan(tf, kv) {
+    if (!tf.initialized) {
+      return { output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
+    }
+    var errs = validationErrors(kv);
+    if (errs.length) {
+      tf.plan = null;
+      return { output: errs, stateChanged: true };
+    }
+    var wanted = pickSettings(kv);
+    var changes = diff(tf.applied, wanted);
+    if (!changes.length) {
+      tf.plan = { fingerprint: fingerprint(wanted), add: 0, change: 0, destroy: 0 };
+      return { output: ['No changes. Your infrastructure matches the configuration.'], stateChanged: true };
+    }
+    var rendered = renderPlan(changes);
+    tf.plan = { fingerprint: fingerprint(wanted), add: rendered.add, change: rendered.change, destroy: rendered.destroy };
+    rendered.lines.push('', 'Saved the plan. Review it, then run terraform apply.');
+    return { output: rendered.lines, stateChanged: true };
+  }
+
+  function doApply(tf, kv) {
+    if (!tf.initialized) {
+      return { output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
+    }
+    if (!tf.plan) {
+      return { output: ['Error: No saved plan for this configuration. Run terraform plan, review it, then terraform apply.'], stateChanged: false };
+    }
+    var wanted = pickSettings(kv);
+    if (tf.plan.fingerprint !== fingerprint(wanted) || validationErrors(kv).length) {
+      return { output: ['Error: The saved plan is stale: ' + TF_PATH + ' changed since terraform plan. Run terraform plan again.'], stateChanged: false };
+    }
+    var p = tf.plan;
+    tf.applied = wanted;
+    tf.plan = null;
+    return { output: ['Acquiring state lock. This may take a few moments...',
+      'Apply complete! Resources: ' + p.add + ' added, ' + p.change + ' changed, ' + p.destroy + ' destroyed.'], stateChanged: true };
+  }
+
+  // args: the text after "terraform". parseKV: WorldSim.parseKeyValues.
+  function run(world, args, parseKV) {
+    var tf = ensureState(world, parseKV);
+    var sub = String(args || '').trim().toLowerCase();
+    if (sub === 'init') return doInit(tf);
+    if (sub === 'plan') return doPlan(tf, parseConfig(world, parseKV));
+    if (sub === 'apply') return doApply(tf, parseConfig(world, parseKV));
+    return { output: [USAGE], stateChanged: false };
+  }
+
+  AIPE.TerraformSim = { TF_PATH: TF_PATH, SCHEMA: SCHEMA, ensureState: ensureState, run: run };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AIPE.TerraformSim;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

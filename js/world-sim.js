@@ -1914,7 +1914,7 @@
   function getUnappliedFiles(world) {
     ensureWorkingTree(world);
     return Object.keys(world.workingFiles).filter(function (f) {
-      return world.workingFiles[f] !== world.files[f];
+      return !/\.tf$/.test(f) && world.workingFiles[f] !== world.files[f]; // terraform files are applied with terraform, not kubectl
     });
   }
 

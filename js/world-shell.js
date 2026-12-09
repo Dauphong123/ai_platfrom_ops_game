@@ -25,6 +25,14 @@
     return { ERAS: eras || [], RUNBOOKS: runbooks || {}, DEFAULTS: defaults || {}, Sim: sim, BG: bg };
   }
 
+  function terraformSim() {
+    if (AIPE.TerraformSim) return AIPE.TerraformSim;
+    if (typeof require === 'function') {
+      try { return require('./terraform-sim.js'); } catch (e) {}
+    }
+    return null;
+  }
+
   function simulatedClis() {
     if (AIPE.SimulatedClis) return AIPE.SimulatedClis;
     if (typeof require === 'function') {
@@ -56,6 +64,9 @@
     'git checkout --',
     'docker build -t ghcr.io/kestrel/proxy:v2 .',
     'docker push ghcr.io/kestrel/proxy:v2',
+    'terraform init',
+    'terraform plan',
+    'terraform apply',
     'make up',
     'make down',
     'make rebuild-fresh',
@@ -242,6 +253,12 @@
       alertNpc: (r && r.alertNpc) || null,
       trustDelta: (r && r.trustDelta) || 0
     };
+  }
+
+  function nextStepHint(file) {
+    if (file === 'apps/proxy/Dockerfile') return DOCKERFILE_NEXT_HINT;
+    if (/\.tf$/.test(file)) return 'Next: terraform plan, review the diff, then terraform apply';
+    return 'Next: kubectl apply -f ' + file + '   (or: git add . && git commit -m "fix" && git push)';
   }
 
   function runCommandUnit(d, world, ctx, isS0, rawCmd, hooks) {
@@ -474,6 +491,7 @@
       out.push('  Deploy Loop:    git status | git diff | git add . | git commit -m "msg" | git push');
       out.push('                  docker build -t ghcr.io/kestrel/proxy:v2 . | docker push ghcr.io/kestrel/proxy:v2');
       out.push('                  kubectl apply -f <file|platform/k8s/|.> | kubectl rollout status deploy/llm-proxy');
+      out.push('  Cloud (IaC):    terraform init | terraform plan | terraform apply   (edit platform/terraform/main.tf)');
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
       out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
       out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
@@ -519,11 +537,7 @@
       if (d.Sim && d.Sim.editWorkingFileKey) {
         d.Sim.editWorkingFileKey(world, matchedSetFile, sKey, sVal);
         out.push('Working Tree updated: ' + matchedSetFile + ' (' + sKey + '=' + sVal + ') [UNAPPLIED]');
-        if (matchedSetFile === 'apps/proxy/Dockerfile') {
-          out.push(DOCKERFILE_NEXT_HINT);
-        } else {
-          out.push('Next: kubectl apply -f ' + matchedSetFile + '   (or: git add . && git commit -m "fix" && git push)');
-        }
+        out.push(nextStepHint(matchedSetFile));
         stateChanged = true;
       }
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
@@ -551,11 +565,7 @@
       if (d.Sim && d.Sim.editWorkingFileKey) {
         d.Sim.editWorkingFileKey(world, matchedEchoFile, eKey, eVal);
         out.push('Working Tree updated: ' + matchedEchoFile + ' (' + eKey + '=' + eVal + ') [UNAPPLIED]');
-        if (matchedEchoFile === 'apps/proxy/Dockerfile') {
-          out.push(DOCKERFILE_NEXT_HINT);
-        } else {
-          out.push('Next: kubectl apply -f ' + matchedEchoFile + '   (or: git add . && git commit -m "fix" && git push)');
-        }
+        out.push(nextStepHint(matchedEchoFile));
         stateChanged = true;
       }
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
@@ -687,6 +697,16 @@
       out.push('   main -> origin/main (' + pushRes.pushed.join(', ') + ')');
       out.push(pushRes.note);
       return { output: out, capturedEvidence: captured, stateChanged: true };
+    }
+
+    if (low === 'terraform' || low.indexOf('terraform ') === 0) {
+      var tfSim = terraformSim();
+      if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
+        out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 1).');
+        return { output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
+      return { output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
     }
 
     if (low.indexOf('docker build') === 0) {

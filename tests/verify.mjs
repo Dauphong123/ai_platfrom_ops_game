@@ -239,7 +239,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/views/world.js',
     'js/pager-labs.js',
     'js/beginner-guide.js',
-    'js/simulated-clis.js'
+    'js/simulated-clis.js',
+    'js/terraform-sim.js'
   ];
   for (const f of jsFiles) {
     const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -279,8 +280,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 40 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 37, `Expected 37 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 38 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 38, `Expected 38 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -366,7 +367,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   }
 
   assert.equal(WORLD_DATA.WORLD_ERAS.length, 6);
-  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 9);
+  assert.equal(Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS).length, 10);
   assert.equal(Object.keys(WORLD_DATA.WORLD_RUNBOOKS).length, 10);
   assert.equal(WORLD_DATA.RECURRING_FAULTS.length, 6);
   assert.equal(Object.keys(WORLD_DATA.CAREER_ENDINGS).length, 3);
@@ -4353,7 +4354,8 @@ check('F18: retrieval.yaml unlocks in Era 3 with broken defaults', () => {
   const broken = { retrieval_mode: 'vector-only', reranker: 'none', index_sync: 'nightly-batch', embedding_model_pin: 'unpinned', acl_filter: 'none', recall_at_k_min: '0' };
   for (const [k, v] of Object.entries(broken)) assert.ok(new RegExp('^' + k + ': ' + v + '$', 'm').test(defaults), `default ${k}: ${v}`);
   const era5 = eras.find((e) => e.num === 5);
-  assert.ok(JSON.stringify(era5).includes('all 9 repo files') || JSON.stringify(WORLD_DATA).includes('all 9 repo files'), 'Era 5 fresh rebuild counts 9 repo files');
+  assert.equal(era5.unlockedFiles.length, 10, 'Era 5 unlocks 10 repo files (F19 added main.tf)');
+  assert.ok(JSON.stringify(WORLD_DATA).includes('all 10 repo files'), 'Era 5 fresh rebuild counts 10 repo files');
   assert.ok(!JSON.stringify(WORLD_DATA).includes('all 8 repo files'), 'no stale 8-file count');
 });
 
@@ -4491,6 +4493,125 @@ check('F18: Devon covers RAG freshness and re-embedding, Lukas covers tenant ACL
     WorldShell.exec(safe, e.cmd);
     assert.equal((safe.evidence || []).some((x) => x.id === e.id), false, `no ${e.id} once retrieval.yaml is safe`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// F19: simulated terraform init/plan/apply loop (step 1)
+// ---------------------------------------------------------------------------
+const F19_TF = 'platform/terraform/main.tf';
+function f19World(eraIdx = 1) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
+function f19Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
+function f19Set(w, key, val) { return f19Sh(w, `set ${F19_TF} ${key} ${val}`); }
+
+check('F19: main.tf has repo defaults and unlocks from Era 1 (the first desk-shell Era)', () => {
+  const eras = WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS;
+  const defaults = WORLD_DATA.WORLD_REPO_DEFAULTS[F19_TF];
+  assert.ok(defaults, 'main.tf has repo defaults');
+  for (const k of ['cluster_name', 'gpu_pool_instance_type', 'gpu_pool_min_size', 'gpu_pool_max_size', 'gpu_pool_capacity_type']) {
+    assert.ok(new RegExp('^' + k + ': ', 'm').test(defaults), `default sets ${k}`);
+  }
+  for (const e of eras) {
+    assert.equal((e.unlockedFiles || []).includes(F19_TF), e.num >= 1, `Era ${e.num} ${e.num >= 1 ? 'unlocks' : 'hides'} main.tf`);
+  }
+  assert.ok(!JSON.stringify(WORLD_DATA).includes('all 9 repo files'), 'Era 5 rebuild text no longer claims 9 repo files');
+});
+
+check('F19: terraform plan and apply need terraform init first', () => {
+  for (const sub of ['plan', 'apply']) {
+    const w = f19World();
+    const out = f19Sh(w, `terraform ${sub}`);
+    assert.ok(/terraform init/.test(out) && /Error/i.test(out), `terraform ${sub} before init explains: ${out}`);
+  }
+  const w = f19World();
+  const init = f19Sh(w, 'terraform init');
+  assert.ok(/successfully initialized/i.test(init), 'init succeeds');
+});
+
+check('F19: plan diffs main.tf against state and apply updates the state', () => {
+  const w = f19World();
+  f19Sh(w, 'terraform init');
+  assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'untouched main.tf plans no changes');
+  f19Set(w, 'gpu_pool_max_size', '8');
+  const plan = f19Sh(w, 'terraform plan');
+  assert.ok(plan.includes('gpu_pool_max_size') && /"2"\s*->\s*"8"/.test(plan), `plan shows the diff: ${plan}`);
+  assert.ok(plan.includes('Plan: 0 to add, 1 to change, 0 to destroy.'), 'plan summary');
+  const apply = f19Sh(w, 'terraform apply');
+  assert.ok(apply.includes('Apply complete! Resources: 0 added, 1 changed, 0 destroyed.'), `apply result: ${apply}`);
+  assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'plan is clean after apply');
+  f19Set(w, 'cluster_name', 'kestrel-ai-2');
+  assert.ok(f19Sh(w, 'terraform plan').includes('Plan: 1 to add, 0 to change, 1 to destroy.'), 'renaming the cluster forces a replacement');
+});
+
+check('F19: apply refuses a missing or stale plan', () => {
+  const w = f19World();
+  f19Sh(w, 'terraform init');
+  f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(/terraform plan/.test(f19Sh(w, 'terraform apply')) && /Error/i.test(f19Sh(w, 'terraform apply')), 'apply with no plan is refused');
+  f19Sh(w, 'terraform plan');
+  f19Set(w, 'gpu_pool_max_size', '12');
+  const stale = f19Sh(w, 'terraform apply');
+  assert.ok(/stale/i.test(stale), `a plan made before an edit is stale: ${stale}`);
+  f19Sh(w, 'terraform plan');
+  assert.ok(f19Sh(w, 'terraform apply').includes('Apply complete!'), 're-planning makes apply work');
+});
+
+check('F19: plan rejects unknown keys and invalid values', () => {
+  const bad = [
+    ['bogus_key', '1', /Unsupported argument.*bogus_key/s],
+    ['gpu_pool_max_size', '-3', /Invalid value.*gpu_pool_max_size/s],
+    ['gpu_pool_max_size', 'lots', /Invalid value.*gpu_pool_max_size/s],
+    ['gpu_pool_capacity_type', 'free', /Invalid value.*gpu_pool_capacity_type/s],
+    ['gpu_pool_instance_type', 'z99.mega', /Invalid value.*gpu_pool_instance_type/s],
+    ['gpu_pool_min_size', '5', /min_size.*max_size/s]
+  ];
+  for (const [k, v, re] of bad) {
+    const w = f19World();
+    f19Sh(w, 'terraform init');
+    f19Set(w, k, v);
+    const out = f19Sh(w, 'terraform plan');
+    assert.ok(/Error/.test(out) && re.test(out), `${k}=${v} rejected: ${out}`);
+    assert.ok(/No changes|Plan:/.test(out) === false, `${k}=${v} produces no plan`);
+  }
+});
+
+check('F19: terraform is hidden in Era 0 and an unknown subcommand prints usage', () => {
+  const e0 = f19Sh(f19World(0), 'terraform init');
+  assert.ok(/not unlocked|not found/i.test(e0), `Era 0 desk: ${e0}`);
+  assert.ok(/Usage: terraform/.test(f19Sh(f19World(), 'terraform destroy')), 'unsupported subcommand prints usage');
+});
+
+check('F19: old saves without terraform state hydrate and work', () => {
+  const w = f19World();
+  delete w.deployState.tf;
+  const hydrated = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(w)));
+  assert.ok(/successfully initialized/i.test(f19Sh(hydrated, 'terraform init')), 'init works on a save with no tf state');
+  const junk = f19World();
+  junk.deployState.tf = 'garbage';
+  const h2 = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(junk)));
+  assert.ok(/successfully initialized/i.test(f19Sh(h2, 'terraform init')), 'init works on a corrupt tf state');
+  assert.ok(/No changes/.test(f19Sh(h2, 'terraform plan')), 'corrupt state resets to the repo baseline');
+});
+
+check('F19: main.tf edits are not Kubernetes manifests', () => {
+  const w = f19World();
+  const hint = f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(/terraform plan/.test(hint) && !/kubectl apply/.test(hint), `set on main.tf hints terraform, not kubectl: ${hint}`);
+  const echoHint = f19Sh(w, `echo "gpu_pool_max_size: 9" >> ${F19_TF}`);
+  assert.ok(/terraform plan/.test(echoHint) && !/kubectl apply/.test(echoHint), `echo on main.tf hints terraform: ${echoHint}`);
+  f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(/^gpu_pool_max_size: 8$/m.test(w.workingFiles[F19_TF] || ''), 'the edit lands in the Working Tree');
+  assert.notEqual(w.workingFiles[F19_TF], w.files[F19_TF], 'Working Tree differs from the baseline');
+  assert.equal(WorldSim.getUnappliedFiles(w).includes(F19_TF), false, 'not counted as an unapplied manifest');
+  const out = f19Sh(w, 'kubectl apply -f .');
+  assert.ok(!out.includes('main.tf'), 'kubectl apply . never rolls out main.tf');
+});
+
+check('F19: help and completion list the terraform loop', () => {
+  const help = f19Sh(f19World(), 'help');
+  for (const c of ['terraform init', 'terraform plan', 'terraform apply']) assert.ok(help.includes(c), `help lists ${c}`);
+  assert.deepEqual(WorldShell.autocomplete('terraform p', f19World()), ['terraform plan'], 'completion offers terraform plan');
+  assert.ok(WorldShell.autocomplete('terraform ', f19World()).includes('terraform init'), 'completion offers terraform init');
+  assert.ok(WorldShell.autocomplete('set platform/terraform/main.tf gpu_pool_m', f19World()).length >= 2, 'completion offers main.tf keys');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

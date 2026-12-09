@@ -1879,7 +1879,54 @@
         "Content covers Karpenter / cluster-autoscaler for GPU node pools, node cold start, and spot interruption handling",
         "One incident: GPU node pool cannot scale (quota or capacity) with a lab"
       ],
-      "passes": false
+      "passes": false,
+      "status": "in_progress",
+      "created": "2026-12-09",
+      "branch": "feature/F19-cloud-gpu-autoscaling",
+      "notes": "Agreed 2026-12-09: (1) terraform in Era 0, autoscaling content + incident in Era 2. (2) File-based model platform/terraform/main.tf (gpu pool max_size, instance_type, spot); init required; plan diffs vs persisted state; apply needs fresh plan; no HCL parser, edits via set/echo; invalid keys rejected. (3) One scripted drift: out-of-band console change shows in plan, Maya explains, apply reconciles. (4) Incident: Pending pods Insufficient nvidia.com/gpu, autoscaler log InsufficientInstanceCapacity/quota; fix = alternate instance_type/capacity fallback or quota request, not retry; lab in pager-labs.js, case in incidents.js. (5) Content: Karpenter vs cluster-autoscaler, cold start, spot interruption (2-min notice, PDB, drain, on-demand fallback); curriculum + runbook + NPC topics + questions; facts via Context7. (6) All simulated, no deps, no ADR. Old saves migrate. Tests are F19 checks in tests/verify.mjs. Stacked on F18 branch. AC1 happy plan/apply; AC2 errors; AC3 drift; AC4 migration; AC5 content; AC6 incident.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Terraform state model and terminal commands",
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: main.tf has repo defaults and unlocks from Era 1",
+            "F19: terraform plan and apply need terraform init first",
+            "F19: plan diffs main.tf against state and apply updates the state",
+            "F19: apply refuses a missing or stale plan",
+            "F19: plan rejects unknown keys and invalid values",
+            "F19: terraform is hidden in Era 0 and an unknown subcommand prints usage",
+            "F19: old saves without terraform state hydrate and work",
+            "F19: main.tf edits are not Kubernetes manifests",
+            "F19: help and completion list the terraform loop"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 142 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every file touched (data, shell, sim, index.html script list); no CI exists.",
+            "result": "142 passed, 0 failed"
+          },
+          "notes": "Terraform unlocks from Era 1, not Era 0: Era 0 uses the guided Foundation adapter and only unlocks Makefile. New js/terraform-sim.js; main.tf excluded from getUnappliedFiles (kubectl). Era 5 repo-file count 9 -> 10 (text + F18 test + legacy count checks, script count 37 -> 38)."
+        },
+        {
+          "n": 2,
+          "title": "Drift",
+          "status": "todo"
+        },
+        {
+          "n": 3,
+          "title": "GPU autoscaling content",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Incident and lab",
+          "status": "todo"
+        }
+      ]
     },
     {
       "id": "F20",

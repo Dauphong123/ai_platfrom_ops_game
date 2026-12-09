@@ -42,7 +42,7 @@
       leadNpc: 'maya',
       activeNpcs: ['maya', 'priya', 'lukas'],
       unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
-      unlockedFiles: ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml'],
+      unlockedFiles: ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml', 'platform/terraform/main.tf'],
       phoneBrief: [
         'Welcome to Kestrel AI Berlin. Everything here lives in Git—no click-ops.',
         'Check the Desk shell & config files: the local lab Makefile, FastAPI proxy Dockerfile, and K8s manifest all have day-1 bugs.',
@@ -74,6 +74,7 @@
         'Makefile',
         'apps/proxy/Dockerfile',
         'platform/k8s/deployment.yaml',
+        'platform/terraform/main.tf',
         'platform/gpu/fleet.yaml'
       ],
       phoneBrief: [
@@ -114,6 +115,7 @@
         'Makefile',
         'apps/proxy/Dockerfile',
         'platform/k8s/deployment.yaml',
+        'platform/terraform/main.tf',
         'platform/gpu/fleet.yaml',
         'platform/train/kueue-mlflow.yaml',
         'platform/llmops/gateway.yaml',
@@ -176,6 +178,7 @@
         'Makefile',
         'apps/proxy/Dockerfile',
         'platform/k8s/deployment.yaml',
+        'platform/terraform/main.tf',
         'platform/gpu/fleet.yaml',
         'platform/train/kueue-mlflow.yaml',
         'platform/llmops/gateway.yaml',
@@ -219,6 +222,7 @@
         'Makefile',
         'apps/proxy/Dockerfile',
         'platform/k8s/deployment.yaml',
+        'platform/terraform/main.tf',
         'platform/gpu/fleet.yaml',
         'platform/train/kueue-mlflow.yaml',
         'platform/llmops/gateway.yaml',
@@ -358,6 +362,18 @@
       'embedding_model_pin: unpinned',
       'acl_filter: none',
       'recall_at_k_min: 0'
+    ].join('\n'),
+
+    'platform/terraform/main.tf': [
+      '# Era 1: cloud infrastructure as code (simulated terraform: init -> plan -> apply; state lives in the cloud, not in this file)',
+      '# Settings: cluster_name | gpu_pool_instance_type (g6.12xlarge, g5.12xlarge, p4d.24xlarge, p5.48xlarge)',
+      '#   gpu_pool_min_size / gpu_pool_max_size (whole numbers 0-64, min <= max) | gpu_pool_capacity_type: on-demand | spot',
+      '# Edit with: set platform/terraform/main.tf <KEY> <VALUE>, then terraform plan and terraform apply',
+      'cluster_name: kestrel-ai',
+      'gpu_pool_instance_type: g6.12xlarge',
+      'gpu_pool_min_size: 0',
+      'gpu_pool_max_size: 2',
+      'gpu_pool_capacity_type: on-demand'
     ].join('\n'),
 
     'platform/ops/governance.yaml': [
@@ -519,7 +535,7 @@
     [
       { title: '0.9% ECONNRESET Race', body: 'Never `kubectl delete pod` before capturing `tcpdump`! Keep `gateway_idle_timeout_sec < uvicorn_keepalive_sec` (`4 < 5s`) + `regression_test_10s: true`.' },
       { title: '70B @ 500 Whiteboard', body: '2x H100 FP8, plan `100` users/replica at `2,000` ctx -> `ceil(500 / 100 * 1.25) + 1` = `8 replicas * 2 = 16 H100 GPUs` in `45 min`.' },
-      { title: 'Fresh Account Proof', body: 'Run `make rebuild-fresh` in Desk shell once all 9 repo files are green to prove clean-account reproducibility for the Board.' }
+      { title: 'Fresh Account Proof', body: 'Run `make rebuild-fresh` in Desk shell once all 10 repo files are green to prove clean-account reproducibility for the Board.' }
     ]
   ];
 
