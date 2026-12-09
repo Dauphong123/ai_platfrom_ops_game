@@ -2667,6 +2667,7 @@ check('F06: the Phone and Stations open drill tools under the Practice Drill nam
     campaign: 'Practice Drill · Module Drills & Concept Checks',
     pager: 'Practice Drill · Incident Labs',
     mathlab: 'Practice Drill · Whiteboard Calculator & Simulators',
+    codelab: 'Practice Drill · Code Labs',
     architect: 'Practice Drill · System Design Studio',
     interview: 'Practice Drill · Mock Interviewer & 60s Blitz'
   };
@@ -5145,6 +5146,22 @@ check('F21 view: Code Labs tool lists labs, checks answers, awards XP once, esca
   assert.ok(/duplicate tokens/i.test(els['view-codelab'].innerHTML), 'findings are shown');
   A.App.closeTool();
   A.State.resetAll();
+});
+
+// F21 step 4: Code Labs entry points and glossary
+check('F21 entry points: Phone and Desk link to Code Labs; glossary defines Code Lab', () => {
+  const { A, els, text } = f06RenderedText();
+  assert.ok(text.includes('data-action="phone-open-tool" data-tool="codelab"'), 'Phone offers Code Labs');
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-open-tool', makeEl('t', { 'data-tool': 'codelab' }));
+  assert.equal(els['tool-drawer-title'].textContent, 'Practice Drill · Code Labs');
+  assert.ok(els['view-codelab'].innerHTML.includes('<h1>Code Labs</h1>'));
+  A.App.closeTool();
+  const worldSrc = fs.readFileSync(path.join(ROOT, 'js/views/world.js'), 'utf8');
+  assert.ok(worldSrc.includes('data-action="world-open-tool" data-tool="codelab"'), 'Desk status strip links to Code Labs');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  assert.ok(/\*\*Code Lab\*\*:/.test(glossary), 'GLOSSARY defines Code Lab');
+  assert.ok(/Practice Drill\*\*:\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

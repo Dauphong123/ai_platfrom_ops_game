@@ -447,6 +447,7 @@
         '<button type="button" class="btn btn-primary btn-sm phone-app-btn" data-action="open-career-dossier">' + icon('book', 17) + '<span>Open Career Codex &amp; Manual</span></button>' +
         '<button type="button" class="btn btn-secondary btn-sm phone-app-btn" data-action="open-checkpoints">' + icon('download', 17) + '<span>Checkpoints &amp; Save Snapshots</span></button>' +
         '<button type="button" class="btn btn-ghost btn-sm phone-app-btn" data-action="phone-open-tool" data-tool="campaign">' + icon('trophy', 17) + '<span>Open Practice Drills</span></button>' +
+        '<button type="button" class="btn btn-ghost btn-sm phone-app-btn" data-action="phone-open-tool" data-tool="codelab">' + icon('terminal', 17) + '<span>Open Code Labs</span></button>' +
         '</div>';
     } else {
       var llmCfg = AIPE.OptionalLLM ? AIPE.OptionalLLM.getConfig() : { enabled: false, provider: 'ollama', endpoint: '', model: '', apiKey: '' };

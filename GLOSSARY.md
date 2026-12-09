@@ -113,12 +113,16 @@ The Phone app that carries live production alerts as they fire.
 _Avoid_: alerts tab, Hands-On Labs
 
 **Practice Drill**:
-Optional, off-path practice content (math drills, Incident Labs, interview prompts, concept modules) reached from a Station or the Phone, never required to advance an Era.
+Optional, off-path practice content (math drills, Incident Labs, Code Labs, interview prompts, concept modules) reached from a Station or the Phone, never required to advance an Era.
 _Avoid_: workbench tool, sandbox, chapter, campaign
 
 **Incident Lab**:
 A Practice Drill that replays a scripted 3 A.M. production incident for hands-on triage outside the live Floor.
 _Avoid_: pager drill, hands-on lab
+
+**Code Lab**:
+A Practice Drill where the engineer fills in the blanks of short proxy service code (Python) and the game checks it offline against a deterministic fake upstream. The first pass awards XP once; it never affects Rank or the Career Ending.
+_Avoid_: coding challenge, code sandbox
 
 **Checkpoint**:
 A restorable snapshot of the career at one moment, taken automatically at milestones or manually by the engineer. Restoring one forks a new Timeline Branch, like a rewind at a finer grain.

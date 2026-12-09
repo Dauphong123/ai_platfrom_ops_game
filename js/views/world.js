@@ -813,6 +813,7 @@
         '<span class="tmux-pill ' + (cCnt ? 'is-err' : 'is-ok') + '">' + cCnt + ' CRIT</span>' +
         '<span class="tmux-pill ' + (wCnt ? 'is-warn' : 'is-ok') + '">' + wCnt + ' WARN</span>' +
         '<span class="tmux-pill is-off">TTFT ' + (mDesk.ttftMs || 0) + 'ms</span>' +
+        '<button type="button" class="tmux-pill is-off" data-action="world-open-tool" data-tool="codelab">Code Labs</button>' +
         '</div>';
     }
 
