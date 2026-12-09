@@ -460,6 +460,48 @@
       explanation: 'Expert parallelism places different experts on different GPUs instead of tensor-sharding every expert. Tokens are routed to the GPUs holding their experts, which costs an all-to-all per layer, so NVLink or InfiniBand sets the ceiling.'
     },
     {
+      id: 'm5-q18',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'When does LMCache-style KV offload to CPU RAM pay off?',
+      options: [
+        'Every request has a unique short prompt, so nothing is ever reused',
+        'Many requests repeat long shared prefixes (RAG corpora, long system prompts, multi-turn chat) that GPU HBM would evict and recompute',
+        'You want to raise decode tok/s for a single request',
+        'The GPU has no KV cache at all'
+      ],
+      answer: 1,
+      explanation: 'Offload extends prefix-cache capacity beyond HBM, so a returning long prefix is loaded instead of recomputed. With unique prompts or a low hit rate there is nothing to reload, and a PCIe copy can cost more than recomputing a short prefix.'
+    },
+    {
+      id: 'm5-q19',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'Your SLO is p99 ITL, but 16k-token prompts keep stalling decodes. What does P/D disaggregation buy you, and what does it not?',
+      options: [
+        'It raises total throughput and removes the need for a KV transfer',
+        'It isolates prefill from decode so tail ITL is controlled and each pool tunes independently, but it does not improve throughput and adds KV transfer between pools',
+        'It only works with INT4 models',
+        'It replaces the need to measure anything'
+      ],
+      answer: 1,
+      explanation: 'vLLM documents disaggregated prefill as a way to tune TTFT and ITL separately and to control tail ITL; it explicitly does not improve throughput. Try chunked prefill and partial-prefill limits first because disaggregation adds a KV transfer hop and more to operate.'
+    },
+    {
+      id: 'm5-q20',
+      moduleId: 'm5',
+      type: 'choice',
+      prompt: 'In a Dynamo or llm-d disaggregated deployment, what is the router\'s job versus the KV transfer layer\'s (for example NIXL)?',
+      options: [
+        'The router moves the KV bytes and the transfer layer picks the pod',
+        'The router chooses the prefill and decode workers using KV-cache state and load; the transfer layer moves the KV between them',
+        'Both only run in the Kubernetes control plane',
+        'Neither is needed once prefix caching is on'
+      ],
+      answer: 1,
+      explanation: 'Selection and transfer are separate responsibilities: KV-aware routing decides where a request should run, and a transfer mechanism such as NIXL moves KV state between prefill and decode workers.'
+    },
+    {
       id: 'm5-q14',
       moduleId: 'm5',
       type: 'choice',

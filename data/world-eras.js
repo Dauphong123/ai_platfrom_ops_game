@@ -464,6 +464,8 @@
       '- Use an `InferencePool` (Gateway API Inference Extension) + Endpoint Picker, with `llm-d` building on it for `KV-aware` routing + disaggregated prefill/decode, instead of blind round-robin.',
       '- Speculative decoding (`--speculative-config` with `eagle3`, `mtp`, `ngram` or `draft_model`): a drafter proposes `num_speculative_tokens` and the target verifies them in one pass. Judge it by mean acceptance length and draft acceptance rate; it helps low-concurrency latency and fades at large batch where decode is compute-bound.',
       '- MoE models: memory follows total parameters, decode follows active parameters. Expert parallelism (`--enable-expert-parallel`) shards experts (EP = TP x DP) and adds an all-to-all per layer, so size the interconnect, not just HBM.',
+      '- KV offload: `--kv-offloading-backend lmcache --kv-offloading-size <GiB>` keeps evicted KV in CPU RAM for repeated long prefixes; skip it when the hit rate is low or recompute is cheaper than the PCIe copy.',
+      '- P/D disaggregation (vLLM docs: it does not improve throughput) tunes TTFT and ITL separately and controls tail ITL, at the price of a KV transfer between pools. Exhaust chunked prefill tuning first.',
       '- Little Law: `L = lambda * W` and concurrency `<= KV_pool / avg_KV`.',
       '- Replace 210-360s Hub cold starts with `OCI ModelCar` `DaemonSet` pre-pulled local node weights + warm headroom.',
       '- Measure goodput under SLO with `GuideLLM`, and design 10-team multi-LoRA sharing (`300` 70B + `200` 8B) without per-team model copies.'

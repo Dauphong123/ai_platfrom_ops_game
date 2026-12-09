@@ -4848,6 +4848,49 @@ check('F20: new MoE and speculative-decoding questions exist with the right answ
   assert.match(f20Right(ep), /expert parallel/i);
 });
 
+// F20 step 2: KV offload and sharing, P/D disaggregation
+check('F20: Module 5 teaches KV offload with LMCache, when it helps and when it does not', () => {
+  const t = f20Take('m5');
+  assert.match(t, /--kv-offloading-backend/);
+  assert.match(t, /--kv-offloading-size/);
+  assert.match(t, /repeated|shared prefix|long prefix/i, 'helps with repeated long prefixes');
+  assert.match(t, /recompute|PCIe|hit rate/i, 'says when offload does not pay off');
+});
+
+check('F20: Module 5 teaches P/D disaggregation honestly: tail ITL yes, throughput no, KV transfer cost', () => {
+  const t = f20Take('m5');
+  assert.match(t, /disaggregat/i);
+  assert.match(t, /does not improve (total )?throughput/i);
+  assert.match(t, /tail ITL/i);
+  assert.match(t, /NIXL|KV transfer/i);
+});
+
+check('F20: Module 5 names NVIDIA Dynamo KV-aware routing and separates choosing a worker from moving KV', () => {
+  const t = f20Take('m5');
+  assert.match(t, /Dynamo/);
+  assert.match(t, /--router-mode kv/);
+  assert.match(t, /router (chooses|selects)/i);
+});
+
+check('F20: the Era 2 serving runbook carries KV offload and P/D disaggregation trade-offs', () => {
+  const rb = WORLD_DATA.WORLD_RUNBOOKS['runbooks/serving-vllm.md'] || '';
+  assert.match(rb, /--kv-offloading-backend/);
+  assert.match(rb, /does not improve (total )?throughput/i);
+});
+
+check('F20: new KV offload, P/D and KV-aware routing questions exist with the right answers', () => {
+  const off = f20Q('m5-q18');
+  assert.ok(off, 'm5-q18 exists');
+  assert.match(f20Right(off), /repeated|shared prefix/i);
+  const pd = f20Q('m5-q19');
+  assert.ok(pd, 'm5-q19 exists');
+  assert.match(f20Right(pd), /tail ITL|inter-token/i);
+  assert.match(f20Right(pd), /not (improve|raise) (total )?throughput|does not improve/i);
+  const route = f20Q('m5-q20');
+  assert.ok(route, 'm5-q20 exists');
+  assert.match(f20Right(route), /router|routing/i);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -2053,7 +2053,24 @@
         {
           "n": 2,
           "title": "KV offload/sharing and P/D disaggregation content",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: Module 5 teaches KV offload with LMCache",
+            "F20: Module 5 teaches P/D disaggregation honestly",
+            "F20: Module 5 names NVIDIA Dynamo KV-aware routing",
+            "F20: Era 2 serving runbook carries KV offload and P/D trade-offs",
+            "F20: new KV offload, P/D and KV-aware routing questions"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 164 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "164 passed, 0 failed"
+          },
+          "notes": "Facts from vLLM stable docs and NVIDIA Dynamo docs via Context7 (--kv-offloading-backend lmcache, disagg prefill does not improve throughput, --router-mode kv, NIXL transfer). Question count 192 -> 195 (README updated)."
         },
         {
           "n": 3,
