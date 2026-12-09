@@ -117,7 +117,7 @@ check('All 31 pager incidents (12 drills + 19 case files) validate cleanly with 
 
 // 5. Programmatic cross-check of ALL 32 Math Drills + Capacity Simulator presets
 check('All 32 math drills match independent programmatic computations', () => {
-  assert.equal(MATH_DRILLS.length, 33);
+  assert.equal(MATH_DRILLS.length, 35);
   const independent = {
     'math-01': 137 - 128,
     'math-02': 500 * 2,
@@ -151,7 +151,9 @@ check('All 32 math drills match independent programmatic computations', () => {
     'math-30': (200 / 10000) * 1000,
     'math-31': Number(((32 * 425984) / 1e6).toFixed(1)),
     'math-32': Math.round(Math.sqrt(2 * 2 * 720)),
-    'math-33': (2 * 80 * 8 * 128 * 2 * 131072) / 1024 ** 3
+    'math-33': (2 * 80 * 8 * 128 * 2 * 131072) / 1024 ** 3,
+    'math-34': Number((((1 - 0.8 ** 5) / (1 - 0.8)) / (1 + 4 * 0.05)).toFixed(2)),
+    'math-35': (140e9 * 1) / 1024 ** 3
   };
   const seen = new Set();
   for (const d of MATH_DRILLS) {
@@ -4955,6 +4957,26 @@ check('F20: new FP4 and AMD questions exist with the right answers', () => {
   const amd2 = f20Q('m4-q19');
   assert.ok(amd2, 'm4-q19 exists');
   assert.match(f20Right(amd2), /ROCm/);
+});
+
+// F20 step 5: speculative-decode and MoE math drills
+check('F20: the speculative-decode drill computes tokens per step then net speedup after drafter cost', () => {
+  const d = MATH_DRILLS.find((x) => x.id === 'math-34');
+  assert.ok(d, 'math-34 exists');
+  assert.equal(d.moduleId, 'm5');
+  assert.ok(Math.abs(d.expected - 2.8) < 0.01);
+  assert.match(d.steps, /3\.36/, 'steps show the tokens-per-step intermediate');
+  assert.match(d.prompt, /80%|0\.8/);
+});
+
+check('F20: the MoE memory drill sizes resident weights from TOTAL parameters and contrasts decode on ACTIVE', () => {
+  const d = MATH_DRILLS.find((x) => x.id === 'math-35');
+  assert.ok(d, 'math-35 exists');
+  assert.equal(d.moduleId, 'm3');
+  assert.ok(Math.abs(d.expected - 130.4) < 0.1);
+  assert.match(d.prompt, /140B/);
+  assert.match(d.steps, /335 tok\/s/, 'steps give the active-parameter decode ceiling');
+  assert.match(d.steps, /dense/i);
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

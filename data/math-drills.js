@@ -476,6 +476,28 @@
       expected: 40,
       tolerance: 0,
       steps: '320 KiB/token * 131,072 tokens = 40 GiB for ONE request. FP8 KV halves it to 20 GiB. On 2x H100 with 70B FP8 weights only ~64.4 GiB is left for KV, so BF16 KV fits one 128k user; FP8 KV (160 KiB/tok) fits 3.'
+    },
+    {
+      id: 'math-34',
+      moduleId: 'm5',
+      title: 'Speculative Decoding Net Speedup',
+      prompt: 'A drafter proposes k = 4 tokens per step and each draft token is accepted independently with probability 80% (0.8). One drafter token costs 5% of a target forward pass (0.05). Expected tokens per verification step is (1 - 0.8^5) / (1 - 0.8). What is the net speedup versus plain decoding, rounded to 1 decimal?',
+      formula: '[(1 - a^(k+1)) / (1 - a)] / (1 + k * c)',
+      unit: 'x speedup',
+      expected: 2.8,
+      tolerance: 0.1,
+      steps: 'Tokens per step = (1 - 0.8^5) / 0.2 = 3.36 (accepted drafts plus the bonus token). Step cost = 1 + 4 * 0.05 = 1.2 target passes. Speedup = 3.36 / 1.2 = 2.8x. At large batch the extra verification compute is no longer free, so measure real acceptance and throughput.'
+    },
+    {
+      id: 'math-35',
+      moduleId: 'm3',
+      title: 'MoE Resident Weights (140B total, 20B active)',
+      prompt: 'A MoE model has 140B total parameters and 20B active per token, stored in FP8 (1 byte per parameter). How many GiB of weights must be resident in VRAM?',
+      formula: '(140e9 * 1) / 1024^3',
+      unit: 'GiB',
+      expected: 130.4,
+      tolerance: 0.5,
+      steps: 'Every expert stays resident: 140e9 bytes / 1024^3 = 130.4 GiB, so plan GPUs for TOTAL parameters. Decode reads only the ~20B active parameters per token: on 2x H100 (2 * 3350 GB/s) the ceiling is 6,700 / 20 = 335 tok/s, versus ~48 tok/s for a dense 140B FP8 model.'
     }
   ];
 

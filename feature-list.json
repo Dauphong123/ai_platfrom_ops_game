@@ -2116,7 +2116,21 @@
         {
           "n": 5,
           "title": "Math drills: spec-decode speedup and MoE memory",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F20: speculative-decode drill (math-34) 2.8x",
+            "F20: MoE memory drill (math-35) 130.4 GiB"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 173 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering every data file touched; no CI exists.",
+            "result": "173 passed, 0 failed"
+          },
+          "notes": "math-34 uses the standard i.i.d. acceptance formula (1-a^(k+1))/(1-a) divided by 1+k*c; math-35 contrasts total vs active parameters. Both have independent checks in verify.mjs. README 35 drills."
         },
         {
           "n": 6,
