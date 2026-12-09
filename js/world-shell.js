@@ -706,6 +706,14 @@
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
+      if (tfRes.drift) {
+        recordEv(world, d, {
+          id: 'ev-tf-drift',
+          title: 'Terraform Drift: Console Change Outside Git',
+          source: cmd,
+          summary: tfRes.drift.key + ' was changed in the cloud console from ' + tfRes.drift.from + ' to ' + tfRes.drift.to + '; main.tf still says ' + tfRes.drift.from + '.'
+        }, captured);
+      }
       return { output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
     }
 

@@ -4537,7 +4537,9 @@ check('F19: plan diffs main.tf against state and apply updates the state', () =>
   assert.ok(plan.includes('Plan: 0 to add, 1 to change, 0 to destroy.'), 'plan summary');
   const apply = f19Sh(w, 'terraform apply');
   assert.ok(apply.includes('Apply complete! Resources: 0 added, 1 changed, 0 destroyed.'), `apply result: ${apply}`);
-  assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'plan is clean after apply');
+  assert.ok(/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'the first plan after an apply shows the scripted drift (step 2)');
+  f19Sh(w, 'terraform apply');
+  assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'plan is clean once the drift is reconciled');
   f19Set(w, 'cluster_name', 'kestrel-ai-2');
   assert.ok(f19Sh(w, 'terraform plan').includes('Plan: 1 to add, 0 to change, 1 to destroy.'), 'renaming the cluster forces a replacement');
 });
@@ -4612,6 +4614,77 @@ check('F19: help and completion list the terraform loop', () => {
   assert.deepEqual(WorldShell.autocomplete('terraform p', f19World()), ['terraform plan'], 'completion offers terraform plan');
   assert.ok(WorldShell.autocomplete('terraform ', f19World()).includes('terraform init'), 'completion offers terraform init');
   assert.ok(WorldShell.autocomplete('set platform/terraform/main.tf gpu_pool_m', f19World()).length >= 2, 'completion offers main.tf keys');
+});
+
+// F19 step 2: scripted drift (an out-of-band console change appears in the next plan)
+function f19Applied(w, key, val) {
+  f19Sh(w, 'terraform init');
+  f19Set(w, key, val);
+  f19Sh(w, 'terraform plan');
+  return f19Sh(w, 'terraform apply');
+}
+
+check('F19: drift stays silent until the first apply, then shows in the next plan', () => {
+  const w = f19World();
+  f19Sh(w, 'terraform init');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'no drift before anything was applied');
+  f19Set(w, 'gpu_pool_max_size', '8');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'no drift while only planning');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform apply')), 'apply itself reports no drift');
+  const plan = f19Sh(w, 'terraform plan');
+  assert.ok(plan.includes('Objects have changed outside of Terraform'), `plan reports drift: ${plan}`);
+  assert.ok(/gpu_pool_max_size = "8" -> "10"/.test(plan), 'drift section shows the console change 8 -> 10');
+  assert.ok(/gpu_pool_max_size = "10" -> "8"/.test(plan), 'the plan proposes restoring the configured 8');
+  assert.ok(plan.includes('Plan: 0 to add, 1 to change, 0 to destroy.'), 'one in-place change to reconcile');
+});
+
+check('F19: apply reconciles drift once and it does not recur', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '8');
+  f19Sh(w, 'terraform plan');
+  assert.ok(f19Sh(w, 'terraform apply').includes('Apply complete! Resources: 0 added, 1 changed, 0 destroyed.'), 'apply restores the configured value');
+  const clean = f19Sh(w, 'terraform plan');
+  assert.ok(/No changes/.test(clean) && !/outside of Terraform/.test(clean), `clean after reconcile: ${clean}`);
+  f19Set(w, 'gpu_pool_max_size', '6');
+  f19Sh(w, 'terraform plan');
+  f19Sh(w, 'terraform apply');
+  assert.ok(!/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'a second apply does not drift again');
+});
+
+check('F19: matching the console value needs no change but still reports the drift', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '8');
+  f19Set(w, 'gpu_pool_max_size', '10');
+  const plan = f19Sh(w, 'terraform plan');
+  assert.ok(plan.includes('Objects have changed outside of Terraform') && /No changes/.test(plan), `drift noted, nothing to do: ${plan}`);
+});
+
+check('F19: a full pool drifts down and an invalid plan does not reveal drift', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '64');
+  const bad = f19World();
+  f19Applied(bad, 'gpu_pool_max_size', '8');
+  f19Set(bad, 'gpu_pool_max_size', 'lots');
+  assert.ok(!/outside of Terraform/.test(f19Sh(bad, 'terraform plan')), 'a plan that fails validation reveals no drift');
+  f19Set(bad, 'gpu_pool_max_size', '8');
+  assert.ok(/outside of Terraform/.test(f19Sh(bad, 'terraform plan')), 'drift is still pending afterwards');
+  assert.ok(/"64" -> "62"/.test(f19Sh(w, 'terraform plan')), 'a pool at the 64 cap drifts down to 62');
+});
+
+check('F19: pending drift survives a save and Maya explains the evidence', () => {
+  const w = f19World();
+  f19Applied(w, 'gpu_pool_max_size', '8');
+  const loaded = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(w)));
+  loaded.metrics = WorldSim.evaluateWorld(loaded);
+  assert.ok(/outside of Terraform/.test(f19Sh(loaded, 'terraform plan')), 'drift pending after hydrate');
+  assert.ok(loaded.evidence.some((x) => x.id === 'ev-tf-drift'), 'drift evidence captured');
+  const pres = WorldNpcs.presentEvidence(loaded, 'maya', 'ev-tf-drift', State);
+  assert.equal(pres.relevant, true, 'Maya owns the drift evidence');
+  for (const t of ['console', 'terraform apply', 'main.tf']) assert.ok(pres.reply.includes(t) || JSON.stringify(pres).includes(t), `Maya mentions ${t}`);
+  const calm = f19World();
+  f19Sh(calm, 'terraform init');
+  f19Sh(calm, 'terraform plan');
+  assert.equal((calm.evidence || []).some((x) => x.id === 'ev-tf-drift'), false, 'no drift evidence without drift');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

@@ -66,6 +66,8 @@
       tf = { initialized: false, applied: pickSettings(parseKV((world.files && world.files[TF_PATH]) || '')), plan: null };
     }
     tf.initialized = tf.initialized === true;
+    tf.driftPending = tf.driftPending === true;
+    tf.driftDone = tf.driftDone === true;
     if (!tf.plan || typeof tf.plan !== 'object' || typeof tf.plan.fingerprint !== 'string') tf.plan = null;
     world.deployState.tf = tf;
     return tf;
@@ -101,6 +103,31 @@
     return { lines: out, add: add, change: change, destroy: destroy };
   }
 
+  // Scripted drift: after the first apply someone raises the node pool max in the cloud console.
+  // The next valid plan refreshes state, which makes the change visible. It happens once per save.
+  function takeDrift(tf) {
+    if (!tf.driftPending) return null;
+    var from = tf.applied.gpu_pool_max_size;
+    var cur = parseInt(from, 10);
+    if (!isFinite(cur)) return null;
+    var to = cur + 2 <= MAX_POOL_SIZE ? cur + 2 : cur - 2;
+    if (to < parseInt(tf.applied.gpu_pool_min_size || '0', 10)) return null;
+    tf.applied.gpu_pool_max_size = String(to);
+    tf.driftPending = false;
+    tf.driftDone = true;
+    return { key: 'gpu_pool_max_size', from: from, to: String(to), resource: NODE_GROUP };
+  }
+
+  function renderDrift(drift) {
+    var parts = drift.resource.split('.');
+    return ['Note: Objects have changed outside of Terraform', '',
+      'Terraform detected the following changes made outside of Terraform since the last "terraform apply":', '',
+      '  # ' + drift.resource + ' has changed',
+      '  ~ resource "' + parts[0] + '" "' + parts[1] + '" {',
+      '      ~ ' + drift.key + ' = "' + drift.from + '" -> "' + drift.to + '"',
+      '    }', ''];
+  }
+
   function doInit(tf) {
     tf.initialized = true;
     return { output: ['Initializing the backend...', 'Initializing provider plugins...', '- Installing hashicorp/aws...', '',
@@ -117,15 +144,17 @@
       return { output: errs, stateChanged: true };
     }
     var wanted = pickSettings(kv);
+    var drift = takeDrift(tf);
+    var head = drift ? renderDrift(drift) : [];
     var changes = diff(tf.applied, wanted);
     if (!changes.length) {
       tf.plan = { fingerprint: fingerprint(wanted), add: 0, change: 0, destroy: 0 };
-      return { output: ['No changes. Your infrastructure matches the configuration.'], stateChanged: true };
+      return { output: head.concat(['No changes. Your infrastructure matches the configuration.']), stateChanged: true, drift: drift };
     }
     var rendered = renderPlan(changes);
     tf.plan = { fingerprint: fingerprint(wanted), add: rendered.add, change: rendered.change, destroy: rendered.destroy };
     rendered.lines.push('', 'Saved the plan. Review it, then run terraform apply.');
-    return { output: rendered.lines, stateChanged: true };
+    return { output: head.concat(rendered.lines), stateChanged: true, drift: drift };
   }
 
   function doApply(tf, kv) {
@@ -142,6 +171,7 @@
     var p = tf.plan;
     tf.applied = wanted;
     tf.plan = null;
+    if (!tf.driftDone) tf.driftPending = true;
     return { output: ['Acquiring state lock. This may take a few moments...',
       'Apply complete! Resources: ' + p.add + ' added, ' + p.change + ' changed, ' + p.destroy + ' destroyed.'], stateChanged: true };
   }

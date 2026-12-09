@@ -1914,7 +1914,24 @@
         {
           "n": 2,
           "title": "Drift",
-          "status": "todo"
+          "status": "done",
+          "date": "2026-12-09",
+          "tests": [
+            "F19: drift stays silent until the first apply, then shows in the next plan",
+            "F19: apply reconciles drift once and it does not recur",
+            "F19: matching the console value needs no change but still reports the drift",
+            "F19: a full pool drifts down and an invalid plan does not reveal drift",
+            "F19: pending drift survives a save and Maya explains the evidence"
+          ],
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 147 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering terraform-sim, the shell evidence hook and the NPC evidence map; no CI exists.",
+            "result": "147 passed, 0 failed"
+          },
+          "notes": "Drift = gpu_pool_max_size +2 (or -2 at the 64 cap) in the cloud after the first apply, revealed once by the next valid plan; evidence ev-tf-drift owned by Maya. Step 1 test updated: first plan after apply now shows the drift."
         },
         {
           "n": 3,
