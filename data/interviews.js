@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  // 46 Official Interview Practice Questions across Lectures 1-10
+  // 48 Official Interview Practice Questions across Lectures 1-10
   var INTERVIEWS = [
     // Lecture 1 (5)
     {
@@ -484,6 +484,33 @@
         'Names GenAI span types and attributes (invoke_agent, chat, execute_tool, gen_ai.*)',
         'Finds the long pole: slow tool, loop, or model queue',
         'Keeps prompt content opt-in and links latency to cost'
+      ]
+    },
+
+    {
+      id: 'int-l7-12',
+      moduleId: 'm7',
+      roundType: 'System Design',
+      question: 'Design the retrieval tier of a RAG assistant for 30 tenants that must stay fresh, accurate and isolated.',
+      modelAnswer: 'Chunk documents (about 512 tokens with 10-15% overlap, respecting headings) and embed them with a pinned model version. Store vectors in pgvector (HNSW) or Qdrant, with tenant and ACL fields next to each chunk. Retrieve with hybrid search: BM25 for exact terms plus vector search, fused with RRF, then a cross-encoder reranks the top 50-100 candidates to a few chunks. Keep it fresh with CDC (for example Debezium) from the source systems, and alert on freshness lag. Apply the tenant/ACL pre-filter inside the search, never after top-k, and test it with a cross-tenant canary query. Measure recall@k on a labelled query set in CI and in production next to citation accuracy and no-answer rate.',
+      rubric: [
+        'Hybrid retrieval (BM25 + vector with RRF) followed by cross-encoder reranking',
+        'Freshness through CDC with a lag alert, not an unmonitored nightly batch',
+        'Tenant/ACL pre-filter inside the index plus a leak test',
+        'Measures recall@k on a labelled query set'
+      ]
+    },
+    {
+      id: 'int-l7-13',
+      moduleId: 'm7',
+      roundType: 'Debugging',
+      question: 'After an embedding model upgrade, recall drops and users get "I could not find that", but nothing logs an error. How do you debug and fix it?',
+      modelAnswer: 'Suspect mixed vector spaces first: compare the model recorded on the index with the model embedding queries now; equal dimensions hide the mismatch and nothing errors. Confirm with recall@k on the labelled query set, mitigate by pointing queries back at the version the index was built with. Fix by pinning the model version, then re-embed every document into a new index beside the old one, check recall@k meets the gate, and switch the alias; keep the old index for rollback. Add a CI gate on recall@k for any embedding change and an alert when recall or the no-answer rate moves.',
+      rubric: [
+        'Identifies query/index embedding model mismatch with equal dimensions as the silent cause',
+        'Mitigates by returning to the matching model version',
+        'Builds a new index alongside (re-embed all), gates on recall@k, switches an alias',
+        'Adds a pinned version, a CI recall gate and an alert'
       ]
     },
 

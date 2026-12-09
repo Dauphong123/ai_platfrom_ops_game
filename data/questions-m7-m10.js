@@ -535,6 +535,112 @@
       explanation: 'Fixed data -> trustworthy measurement -> decision on the difference -> limited exposure, traced -> online signals offline evals cannot see.'
     },
 
+    {
+      id: 'm7-q41',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'Users search for "policy HR-114" and the right chunk is not in the top 10 of a vector-only index. What is the standard retrieval fix?',
+      options: [
+        'Switch to a larger LLM so it can guess the missing policy',
+        'Hybrid search: run BM25 (exact terms such as IDs and error codes) and vector search side by side, fuse the two rankings with RRF, then rerank',
+        'Increase the chunk overlap to 90%',
+        'Lower the temperature to 0'
+      ],
+      answer: 1,
+      explanation: 'Embeddings blur exact tokens; BM25 matches them literally. Hybrid search keeps both strengths and the fused list is the candidate set for the reranker.'
+    },
+    {
+      id: 'm7-q42',
+      moduleId: 'm7',
+      type: 'numeric',
+      prompt: 'Reciprocal Rank Fusion with k = 60 scores a document 1/(60 + rank) in each list and adds the scores. A chunk is rank 1 in BM25 and rank 3 in vector search. What is its RRF score (to 4 decimals)?',
+      unit: 'score',
+      expected: 0.0323,
+      tolerance: 0.0002,
+      explanation: 'RRF = 1/(60+1) + 1/(60+3) = 0.016393 + 0.015873 = 0.032266 (about 0.0323). RRF needs only ranks, so BM25 scores and cosine similarities never have to be put on one scale.'
+    },
+    {
+      id: 'm7-q43',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'Why rerank only the top 50-100 hybrid candidates with a cross-encoder instead of scoring the whole corpus with it?',
+      options: [
+        'A cross-encoder cannot read chunks longer than one sentence',
+        'A cross-encoder needs the documents embedded in advance',
+        'A cross-encoder reads the query and one chunk together, which ranks better than comparing separate embeddings, but costs one model pass per pair, so it only fits a short candidate list',
+        'Rerankers are only allowed on public documents'
+      ],
+      answer: 2,
+      explanation: 'Retrieval is a funnel: a cheap first stage (hybrid, ~50-100 candidates) and an expensive precise second stage (cross-encoder) that picks the top few for the prompt.'
+    },
+    {
+      id: 'm7-q44',
+      moduleId: 'm7',
+      type: 'numeric',
+      prompt: 'A 2,000-token document is split into chunks of 512 tokens with 64 tokens of overlap. How many chunks does it produce?',
+      unit: 'chunks',
+      expected: 5,
+      tolerance: 0,
+      explanation: 'Each chunk starts 512 - 64 = 448 tokens after the previous one: starts at 0, 448, 896, 1,344 and 1,792, and the last chunk reaches the end at 2,000. Overlap keeps a sentence that straddles a boundary whole in at least one chunk, at the price of extra storage.'
+    },
+    {
+      id: 'm7-q45',
+      moduleId: 'm7',
+      type: 'terminal',
+      prompt: 'HR says the bot quotes a policy replaced three weeks ago. Devon checks the index. What is wrong?',
+      terminal: '$ psql -h pg-rag -c "SELECT now() - max(updated_at) AS lag FROM chunks WHERE source = \'hr-policies\'"\n       lag\n-----------------\n 22 days 07:12:09\n$ kubectl logs job/reindex-nightly --tail=2\nERROR: source API 401 Unauthorized (service token expired)\nreindex aborted after 0 documents\n$ grep index_sync platform/rag/retrieval.yaml\nindex_sync: nightly-batch',
+      options: [
+        'The embedding model is too small',
+        'The reranker is dropping new documents',
+        'The vector index ran out of memory',
+        'The nightly batch has failed silently for 22 days, so the index is stale; use CDC (index_sync: cdc) and alert on freshness lag'
+      ],
+      answer: 3,
+      explanation: 'Retrieval stays fast and error-free while its content ages. Stream changes with CDC and alert on freshness lag (now minus the newest indexed source update).'
+    },
+    {
+      id: 'm7-q46',
+      moduleId: 'm7',
+      type: 'order',
+      prompt: 'Order the safe way to move a live RAG index to a new embedding model:',
+      items: [
+        'Pin the new model version in config (embedding_model_pin)',
+        'Build a new index alongside the old one by re-embedding every document',
+        'Run the labelled query set against the new index and compare recall@k',
+        'Switch the alias to the new index only if recall@k meets the gate',
+        'Keep the old index for a rollback window, then delete it'
+      ],
+      explanation: 'Vectors from different models are not comparable even at equal dimensions, and nothing errors. So never mix them: build beside, measure, switch an alias, keep a way back.'
+    },
+    {
+      id: 'm7-q47',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'Tenant A asks a question and a chunk from tenant B appears in the retrieved context. Which design prevents it?',
+      options: [
+        'Apply the tenant/ACL pre-filter inside the vector search, so another tenant\'s chunk is never a candidate',
+        'Filter the top 10 results by tenant after retrieval',
+        'Ask the LLM not to reveal other tenants\' data',
+        'Hide the tenant name from the system prompt'
+      ],
+      answer: 0,
+      explanation: 'A post-filter leaks into scoring and often leaves too few results; a pre-filter inside the index makes the other tenant\'s chunks unreachable. The model is not an access control.'
+    },
+    {
+      id: 'm7-q48',
+      moduleId: 'm7',
+      type: 'choice',
+      prompt: 'A pgvector HNSW query with WHERE tenant_id = 7 and LIMIT 10 returns only 3 rows. What is the likely cause and fix?',
+      options: [
+        'The table needs VACUUM FULL before every query',
+        'HNSW only supports one tenant per table',
+        'The index scan collects its ef_search candidates first and the tenant filter then drops most of them; enable iterative scan (hnsw.iterative_scan), raise ef_search, or partition by tenant',
+        'LIMIT cannot be combined with a vector distance operator'
+      ],
+      answer: 2,
+      explanation: 'Filtering after the approximate scan can leave fewer than k rows. Iterative scan keeps scanning until enough rows pass the filter; partitions or a partial index avoid the problem for large tenants.'
+    },
+
     // ================= MODULE 8 (14 questions) =================
     {
       id: 'm8-q1',

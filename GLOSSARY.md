@@ -175,3 +175,11 @@ _Avoid_: judge tuning, judge accuracy (agreement is measured against people, not
 **Cost per Successful Task**:
 Total spend divided by the number of tasks that actually succeeded. It rises when quality drops even if cost per token falls, so it is the cost figure the platform reports next to user feedback.
 _Avoid_: cost per request, cost per token (both ignore whether the task worked)
+
+**Hybrid Search**:
+Retrieval that runs keyword search (BM25) and vector search on the same query and fuses the two rankings, usually with Reciprocal Rank Fusion, before a reranker narrows the list. It finds both exact terms such as IDs and meaning-level matches.
+_Avoid_: semantic search, vector search (each is only one half)
+
+**Index Freshness**:
+How far the retrieval index lags behind its source documents, measured as now minus the newest indexed source update. A stale index keeps answering fast and without errors while citing outdated content.
+_Avoid_: index latency, query latency (those measure search speed, not data age)

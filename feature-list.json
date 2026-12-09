@@ -1834,9 +1834,21 @@
         {
           "n": 4,
           "title": "RAG questions, interviews, Devon/Lukas topics, glossary",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F18: M7 has the new RAG questions, interview prompts and glossary terms",
+            "F18: Devon covers RAG freshness and re-embedding, Lukas covers tenant ACL, evidence is captured"
+          ],
+          "commit": null,
+          "date": "2026-12-09",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 133 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering questions, interviews, NPC topics, shell evidence and README counts, so the full run is the affected set.",
+            "result": "133 passed, 0 failed"
+          }
         }
       ],
       "passes": false,

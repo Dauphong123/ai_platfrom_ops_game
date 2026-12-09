@@ -372,7 +372,43 @@
       shellCmd: 'promptfoo eval',
       station: 'desk',
       simple: 'RAG looks up relevant company documents using vector search before asking the LLM, so answers stay accurate and cite real sources instead of guessing.',
-      answer: '**RAG** (Retrieval-Augmented Generation) chunks docs into vector embeddings, retrieves top matches, optionally reranks them, and injects them into the LLM prompt so replies stay grounded with citations. Always measure retrieval + generation together with paired `ci_eval_cases >= 686`.'
+      answer: '**RAG** (Retrieval-Augmented Generation) chunks docs into vector embeddings, retrieves top matches, optionally reranks them, and injects them into the LLM prompt so replies stay grounded with citations. Retrieval quality has its own ops: hybrid search, reranking, index freshness, pinned embeddings and tenant ACLs (see `platform/rag/retrieval.yaml`). Always measure retrieval + generation together with paired `ci_eval_cases >= 686`.'
+    },
+    {
+      id: 'k-rag-hybrid',
+      keywords: ['hybrid', 'bm25', 'reranker', 'rerank', 'rrf', 'cross-encoder', 'retrieval_mode'],
+      ownerNpc: 'devon',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'cat platform/rag/retrieval.yaml',
+      station: 'desk',
+      answer: 'Vector search blurs exact tokens such as IDs and error codes, so set `retrieval_mode: hybrid-bm25-vector`: run BM25 and vector search together and fuse the two rankings with RRF (score = sum of 1/(60 + rank)). Then set `reranker: cross-encoder` to rescore the top 50-100 candidates, which reads query and chunk together, before a few chunks reach the prompt.'
+    },
+    {
+      id: 'k-rag-ops',
+      keywords: ['stale', 'last month', 'cite last', 'index freshness', 'freshness', 'cdc', 'index_sync', 'reindex', 'old policy', 'out of date'],
+      ownerNpc: 'devon',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'kubectl logs job/reindex-nightly',
+      station: 'desk',
+      answer: 'The bot cites last month\'s policy because the index is stale: a nightly batch can fail silently while retrieval keeps answering. Set `index_sync: cdc` so changes and deletes stream into the index, and alert on freshness lag (now minus the newest indexed source update).'
+    },
+    {
+      id: 'k-rag-reembed',
+      keywords: ['upgrade the embedding', 'embedding model', 're-embed', 'reembed', 'embedding_model_pin', 'recall@', 'recall', 'new index'],
+      ownerNpc: 'devon',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'curl localhost:6333/collections/docs',
+      station: 'desk',
+      answer: 'Vectors from different embedding models are not comparable, even at the same dimensions, and nothing errors. Set `embedding_model_pin: pinned-version`; on a change build a new index beside the old one (re-embed everything), run the labelled query set and require recall@k >= `recall_at_k_min` (0.8-1.0, target 0.9), then switch the alias and keep the old index for rollback.'
+    },
+    {
+      id: 'k-rag-acl',
+      keywords: ['another tenant', 'other tenant', 'cross-tenant', 'acl', 'pre-filter', 'access control', 'acl_filter'],
+      ownerNpc: 'lukas',
+      file: 'platform/rag/retrieval.yaml',
+      shellCmd: 'cat platform/rag/retrieval.yaml',
+      station: 'desk',
+      answer: 'Set `acl_filter: pre-filter-tenant` so the tenant and ACL filter runs inside the vector search and another tenant\'s chunk is never a candidate. A post-filter on the top-k leaks into scoring and returns too few results, and the model is not an access control. Test it with a cross-tenant canary query.'
     }
   ];
 
@@ -562,6 +598,8 @@
       'ev-mcp-admin-token': { npc: 'lukas', msg: 'Every CRM call runs as `svc-mcp-admin`: that is token passthrough with a shared admin token. Set `mcp_token_scope: per-user-audience` and `mcp_tool_policy: allow-list`.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
       'ev-split-trace': { npc: 'maya', msg: 'In and out trace-ids differ, so the gateway starts a new trace and the vLLM queue time hides in another one. Set `trace_context: w3c-traceparent` before blaming any hop.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
       'ev-judge-uncalibrated': { npc: 'devon', msg: 'Our judge was never re-checked against human labels and the eval set moves with every refresh. Set `eval_dataset_ref: pinned-hash` and `judge_min_kappa: 0.6`, then re-calibrate the judge.', file: 'platform/llmops/gateway.yaml', station: 'desk' },
+      'ev-stale-index': { npc: 'devon', msg: 'The nightly re-index aborted and the newest indexed document is 22 days old, so the bot cites a replaced policy. Set `index_sync: cdc` in `platform/rag/retrieval.yaml` and alert on freshness lag.', file: 'platform/rag/retrieval.yaml', station: 'desk' },
+      'ev-embed-mismatch': { npc: 'maya', msg: 'The index holds embed-v2.1 vectors while queries use embed-v3.0 at the same 1024 dimensions: no error, but recall collapses. Set `embedding_model_pin: pinned-version`, build a new index beside it and switch the alias after a recall@k check.', file: 'platform/rag/retrieval.yaml', station: 'desk' },
       'ev-eu-audit-gap': { npc: 'lukas', msg: 'Auditors require `audit_retention_months >= 6`: the CV-screening tenant is high-risk, so Art. 26(6) applies to us as deployer, plus `art25_provider_check: true`.', file: 'platform/ops/governance.yaml' },
       'ev-tcpdump-rst': { npc: 'maya', msg: 'Gold-standard packet evidence before touching pods! `gateway_idle_timeout_sec` (30s) > `uvicorn_keepalive_sec` (5s) causes FIN/RST. Lower gateway timeout to `4s` and set `regression_test_10s: true`!', file: 'platform/gateway/timeouts.yaml' }
     };
@@ -1373,15 +1411,17 @@
       lukas: ['How do we stop indirect prompt injection?', 'What does EU AI Act Art. 26(6) require?']
     };
     var era3Prompts = {
-      maya: 'Why did the trace split at the gateway?',
-      devon: 'How do we gate a prompt change in CI?'
+      maya: ['Why did the trace split at the gateway?'],
+      devon: ['How do we gate a prompt change in CI?', "Why does the bot cite last month's policy?"],
+      lukas: ["How do we stop RAG returning another tenant's documents?"]
     };
     var extra = (eraPrompts[npcId] || ['What should I fix next?']).slice();
-    if (world.eraIdx === 3 && era3Prompts[npcId]) extra.unshift(era3Prompts[npcId]);
+    if (world.eraIdx === 3 && era3Prompts[npcId]) extra = era3Prompts[npcId].concat(extra);
     extra.forEach(function (q) {
       if (prompts.indexOf(q) === -1) prompts.push(q);
     });
-    return prompts.slice(0, 4);
+    // Era 3 carries the LLMOps prompts (evals, tracing, RAG) on top of the usual four.
+    return prompts.slice(0, world.eraIdx === 3 ? 6 : 4);
   }
 
   function explainIssueInChat(world, npcId, issueId) {

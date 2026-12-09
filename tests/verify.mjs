@@ -174,7 +174,7 @@ check('All 32 math drills match independent programmatic computations', () => {
 });
 
 // 6. Blueprints, Interviews, Lightning Cards
-check('All 4 blueprints, 46 interview prompts, and >= 50 lightning cards validate cleanly', () => {
+check('All 4 blueprints, 48 interview prompts, and >= 50 lightning cards validate cleanly', () => {
   assert.equal(BLUEPRINTS.length, 4);
   for (const bp of BLUEPRINTS) {
     assert.ok(bp.sections.length >= 2);
@@ -188,7 +188,7 @@ check('All 4 blueprints, 46 interview prompts, and >= 50 lightning cards validat
     }
   }
   assert.ok(INTERVIEWS.length >= 36, `Expected >= 36 interview questions, got ${INTERVIEWS.length}`);
-  assert.equal(INTERVIEWS.length, 46);
+  assert.equal(INTERVIEWS.length, 48);
   const intIds = new Set();
   for (const q of INTERVIEWS) {
     assert.equal(intIds.has(q.id), false, `Duplicate interview ID ${q.id}`);
@@ -4275,7 +4275,7 @@ check('F17: M7 has the new eval and tracing questions, interview prompts and glo
   const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
   for (const t of ['pinned', 'kappa', 'paired', 'traceparent', 'execute_tool', 'cost per successful task']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes('46 mock interview prompts'), 'README counts questions and 46 prompts');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes(`${INTERVIEWS.length} mock interview prompts`), 'README counts questions and every prompt');
   const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
   for (const term of ['**Judge Calibration**:', '**Cost per Successful Task**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
 });
@@ -4437,6 +4437,60 @@ check('F18: RAG case files have complete labs', () => {
   assert.equal(PagerLabs.evaluatePatch(embedLab, vals).fixed, false, 'recall@k 0.5 does not fix CASE-18');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('30 Incident Labs'), 'README counts 30 Incident Labs');
+});
+
+check('F18: M7 has the new RAG questions, interview prompts and glossary terms', () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `m7-q${41 + i}`);
+  const qs = ids.map((id) => ALL_QUESTIONS.find((q) => q.id === id));
+  qs.forEach((q, i) => assert.ok(q && q.moduleId === 'm7', `${ids[i]} exists in m7`));
+  const qText = qs.map((q) => JSON.stringify(q)).join('\n');
+  for (const t of ['RRF', 'cross-encoder', 'recall@', 'pre-filter', 'alias', 'CDC', 'chunk', 'overlap', 'HNSW', 'BM25']) {
+    assert.ok(qText.includes(t), `new M7 questions cover ${t}`);
+  }
+  assert.ok(new Set(qs.map((q) => q.type)).size >= 3, 'new questions mix at least 3 types');
+  const choiceAnswers = qs.filter((q) => q.type === 'choice' || q.type === 'terminal').map((q) => q.answer);
+  assert.ok(new Set(choiceAnswers).size >= 3, 'new choice answers are spread over at least 3 positions');
+  const ints = ['int-l7-12', 'int-l7-13'].map((id) => INTERVIEWS.find((q) => q.id === id));
+  ints.forEach((q, i) => assert.ok(q && q.moduleId === 'm7' && q.rubric.length >= 3, `int-l7-${12 + i} exists with a rubric`));
+  const iText = ints.map((q) => q.question + q.modelAnswer).join('\n');
+  for (const t of ['hybrid', 'cross-encoder', 'CDC', 'pre-filter', 'recall@', 'alias', 're-embed', '30 tenants']) assert.ok(iText.includes(t), `new interview prompts cover ${t}`);
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${ALL_QUESTIONS.length} drill questions`) && readme.includes('48 mock interview prompts'), 'README counts questions and 48 prompts');
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
+  for (const term of ['**Hybrid Search**:', '**Index Freshness**:']) assert.ok(glossary.includes(term), `GLOSSARY defines ${term}`);
+});
+
+check('F18: Devon covers RAG freshness and re-embedding, Lukas covers tenant ACL, evidence is captured', () => {
+  const calm = canonicalWorld(3);
+  const stale = WorldNpcs.buildInteractiveReply(calm, 'devon', "Why does the bot cite last month's policy?");
+  for (const t of ['index_sync', 'cdc', 'freshness']) assert.ok(stale.text.includes(t), `Devon stale index answer names ${t}`);
+  const embed = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we upgrade the embedding model safely?');
+  for (const t of ['embedding_model_pin', 'alias', 'recall@']) assert.ok(embed.text.includes(t), `Devon re-embedding answer names ${t}`);
+  const hybrid = WorldNpcs.buildInteractiveReply(calm, 'devon', 'Why do we need hybrid search and a reranker?');
+  for (const t of ['retrieval_mode', 'BM25', 'RRF', 'cross-encoder']) assert.ok(hybrid.text.includes(t), `Devon hybrid answer names ${t}`);
+  const acl = WorldNpcs.buildInteractiveReply(calm, 'lukas', "How do we stop RAG returning another tenant's documents?");
+  for (const t of ['acl_filter', 'pre-filter', 'tenant']) assert.ok(acl.text.includes(t), `Lukas ACL answer names ${t}`);
+  const sug = (n) => WorldNpcs.getSuggestedQuestions(calm, n);
+  assert.ok(sug('devon').includes("Why does the bot cite last month's policy?"), 'Devon suggests the stale index question in Era 3');
+  assert.ok(sug('lukas').includes("How do we stop RAG returning another tenant's documents?"), 'Lukas suggests the ACL question in Era 3');
+  assert.equal(WorldNpcs.getSuggestedQuestions(canonicalWorld(1), 'devon').includes("Why does the bot cite last month's policy?"), false, 'Era 1 Devon keeps his Era 1 prompts');
+
+  const evid = [
+    { cmd: 'kubectl logs job/reindex-nightly', id: 'ev-stale-index', npc: 'devon', line: 'aborted' },
+    { cmd: 'curl localhost:6333/collections/docs', id: 'ev-embed-mismatch', npc: 'maya', line: 'embed-v2.1' }
+  ];
+  for (const e of evid) {
+    const w = f14World(3);
+    w.metrics = WorldSim.evaluateWorld(w);
+    const out = WorldShell.exec(w, e.cmd);
+    assert.ok(out.output.some((l) => l.includes(e.line)), `${e.cmd} prints ${e.line}`);
+    assert.ok(w.evidence.some((x) => x.id === e.id), `${e.id} captured on unsafe retrieval.yaml`);
+    assert.equal(WorldNpcs.presentEvidence(w, e.npc, e.id, State).relevant, true, `${e.npc} owns ${e.id}`);
+    const safe = canonicalWorld(3);
+    safe.metrics = WorldSim.evaluateWorld(safe);
+    WorldShell.exec(safe, e.cmd);
+    assert.equal((safe.evidence || []).some((x) => x.id === e.id), false, `no ${e.id} once retrieval.yaml is safe`);
+  }
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

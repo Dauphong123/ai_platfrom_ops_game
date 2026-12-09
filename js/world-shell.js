@@ -87,6 +87,8 @@
     'litellm top-spenders',
     'promptfoo eval',
     'kubectl logs deploy/llm-gateway',
+    'kubectl logs job/reindex-nightly',
+    'curl localhost:6333/collections/docs',
     'kubectl cost namespace',
     'cosign verify ghcr.io/kestrel/proxy:prod',
     'audit-log query'
@@ -102,7 +104,7 @@
     var map = {
       1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
       2: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'kubectl logs deploy/llm-gateway', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'kubectl logs deploy/llm-gateway', 'kubectl logs job/reindex-nightly', 'curl localhost:6333/collections/docs', 'curl -w', 'cat runbooks/llmops-gateway.md'],
       4: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
       5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
@@ -458,6 +460,7 @@
     var gw = parsed['platform/llmops/gateway.yaml'] || {};
     var gov = parsed['platform/ops/governance.yaml'] || {};
     var tm = parsed['platform/gateway/timeouts.yaml'] || {};
+    var rag = parsed['platform/rag/retrieval.yaml'] || {};
 
     var low = cmd.toLowerCase();
 
@@ -845,6 +848,37 @@
           title: 'Gateway Splits the Trace',
           source: cmd,
           summary: 'The gateway sends a new trace-id to vLLM, so the vLLM queue time sits in a separate trace and the gateway span looks slow.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'kubectl logs job/reindex-nightly') {
+      var cdc = rag.index_sync === 'cdc';
+      out.push('index_sync=' + (rag.index_sync || 'nightly-batch') + ' newest_doc_indexed=' + (cdc ? 'seconds ago (streaming)' : '2026-11-17 02:00:41 (22 days ago)'));
+      if (!cdc) {
+        out.push('ERROR: source API 401 Unauthorized (service token expired)');
+        out.push('reindex aborted after 0 documents, exit code 1 (no alert rule is attached to this job)');
+        recordEv(world, d, {
+          id: 'ev-stale-index',
+          title: 'Nightly Re-index Failed Silently',
+          source: cmd,
+          summary: 'The nightly batch aborted on an expired token 22 days ago, so the index serves old documents and nothing alerted.'
+        }, captured);
+      }
+      return { output: out, capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (low === 'curl localhost:6333/collections/docs') {
+      var pinned = rag.embedding_model_pin === 'pinned-version';
+      out.push('{"size":1024,"points":1840221,"embed_model":"embed-v2.1"}  <- model that built the stored vectors');
+      out.push('query side embed_model=' + (pinned ? 'embed-v2.1 (pinned)' : 'embed-v3.0 (alias moved)') + ' dims=1024 recall@10=' + (pinned ? '0.91' : '0.38'));
+      if (!pinned) {
+        recordEv(world, d, {
+          id: 'ev-embed-mismatch',
+          title: 'Queries and Index Use Different Embedding Models',
+          source: cmd,
+          summary: 'Index vectors come from embed-v2.1 but queries use embed-v3.0 at equal dimensions: no error, recall@10 collapses.'
         }, captured);
       }
       return { output: out, capturedEvidence: captured, stateChanged: false };
