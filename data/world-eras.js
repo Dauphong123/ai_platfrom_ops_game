@@ -2,7 +2,7 @@
   'use strict';
   var AIPE = (root.AIPE = root.AIPE || {});
 
-  // Index === Era number: WORLD_ERAS[0] is Era 0 (Ground Zero), WORLD_ERAS[5] is Era 5.
+  // Index === Era number: WORLD_ERAS[0] is Era 0 (Ground Zero), WORLD_ERAS[7] is Era 7.
   var WORLD_ERAS = [
     {
       id: 'era-0',
@@ -36,25 +36,23 @@
       id: 'era-1',
       num: 1,
       name: 'Day 1 Loft',
-      subtitle: 'Local Lab, Linux Proxy & K8s GitOps',
-      missionPurpose: "Make Kestrel AI's local lab, streaming proxy, and Kubernetes cluster reproducible and crash-proof before renting cloud GPUs.",
-      focus: 'Reproducibility, Linux PID 1/FDs/SSE/cgroups, and Kubernetes probes + Cilium + Argo CD',
+      subtitle: 'Local Lab & Linux Proxy',
+      missionPurpose: "Make Kestrel AI's local lab and streaming FastAPI proxy reproducible and crash-proof before scaling Kubernetes.",
+      focus: 'Reproducible Makefile & billing guard, Linux PID 1 exec form, non-root UID, ulimit -n 65536, and SSE keepalive',
       leadNpc: 'maya',
       activeNpcs: ['maya', 'priya', 'lukas'],
       unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
-      unlockedFiles: ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml', 'platform/terraform/main.tf'],
+      unlockedFiles: ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml'],
       phoneBrief: [
         'Welcome to Kestrel AI Berlin. Everything here lives in Git—no click-ops.',
-        'Check the Desk shell & config files: the local lab Makefile, FastAPI proxy Dockerfile, and K8s manifest all have day-1 bugs.',
-        'Fix them directly in the repo or Rack Topology before Error Budget burns, then visit Maya or Boardroom to ship Era 1.'
+        'Check the Desk shell & config files: the local lab Makefile and FastAPI proxy Dockerfile have day-1 bugs.',
+        'Build & push any Dockerfile fix and bump the digest in platform/k8s/deployment.yaml, then visit Maya or Boardroom to ship Era 1.'
       ],
-      targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Billing Guarded',
+      targetSummary: 'Zero EMFILE/SIGTERM Crashes · Reproducible Lab · Billing Guarded',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
-        // Crit fixes only. CPU limit 2 clears e1-cgroup but keeps the Era 2 exit-137 fault able to return.
         files: {
-          'apps/proxy/Dockerfile': { ENTRYPOINT_FORM: 'exec', NOFILE_SOFT_LIMIT: '65536' },
-          'platform/k8s/deployment.yaml': { cpu_limit_cores: '4', proxy_workers: '2', startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
+          'apps/proxy/Dockerfile': { ENTRYPOINT_FORM: 'exec', NOFILE_SOFT_LIMIT: '65536' }
         },
         topology: {},
         deploy: {}
@@ -63,6 +61,33 @@
     {
       id: 'era-2',
       num: 2,
+      name: 'Cluster & GitOps',
+      subtitle: 'Kubernetes Lifecycle, CNI, Argo CD & Terraform',
+      missionPurpose: 'Harden Kubernetes probes, drains, cgroups, KEDA autoscaling, Cilium isolation, Argo CD GitOps, and cloud Terraform.',
+      focus: 'CPU cgroups vs workers, startupProbe & preStop/PDB drains, KEDA in-flight scaling, Gateway API, Cilium & Argo CD',
+      leadNpc: 'maya',
+      activeNpcs: ['maya', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
+      unlockedFiles: ['Makefile', 'apps/proxy/Dockerfile', 'platform/k8s/deployment.yaml', 'platform/terraform/main.tf'],
+      phoneBrief: [
+        'Your proxy container is solid—now 500 beta users are hitting Kubernetes and cloud infra.',
+        'Fix platform/k8s/deployment.yaml (cgroups, probes, PDB, KEDA, Cilium, Argo CD) and reconcile platform/terraform/main.tf.',
+        'Watch your Error Budget and Rack Topology, then visit Maya or Boardroom to ship Era 2.'
+      ],
+      targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Terraform Clean',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: {
+        // CPU limit 4 + workers 2 clears e1-cgroup; leaves optional hardening open for later faults.
+        files: {
+          'platform/k8s/deployment.yaml': { cpu_limit_cores: '4', proxy_workers: '2', startupProbe_sec: '300', preStop_sleep_sec: '15', pdb_min_available: '1' }
+        },
+        topology: {},
+        deploy: {}
+      }
+    },
+    {
+      id: 'era-3',
+      num: 3,
       name: 'The GPU Aisle',
       subtitle: 'Capacity Math, GPU Isolation & vLLM / llm-d',
       missionPurpose: 'Size GPU memory on paper, isolate multi-tenant GPUs safely, and eliminate slow TTFT and cold starts on vLLM.',
@@ -78,9 +103,9 @@
         'platform/gpu/fleet.yaml'
       ],
       phoneBrief: [
-        'Kestrel just bolted 24 GB L4 + 80 GB H100 racks onto your live Era 1 cluster.',
-        'Your old Era 1 configs are still running underneath! Now platform/gpu/fleet.yaml needs INT4+FP8 KV math, MIG, GFD pins, SM_ACTIVE alerts, XID 79 handling, and llm-d + ModelCar.',
-        'Watch for recurring Era 1/GPU faults—check nvidia-smi, dcgmi dmon, and the Whiteboard sticky notes.'
+        'Kestrel just bolted 24 GB L4 + 80 GB H100 racks onto your live Era 2 cluster.',
+        'Your old Era 1–2 configs are still running underneath! Now platform/gpu/fleet.yaml needs INT4+FP8 KV math, MIG, GFD pins, SM_ACTIVE alerts, XID 79 handling, and llm-d + ModelCar.',
+        'Watch for recurring Era 1–2/GPU faults—check nvidia-smi, dcgmi dmon, and the Whiteboard sticky notes.'
       ],
       targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
@@ -102,12 +127,46 @@
       }
     },
     {
-      id: 'era-3',
-      num: 3,
-      name: 'Multi-Team Scale',
-      subtitle: 'Kueue Training & 30-Team AI Gateway',
-      missionPurpose: 'Scale to 30 product teams and shared training jobs without NCCL deadlocks, silent prompt regressions, or runaway agent bills.',
-      focus: 'Kueue gang scheduling, QLoRA, Young 54m checkpoints, MLflow templates, LiteLLM/Agent Router, 690+ paired CI evals & 400ms rails',
+      id: 'era-4',
+      num: 4,
+      name: 'Distributed Training',
+      subtitle: 'Kueue Gang Scheduling, QLoRA, Young Checkpoints & MLflow',
+      missionPurpose: 'Run shared LoRA fine-tuning jobs on the GPU Aisle without NCCL deadlocks, lost spot progress, or chat_template skew.',
+      focus: 'Kueue gang scheduling, FSDP + QLoRA r=16, Young 54m atomic checkpoints, and MLflow chat_template SHA pins',
+      leadNpc: 'devon',
+      activeNpcs: ['maya', 'devon', 'priya', 'lukas'],
+      unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
+      unlockedFiles: [
+        'Makefile',
+        'apps/proxy/Dockerfile',
+        'platform/k8s/deployment.yaml',
+        'platform/terraform/main.tf',
+        'platform/gpu/fleet.yaml',
+        'platform/train/kueue-mlflow.yaml'
+      ],
+      phoneBrief: [
+        'Devon is launching distributed LoRA fine-tuning jobs alongside live inference on your GPU Aisle.',
+        'Fix platform/train/kueue-mlflow.yaml: Kueue gang scheduling, QLoRA, Young 54m atomic-last3 checkpoints, and MLflow chat_template pins.',
+        'All earlier Era 1–3 layers stay live and can fail if stressed!'
+      ],
+      targetSummary: '0 Training Deadlocks · Atomic 54m Checkpoints · Template Parity Locked',
+      // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
+      canonicalStack: {
+        // Young checkpointing left at defaults, so the spot-preemption fault can still return.
+        files: {
+          'platform/train/kueue-mlflow.yaml': { queue_scheduler: 'kueue-gang', chat_template_pin: 'mlflow-sha-pin' }
+        },
+        topology: {},
+        deploy: {}
+      }
+    },
+    {
+      id: 'era-5',
+      num: 5,
+      name: '30-Team AI Gateway',
+      subtitle: 'Multi-Provider Gateway, Evals, Streaming Rails, MCP & RAG',
+      missionPurpose: 'Scale to 30 product teams with paired CI evals, <400ms streaming rails, bounded MCP agents, and multi-tenant hybrid RAG.',
+      focus: 'LiteLLM/Agent Router, 690+ paired CI evals, 400ms chunk rails, MCP allow-lists, OTel tracing, and hybrid RAG + ACLs',
       leadNpc: 'elena',
       activeNpcs: ['maya', 'devon', 'elena', 'priya', 'lukas'],
       unlockedStations: ['desk', 'rack', 'whiteboard', 'boardroom'],
@@ -122,16 +181,14 @@
         'platform/rag/retrieval.yaml'
       ],
       phoneBrief: [
-        '30 product teams and Elena launched on top of your live GPU Aisle while Devon runs LoRA fine-tuning jobs.',
-        'Check platform/train/kueue-mlflow.yaml and platform/llmops/gateway.yaml: fix NCCL queues, Young 54m atomic checkpoints, chat_template skew, ~690 paired CI gates, <400ms chunk rails, and MCP loop caps.',
-        'All earlier Era 1–2 layers stay live and can fail if stressed!'
+        '30 product teams and Elena just launched on top of your live GPU Aisle and training cluster.',
+        'Fix platform/llmops/gateway.yaml and platform/rag/retrieval.yaml: async usage DB, ~690 paired CI gates, <400ms chunk rails, MCP caps/auth, OTel traces, and hybrid RAG.',
+        'All earlier Era 1–4 layers stay live and can fail if stressed!'
       ],
-      targetSummary: 'TTFT <= 900ms (inc. rails) · 0 Training Deadlocks · >= 686 Paired Eval · MCP Capped',
+      targetSummary: 'TTFT <= 900ms (inc. rails) · >= 686 Paired Eval · MCP Capped · Hybrid RAG',
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
-        // Young checkpointing left at defaults, so the spot-preemption fault can still return.
         files: {
-          'platform/train/kueue-mlflow.yaml': { queue_scheduler: 'kueue-gang', chat_template_pin: 'mlflow-sha-pin' },
           'platform/llmops/gateway.yaml': {
             gateway_usage_db: 'async-buffer',
             output_guardrail: 'chunk-400ms',
@@ -165,8 +222,8 @@
       }
     },
     {
-      id: 'era-4',
-      num: 4,
+      id: 'era-6',
+      num: 6,
       name: 'Enterprise Reckoning',
       subtitle: 'FinOps, Burn Alerts, Supply Chain & EU AI Act',
       missionPurpose: 'Cut our 34,560 EUR/mo GPU bill, set real SRE burn alerts, block malicious pickle weights, and pass the EU AI Act audit.',
@@ -209,8 +266,8 @@
       }
     },
     {
-      id: 'era-5',
-      num: 5,
+      id: 'era-7',
+      num: 7,
       name: '03:14 War Room & Staff Board',
       subtitle: 'Blind 0.9% ECONNRESET Outage & 70B @ 500 Defense',
       missionPurpose: 'Survive the 03:14 UTC 0.9% ECONNRESET outage using evidence-first 6-step triage and defend our 70B @ 500 Staff architecture.',
@@ -523,8 +580,11 @@
   var WHITEBOARD_NOTES = [
     [
       { title: 'PID 1 & FDs', body: 'Use `exec` form + `USER 10001` + `:tag@sha256:`. Entrypoint `ulimit -n 65536` (`NOFILE_SOFT_LIMIT`; `1024` causes `EMFILE`).' },
-      { title: 'SSE & CPU cgroups', body: 'Send `SSE_KEEPALIVE_SEC=15` against 60s proxy timeouts. Keep `proxy_workers <= cpu_limit_cores` in deployment.yaml or hit `nr_throttled`.' },
-      { title: 'K8s Probes & CNI', body: '`startupProbe >= 180s` (300s safe), `preStop >= 10s` + `PDB >= 1`, `KEDA` in-flight scaling, `Gateway API`, `Cilium default-deny`, `Argo CD`.' }
+      { title: 'SSE & Lab Billing', body: 'Send `SSE_KEEPALIVE_SEC=15` against 60s proxy timeouts. Keep `CLOUD_VM=full-vm`, `BILLING_ALERT_EUR=50`, and `make-down-up`.' }
+    ],
+    [
+      { title: 'CPU Cgroups & Probes', body: 'Keep `proxy_workers <= cpu_limit_cores` (`>= 4`) in deployment.yaml or hit `nr_throttled`. `startupProbe >= 180s` (300s safe).' },
+      { title: 'Drains, CNI & GitOps', body: '`preStop >= 10s` + `PDB >= 1`, `KEDA` in-flight scaling, `Gateway API`, `Cilium default-deny`, `Argo CD`, and `platform/terraform/main.tf`.' }
     ],
     [
       { title: 'GiB vs GB & L4 Fit', body: '`1 GiB = 2^30 B`. 8B INT4 (`3.74 GiB`) leaves `14.9 GiB` KV on L4 (`128 KiB/tok` -> `~30` users @ `4k`; `fp8` KV: `~60` @ `4k`, `~30` @ `8k`).' },
@@ -532,9 +592,12 @@
       { title: 'MIG, SM_ACTIVE, llm-d', body: 'Prod needs `mig`/`whole` + `gfd-cuda-pinned` + `sm-active` + `auto-taint` on `XID 79`. Keep static prompt at token 0 (`320ms->20ms`) + `llmd-kv-aware` + `modelcar-daemonset`.' }
     ],
     [
-      { title: 'Kueue + QLoRA + Young', body: '`kueue-gang` stops NCCL deadlocks. `fsdp-qlora` r=16 uses `13.6M` params. Young `sqrt(2*2*720) = 54m` + `atomic-last3` + `mlflow-sha-pin` `chat_template`.' },
+      { title: 'Kueue + QLoRA + Young', body: '`kueue-gang` stops NCCL deadlocks. `fsdp-qlora` r=16 uses `13.6M` params. Young `sqrt(2*2*720) = 54m` + `atomic-last3` + `mlflow-sha-pin` `chat_template`.' }
+    ],
+    [
       { title: '690 Paired Eval Power', body: '`200` unpaired evals have `+-4.2%` noise and miss `-3%` drops! `686` is the unpaired size for a 5-pt drop; `>= 686` paired evals catch `-3%` while <= ~8% of cases flip (discordant rate).' },
-      { title: '400ms Rail & MCP Caps', body: '`1000ms SLO - 600ms model = 400ms` budget (`chunk-400ms` streaming, `<60ms` inline, async judge). Async DB ring buffer + `mcp_max_steps` (`4-12`) + `300 EUR` team cap.' }
+      { title: '400ms Rail & MCP Caps', body: '`1000ms SLO - 600ms model = 400ms` budget (`chunk-400ms` streaming, `<60ms` inline, async judge). Async DB ring buffer + `mcp_max_steps` (`4-12`) + `300 EUR` team cap.' },
+      { title: 'Hybrid RAG & ACLs', body: '`hybrid-bm25-vector` + `cross-encoder` reranker, `cdc` index sync, `pinned-version` embeddings, `pre-filter-tenant` ACLs, `recall_at_k_min >= 0.8`.' }
     ],
     [
       { title: 'FinOps 5 Levers', body: 'Schedule `min_replicas_night=2` (not `8`), `OpenCost` attribution, model tiering, INT4/prefix cache, KV-aware packing to slash `34,560 EUR/mo` spend.' },
@@ -587,7 +650,7 @@
     },
     {
       id: 'fault-xid79',
-      minEra: 2,
+      minEra: 3,
       title: 'GPU-2 XID 79 Bus Fault Stalling Inference',
       ownerNpc: 'maya',
       fileHint: 'platform/gpu/fleet.yaml',
@@ -601,7 +664,7 @@
     },
     {
       id: 'fault-prefix-drop',
-      minEra: 3,
+      minEra: 4,
       title: 'Prefix Cache Eviction Storm (320ms Prefill Spike)',
       ownerNpc: 'elena',
       fileHint: 'platform/gpu/fleet.yaml',
@@ -615,7 +678,7 @@
     },
     {
       id: 'fault-spot-preempt',
-      minEra: 3,
+      minEra: 4,
       title: 'Spot GPU Preemption Lost 5 Hours of Fine-Tuning',
       ownerNpc: 'devon',
       fileHint: 'platform/train/kueue-mlflow.yaml',
@@ -629,7 +692,7 @@
     },
     {
       id: 'fault-mcp-loop',
-      minEra: 3,
+      minEra: 5,
       title: 'Runaway MCP Tool-Calling Loop Tripling Team Spend',
       ownerNpc: 'priya',
       fileHint: 'platform/llmops/gateway.yaml',
@@ -643,7 +706,7 @@
     },
     {
       id: 'fault-pickle-deploy',
-      minEra: 4,
+      minEra: 6,
       title: 'Unverified Pickle (.bin) Weight Attempted Egress Exfiltration',
       ownerNpc: 'lukas',
       fileHint: 'platform/ops/governance.yaml',

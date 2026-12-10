@@ -631,7 +631,7 @@
     },
     {
       id: 'e1-cgroup',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -652,7 +652,7 @@
     },
     {
       id: 'e1-startup',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -672,7 +672,7 @@
     },
     {
       id: 'e1-drain',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -695,7 +695,7 @@
     },
     {
       id: 'e1-keda',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -715,7 +715,7 @@
     },
     {
       id: 'e1-gwapi',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -734,7 +734,7 @@
     },
     {
       id: 'e1-cilium',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -754,7 +754,7 @@
     },
     {
       id: 'e1-argocd',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -775,7 +775,7 @@
     // ---- ERA 2 RULES (Capacity Math, GPU Isolation, vLLM + llm-d + ModelCar) ----
     {
       id: 'e2-quant',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -789,7 +789,7 @@
     },
     {
       id: 'e2-kvfp8',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -803,7 +803,7 @@
     },
     {
       id: 'e2-mig',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -820,7 +820,7 @@
     },
     {
       id: 'e2-gfd',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -833,7 +833,7 @@
     },
     {
       id: 'e2-sm',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -847,7 +847,7 @@
     },
     {
       id: 'e2-xid79',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -861,7 +861,7 @@
     },
     {
       id: 'e2-vllm',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -875,7 +875,7 @@
     },
     {
       id: 'e2-llmd',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -889,7 +889,7 @@
     },
     {
       id: 'e2-modelcar',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -905,7 +905,7 @@
     // ---- ERA 3 RULES (Training Kueue/QLoRA/Young/MLflow & 30-Team AI Gateway) ----
     {
       id: 'e3-kueue',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -919,7 +919,7 @@
     },
     {
       id: 'e3-qlora',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -933,7 +933,7 @@
     },
     {
       id: 'e3-young',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -949,7 +949,7 @@
     },
     {
       id: 'e3-template',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -963,7 +963,7 @@
     },
     {
       id: 'e3-dbbuf',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -977,7 +977,7 @@
     },
     {
       id: 'e3-evals',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -994,7 +994,7 @@
     },
     {
       id: 'e3-rail',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -1008,7 +1008,7 @@
     },
     {
       id: 'e3-mcp',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'priya',
       severity: 'crit',
@@ -1024,7 +1024,7 @@
     },
     {
       id: 'e3-tenant',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1038,7 +1038,7 @@
     },
     {
       id: 'e3-keys',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -1054,7 +1054,7 @@
     },
     {
       id: 'e3-routing',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -1068,7 +1068,7 @@
     },
     {
       id: 'e3-mcp-auth',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1082,7 +1082,7 @@
     },
     {
       id: 'e3-injection',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1096,7 +1096,7 @@
     },
     {
       id: 'e3-agent-runtime',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'warn',
@@ -1110,7 +1110,7 @@
     },
     {
       id: 'e3-trace-context',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1124,7 +1124,7 @@
     },
     {
       id: 'e3-eval-gate',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -1138,7 +1138,7 @@
     },
     {
       id: 'e3-rag-hybrid',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -1152,7 +1152,7 @@
     },
     {
       id: 'e3-index-freshness',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -1166,7 +1166,7 @@
     },
     {
       id: 'e3-embed-pin',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1180,7 +1180,7 @@
     },
     {
       id: 'e3-rag-acl',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -1196,7 +1196,7 @@
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {
       id: 'e4-finops',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'priya',
       severity: function (ctx) { return ctx.minRep > 3 ? 'crit' : 'warn'; },
@@ -1212,7 +1212,7 @@
     },
     {
       id: 'e4-burn',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1227,7 +1227,7 @@
     },
     {
       id: 'e4-supply',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1243,7 +1243,7 @@
     },
     {
       id: 'e4-euai',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1260,7 +1260,7 @@
     },
     {
       id: 'e4-quality-signals',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -1276,7 +1276,7 @@
     // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 16 H100s, Fresh Rebuild) ----
     {
       id: 'e5-econnreset',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -1294,7 +1294,7 @@
     },
     {
       id: 'e5-regtest',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1307,7 +1307,7 @@
     },
     {
       id: 'e5-14h100',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -1320,7 +1320,7 @@
     },
     {
       id: 'e5-fresh',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -1360,7 +1360,7 @@
 
   function evaluateWorld(world) {
     var data = getErasData();
-    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 8) - 1, world.eraIdx || 0));
     var parsed = parseAllFiles(world.files);
     var mk = parsed['Makefile'] || {};
     var df = parsed['apps/proxy/Dockerfile'] || {};
@@ -1393,12 +1393,12 @@
     var m = {
       ttftMs: 170,
       itlMs: 24,
-      rps: 18 + Math.max(0, eraIdx - 1) * 28,
+      rps: 18 + Math.max(0, eraIdx - 1) * 20,
       errorRatePct: 0.0,
       kvCachePct: 38,
       smActivePct: 76,
       gpuUtilPct: 78,
-      monthlyBurnEur: eraIdx <= 1 ? 380 : eraIdx === 2 ? 6400 : eraIdx === 3 ? 12800 : 14400,
+      monthlyBurnEur: eraIdx <= 2 ? 380 : eraIdx === 3 ? 6400 : eraIdx === 4 ? 9600 : eraIdx === 5 ? 12800 : 14400,
       securityScore: 100,
       auditScore: 100
     };
@@ -2401,7 +2401,7 @@
   function saveEraSnapshot(world) {
     if (!world) return;
     var data = getErasData();
-    var idx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
+    var idx = Math.max(0, Math.min((data.ERAS.length || 8) - 1, world.eraIdx || 0));
     var era = data.ERAS[idx] || { id: 'era-' + idx, name: 'Era ' + idx };
     if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
     var snap = {
@@ -2485,7 +2485,7 @@
       }
     }
     out.schemaVersion = WORLD_SCHEMA_VERSION;
-    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 6) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
+    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 8) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
     out.simSpeed = (typeof out.simSpeed === 'number' && isFinite(out.simSpeed)) ? out.simSpeed : 1;
     out.hardcoreMode = !!out.hardcoreMode;
     if (out.hardcoreMode && out.simSpeed === 0) out.simSpeed = 1;
@@ -2674,13 +2674,14 @@
     return skipped;
   }
 
-  // ADR-0010 jump rule: one neutral step per skipped Era 1-5 (Era 0 gives none), capped by the
+  // ADR-0010 jump rule: one neutral step per skipped Era 1-7 (Era 0 gives none), capped by the
   // ladder for Eras resolved or skipped and never above Senior from jumping. Never lowers Rank.
   function rankAfterJump(world, skippedIdxs) {
     var cur = typeof world.rank === 'number' ? world.rank : legacyRank(world);
     var steps = skippedIdxs.filter(function (i) { return i >= 1; }).length;
     var outcomes = (world.carryOver && world.carryOver.eraOutcomes) || {};
-    var resolved = ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) { return !!outcomes[id]; }).length;
+    var prodIds = ['era-1', 'era-2', 'era-3', 'era-4', 'era-5', 'era-6', 'era-7'];
+    var resolved = prodIds.filter(function (id) { return !!outcomes[id]; }).length;
     return Math.max(cur, Math.min(cur + steps, rankCapFor(resolved), 2));
   }
 
@@ -2692,18 +2693,19 @@
     markSkippedSpan(world, 0, 1);
   }
 
-  // Ladder cap (ADR-0010): the highest Rank reachable after this many resolved Eras 1-5.
+  // Ladder cap (ADR-0010, scaled for 7 production Eras per ADR-0012):
+  // the highest Rank reachable after this many resolved Eras 1-7.
   function rankCapFor(resolvedCount) {
-    if (resolvedCount >= 4) return 3;
-    if (resolvedCount >= 3) return 2;
-    if (resolvedCount >= 1) return 1;
+    if (resolvedCount >= 6) return 3;
+    if (resolvedCount >= 4) return 2;
+    if (resolvedCount >= 2) return 1;
     return 0;
   }
 
-  // Eras 1-5 resolved as clean or debt (skipped Eras and Era 0 excluded).
+  // Eras 1-7 resolved as clean or debt (skipped Eras and Era 0 excluded).
   function countPlayedEras(world) {
     var outcomes = (world && world.carryOver && world.carryOver.eraOutcomes) || {};
-    return ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) {
+    return ['era-1', 'era-2', 'era-3', 'era-4', 'era-5', 'era-6', 'era-7'].filter(function (id) {
       return outcomes[id] === 'clean' || outcomes[id] === 'debt';
     }).length;
   }
@@ -2734,7 +2736,7 @@
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 8) - 1, parseInt(eraIdx, 10) || 0));
     if (target === 0) return enterEra0(world, { snapshotCurrent: true });
     var from = Math.max(0, parseInt(world.eraIdx, 10) || 0);
     if (target > from) {
@@ -2842,7 +2844,7 @@
 
   function rewindToTimeline(world, eraIdx, opts) {
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 8) - 1, parseInt(eraIdx, 10) || 0));
     if (target === 0) return enterEra0(world, { snapshotCurrent: true });
     var node = clone((world.timelineNodes || []).find(function (n) { return n.eraIdx === target; }) || null);
     forkBranch(world, { forkEraIdx: target, profile: opts && opts.profile });
@@ -2882,6 +2884,7 @@
     fillCanonicalSpan: fillCanonicalSpan,
     isJumpedCareer: isJumpedCareer,
     legacyRank: legacyRank,
+    rankCapFor: rankCapFor,
     rankAtEraBoundary: rankAtEraBoundary,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,

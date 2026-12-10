@@ -6,11 +6,11 @@
     { id: 'users', x: 54, y: 120, w: 86, h: 48, title: 'Traffic', minEra: 1, file: null },
     { id: 'gateway', x: 170, y: 120, w: 106, h: 48, title: 'Edge & CNI', minEra: 1, file: 'platform/k8s/deployment.yaml', issueIds: ['e1-keda', 'e1-gwapi', 'e1-cilium', 'e1-argocd'] },
     { id: 'proxy', x: 308, y: 120, w: 106, h: 48, title: 'FastAPI Proxy', minEra: 1, file: 'apps/proxy/Dockerfile', issueIds: ['e1-digest', 'e1-nonroot', 'e1-pid1', 'e1-fd', 'e1-sse', 'e1-cgroup', 'e1-startup', 'e1-drain', 'e5-econnreset'] },
-    { id: 'kvrouter', x: 446, y: 74, w: 108, h: 46, title: 'llm-d Router', minEra: 2, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-llmd', 'e2-modelcar'] },
-    { id: 'vllm', x: 446, y: 162, w: 108, h: 48, title: 'vLLM / GPUs', minEra: 2, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-quant', 'e2-kvfp8', 'e2-mig', 'e2-gfd', 'e2-sm', 'e2-xid79', 'e2-vllm'] },
-    { id: 'kueue', x: 590, y: 44, w: 112, h: 46, title: 'Kueue Train', minEra: 3, file: 'platform/train/kueue-mlflow.yaml', issueIds: ['e3-kueue', 'e3-qlora', 'e3-young', 'e3-template'] },
-    { id: 'guardrail', x: 590, y: 120, w: 112, h: 48, title: 'Gateway+Rail', minEra: 3, file: 'platform/llmops/gateway.yaml', issueIds: ['e3-dbbuf', 'e3-evals', 'e3-rail', 'e3-mcp'] },
-    { id: 'governance', x: 590, y: 196, w: 112, h: 48, title: 'FinOps+EU AI', minEra: 4, file: 'platform/ops/governance.yaml', issueIds: ['e4-finops', 'e4-burn', 'e4-supply', 'e4-euai'] }
+    { id: 'kvrouter', x: 446, y: 74, w: 108, h: 46, title: 'llm-d Router', minEra: 3, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-llmd', 'e2-modelcar'] },
+    { id: 'vllm', x: 446, y: 162, w: 108, h: 48, title: 'vLLM / GPUs', minEra: 3, file: 'platform/gpu/fleet.yaml', issueIds: ['e2-quant', 'e2-kvfp8', 'e2-mig', 'e2-gfd', 'e2-sm', 'e2-xid79', 'e2-vllm'] },
+    { id: 'kueue', x: 590, y: 44, w: 112, h: 46, title: 'Kueue Train', minEra: 4, file: 'platform/train/kueue-mlflow.yaml', issueIds: ['e3-kueue', 'e3-qlora', 'e3-young', 'e3-template'] },
+    { id: 'guardrail', x: 590, y: 120, w: 112, h: 48, title: 'Gateway+Rail', minEra: 5, file: 'platform/llmops/gateway.yaml', issueIds: ['e3-dbbuf', 'e3-evals', 'e3-rail', 'e3-mcp'] },
+    { id: 'governance', x: 590, y: 196, w: 112, h: 48, title: 'FinOps+EU AI', minEra: 6, file: 'platform/ops/governance.yaml', issueIds: ['e4-finops', 'e4-burn', 'e4-supply', 'e4-euai'] }
   ];
 
   var EDGES = [
@@ -197,7 +197,7 @@
              row('uvicorn workers', numField('platform/k8s/deployment.yaml', 'proxy_workers', k8s.proxy_workers || 8, 1, 32)) +
              row('startupProbe (s)', numField('platform/k8s/deployment.yaml', 'startupProbe_sec', k8s.startupProbe_sec || 10, 5, 600)) +
              row('preStop drain (s)', numField('platform/k8s/deployment.yaml', 'preStop_sleep_sec', k8s.preStop_sleep_sec || 0, 0, 60)) +
-             ((world.eraIdx || 0) >= 5
+             ((world.eraIdx || 0) >= 7
                ? row('Gateway Idle (s)', numField('platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', tm.gateway_idle_timeout_sec || 30, 1, 60))
                : ''),
       kvrouter: row('Routing Pool', selField('platform/gpu/fleet.yaml', 'routing_pool', gpu.routing_pool, ['round-robin', 'llmd-kv-aware'])) +
