@@ -5340,6 +5340,25 @@ check('F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plai
   A.State.resetAll();
 });
 
+// ---- F24: Expand from 6 Eras (Era 0-5) to 8 focused Eras (Era 0-7) ----
+check('F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)', () => {
+  const adr12Path = path.join(ROOT, 'docs', 'adr', '0012-eight-focused-cumulative-eras.md');
+  assert.ok(fs.existsSync(adr12Path), 'ADR-0012 must exist');
+  const adr12 = fs.readFileSync(adr12Path, 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(/Status:\s*accepted/i.test(adr12), 'ADR-0012 must be accepted');
+  assert.ok(/ADR-0004/i.test(adr12) && /supersede/i.test(adr12), 'ADR-0012 must state that it supersedes ADR-0004');
+  for (let i = 0; i <= 7; i++) {
+    assert.ok(adr12.includes('Era ' + i), 'ADR-0012 must name Era ' + i);
+  }
+
+  const adr04 = fs.readFileSync(path.join(ROOT, 'docs', 'adr', '0004-five-cumulative-eras-and-physical-stations.md'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(/Status:\s*superseded by ADR-0012/i.test(adr04), 'ADR-0004 must be marked superseded by ADR-0012');
+
+  const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(/\*\*Era\*\*:\n[^\n]*eight cumulative chronological phases[^\n]*Era 0`? through `?Era 7/i.test(glossary), 'GLOSSARY Era entry must define eight phases Era 0 through Era 7');
+  assert.ok(/\*\*Career Ending\*\*:\n[^\n]*once Era 7 resolves/i.test(glossary), 'GLOSSARY Career Ending entry must resolve at Era 7');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

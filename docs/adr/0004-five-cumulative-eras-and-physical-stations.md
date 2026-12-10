@@ -1,6 +1,6 @@
 # 0004. Five Cumulative Persistent Eras and Physical Floor Stations
 
-Status: accepted
+Status: superseded by ADR-0012
 
 ## Context
 Splitting the curriculum into 11 isolated chapters wiped infrastructure state between chapters and crowded the top navigation with separate tool tabs and quiz controls. Real platform engineering is cumulative: yesterday's Linux proxy, Kubernetes probes, and GPU policies remain live underneath today's traffic gateway and audit demands.
