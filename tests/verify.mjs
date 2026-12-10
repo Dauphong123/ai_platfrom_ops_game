@@ -403,12 +403,12 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   assert.ok(State.get().profile.npcTrust.maya > beforeTrust, 'Presenting relevant evidence to Maya must increase Trust');
 
   // Escalation Tiers 1 -> 2 -> 3 & Recovery
-  for (let s = 0; s < 350; s++) {
+  for (let s = 0; s < 1050; s++) {
     WorldSim.tick(w, 0.1, { stateApi: State });
   }
   assert.ok(w.notifications.length >= 1, 'Live simulation ticks must emit Tier 1 Phone notifications');
   assert.ok(w.interceptNpc !== null || Object.keys(w.penalties).length >= 1, 'Unfixed issues must trigger Tier 2 NPC interception & penalty');
-  State.get().errorBudget = 0.05;
+  State.get().errorBudget = 0.01;
   WorldSim.tick(w, 0.1, { stateApi: State });
   assert.equal(w.lockdown, true, 'Exhausting error budget to 0 must trigger Tier 3 Red Alert Lockdown');
 
@@ -5161,7 +5161,7 @@ check('F21 entry points: Phone and Desk link to Code Labs; glossary defines Code
   assert.ok(worldSrc.includes('data-action="world-open-tool" data-tool="codelab"'), 'Desk status strip links to Code Labs');
   const glossary = fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8');
   assert.ok(/\*\*Code Lab\*\*:/.test(glossary), 'GLOSSARY defines Code Lab');
-  assert.ok(/Practice Drill\*\*:\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
+  assert.ok(/Practice Drill\*\*:\r?\n[^\n]*Code Labs/.test(glossary), 'Practice Drill lists Code Labs');
 });
 
 // F22 step 1: Career Codex core skills match the 2026 market
@@ -5217,6 +5217,127 @@ check('F22 codex: hiring tips name the role titles and channels, invent no compa
   for (const t of ['LLM Platform Engineer', 'AI Inference Engineer', 'StepStone', 'Xing']) assert.ok(html.includes(t), `Role tab shows ${t}`);
   const ch10 = CAREER_CODEX.entries.find((e) => e.id === 'entry-ch10-capstone');
   assert.ok(JSON.stringify(ch10.bullets).includes('2–10 yr'), 'DACH bridge advice kept');
+});
+
+// F23 step 1. Phone errorBudget/clock and openStation interception clear
+check('F23: Phone errorBudget, shift clock, and openStation interception clear', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const st = A.State.get();
+  const w = st.world;
+  st.errorBudget = 42;
+  w.simTimeSec = 150;
+  w.eraIdx = 1;
+
+  A.PhoneView.handleAction('phone-toggle');
+  const phoneHtml = els['phone-root'].innerHTML;
+  assert.ok(phoneHtml.includes('42%'), 'Phone must show State.errorBudget (42%), not stale metrics.errorBudget');
+  assert.ok(!phoneHtml.includes('>100%<'), 'Phone battery/meter must not stay stuck at 100%');
+  assert.ok(phoneHtml.includes('09:15'), 'Phone shift clock must advance from 09:00 with world.simTimeSec (150s -> 09:15)');
+
+  w.interceptNpc = { npcId: 'maya', reason: 'test', sinceSec: 10 };
+  A.WorldView.openStation('npc:maya');
+  assert.equal(w.interceptNpc, null, 'openStation("npc:maya") must clear world.interceptNpc');
+  assert.equal(w.lastGlobalInterceptAt, 150, 'openStation("npc:maya") must stamp lastGlobalInterceptAt');
+  A.State.resetAll();
+});
+
+// F23 step 2. Practice Drill (CampaignView) shuffles MCQ and terminal-hint options while preserving accurate grading
+check('F23: Practice Drill MCQ options shuffle and grade by original index', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  const choiceQs = (A.QUESTIONS_M0_M3 || []).filter((q) => q.type === 'choice' && q.answer === 1);
+  assert.ok(choiceQs.length >= 10, 'Need >= 10 choice questions with answer=1 in M0-M3');
+
+  const correctDisplayPositions = new Set();
+  A.App.openTool('campaign', { modId: 'm1' });
+  for (let run = 0; run < 15; run++) {
+    const qObj = choiceQs[run % choiceQs.length];
+    A.CampaignView.startSingleQuestion(qObj);
+    const html = els['view-campaign'].innerHTML;
+    const btnMatches = [...html.matchAll(/data-action="pick-choice" data-idx="(\d+)"[^>]*><span class="opt-key mono">([A-D])<\/span>/g)];
+    assert.ok(btnMatches.length >= 2, 'Expected rendered choice buttons');
+    const correctBtn = btnMatches.find((m) => Number(m[1]) === qObj.answer);
+    assert.ok(correctBtn, 'Correct option button must exist with data-idx=' + qObj.answer);
+    correctDisplayPositions.add(correctBtn[2]);
+
+    if (run === 0) {
+      let prevented = false;
+      const handled = A.CampaignView.handleKey({ key: correctBtn[2], preventDefault: () => { prevented = true; } });
+      assert.equal(handled, true, 'handleKey must accept display letter for shuffled option');
+      assert.equal(prevented, true, 'handleKey must preventDefault');
+    } else {
+      A.CampaignView.handleAction('pick-choice', makeEl('pick', { 'data-idx': String(qObj.answer) }));
+    }
+    assert.ok(els['view-campaign'].innerHTML.includes('is-correct'), 'Picking correct option must mark is-correct');
+  }
+  A.App.closeTool();
+  assert.ok(correctDisplayPositions.size >= 2, 'Shuffled options must place correct answer across multiple display letters, got: ' + [...correctDisplayPositions].join(','));
+  A.State.resetAll();
+});
+
+// F23 step 3. Era 1-5 pacing grace period, staggered alerts, gentler drain, and Era 2-5 plainEnglish guidance
+check('F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const st = A.State.get();
+  const w = st.world;
+  w.beginnerSafeMode = false;
+  st.errorBudget = 100;
+
+  // 1. 30s grace period: 0 Buzz and 0 Interceptions
+  for (let s = 0; s < 300; s++) A.WorldSim.tick(w, 0.1, { stateApi: A.State });
+  assert.equal(w.notifications.length, 0, '30s grace period must emit 0 Buzz alerts');
+  assert.equal(w.interceptNpc, null, '30s grace period must trigger 0 NPC interceptions');
+
+  // 2. At 50s: staggered Buzz emits 1 alert (not an alert storm)
+  for (let s = 0; s < 200; s++) A.WorldSim.tick(w, 0.1, { stateApi: A.State });
+  assert.equal(w.notifications.length, 1, 'Staggered Buzz at 50s must emit 1 alert, not an alert storm');
+
+  // 3. At 100s: Tier 2 interception triggers, and dismissing prevents immediate re-intercept
+  for (let s = 0; s < 500; s++) A.WorldSim.tick(w, 0.1, { stateApi: A.State });
+  assert.ok(w.interceptNpc !== null || Object.keys(w.penalties).length >= 1, 'Tier 2 interception must trigger by 100s');
+  A.WorldSim.dismissProactiveDialog(w);
+  for (let s = 0; s < 10; s++) A.WorldSim.tick(w, 0.1, { stateApi: A.State });
+  assert.equal(w.interceptNpc, null, 'Dismissing interception must prevent immediate back-to-back re-intercept');
+
+  // 4. At 300s (5 minutes): still no Red Alert Lockdown from 100% budget
+  for (let s = 0; s < 1990; s++) A.WorldSim.tick(w, 0.1, { stateApi: A.State });
+  assert.equal(w.lockdown, false, 'Era 1 must not hit Red Alert Lockdown within 5 minutes at 1x speed');
+  assert.ok(st.errorBudget > 0, 'Error budget must remain > 0 after 5 minutes');
+
+  // 5. Era 2 recurring fault pacing: 0 at 45s, >=1 by 125s
+  const w2 = A.WorldSim.createDefaultWorld();
+  const c1 = A.WorldSim.buildCanonicalStack(1);
+  w2.started = true;
+  w2.files = c1.files;
+  w2.workingFiles = c1.workingFiles;
+  w2.topology = c1.topology;
+  w2.deployState = c1.deployState;
+  w2.eraIdx = 2;
+  w2.beginnerSafeMode = false;
+  const fakeSt = { errorBudget: 100, burnAlert: 'NOMINAL' };
+  const fakeApi = { get: () => fakeSt, adjustTrust: () => {}, addXp: () => {} };
+  for (let s = 0; s < 450; s++) A.WorldSim.tick(w2, 0.1, { stateApi: fakeApi });
+  assert.equal(w2.activeFaults.length, 0, 'Era 2 must not spawn recurring fault at 45s');
+  for (let s = 0; s < 800; s++) A.WorldSim.tick(w2, 0.1, { stateApi: fakeApi });
+  assert.ok(w2.activeFaults.length >= 1, 'Era 2 must spawn recurring fault by 125s');
+
+  // 6. Era 2-5 plainEnglish guidance present on all >=38 rules
+  const era2to5Rules = A.WorldSim.ISSUE_RULES.filter((r) => r.eraIdx >= 2);
+  assert.ok(era2to5Rules.length >= 38, 'Expected >= 38 Era 2-5 rules, found ' + era2to5Rules.length);
+  for (const r of era2to5Rules) {
+    const pe = r.plainEnglish || (r.guidedFix && r.guidedFix.plainEnglish) || '';
+    assert.ok(pe.length >= 20, 'Rule ' + r.id + ' must have non-empty plainEnglish guidance');
+  }
+
+  // 7. Floor HUD pill no longer duplicates NEXT RISK
+  const briefHtml = els['view-world'].innerHTML;
+  assert.ok(!briefHtml.includes('NEXT RISK:'), 'Floor HUD pill must not duplicate NEXT RISK bar');
+
+  A.State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

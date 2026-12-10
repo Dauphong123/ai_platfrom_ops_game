@@ -2212,6 +2212,47 @@
       "passes": true,
       "branch": "feature/F22-codex-2026-refresh",
       "notes": "Agreed: branch stacked on F21; content-only. coreSkills keeps the original six and adds 'MCP, Agents & Managed APIs' and 'Terraform & Coding'. roleOverview.market holds one cited salary posting (Hamburg Senior AI Platform Engineer, 65-95k EUR, 2026-11, single posting, indicative), role titles, channels and hiring tips; rendered as a '2026 Market Snapshot' panel on the Role tab. No company names added. Chapter 10 DACH bridge bullet kept. Tests: F22 checks in tests/verify.mjs (186 passed)."
+    },
+    {
+      "id": "F23",
+      "title": "Port live runtime/UI bugs, quiz shuffle, and Era 1-5 pacing onto main",
+      "category": "fix",
+      "adr": [],
+      "dependsOn": [
+        "F04",
+        "F14"
+      ],
+      "description": "Fix Phone errorBudget/clock and NPC interception clear bugs, shuffle Practice Drill MCQ and terminal-hint options, and rebalance Era 1-5 pacing, alert staggering, HUD focus, and Era 2-5 plain-English guidance (NPC shellCmd/runbook fixes from original F23 were already delivered by F14 on main).",
+      "steps": [
+        "Phone errorBudget reads State.get().errorBudget, shift clock reads world.simTimeSec, and openStation('npc:...') clears world.interceptNpc",
+        "Practice Drill (CampaignView) shuffles MCQ and terminal-hint options per question while preserving accurate click and keyboard grading",
+        "Era 1-5 pacing has a 45s Buzz grace period, staggered alerts, 95s Tier 2 interception, 120s recurring faults, gentler error budget drain (>5m to lockdown), compact HUD strip without NEXT RISK duplication, and plainEnglish guidance on all 38 Era 2-5 rules"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-10",
+      "completed": "2026-12-10",
+      "branch": "feature/F23-runtime-bugs-and-pacing-main",
+      "commit": "6b03d78",
+      "files": [
+        "js/views/phone.js",
+        "js/views/world.js",
+        "js/views/campaign.js",
+        "js/world-sim.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F23: Phone errorBudget, shift clock, and openStation interception clear",
+        "F23: Practice Drill MCQ options shuffle and grade by original index",
+        "F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"
+      ],
+      "verification": "Full node tests/verify.mjs: 189/189 suites passed.",
+      "stepStatus": [
+        { "n": 1, "title": "Fix Phone errorBudget/clock and openStation interception clear", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-10", "commit": "105f0f0", "verification": "Full node tests/verify.mjs: 187/187 passed." },
+        { "n": 2, "title": "Shuffle Practice Drill MCQ and terminal-hint options", "status": "done", "tests": ["F23: Practice Drill MCQ options shuffle and grade by original index"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 188/188 passed." },
+        { "n": 3, "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish", "status": "done", "tests": ["F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 189/189 passed." }
+      ],
+      "notes": "Ported cleanly onto origin/main (c4ae512). Original F23 Step 2 (NPC shellCmd/runbook fixes) was already delivered by F14 on main. Also fixed Windows CRLF tolerance in tests/verify.mjs:5164 (0f6964d)."
     }
   ]
 }
