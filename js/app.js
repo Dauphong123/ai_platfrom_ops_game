@@ -77,7 +77,7 @@
       var m = world.metrics || {};
       if (world.eraIdx === 0) return false;
       if (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone) return false;
-      return !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 5);
+      return !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 7);
     }
     return false;
   }
@@ -109,8 +109,8 @@
     var s0 = world.started && world.eraIdx === 0 && AIPE.BeginnerGuide ? AIPE.BeginnerGuide.getStage0Progress(world) : null;
     if (eraEl) {
       eraEl.textContent = s0
-        ? 'ERA 0 / 5 · GROUND ZERO'
-        : 'ERA ' + curEra.num + ' / ' + ((eraList.length || 6) - 1) + ' · ' + curEra.name.toUpperCase();
+        ? 'ERA 0 / ' + ((eraList.length || 8) - 1) + ' · GROUND ZERO'
+        : 'ERA ' + curEra.num + ' / ' + ((eraList.length || 8) - 1) + ' · ' + curEra.name.toUpperCase();
     }
     if (ttftEl) {
       if (s0) {

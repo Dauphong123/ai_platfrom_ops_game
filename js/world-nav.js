@@ -508,7 +508,7 @@
     var interceptId = world && world.interceptNpc ? world.interceptNpc.npcId : null;
     var px = world && world.playerPos ? world.playerPos.x : 220;
     var py = world && world.playerPos ? world.playerPos.y : 265;
-    var isIncident = !!(world && (world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (world.eraIdx || 0) >= 5));
+    var isIncident = !!(world && (world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (world.eraIdx || 0) >= 7));
 
     Object.keys(DESK_LAYOUT).forEach(function (id) {
       var act = actorMap[id];

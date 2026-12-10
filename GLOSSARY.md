@@ -5,7 +5,7 @@ Canonical domain vocabulary for the interactive Kestrel AI Platform Engineering 
 ## Language
 
 **Era**:
-One of the six cumulative chronological phases of Kestrel AI's platform growth (`Era 0` through `Era 5`), from bare-concrete founding through multi-team production scale. `Era 0` (Ground Zero) is a full Era, not a prologue.
+One of the eight cumulative chronological phases of Kestrel AI's platform growth (`Era 0` through `Era 7`), from bare-concrete founding through multi-team production scale. `Era 0` (Ground Zero) is a full Era, not a prologue.
 _Avoid_: chapter, episode, stage, level, prologue
 
 **Foundation**:
@@ -141,7 +141,7 @@ A career in which the engineer skipped one or more Eras via the Timeline Tree, s
 _Avoid_: cheat run, debug skip
 
 **Career Ending**:
-The single final outcome of a Timeline Branch, awarded once Era 5 resolves or after an unrecovered Red Alert Lockdown, determined by Carry-Over State. A Jumped Career can earn any Career Ending except the top one.
+The single final outcome of a Timeline Branch, awarded once Era 7 resolves or after an unrecovered Red Alert Lockdown, determined by Carry-Over State. A Jumped Career can earn any Career Ending except the top one.
 _Avoid_: game over, final score, win screen
 
 **Rank**:

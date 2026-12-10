@@ -233,7 +233,8 @@
   }
 
   // 2 = Era 0 is index 0 of the Era list (saves before it stored Era 1 at eraIdx 0).
-  var WORLD_SCHEMA_VERSION = 3;
+  // 4 = 8 focused Eras (Era 0-7, ADR-0012): splits Era 1 -> 1+2 and Era 3 -> 4+5.
+  var WORLD_SCHEMA_VERSION = 4;
   // An image digest is only a pin when it is the full 64 lowercase hex characters.
   var SHA256_DIGEST_RE = /@sha256:[0-9a-f]{64}$/;
   var PINNED_BASE_IMAGE = 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3';
@@ -631,7 +632,7 @@
     },
     {
       id: 'e1-cgroup',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -652,7 +653,7 @@
     },
     {
       id: 'e1-startup',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -672,7 +673,7 @@
     },
     {
       id: 'e1-drain',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -695,7 +696,7 @@
     },
     {
       id: 'e1-keda',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -715,7 +716,7 @@
     },
     {
       id: 'e1-gwapi',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -734,7 +735,7 @@
     },
     {
       id: 'e1-cilium',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -754,7 +755,7 @@
     },
     {
       id: 'e1-argocd',
-      eraIdx: 1,
+      eraIdx: 2,
       file: 'platform/k8s/deployment.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -775,7 +776,7 @@
     // ---- ERA 2 RULES (Capacity Math, GPU Isolation, vLLM + llm-d + ModelCar) ----
     {
       id: 'e2-quant',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -789,7 +790,7 @@
     },
     {
       id: 'e2-kvfp8',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -803,7 +804,7 @@
     },
     {
       id: 'e2-mig',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -820,7 +821,7 @@
     },
     {
       id: 'e2-gfd',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -833,7 +834,7 @@
     },
     {
       id: 'e2-sm',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -847,7 +848,7 @@
     },
     {
       id: 'e2-xid79',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -861,7 +862,7 @@
     },
     {
       id: 'e2-vllm',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -875,7 +876,7 @@
     },
     {
       id: 'e2-llmd',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -889,7 +890,7 @@
     },
     {
       id: 'e2-modelcar',
-      eraIdx: 2,
+      eraIdx: 3,
       file: 'platform/gpu/fleet.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -905,7 +906,7 @@
     // ---- ERA 3 RULES (Training Kueue/QLoRA/Young/MLflow & 30-Team AI Gateway) ----
     {
       id: 'e3-kueue',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -919,7 +920,7 @@
     },
     {
       id: 'e3-qlora',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -933,7 +934,7 @@
     },
     {
       id: 'e3-young',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -949,7 +950,7 @@
     },
     {
       id: 'e3-template',
-      eraIdx: 3,
+      eraIdx: 4,
       file: 'platform/train/kueue-mlflow.yaml',
       ownerNpc: 'devon',
       severity: 'crit',
@@ -963,7 +964,7 @@
     },
     {
       id: 'e3-dbbuf',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -977,7 +978,7 @@
     },
     {
       id: 'e3-evals',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -994,7 +995,7 @@
     },
     {
       id: 'e3-rail',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -1008,7 +1009,7 @@
     },
     {
       id: 'e3-mcp',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'priya',
       severity: 'crit',
@@ -1024,7 +1025,7 @@
     },
     {
       id: 'e3-tenant',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1038,7 +1039,7 @@
     },
     {
       id: 'e3-keys',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -1054,7 +1055,7 @@
     },
     {
       id: 'e3-routing',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'crit',
@@ -1068,7 +1069,7 @@
     },
     {
       id: 'e3-mcp-auth',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1082,7 +1083,7 @@
     },
     {
       id: 'e3-injection',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1096,7 +1097,7 @@
     },
     {
       id: 'e3-agent-runtime',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'elena',
       severity: 'warn',
@@ -1110,7 +1111,7 @@
     },
     {
       id: 'e3-trace-context',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1124,7 +1125,7 @@
     },
     {
       id: 'e3-eval-gate',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/llmops/gateway.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -1138,7 +1139,7 @@
     },
     {
       id: 'e3-rag-hybrid',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -1152,7 +1153,7 @@
     },
     {
       id: 'e3-index-freshness',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'devon',
       severity: 'warn',
@@ -1166,7 +1167,7 @@
     },
     {
       id: 'e3-embed-pin',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1180,7 +1181,7 @@
     },
     {
       id: 'e3-rag-acl',
-      eraIdx: 3,
+      eraIdx: 5,
       file: 'platform/rag/retrieval.yaml',
       ownerNpc: 'lukas',
       severity: 'warn',
@@ -1196,7 +1197,7 @@
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
     {
       id: 'e4-finops',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'priya',
       severity: function (ctx) { return ctx.minRep > 3 ? 'crit' : 'warn'; },
@@ -1212,7 +1213,7 @@
     },
     {
       id: 'e4-burn',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1227,7 +1228,7 @@
     },
     {
       id: 'e4-supply',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1243,7 +1244,7 @@
     },
     {
       id: 'e4-euai',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'lukas',
       severity: 'crit',
@@ -1260,7 +1261,7 @@
     },
     {
       id: 'e4-quality-signals',
-      eraIdx: 4,
+      eraIdx: 6,
       file: 'platform/ops/governance.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -1276,7 +1277,7 @@
     // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 16 H100s, Fresh Rebuild) ----
     {
       id: 'e5-econnreset',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'crit',
@@ -1294,7 +1295,7 @@
     },
     {
       id: 'e5-regtest',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'maya',
       severity: 'warn',
@@ -1307,7 +1308,7 @@
     },
     {
       id: 'e5-14h100',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -1320,7 +1321,7 @@
     },
     {
       id: 'e5-fresh',
-      eraIdx: 5,
+      eraIdx: 7,
       file: 'platform/gateway/timeouts.yaml',
       ownerNpc: 'priya',
       severity: 'warn',
@@ -1360,7 +1361,7 @@
 
   function evaluateWorld(world) {
     var data = getErasData();
-    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 8) - 1, world.eraIdx || 0));
     var parsed = parseAllFiles(world.files);
     var mk = parsed['Makefile'] || {};
     var df = parsed['apps/proxy/Dockerfile'] || {};
@@ -1393,12 +1394,12 @@
     var m = {
       ttftMs: 170,
       itlMs: 24,
-      rps: 18 + Math.max(0, eraIdx - 1) * 28,
+      rps: 18 + Math.max(0, eraIdx - 1) * 20,
       errorRatePct: 0.0,
       kvCachePct: 38,
       smActivePct: 76,
       gpuUtilPct: 78,
-      monthlyBurnEur: eraIdx <= 1 ? 380 : eraIdx === 2 ? 6400 : eraIdx === 3 ? 12800 : 14400,
+      monthlyBurnEur: eraIdx <= 2 ? 380 : eraIdx === 3 ? 6400 : eraIdx === 4 ? 9600 : eraIdx === 5 ? 12800 : 14400,
       securityScore: 100,
       auditScore: 100
     };
@@ -2401,7 +2402,7 @@
   function saveEraSnapshot(world) {
     if (!world) return;
     var data = getErasData();
-    var idx = Math.max(0, Math.min((data.ERAS.length || 6) - 1, world.eraIdx || 0));
+    var idx = Math.max(0, Math.min((data.ERAS.length || 8) - 1, world.eraIdx || 0));
     var era = data.ERAS[idx] || { id: 'era-' + idx, name: 'Era ' + idx };
     if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
     var snap = {
@@ -2468,13 +2469,112 @@
     });
   }
 
+  var LEGACY_6_TO_8_MAP = { 0: 0, 1: 1, 2: 3, 3: 4, 4: 6, 5: 7 };
+
+  function mapLegacy6To8EraIdx(oldIdx) {
+    var n = parseInt(oldIdx, 10);
+    if (!isFinite(n)) return 1;
+    if (n <= 0) return 0;
+    if (n in LEGACY_6_TO_8_MAP) return LEGACY_6_TO_8_MAP[n];
+    return 7;
+  }
+
+  function migrateEraOutcomes6To8(outcomes) {
+    if (!outcomes || typeof outcomes !== 'object') return {};
+    var next = {};
+    if (outcomes['era-0']) next['era-0'] = outcomes['era-0'];
+    if (outcomes['era-1']) { next['era-1'] = outcomes['era-1']; next['era-2'] = outcomes['era-1']; }
+    if (outcomes['era-2']) next['era-3'] = outcomes['era-2'];
+    if (outcomes['era-3']) { next['era-4'] = outcomes['era-3']; next['era-5'] = outcomes['era-3']; }
+    if (outcomes['era-4']) next['era-6'] = outcomes['era-4'];
+    if (outcomes['era-5']) next['era-7'] = outcomes['era-5'];
+    return next;
+  }
+
+  function migrateJumpedEras6To8(arr) {
+    if (!Array.isArray(arr)) return [];
+    var seen = {};
+    var out = [];
+    arr.forEach(function (idx) {
+      var mapped = idx === 1 ? [1, 2] : idx === 3 ? [4, 5] : [mapLegacy6To8EraIdx(idx)];
+      mapped.forEach(function (m) {
+        if (!seen[m]) { seen[m] = true; out.push(m); }
+      });
+    });
+    return out.sort(function (a, b) { return a - b; });
+  }
+
+  function migrateTimelineNodes6To8(nodes) {
+    if (!Array.isArray(nodes)) return [];
+    return nodes.map(function (nd) {
+      if (!nd || typeof nd !== 'object') return nd;
+      var copy = clone(nd);
+      if (typeof copy.eraIdx === 'number') {
+        copy.eraIdx = mapLegacy6To8EraIdx(copy.eraIdx);
+        copy.eraId = 'era-' + copy.eraIdx;
+      }
+      if (copy.snapshot && typeof copy.snapshot === 'object') {
+        if (typeof copy.snapshot.eraIdx === 'number') {
+          copy.snapshot.eraIdx = mapLegacy6To8EraIdx(copy.snapshot.eraIdx);
+        }
+        if (copy.snapshot.carryOver && copy.snapshot.carryOver.eraOutcomes) {
+          copy.snapshot.carryOver.eraOutcomes = migrateEraOutcomes6To8(copy.snapshot.carryOver.eraOutcomes);
+        }
+      }
+      return copy;
+    });
+  }
+
+  function migrateWorld6To8(w) {
+    if (!w || typeof w !== 'object') return w;
+    if (typeof w.eraIdx === 'number') w.eraIdx = mapLegacy6To8EraIdx(w.eraIdx);
+    if (typeof w.era0ReturnIdx === 'number') w.era0ReturnIdx = mapLegacy6To8EraIdx(w.era0ReturnIdx);
+    if (w.carryOver && w.carryOver.eraOutcomes) {
+      w.carryOver.eraOutcomes = migrateEraOutcomes6To8(w.carryOver.eraOutcomes);
+    }
+    if (Array.isArray(w.jumpedEras)) w.jumpedEras = migrateJumpedEras6To8(w.jumpedEras);
+    if (Array.isArray(w.timelineNodes)) w.timelineNodes = migrateTimelineNodes6To8(w.timelineNodes);
+    if (Array.isArray(w.missions)) {
+      w.missions.forEach(function (ms) {
+        if (ms && typeof ms.eraIdx === 'number' && ms.scope !== 'stage0') {
+          ms.eraIdx = mapLegacy6To8EraIdx(ms.eraIdx);
+        }
+      });
+    }
+    if (w.proactiveEraCleanNotified && typeof w.proactiveEraCleanNotified === 'object') {
+      var shiftedClean = {};
+      Object.keys(w.proactiveEraCleanNotified).forEach(function (k) {
+        var ki = parseInt(k, 10);
+        shiftedClean[isFinite(ki) ? mapLegacy6To8EraIdx(ki) : k] = w.proactiveEraCleanNotified[k];
+      });
+      w.proactiveEraCleanNotified = shiftedClean;
+    }
+    if (w.timeline && Array.isArray(w.timeline.branches)) {
+      w.timeline.branches.forEach(function (b) {
+        if (!b || typeof b !== 'object') return;
+        if (typeof b.forkEraIdx === 'number') b.forkEraIdx = mapLegacy6To8EraIdx(b.forkEraIdx);
+        if (Array.isArray(b.nodes)) b.nodes = migrateTimelineNodes6To8(b.nodes);
+        if (b.head && b.head.world && typeof b.head.world === 'object') {
+          var headVer = parseInt(b.head.world.schemaVersion, 10) || 1;
+          if (headVer < 4) {
+            migrateWorld6To8(b.head.world);
+            b.head.world.schemaVersion = WORLD_SCHEMA_VERSION;
+          }
+        }
+      });
+    }
+    w.schemaVersion = WORLD_SCHEMA_VERSION;
+    return w;
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
     var out = Object.assign({}, def, clone(rawWorld));
     out.started = !!out.started;
+    var rawVer = parseInt(rawWorld.schemaVersion, 10) || 1;
     var rawEraIdx = parseInt(out.eraIdx, 10);
-    var legacyIndexing = !(parseInt(rawWorld.schemaVersion, 10) >= 2);
+    var legacyIndexing = rawVer < 2;
     if (legacyIndexing) {
       var oldIdx = isFinite(rawEraIdx) ? rawEraIdx : 0;
       if (rawWorld.inAcademyStage) {
@@ -2484,8 +2584,7 @@
         rawEraIdx = oldIdx + 1;
       }
     }
-    out.schemaVersion = WORLD_SCHEMA_VERSION;
-    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 6) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
+    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 8) - 1, isFinite(rawEraIdx) ? rawEraIdx : def.eraIdx));
     out.simSpeed = (typeof out.simSpeed === 'number' && isFinite(out.simSpeed)) ? out.simSpeed : 1;
     out.hardcoreMode = !!out.hardcoreMode;
     if (out.hardcoreMode && out.simSpeed === 0) out.simSpeed = 1;
@@ -2553,6 +2652,9 @@
     out.jumpUnapplied = Array.isArray(rawWorld.jumpUnapplied) ? rawWorld.jumpUnapplied.filter(function (f) { return typeof f === 'string'; }) : [];
     out.timeline = (rawWorld.timeline && typeof rawWorld.timeline === 'object') ? clone(rawWorld.timeline) : null;
     ensureTimeline(out);
+    if (rawVer < 4) migrateWorld6To8(out);
+    out.schemaVersion = WORLD_SCHEMA_VERSION;
+    out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 8) - 1, parseInt(out.eraIdx, 10) || 0));
     migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
@@ -2674,13 +2776,14 @@
     return skipped;
   }
 
-  // ADR-0010 jump rule: one neutral step per skipped Era 1-5 (Era 0 gives none), capped by the
+  // ADR-0010 jump rule: one neutral step per skipped Era 1-7 (Era 0 gives none), capped by the
   // ladder for Eras resolved or skipped and never above Senior from jumping. Never lowers Rank.
   function rankAfterJump(world, skippedIdxs) {
     var cur = typeof world.rank === 'number' ? world.rank : legacyRank(world);
     var steps = skippedIdxs.filter(function (i) { return i >= 1; }).length;
     var outcomes = (world.carryOver && world.carryOver.eraOutcomes) || {};
-    var resolved = ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) { return !!outcomes[id]; }).length;
+    var prodIds = ['era-1', 'era-2', 'era-3', 'era-4', 'era-5', 'era-6', 'era-7'];
+    var resolved = prodIds.filter(function (id) { return !!outcomes[id]; }).length;
     return Math.max(cur, Math.min(cur + steps, rankCapFor(resolved), 2));
   }
 
@@ -2692,18 +2795,19 @@
     markSkippedSpan(world, 0, 1);
   }
 
-  // Ladder cap (ADR-0010): the highest Rank reachable after this many resolved Eras 1-5.
+  // Ladder cap (ADR-0010, scaled for 7 production Eras per ADR-0012):
+  // the highest Rank reachable after this many resolved Eras 1-7.
   function rankCapFor(resolvedCount) {
-    if (resolvedCount >= 4) return 3;
-    if (resolvedCount >= 3) return 2;
-    if (resolvedCount >= 1) return 1;
+    if (resolvedCount >= 6) return 3;
+    if (resolvedCount >= 4) return 2;
+    if (resolvedCount >= 2) return 1;
     return 0;
   }
 
-  // Eras 1-5 resolved as clean or debt (skipped Eras and Era 0 excluded).
+  // Eras 1-7 resolved as clean or debt (skipped Eras and Era 0 excluded).
   function countPlayedEras(world) {
     var outcomes = (world && world.carryOver && world.carryOver.eraOutcomes) || {};
-    return ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].filter(function (id) {
+    return ['era-1', 'era-2', 'era-3', 'era-4', 'era-5', 'era-6', 'era-7'].filter(function (id) {
       return outcomes[id] === 'clean' || outcomes[id] === 'debt';
     }).length;
   }
@@ -2734,7 +2838,7 @@
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 8) - 1, parseInt(eraIdx, 10) || 0));
     if (target === 0) return enterEra0(world, { snapshotCurrent: true });
     var from = Math.max(0, parseInt(world.eraIdx, 10) || 0);
     if (target > from) {
@@ -2842,7 +2946,7 @@
 
   function rewindToTimeline(world, eraIdx, opts) {
     var data = getErasData();
-    var target = Math.max(0, Math.min((data.ERAS.length || 6) - 1, parseInt(eraIdx, 10) || 0));
+    var target = Math.max(0, Math.min((data.ERAS.length || 8) - 1, parseInt(eraIdx, 10) || 0));
     if (target === 0) return enterEra0(world, { snapshotCurrent: true });
     var node = clone((world.timelineNodes || []).find(function (n) { return n.eraIdx === target; }) || null);
     forkBranch(world, { forkEraIdx: target, profile: opts && opts.profile });
@@ -2876,12 +2980,14 @@
   }
 
   AIPE.WorldSim = {
+    WORLD_SCHEMA_VERSION: WORLD_SCHEMA_VERSION,
     SLO_TARGET: SLO_TARGET,
     isEra0: isEra0,
     buildCanonicalStack: buildCanonicalStack,
     fillCanonicalSpan: fillCanonicalSpan,
     isJumpedCareer: isJumpedCareer,
     legacyRank: legacyRank,
+    rankCapFor: rankCapFor,
     rankAtEraBoundary: rankAtEraBoundary,
     ISSUE_RULES: ISSUE_RULES,
     getIssueRule: getIssueRule,

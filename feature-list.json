@@ -2253,6 +2253,76 @@
         { "n": 3, "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish", "status": "done", "tests": ["F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 189/189 passed." }
       ],
       "notes": "Ported cleanly onto origin/main (c4ae512). Original F23 Step 2 (NPC shellCmd/runbook fixes) was already delivered by F14 on main. Also fixed Windows CRLF tolerance in tests/verify.mjs:5164 (0f6964d)."
+    },
+    {
+      "id": "F24",
+      "title": "Expand from 6 Eras (Era 0-5) to 8 focused Eras (Era 0-7)",
+      "category": "architecture",
+      "adr": [
+        "0012",
+        "0009",
+        "0010"
+      ],
+      "dependsOn": [
+        "F23"
+      ],
+      "description": "Split Era 1 (Local Lab/Linux Proxy + Cluster/GitOps) and Era 3 (Distributed Training + 30-Team AI Gateway with RAG) to create 8 focused Eras (Era 0-7), with ADR-0012 superseding ADR-0004, GLOSSARY.md update, scaled Rank ladder, and lossless v3->v4 save migration.",
+      "steps": [
+        "Author ADR-0012 (superseding ADR-0004) and update GLOSSARY.md",
+        "Expand WORLD_ERAS (Era 0-7), Canonical Stacks, WHITEBOARD_NOTES, RECURRING_FAULTS, ISSUE_RULES, Rank ladder, and WORLD_TOPOLOGY",
+        "Implement lossless v3->v4 (and chained v1->v4) save & checkpoint migration + 8-Era Codex unlocks",
+        "Align HUD, Phone, Floor, Shell, Canvas, Nav, NPCs, BeginnerGuide, and Career Codex to Era 0-7",
+        "Sync README.md, run final cleanup and full verification, and finalize bookkeeping"
+      ],
+      "passes": true,
+      "status": "done",
+      "created": "2026-12-10",
+      "completed": "2026-12-10",
+      "branch": "feature/F24-eight-focused-eras",
+      "commit": "6e766cf",
+      "files": [
+        "docs/adr/0012-eight-focused-cumulative-eras.md",
+        "docs/adr/0004-five-cumulative-eras-and-physical-stations.md",
+        "GLOSSARY.md",
+        "README.md",
+        "data/world-eras.js",
+        "data/career-codex.js",
+        "js/world-sim.js",
+        "js/world-topology.js",
+        "js/state.js",
+        "js/app.js",
+        "js/beginner-guide.js",
+        "js/world-shell.js",
+        "js/world-canvas.js",
+        "js/world-nav.js",
+        "js/world-npcs.js",
+        "js/views/phone.js",
+        "js/views/world.js",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)",
+        "F24: WORLD_ERAS defines 8 focused Eras (Era 0-7) with valid cumulative Canonical Stacks and split rule counts",
+        "F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean playthrough reaches Staff Architect",
+        "F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints",
+        "F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7"
+      ],
+      "verification": {
+        "escalation": "global constants, save schemaVersion 3->4, core world-sim; no CI",
+        "selected": [
+          "node tests/verify.mjs (all 194 suites) over git diff feature/F23-runtime-bugs-and-pacing-main...HEAD"
+        ],
+        "why_sufficient": "Full verification suite ran across all 194 suites including browser VM end-to-end checks; no CI exists.",
+        "result": "194 passed, 0 failed (8 eras)"
+      },
+      "stepStatus": [
+        { "n": 1, "title": "Author ADR-0012 (superseding ADR-0004) and update GLOSSARY.md", "status": "done", "tests": ["F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)"], "date": "2026-12-10", "commit": "04e531f", "verification": { "escalation": "none", "selected": ["node tests/verify.mjs (all 190 checks)"], "why_sufficient": "verify.mjs is the single ~1s suite covering ADRs and GLOSSARY; no CI exists.", "result": "190 passed, 0 failed" } },
+        { "n": 2, "title": "Expand WORLD_ERAS (Era 0-7), Canonical Stacks, WHITEBOARD_NOTES, RECURRING_FAULTS, ISSUE_RULES, Rank ladder, and WORLD_TOPOLOGY", "status": "done", "tests": ["F24: WORLD_ERAS defines 8 focused Eras (Era 0-7) with valid cumulative Canonical Stacks and split rule counts", "F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean playthrough reaches Staff Architect"], "date": "2026-12-10", "commit": "03fa7dd", "verification": { "escalation": "global constants + core world-sim; no CI", "selected": ["node tests/verify.mjs (all 192 checks)"], "why_sufficient": "Full suite ran after all edits and passed 192/192 with inventory showing 8 eras.", "result": "192 passed, 0 failed" } },
+        { "n": 3, "title": "Implement lossless v3->v4 (and chained v1->v4) save & checkpoint migration + 8-Era Codex unlocks", "status": "done", "tests": ["F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints"], "date": "2026-12-10", "commit": "cb84992", "verification": { "escalation": "save schemaVersion 3->4 migration; no CI", "selected": ["node tests/verify.mjs (all 193 checks)"], "why_sufficient": "Full suite ran after all edits and passed 193/193.", "result": "193 passed, 0 failed" } },
+        { "n": 4, "title": "Align HUD, Phone, Floor, Shell, Canvas, Nav, NPCs, BeginnerGuide, and Career Codex to Era 0-7", "status": "done", "tests": ["F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7"], "date": "2026-12-10", "commit": "6e766cf", "verification": { "escalation": "UI/shell/codex 8-Era alignment; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran after all edits and passed 194/194.", "result": "194 passed, 0 failed" } },
+        { "n": 5, "title": "Sync README.md, run final cleanup and full verification, and finalize bookkeeping", "status": "done", "tests": [], "date": "2026-12-10", "commit": null, "verification": { "escalation": "full branch verification; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran over whole branch diff; 0 secrets/debug leftovers.", "result": "194 passed, 0 failed" } }
+      ],
+      "notes": "Agreed Q1-Q7: branch off feature/F23-runtime-bugs-and-pacing-main (4352819); 8 Eras (0 Ground Zero, 1 Day 1 Loft, 2 Cluster & GitOps, 3 The GPU Aisle, 4 Distributed Training, 5 30-Team AI Gateway, 6 Enterprise Reckoning, 7 03:14 War Room & Staff Board); deployment.yaml stays in Era 1 unlockedFiles for image digest bumps while its 7 rules + main.tf unlock in Era 2; retrieval.yaml stays in Era 5; rule IDs e1-*..e5-* stay stable; rankCapFor scales to 2/4/6 across era-1..era-7 (jump cap 2); WORLD_SCHEMA_VERSION 3->4 lossless migration {0->0,1->1,2->3,3->4,4->6,5->7} with split outcomes; ADR-0012 supersedes ADR-0004."
     }
   ]
 }

@@ -1448,18 +1448,18 @@
       priya: ['How many H100s for 70B @ 500?', 'Why use SM_ACTIVE over gpu-util?'],
       lukas: ['How do we stop indirect prompt injection?', 'What does EU AI Act Art. 26(6) require?']
     };
-    var era3Prompts = {
+    var era5Prompts = {
       maya: ['Why did the trace split at the gateway?'],
       devon: ['How do we gate a prompt change in CI?', "Why does the bot cite last month's policy?"],
       lukas: ["How do we stop RAG returning another tenant's documents?"]
     };
     var extra = (eraPrompts[npcId] || ['What should I fix next?']).slice();
-    if (world.eraIdx === 3 && era3Prompts[npcId]) extra = era3Prompts[npcId].concat(extra);
+    if (world.eraIdx === 5 && era5Prompts[npcId]) extra = era5Prompts[npcId].concat(extra);
     extra.forEach(function (q) {
       if (prompts.indexOf(q) === -1) prompts.push(q);
     });
-    // Era 3 carries the LLMOps prompts (evals, tracing, RAG) on top of the usual four.
-    return prompts.slice(0, world.eraIdx === 3 ? 6 : 4);
+    // Era 5 carries the LLMOps prompts (evals, tracing, RAG) on top of the usual four.
+    return prompts.slice(0, world.eraIdx === 5 ? 6 : 4);
   }
 
   function explainIssueInChat(world, npcId, issueId) {

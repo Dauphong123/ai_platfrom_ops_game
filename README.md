@@ -1,6 +1,6 @@
 # RUNBOOK // AI Platform Engineer Career Simulator
 
-An interactive, offline-capable **AI Platform Engineer Career Simulator** at the fictional company **Kestrel AI**. Walk a live Floor, build the platform from bare concrete through six Eras, and grow from Junior to Staff.
+An interactive, offline-capable **AI Platform Engineer Career Simulator** at the fictional company **Kestrel AI**. Walk a live Floor, build the platform from bare concrete through eight Eras, and grow from Junior to Staff.
 
 ## How to Play
 
@@ -25,20 +25,22 @@ Then open `http://localhost:8000`. Choose **Start Era 0: Ground Zero** to build 
 
 You can rebind every key, or pick the WASD, ZQSD or IJKL preset, in the Phone's **Watch & AI** app.
 
-## The Floor & the Six Eras
+## The Floor & the Eight Eras
 
 You play an AI Platform Engineer at **Kestrel AI**, walking a live top-down **Floor** (the studio and server aisle) with your teammates. Production never stops: requests flow through the live **Topology** while you take **Missions** from teammates, edit the repo, ship changes and capture **Evidence**. Every config you ship stays in the **Persistent Stack** and carries into later Eras.
 
-The career runs through six cumulative **Eras**:
+The career runs through eight cumulative **Eras**:
 
 | Era | Name | Focus |
 | --- | --- | --- |
 | Era 0 | Ground Zero | Bare loft: build Git, Docker, Kubernetes, vLLM and the gateway from scratch |
-| Era 1 | Day 1 Loft | Local lab, Linux proxy and Kubernetes GitOps |
-| Era 2 | The GPU Aisle | Capacity math, GPU isolation and vLLM / llm-d |
-| Era 3 | Multi-Team Scale | Kueue training and a 30-team AI gateway |
-| Era 4 | Enterprise Reckoning | FinOps, burn alerts, supply chain and the EU AI Act |
-| Era 5 | 03:14 War Room & Staff Board | A blind 0.9% ECONNRESET outage and the 70B @ 500 defense |
+| Era 1 | Day 1 Loft | Local lab and Linux streaming proxy |
+| Era 2 | Cluster & GitOps | Kubernetes lifecycle, CNI, Argo CD and Terraform |
+| Era 3 | The GPU Aisle | Capacity math, GPU isolation and vLLM / llm-d |
+| Era 4 | Distributed Training | Kueue gang scheduling, QLoRA, Young checkpoints and MLflow |
+| Era 5 | 30-Team AI Gateway | Multi-provider gateway, paired evals, streaming rails, MCP and RAG |
+| Era 6 | Enterprise Reckoning | FinOps, burn alerts, supply chain and the EU AI Act |
+| Era 7 | 03:14 War Room & Staff Board | A blind 0.9% ECONNRESET outage and the 70B @ 500 defense |
 
 Era 0 is a full Era, not a prologue: the Floor is bare concrete and you build five **Foundations** (Git repo, Docker container, Kubernetes control plane, first AI worker pod, AI gateway) step by step before Era 1 traffic arrives.
 
@@ -51,7 +53,7 @@ From Era 1 you work at **Stations** on the Floor:
 - **Desk**: the shell and Git repo, where you edit, build and ship.
 - **GPU Server Aisle**: the live animated Topology and nodes.
 - **Glass Whiteboard**: formulas, blueprints and simulators.
-- **SEV-1 War Room**: Incident Labs and fault containment (opens in Era 5).
+- **SEV-1 War Room**: Incident Labs and fault containment (opens in Era 7).
 - **Boardroom**: Era sign-off and career review.
 
 ### The Phone
@@ -64,7 +66,7 @@ The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox o
 - **Jumped Career**: skipping Eras fills them with each Era's **Canonical Stack**, which clears its exit targets but leaves optional hardening undone. A Jumped Career gains at most one Rank step per skipped Era, never above Senior from jumping, and cannot earn the top Career Ending.
 - **Rank**: Junior, Mid-Level, Senior, Staff. It changes only at Era boundaries, based on Carry-Over State, and belongs to the Timeline Branch.
 - **Level**: rises with XP from Missions and Practice Drills. It never affects Rank or the Career Ending.
-- **Career Ending**: one final outcome per Timeline Branch, awarded when Era 5 resolves or after an unrecovered Red Alert Lockdown.
+- **Career Ending**: one final outcome per Timeline Branch, awarded when Era 7 resolves or after an unrecovered Red Alert Lockdown.
 
 ## Practice Drills & Career Codex
 
