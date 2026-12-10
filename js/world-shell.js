@@ -113,11 +113,13 @@
 
   function getEraCommandHints(eraIdx) {
     var map = {
-      1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'kubectl describe pod proxy', 'git diff'],
-      2: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
-      3: ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'kubectl logs deploy/llm-gateway', 'kubectl logs job/reindex-nightly', 'curl localhost:6333/collections/docs', 'curl -w', 'cat runbooks/llmops-gateway.md'],
-      4: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
-      5: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
+      1: ['ls', 'cat runbooks/day0-lab.md', 'docker inspect proxy', 'ulimit -n', 'curl -N', 'git diff'],
+      2: ['kubectl describe pod proxy', 'kubectl get netpol', 'terraform init', 'terraform plan', 'cat runbooks/k8s-gitops.md'],
+      3: ['nvidia-smi', 'dcgmi dmon', 'dmesg | grep -i xid', 'cat runbooks/capacity-math.md', 'vllm metrics', 'guidellm bench', 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule'],
+      4: ['kubectl get workloads', 'mlflow inspect', 'cat runbooks/training-kueue.md'],
+      5: ['promptfoo eval', 'litellm top-spenders', 'kubectl logs deploy/support-agent', 'kubectl logs deploy/llm-gateway', 'kubectl logs job/reindex-nightly', 'curl localhost:6333/collections/docs', 'curl -w', 'cat runbooks/llmops-gateway.md'],
+      6: ['kubectl cost namespace', 'cosign verify ghcr.io/kestrel/proxy:prod', 'audit-log query', 'kubectl get netpol', 'cat runbooks/governance-eu.md', 'git status'],
+      7: ['tcpdump', 'curl --direct', 'kubectl logs proxy', 'nvidia-smi', 'make rebuild-fresh', 'cat runbooks/triage-capstone.md']
     };
     return map[eraIdx] || map[1];
   }
@@ -702,7 +704,7 @@
     if (low === 'terraform' || low.indexOf('terraform ') === 0) {
       var tfSim = terraformSim();
       if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
-        out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 1).');
+        out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 2).');
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
@@ -845,14 +847,16 @@
       var crash = (parseInt(k8s.startupProbe_sec, 10) || 0) < 180;
       out.push('NAME                        READY   STATUS             RESTARTS   AGE');
       out.push('llm-proxy-7d9c4b-x2k9m      ' + (crash ? '0/1     CrashLoopBackOff   4' : '1/1     Running            0') + '          14m');
-      if ((world.eraIdx || 0) >= 2) {
+      if ((world.eraIdx || 0) >= 3) {
         var g2 = world.topology && world.topology.gpu2Cordoned ? 'Terminating/Cordoned' : ((gpu.xid79_action !== 'auto-taint') ? 'Error (XID 79)' : 'Running');
         out.push('vllm-worker-gpu1-8b         1/1     Running            0          42m');
         out.push('vllm-worker-gpu2            0/1     ' + g2 + '   2          19m');
       }
-      if ((world.eraIdx || 0) >= 3) {
-        out.push('litellm-gateway-6f8b        1/1     Running            0          1h');
+      if ((world.eraIdx || 0) >= 4) {
         out.push('kueue-qlora-8b-job-0        ' + (trn.queue_scheduler === 'kueue-gang' ? '1/1     Running' : '0/1     Pending/Deadlock') + '            0          22m');
+      }
+      if ((world.eraIdx || 0) >= 5) {
+        out.push('litellm-gateway-6f8b        1/1     Running            0          1h');
       }
       if (crash) {
         recordEv(world, d, {
@@ -955,7 +959,7 @@
           summary: 'Proxy ignored SIGTERM under shell entrypoint.'
         }, captured);
       }
-      if ((world.eraIdx || 0) >= 5) {
+      if ((world.eraIdx || 0) >= 7) {
         var gwTo = parseFloat(tm.gateway_idle_timeout_sec) || 30;
         var srvKa = parseFloat(tm.uvicorn_keepalive_sec) || 5;
         if (gwTo >= srvKa) {
@@ -988,7 +992,7 @@
 
     if (low.indexOf('kubectl delete pod') === 0) {
       var hasTcp = (world.evidence || []).some(function (e) { return e.id === 'ev-tcpdump-rst'; });
-      if ((world.eraIdx || 0) >= 5 && !hasTcp) {
+      if ((world.eraIdx || 0) >= 7 && !hasTcp) {
         world.evidenceDestroyed = true;
         out.push('WARNING: pod deleted before tcpdump/OTel evidence capture! Ephemeral socket traces lost!');
         if (d.Sim) {
@@ -1037,7 +1041,7 @@
           source: cmd,
           summary: 'SSE_KEEPALIVE_SEC=0 caused upstream reverse proxy idle timeout mid-stream.'
         }, captured);
-      } else if ((world.eraIdx || 0) >= 5 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
+      } else if ((world.eraIdx || 0) >= 7 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
         out.push('curl -> gateway path: 991/1000 HTTP 200, 9/1000 HTTP 502 (0.9% ECONNRESET: connection reset by peer)');
       } else {
         out.push('curl timing (-w): namelookup=2ms connect=4ms pretransfer=7ms starttransfer(TTFT)=' + m.ttftMs + 'ms total=1420ms HTTP=200 (direct_bypass=' + isDirect + ')');
@@ -1069,7 +1073,7 @@
     if (low === 'nvidia-smi' || low === 'dcgmi dmon' || low === 'dcgm dmon' || low === 'nccl-test' || isDmesg) {
       var hasXid = gpu.xid79_action !== 'auto-taint' || !(world.topology && world.topology.gpu2Cordoned);
       if (isDmesg) {
-        if (hasXid && (world.eraIdx || 0) >= 2) {
+        if (hasXid && (world.eraIdx || 0) >= 3) {
           out.push('[86231.402117] NVRM: Xid (PCI:0000:86:00): 79, pid=0, GPU has fallen off the bus (node gpu-2).');
           recordEv(world, d, {
             id: 'ev-xid79',
@@ -1083,7 +1087,7 @@
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       out.push('GPU 0 (H100 80GB / L4): Util=' + m.gpuUtilPct + '% | DCGM SM_ACTIVE=' + m.smActivePct + '% | Mem=' + m.kvCachePct + '% | Isol=H100:' + (gpu.gpu_isolation || 'time-slicing') + ' L4:' + (gpu.l4_isolation || 'time-slicing'));
-      if (hasXid && (world.eraIdx || 0) >= 2) {
+      if (hasXid && (world.eraIdx || 0) >= 3) {
         out.push('GPU 2 ALERT: NVRM Xid 79 (GPU has fallen off the bus)! NCCL allreduce stalled on time-sliced/un-tainted node.');
         recordEv(world, d, {
           id: 'ev-xid79',

@@ -84,30 +84,30 @@
           chaptersRequired: 0,
           erasRequired: 0,
           scope: 'Era 0–1 · Ground Zero Foundations & Day 1 Loft',
-          focus: 'Automates `make down && make up` rebuilds, fixes PID 1/FD/throttling bugs, and runs KEDA + Gateway API GitOps.',
+          focus: 'Automates `make down && make up` rebuilds and fixes PID 1/FD/SSE proxy bugs.',
           signal: 'Also DACH entry route: DevOps/SRE/Junior/working-student roles (`2–10 yr` bridging; business German for Airbus/TKMS or EN AI labs).'
         },
         {
           rank: 'Mid-Level AI Platform Engineer',
           chaptersRequired: 3,
-          erasRequired: 1,
-          scope: 'Era 2 · The GPU Aisle (Capacity Math, GPU Pools & vLLM)',
-          focus: 'Calculates GiB/KV/ceilings on paper within 20%, isolates MIG/Whole GPUs via `SM_ACTIVE`, and operates `InferencePool` + ModelCar caches.',
-          signal: 'Ships `bench/capacity.py` and verified `GuideLLM` Goodput benchmarks across Era 1–2.'
+          erasRequired: 2,
+          scope: 'Era 2–3 · Cluster GitOps & The GPU Aisle',
+          focus: 'Runs KEDA + Gateway API GitOps, calculates GiB/KV/ceilings within 20%, isolates MIG/Whole GPUs via `SM_ACTIVE`, and operates `InferencePool` + ModelCar caches.',
+          signal: 'Ships `bench/capacity.py` and verified `GuideLLM` Goodput benchmarks across Era 1–3.'
         },
         {
           rank: 'Senior AI Platform Engineer',
           chaptersRequired: 6,
-          erasRequired: 3,
-          scope: 'Era 3–4 · Multi-Team Scale & Enterprise Governance',
+          erasRequired: 4,
+          scope: 'Era 4–6 · Distributed Training, 30-Team AI Gateway & Enterprise Governance',
           focus: 'Eliminates NCCL deadlocks via Kueue + atomic checkpoints, runs `~690` paired CI evals, streaming rails, OpenCost FinOps & EU AI Act lineage.',
           signal: 'Passes executive audit gates across training, LLMOps security, and compliance.'
         },
         {
           rank: 'Staff AI Platform Engineer',
           chaptersRequired: 10,
-          erasRequired: 4,
-          scope: 'Era 5 · 03:14 War Room & Staff Board Defense',
+          erasRequired: 6,
+          scope: 'Era 7 · 03:14 War Room & Staff Board Defense',
           focus: 'Scores `>= 8/10` on blind drills (`ECONNRESET`), defends `70B @ 500 = 16 H100s` in 45 min, rebuilds fresh accounts, ships public write-up & `1` OSS PR.',
           signal: 'Completes all Eras with optional CKA / AWS Associate + 3 numbered postmortem stories.'
         }
@@ -115,18 +115,18 @@
     },
     badges: [
       { id: 'reproducible-builder', name: 'Reproducible Builder', eraLabel: 'Era 0', chapter: 'Episode 0', desc: 'Built timed 1-command Git rebuilds, full VM + billing guards, and 5-folder notes habit.' },
-      { id: 'linux-foundation', name: 'Kernel-Savvy Builder', eraLabel: 'Era 0', chapter: 'Episode 1', desc: 'Fixed PID 1 SIGTERM traps, EMFILE FDs, cpu.max throttling, curl stages, and <200 MB SSE proxies.' },
-      { id: 'gitops-architect', name: 'GitOps Cluster Architect', eraLabel: 'Era 1', chapter: 'Episode 2', desc: 'Deployed Gateway API (replacing Ingress NGINX), startupProbe + preStop, Cilium isolation, and Argo CD.' },
-      { id: 'capacity-mathematician', name: 'Capacity Mathematician', eraLabel: 'Era 2', chapter: 'Episode 3', desc: 'Derived GiB KV concurrency, INT4/FP8 tradeoffs, decode ceilings, and 30% utilization cost penalties on paper.' },
-      { id: 'gpu-orchestrator', name: 'GPU Fleet Orchestrator', eraLabel: 'Era 2', chapter: 'Episode 4', desc: 'Configured Whole/MIG isolation, DRA awareness, SM_ACTIVE idle/throttle alerts, NCCL, and XID 79 taints.' },
-      { id: 'serving-architect', name: 'Serving Scale Architect', eraLabel: 'Era 2', chapter: 'Episode 5', desc: 'Operated vLLM + InferencePool / llm-d KV routing, DaemonSet pre-pulled ModelCar, and Little law 10-team sizing.' },
-      { id: 'training-orchestrator', name: 'Training Queue Engineer', eraLabel: 'Era 3', chapter: 'Episode 6', desc: 'Eliminated deadlocks with Kueue cohorts, size-aware FSDP/QLoRA, Young 54m checkpoints, and MLflow templates.' },
-      { id: 'llmops-guardian', name: 'LLMOps Gateway Guardian', eraLabel: 'Era 3', chapter: 'Episode 7', desc: 'Ran LiteLLM/Agent Router (Sep 2026), ~690 paired CI gates, <400ms streaming chunk rails, and MCP loop caps.' },
-      { id: 'platform-governor', name: 'Platform Economics & Compliance Governor', eraLabel: 'Era 4', chapter: 'Episode 8', desc: 'Enforced 14.4x/6x PAGE alerts, OpenCost 5 levers, Syft/Cosign/Kyverno/safetensors, and EU Art. 26(6)/25 logs.' },
-      { id: 'incident-commander', name: 'SEV-1 Incident Commander', eraLabel: 'Era 5', chapter: 'Episode 9', desc: 'Resolved unseen 0.9% ECONNRESET tcpdump FIN/RST race via 6-step method at >= 8/10 rubric score.' },
-      { id: 'staff-capstone', name: 'Staff Platform Capstone', eraLabel: 'Era 5', chapter: 'Episode 10', desc: 'Defended 70B @ 500 users (16 H100s) in 45m, fresh-account rebuild, X ms/Y EUR post, and career launch.' },
+      { id: 'linux-foundation', name: 'Kernel-Savvy Builder', eraLabel: 'Era 1', chapter: 'Episode 1', desc: 'Fixed PID 1 SIGTERM traps, EMFILE FDs, cpu.max throttling, curl stages, and <200 MB SSE proxies.' },
+      { id: 'gitops-architect', name: 'GitOps Cluster Architect', eraLabel: 'Era 2', chapter: 'Episode 2', desc: 'Deployed Gateway API (replacing Ingress NGINX), startupProbe + preStop, Cilium isolation, and Argo CD.' },
+      { id: 'capacity-mathematician', name: 'Capacity Mathematician', eraLabel: 'Era 3', chapter: 'Episode 3', desc: 'Derived GiB KV concurrency, INT4/FP8 tradeoffs, decode ceilings, and 30% utilization cost penalties on paper.' },
+      { id: 'gpu-orchestrator', name: 'GPU Fleet Orchestrator', eraLabel: 'Era 3', chapter: 'Episode 4', desc: 'Configured Whole/MIG isolation, DRA awareness, SM_ACTIVE idle/throttle alerts, NCCL, and XID 79 taints.' },
+      { id: 'serving-architect', name: 'Serving Scale Architect', eraLabel: 'Era 3', chapter: 'Episode 5', desc: 'Operated vLLM + InferencePool / llm-d KV routing, DaemonSet pre-pulled ModelCar, and Little law 10-team sizing.' },
+      { id: 'training-orchestrator', name: 'Training Queue Engineer', eraLabel: 'Era 4', chapter: 'Episode 6', desc: 'Eliminated deadlocks with Kueue cohorts, size-aware FSDP/QLoRA, Young 54m checkpoints, and MLflow templates.' },
+      { id: 'llmops-guardian', name: 'LLMOps Gateway Guardian', eraLabel: 'Era 5', chapter: 'Episode 7', desc: 'Ran LiteLLM/Agent Router (Sep 2026), ~690 paired CI gates, <400ms streaming chunk rails, and MCP loop caps.' },
+      { id: 'platform-governor', name: 'Platform Economics & Compliance Governor', eraLabel: 'Era 6', chapter: 'Episode 8', desc: 'Enforced 14.4x/6x PAGE alerts, OpenCost 5 levers, Syft/Cosign/Kyverno/safetensors, and EU Art. 26(6)/25 logs.' },
+      { id: 'incident-commander', name: 'SEV-1 Incident Commander', eraLabel: 'Era 7', chapter: 'Episode 9', desc: 'Resolved unseen 0.9% ECONNRESET tcpdump FIN/RST race via 6-step method at >= 8/10 rubric score.' },
+      { id: 'staff-capstone', name: 'Staff Platform Capstone', eraLabel: 'Era 7', chapter: 'Episode 10', desc: 'Defended 70B @ 500 users (16 H100s) in 45m, fresh-account rebuild, X ms/Y EUR post, and career launch.' },
       { id: 'trusted-leader', name: 'Trusted Cross-Team Lead', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Maintained >= 80% average Team Trust across all 5 workplace stakeholders.' },
-      { id: 'zero-downtime', name: 'First-Pass Incident Ace', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Resolved the Era 5 War Room crisis cleanly with zero tech debt.' }
+      { id: 'zero-downtime', name: 'First-Pass Incident Ace', eraLabel: 'Mastery', chapter: 'Mastery', desc: 'Resolved the Era 7 War Room crisis cleanly with zero tech debt.' }
     ],
     entries: [
       {
@@ -146,7 +146,7 @@
       {
         id: 'entry-ch1-linux',
         chapterNum: 1,
-        eraNum: 0,
+        eraNum: 1,
         title: 'Linux Kernel Limits & Async Proxy Checklist',
         category: 'Linux & Proxy',
         summary: 'Diagnose process/network traps with `/proc`, `cgroups v2`, and `curl -w` before guessing.',
@@ -160,7 +160,7 @@
       {
         id: 'entry-ch2-k8s',
         chapterNum: 2,
-        eraNum: 1,
+        eraNum: 2,
         title: 'Kubernetes Probes, CNI Isolation & GitOps Rebuild',
         category: 'Kubernetes',
         summary: 'Zero-error rollouts, real-signal KEDA scaling, and declarative rebuilds.',
@@ -174,7 +174,7 @@
       {
         id: 'entry-ch3-math',
         chapterNum: 3,
-        eraNum: 2,
+        eraNum: 3,
         title: 'ML Memory, KV Cache & Cost Economics Playbook',
         category: 'Capacity Math',
         summary: 'Prove concurrency, decode speed, and utilization unit costs on paper within <=20% of vLLM.',
@@ -188,7 +188,7 @@
       {
         id: 'entry-ch4-gpus',
         chapterNum: 4,
-        eraNum: 2,
+        eraNum: 3,
         title: 'GPU Operator, MIG vs Time-Slicing & DCGM Telemetry',
         category: 'GPU Infra',
         summary: 'Match CUDA drivers, isolate memory faults, and catch throttled or idle GPU fleets.',
@@ -202,7 +202,7 @@
       {
         id: 'entry-ch5-serving',
         chapterNum: 5,
-        eraNum: 2,
+        eraNum: 3,
         title: 'Production Serving: vLLM, llm-d & Cold-Start Control',
         category: 'LLM Serving',
         summary: 'Maximize Goodput and cache locality while eliminating 6-minute cold scale-ups.',
@@ -216,7 +216,7 @@
       {
         id: 'entry-ch6-training',
         chapterNum: 6,
-        eraNum: 3,
+        eraNum: 4,
         title: 'Kueue Gang Queues, QLoRA, Young Checkpoints & MLflow',
         category: 'Training & Fine-Tuning',
         summary: 'Prevent NCCL allocation deadlocks, recover spot jobs cleanly, and guarantee template parity.',
@@ -230,7 +230,7 @@
       {
         id: 'entry-ch7-llmops',
         chapterNum: 7,
-        eraNum: 3,
+        eraNum: 5,
         title: '30-Team AI Gateway, Paired Eval Power & Streaming Rails',
         category: 'LLMOps & Safety',
         summary: 'Centralize keys, budgets, OTel traces, statistical gates, streaming guardrails, and MCP caps.',
@@ -244,7 +244,7 @@
       {
         id: 'entry-ch8-governance',
         chapterNum: 8,
-        eraNum: 4,
+        eraNum: 6,
         title: 'SRE Burn Rules, OpenCost FinOps, Supply Chain & EU AI Act',
         category: 'Governance & Audit',
         summary: 'Run reliable, fairly billed, cryptographically signed, EU-auditable clusters.',
@@ -258,7 +258,7 @@
       {
         id: 'entry-ch9-debugging',
         chapterNum: 9,
-        eraNum: 5,
+        eraNum: 7,
         title: '6-Step Debugging Method & Unseen Incident Rubric',
         category: 'Incident Command',
         summary: 'Diagnose any unseen failure systematically under 20 minutes.',
@@ -272,7 +272,7 @@
       {
         id: 'entry-ch10-capstone',
         chapterNum: 10,
-        eraNum: 5,
+        eraNum: 7,
         title: 'Staff 70B Whiteboard Design & Portfolio Job Launch',
         category: 'Capstone & Career',
         summary: 'Fresh-account rebuild portability, public results write-up, 45-min whiteboard math, and EU market execution.',

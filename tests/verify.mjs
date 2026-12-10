@@ -334,7 +334,7 @@ check('Browser VM boot loads all 41 scripts, boots Interactive Floor & Phone HUD
 
   // Verify CodexView renders Era-unlocked dossiers & badges
   ctx.AIPE.App.openTool('codex', { tab: 'artifacts' });
-  assert.ok(els['view-codex'].innerHTML.includes('Era 1 · Kubernetes Probes'), 'CodexView must show Era-keyed dossier');
+  assert.ok(els['view-codex'].innerHTML.includes('Era 2 · Kubernetes Probes'), 'CodexView must show Era-keyed dossier');
 
   // Verify CheckpointsView Era 0-5 rewind strip preserves badges & Codex
   ctx.AIPE.App.openCheckpoints();
@@ -1680,7 +1680,7 @@ check('F01: eight Eras with eraIdx === num, Era 0 at index 0, per-Era data shift
   assert.deepEqual(WorldTopology.getVisibleNodes(1).map((n) => n.id), ['users', 'gateway', 'proxy']);
   assert.ok(WorldTopology.getVisibleNodes(3).some((n) => n.id === 'vllm'));
   assert.equal(BeginnerGuide.getIntegrationForEra(1).blueprintId, 'bp-capstone-repo');
-  assert.equal(BeginnerGuide.getIntegrationForEra(5).interviewFilter, 'Debugging');
+  assert.equal(BeginnerGuide.getIntegrationForEra(7).interviewFilter, 'Debugging');
 
   const dw = WorldSim.createDefaultWorld();
   assert.equal(dw.eraIdx, 1, 'A default (non-beginner) world is Era 1');
@@ -3819,7 +3819,7 @@ check('F14: WorldShell accepts the real CLI names', () => {
   w.started = true;
   const real = ['dcgmi dmon', 'dmesg | grep XID', 'dmesg', 'kubectl get workloads', 'cosign verify ghcr.io/kestrel/proxy:prod', 'kubectl cost namespace'];
   for (const cmd of real) assert.equal(F14_REJECTED.test(f14ShellOut(w, null, cmd)), false, `${cmd} must be accepted`);
-  const xid = f14World(2);
+  const xid = f14World(3);
   xid.started = true;
   assert.ok(/Xid.*79/i.test(f14ShellOut(xid, null, 'dmesg | grep XID')), 'dmesg shows the XID 79 kernel line');
   assert.ok(xid.evidence.some((e) => e.id === 'ev-xid79'), 'dmesg captures the XID 79 evidence');
@@ -4307,7 +4307,7 @@ check('F17: M7 has the new eval and tracing questions, interview prompts and glo
 });
 
 check('F17: Devon covers the eval gate and agent evals, Maya covers GenAI tracing', () => {
-  const calm = canonicalWorld(3);
+  const calm = canonicalWorld(5);
   const gate = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we gate a prompt change in CI?');
   for (const t of ['eval_dataset_ref', 'judge_min_kappa', 'kappa', 'paired']) assert.ok(gate.text.includes(t), `Devon eval gate answer names ${t}`);
   const agent = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we evaluate tool-calling agents?');
@@ -4488,7 +4488,7 @@ check('F18: M7 has the new RAG questions, interview prompts and glossary terms',
 });
 
 check('F18: Devon covers RAG freshness and re-embedding, Lukas covers tenant ACL, evidence is captured', () => {
-  const calm = canonicalWorld(3);
+  const calm = canonicalWorld(5);
   const stale = WorldNpcs.buildInteractiveReply(calm, 'devon', "Why does the bot cite last month's policy?");
   for (const t of ['index_sync', 'cdc', 'freshness']) assert.ok(stale.text.includes(t), `Devon stale index answer names ${t}`);
   const embed = WorldNpcs.buildInteractiveReply(calm, 'devon', 'How do we upgrade the embedding model safely?');
@@ -5626,6 +5626,84 @@ check('F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split o
   assert.ok(stAfter.profile.unlockedCodex.includes('entry-ch10-capstone'), 'migrated era-7 unlocks entry-ch10-capstone');
   assert.ok(stAfter.profile.unlockedBadges.includes('zero-downtime'), 'clean era-7 unlocks zero-downtime badge');
   State.resetAll();
+});
+
+check('F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7', () => {
+  // 1. HUD & Phone shift clock
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  assert.equal(els['view-world'].innerHTML.includes('Era 0 + 7 Cumulative Production Eras'), true);
+  A.WorldView.handleAction('world-start-beginner', makeEl('start-beg'));
+  A.App.updateHud();
+  assert.equal(els['hud-era'].textContent, 'ERA 0 / 7 · GROUND ZERO', 'Era 0 HUD shows / 7');
+  A.State.resetAll();
+
+  // Phone shift clock across Eras 0..7
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  w.simTimeSec = 0;
+  const clocks = [];
+  for (let e = 0; e <= 7; e++) {
+    w.eraIdx = e;
+    A.PhoneView.handleAction('phone-toggle');
+    const m = els['phone-root'].innerHTML.match(/(\d{2}:\d{2})/);
+    clocks.push(m ? m[1] : null);
+    A.PhoneView.handleAction('phone-toggle');
+  }
+  assert.equal(new Set(clocks).size, 8, 'All 8 Eras must have distinct shift clock base times: ' + clocks.join(','));
+  assert.equal(clocks[7], '03:14', 'Era 7 War Room starts at 03:14');
+
+  // 2. Shell gates & hints
+  const e1 = WorldSim.createDefaultWorld(); e1.started = true; e1.eraIdx = 1;
+  assert.ok(/Era 2/.test(WorldShell.exec(e1, 'terraform init').output.join('\n')), 'terraform stays locked in Era 1 and points to Era 2');
+  const e2 = WorldSim.createDefaultWorld(); e2.started = true; e2.eraIdx = 2;
+  assert.ok(/initialized/i.test(WorldShell.exec(e2, 'terraform init').output.join('\n')), 'terraform unlocks in Era 2');
+
+  const podsE2 = WorldShell.exec(e2, 'kubectl get pods').output.join('\n');
+  assert.equal(podsE2.includes('vllm-worker'), false, 'GPU pods do not appear in Era 2');
+  const e3 = WorldSim.createDefaultWorld(); e3.started = true; e3.eraIdx = 3;
+  assert.ok(WorldShell.exec(e3, 'kubectl get pods').output.join('\n').includes('vllm-worker'), 'GPU pods appear in Era 3');
+  assert.equal(WorldShell.exec(e3, 'kubectl get pods').output.join('\n').includes('kueue-qlora'), false, 'Kueue job stays hidden in Era 3');
+  const e4 = WorldSim.createDefaultWorld(); e4.started = true; e4.eraIdx = 4;
+  const podsE4 = WorldShell.exec(e4, 'kubectl get pods').output.join('\n');
+  assert.ok(podsE4.includes('kueue-qlora'), 'Kueue job appears in Era 4');
+  assert.equal(podsE4.includes('litellm-gateway'), false, 'LiteLLM gateway stays hidden in Era 4');
+  const e5 = WorldSim.createDefaultWorld(); e5.started = true; e5.eraIdx = 5;
+  assert.ok(WorldShell.exec(e5, 'kubectl get pods').output.join('\n').includes('litellm-gateway'), 'LiteLLM gateway appears in Era 5');
+
+  // ECONNRESET & premature pod delete belong to Era 7, not Era 5
+  WorldShell.exec(e5, 'kubectl delete pod proxy');
+  assert.equal(e5.evidenceDestroyed, false, 'Era 5 pod delete must not destroy Era 7 ECONNRESET evidence');
+  const e7 = WorldSim.createDefaultWorld(); e7.started = true; e7.eraIdx = 7;
+  WorldShell.exec(e7, 'kubectl delete pod proxy');
+  assert.equal(e7.evidenceDestroyed, true, 'Era 7 premature pod delete destroys evidence');
+
+  // 7 distinct command hint sets
+  const hintSets = [1, 2, 3, 4, 5, 6, 7].map((e) => WorldShell.getEraCommandHints(e).join('|'));
+  assert.equal(new Set(hintSets).size, 7, 'Each Era 1-7 has its own command hints');
+
+  // 3. Canvas & Nav: War Room at Era 7
+  const WorldCanvasMod = require(path.join(ROOT, 'js/world-canvas.js'));
+  const wcSrc = fs.readFileSync(path.join(ROOT, 'js/world-canvas.js'), 'utf8');
+  const wnSrc = fs.readFileSync(path.join(ROOT, 'js/world-nav.js'), 'utf8');
+  assert.ok(/warroom.*>=\s*7/.test(wcSrc) && /isIncident.*>=\s*7/.test(wcSrc), 'Canvas gates War Room and incident mode on Era 7');
+  assert.ok(/gpu2Fault.*>=\s*3/.test(wcSrc), 'Canvas gates GPU-2 rack fault on Era 3');
+  assert.ok(/isIncident.*>=\s*7/.test(wnSrc), 'Nav gates incident mode on Era 7');
+
+  // 4. NPC prompts: LLMOps/RAG prompts in Era 5 (not Era 3)
+  assert.equal(WorldNpcs.getSuggestedQuestions(canonicalWorld(3), 'maya').includes('Why did the trace split at the gateway?'), false, 'Era 3 Maya does not surface Era 5 trace prompt');
+  assert.ok(WorldNpcs.getSuggestedQuestions(canonicalWorld(5), 'maya').includes('Why did the trace split at the gateway?'), 'Era 5 Maya surfaces trace prompt');
+
+  // 5. BeginnerGuide ERA_INTEGRATION covers Eras 1..7
+  assert.equal(BeginnerGuide.ERA_INTEGRATION.length, 7, 'ERA_INTEGRATION must have 7 entries');
+  assert.equal(BeginnerGuide.getIntegrationForEra(7).eraIdx, 7, 'getIntegrationForEra(7) must not clamp to 5');
+
+  // 6. Career Codex alignment
+  const codexMod = require(path.join(ROOT, 'data/career-codex.js'));
+  assert.deepEqual(codexMod.roleOverview.careerLadder.map((r) => r.erasRequired), [0, 2, 4, 6]);
+  assert.ok(codexMod.badges.find((b) => b.id === 'zero-downtime').desc.includes('Era 7'));
+  assert.equal(Math.max(...codexMod.entries.map((e) => e.eraNum)), 7);
+  A.State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

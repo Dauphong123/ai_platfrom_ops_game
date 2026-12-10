@@ -119,7 +119,7 @@
       '</div></div>' +
       '<h3 class="mt-20">Your Cross-Functional Teammates</h3>' +
       '<div class="story-cast-grid mt-12">' + cast + '</div>' +
-      '<h3 class="mt-20">Era 0 + 5 Cumulative Production Eras (Persistent Stack &amp; Rewindable Timeline)</h3>' +
+      '<h3 class="mt-20">Era 0 + 7 Cumulative Production Eras (Persistent Stack &amp; Rewindable Timeline)</h3>' +
       '<div class="roadmap-grid mt-12">' + eras + '</div>' +
       '</div></section>';
   }
@@ -399,7 +399,7 @@
       return;
     }
 
-    // Era 1-5 Left Mission Panel: Priority Risk Focus + Terminal Pattern + Clickable Issue List
+    // Era 1-7 Left Mission Panel: Priority Risk Focus + Terminal Pattern + Clickable Issue List
     var era = (AIPE.WORLD_ERAS || [])[world.eraIdx || 0] || { num: 1, name: 'Day 1 Loft', missionPurpose: '' };
     var issues = getSortedIssues(world.metrics || {});
     var focusIssue = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;

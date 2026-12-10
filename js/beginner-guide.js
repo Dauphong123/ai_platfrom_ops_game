@@ -19,14 +19,23 @@
     {
       eraIdx: 1,
       blueprintId: 'bp-capstone-repo',
-      blueprintTitle: 'Capstone Repo Layout & Foundations',
+      blueprintTitle: 'Local Lab & Linux Proxy Foundations',
       mathSim: { simId: 'scaling', label: 'Async Drain & Worker Scaling Sim' },
-      moduleIds: ['m0', 'm1', 'm2'],
-      incidentIds: ['inc-drill-01', 'inc-drill-02', 'inc-case-pid1deploy', 'inc-case-fdlimit'],
+      moduleIds: ['m0', 'm1'],
+      incidentIds: ['inc-drill-01', 'inc-case-pid1deploy', 'inc-case-fdlimit'],
       interviewFilter: 'Concept'
     },
     {
       eraIdx: 2,
+      blueprintId: 'bp-capstone-repo',
+      blueprintTitle: 'Kubernetes Probes, CNI & GitOps',
+      mathSim: { simId: 'scaling', label: 'Async Drain & Worker Scaling Sim' },
+      moduleIds: ['m2'],
+      incidentIds: ['inc-drill-02', 'inc-case-cputhrottle'],
+      interviewFilter: 'Concept'
+    },
+    {
+      eraIdx: 3,
       blueprintId: 'bp-70b-500',
       blueprintTitle: '70B & GPU Aisle Capacity Design',
       mathSim: { simId: 'capacity', label: 'VRAM & KV Capacity Calculator' },
@@ -35,16 +44,25 @@
       interviewFilter: 'Math'
     },
     {
-      eraIdx: 3,
+      eraIdx: 4,
       blueprintId: 'bp-gateway-30',
-      blueprintTitle: '30-Team AI Gateway Blueprint',
-      mathSim: { simId: 'eval', label: 'Statistical CI Eval Gate Simulator' },
-      moduleIds: ['m6', 'm7'],
-      incidentIds: ['inc-drill-07', 'inc-drill-08', 'inc-drill-10', 'inc-case-chattemplate'],
+      blueprintTitle: 'Distributed Training & MLflow Registry',
+      mathSim: { simId: 'capacity', label: 'VRAM & KV Capacity Calculator' },
+      moduleIds: ['m6'],
+      incidentIds: ['inc-drill-08', 'inc-case-chattemplate'],
       interviewFilter: 'Design'
     },
     {
-      eraIdx: 4,
+      eraIdx: 5,
+      blueprintId: 'bp-gateway-30',
+      blueprintTitle: '30-Team AI Gateway & RAG Blueprint',
+      mathSim: { simId: 'eval', label: 'Statistical CI Eval Gate Simulator' },
+      moduleIds: ['m7'],
+      incidentIds: ['inc-drill-07', 'inc-drill-10', 'inc-case-streamguard'],
+      interviewFilter: 'Design'
+    },
+    {
+      eraIdx: 6,
       blueprintId: 'bp-multitenant-10',
       blueprintTitle: '10-Team Multi-Tenant & EU AI Act',
       mathSim: { simId: 'slo', label: 'SRE Multi-Window Burn Alert Sim' },
@@ -53,7 +71,7 @@
       interviewFilter: 'Behavioral'
     },
     {
-      eraIdx: 5,
+      eraIdx: 7,
       blueprintId: 'bp-70b-500',
       blueprintTitle: 'Flagship 70B @ 500 Users Architecture',
       mathSim: { simId: 'guardrail', label: 'Streaming Guardrail & TTFT Budget Sim' },
@@ -72,7 +90,7 @@
   function getEraQuestStatus(world, st) {
     var w = world || {};
     var s = st || {};
-    var eraIdx = Math.max(0, Math.min(5, w.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min(ERA_INTEGRATION.length, w.eraIdx || 0));
     var spec = getIntegrationForEra(eraIdx);
 
     var bpScores = s.blueprintScores || {};

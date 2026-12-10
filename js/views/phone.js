@@ -42,12 +42,14 @@
   }
 
   function formatShiftClock(world) {
-    var eraIdx = Math.max(0, Math.min(5, world.eraIdx || 0));
+    var eraIdx = Math.max(0, Math.min(7, world.eraIdx || 0));
     var bases = [
       { h: 8, m: 0 },
       { h: 9, m: 0 },
-      { h: 11, m: 15 },
-      { h: 14, m: 30 },
+      { h: 10, m: 15 },
+      { h: 11, m: 30 },
+      { h: 13, m: 30 },
+      { h: 15, m: 30 },
       { h: 17, m: 45 },
       { h: 3, m: 14 }
     ];
