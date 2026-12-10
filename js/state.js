@@ -468,6 +468,21 @@
     return { errorBudget: s.errorBudget, burnAlert: s.burnAlert };
   }
 
+  function getWorldSim() {
+    var wSim = AIPE.WorldSim;
+    if (!wSim && typeof require === 'function') {
+      try { wSim = require('./world-sim.js'); } catch (e) {}
+    }
+    return wSim;
+  }
+
+  // A Checkpoint snapshot never carries the Timeline Tree, so snapshots do not nest each other.
+  function worldWithoutTree(world) {
+    var copy = clone(world);
+    delete copy.timeline;
+    return copy;
+  }
+
   function saveCheckpoint(label, kind) {
     var s = get();
     if (!s.profile) s.profile = createDefaultProfile();
@@ -484,6 +499,7 @@
       label: cpLabel,
       kind: kind === 'manual' ? 'manual' : 'auto',
       eraIdx: s.world.eraIdx || 0,
+      branchId: (s.world.timeline && s.world.timeline.activeId) || 'main',
       eraTitle: eraTitle,
       step: (s.world.eraIdx === 0) ? 'era-0' : 'live-floor',
       timestamp: new Date().toISOString(),
@@ -494,7 +510,7 @@
         xp: s.xp,
         errorBudget: s.errorBudget,
         burnAlert: s.burnAlert,
-        world: clone(s.world),
+        world: worldWithoutTree(s.world),
         profile: {
           npcTrust: clone(s.profile.npcTrust),
           npcMood: clone(s.profile.npcMood)
@@ -529,7 +545,16 @@
     s.errorBudget = typeof snap.errorBudget === 'number' ? snap.errorBudget : 100;
     s.burnAlert = snap.burnAlert || 'NOMINAL';
     if (snap.world) {
-      s.world = mergeWorldDefaults(snap.world);
+      // Restoring forks a new Timeline Branch off the Checkpoint's branch; the tree is kept.
+      var wSim = getWorldSim();
+      var tree = null;
+      if (wSim && wSim.forkBranch && s.world) {
+        var eraIdxCp = typeof found.eraIdx === 'number' ? found.eraIdx : (snap.world.eraIdx || 0);
+        wSim.forkBranch(s.world, { forkEraIdx: eraIdxCp, parentId: found.branchId, profile: s.profile });
+        tree = s.world.timeline;
+      }
+      s.world = mergeWorldDefaults(worldWithoutTree(snap.world));
+      if (tree) s.world.timeline = tree;
       s.world.activeStation = null;
     }
 

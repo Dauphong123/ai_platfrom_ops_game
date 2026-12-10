@@ -1688,7 +1688,7 @@ check('F01: six Eras with eraIdx === num, Era 0 at index 0, per-Era data shifted
 
 // F01 step 4. Saves from before Era 0 was index 0 migrate once (schemaVersion 2)
 check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their stack', () => {
-  assert.equal(WorldSim.createDefaultWorld().schemaVersion, 2);
+  assert.ok(WorldSim.createDefaultWorld().schemaVersion >= 2);
 
   const oldFiles = Object.assign({}, WorldSim.createDefaultWorld().files);
   oldFiles['Makefile'] = oldFiles['Makefile'] + '\n# player-edit';
@@ -1703,7 +1703,7 @@ check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their sta
   };
   const m = WorldSim.hydrateWorld(oldEra1);
   assert.equal(m.eraIdx, 1, 'Old Era 1 at eraIdx 0 migrates to eraIdx 1');
-  assert.equal(m.schemaVersion, 2);
+  assert.ok(m.schemaVersion >= 2);
   assert.ok(m.files['Makefile'].includes('# player-edit'), 'Files kept');
   assert.equal(m.topology.gpu2Cordoned, true, 'Topology kept');
   assert.equal(m.carryOver.techDebt, 20, 'Carry-Over State kept');
@@ -1755,6 +1755,218 @@ check('F01: HUD, checkpoints, NPC text and toasts show the Era number without of
 
   WorldSim.rewindToTimeline(nw, 2);
   assert.ok(nw.notifications.some((n) => n.text.includes('Rewound to Era 2 (The GPU Aisle)')));
+});
+
+// F02 step 1. The Timeline is a tree of Timeline Branches; old linear saves become one Main branch (schemaVersion 3)
+check('F02: default world and old linear saves become a single Main branch', () => {
+  const d = WorldSim.createDefaultWorld();
+  assert.equal(d.schemaVersion, 3);
+  assert.ok(d.timeline && d.timeline.activeId === 'main', 'New world has an active Main branch');
+  assert.equal(d.timeline.branches.length, 1);
+  const main = d.timeline.branches[0];
+  assert.equal(main.id, 'main');
+  assert.equal(main.label, 'Main');
+  assert.equal(main.parentId, null);
+  assert.equal(main.head, null, 'Active branch lives in the live world, no head');
+  assert.deepEqual(d.timelineNodes, [], 'timelineNodes stays the active branch node list');
+
+  const v2 = {
+    schemaVersion: 2,
+    started: true,
+    eraIdx: 3,
+    carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: { 'era-1': 'clean', 'era-2': 'debt' } },
+    timelineNodes: [
+      { eraIdx: 1, eraId: 'era-1', name: 'A', outcome: 'clean', snapshot: { files: {} } },
+      { eraIdx: 2, eraId: 'era-2', name: 'B', outcome: 'debt', snapshot: { files: {} } }
+    ]
+  };
+  const m = WorldSim.hydrateWorld(v2);
+  assert.equal(m.schemaVersion, 3);
+  assert.equal(m.eraIdx, 3, 'A v2 save is not shifted again');
+  assert.equal(m.timeline.activeId, 'main');
+  assert.equal(m.timeline.branches.length, 1, 'Linear save becomes a single branch');
+  assert.deepEqual(m.timelineNodes.map((n) => n.eraIdx), [1, 2], 'Linear nodes stay on Main');
+
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(again.timeline, m.timeline, 'Hydrating a v3 save changes nothing');
+  assert.deepEqual(again.timelineNodes, m.timelineNodes);
+
+  const broken = WorldSim.hydrateWorld({ schemaVersion: 3, started: true, eraIdx: 1, timeline: { activeId: 'nope', branches: 'x' } });
+  assert.equal(broken.timeline.activeId, 'main', 'A malformed tree is repaired to a single Main branch');
+  assert.equal(broken.timeline.branches.length, 1);
+});
+
+// F02 step 2. Rewinding forks a new Timeline Branch and keeps the abandoned future as a sibling
+check('F02: rewinding Era 3 to Era 1 forks a branch and keeps the old future', () => {
+  const w = WorldSim.createDefaultWorld();
+  w.started = true;
+  w.eraIdx = 3;
+  w.files['Makefile'] = w.files['Makefile'] + '\n# era3-work';
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'debt', 'era-3': 'clean' };
+  const snapAt = (idx) => ({ files: Object.assign({}, w.files, { Makefile: 'era' + idx }), topology: {}, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } });
+  w.timelineNodes = [1, 2, 3].map((i) => ({ eraIdx: i, eraId: 'era-' + i, name: 'E' + i, outcome: 'clean', snapshot: snapAt(i) }));
+
+  WorldSim.rewindToTimeline(w, 1);
+
+  assert.equal(w.timeline.branches.length, 2, 'Rewind adds a branch');
+  const oldB = w.timeline.branches.find((b) => b.id === 'main');
+  const newB = w.timeline.branches.find((b) => b.id !== 'main');
+  assert.equal(w.timeline.activeId, newB.id, 'The new branch is active');
+  assert.equal(newB.parentId, 'main');
+  assert.equal(newB.forkEraIdx, 1);
+  assert.equal(newB.label, 'B2 · from Era 1');
+  assert.equal(newB.head, null);
+  assert.deepEqual(oldB.nodes.map((n) => n.eraIdx), [1, 2, 3], 'Old branch keeps its Era 2 and Era 3 nodes');
+  assert.ok(oldB.head && oldB.head.world, 'Old branch keeps a head snapshot');
+  assert.equal(oldB.head.world.eraIdx, 3, 'Old head is where the engineer left it');
+  assert.ok(oldB.head.world.files['Makefile'].includes('# era3-work'), 'Old head keeps its stack');
+  assert.equal('timeline' in oldB.head.world, false, 'Heads never nest the tree');
+  assert.equal(w.eraIdx, 1);
+  assert.equal(w.files['Makefile'], 'era1', 'Live world restored from the Era 1 node');
+  assert.deepEqual(w.timelineNodes, [], 'New branch only has nodes before the fork Era');
+
+  WorldSim.rewindToTimeline(w, 1);
+  assert.equal(w.timeline.branches.length, 3, 'Rewinding again forks again');
+  const third = w.timeline.branches[2];
+  assert.equal(third.parentId, newB.id, 'Parent is the branch the engineer was on');
+  assert.equal(third.label, 'B3 · from Era 1');
+
+  WorldSim.rewindToTimeline(w, 0);
+  assert.equal(w.eraIdx, 0);
+  assert.equal(w.timeline.branches.length, 3, 'Revisiting Era 0 is a side trip, not a fork');
+});
+
+// F02 step 3. Each Timeline Branch keeps its own Persistent Stack, Carry-Over State, Rank, Career Ending and team trust
+check('F02: each branch keeps its own stack, Carry-Over, Rank, Ending and trust', () => {
+  const w = WorldSim.createDefaultWorld();
+  const profile = { npcTrust: { maya: 90 }, npcMood: { maya: 'happy' } };
+  w.started = true;
+  w.eraIdx = 5;
+  w.files['Makefile'] = 'main-stack';
+  w.carryOver.eraOutcomes = { 'era-1': 'clean', 'era-2': 'clean', 'era-3': 'clean', 'era-4': 'clean' };
+  w.carryOver.techDebt = 0;
+  w.endingId = 'staff-architect';
+  w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: { Makefile: 'era1' }, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} } } }];
+
+  WorldSim.rewindToTimeline(w, 1, { profile });
+  const mainId = 'main';
+  const forkId = w.timeline.activeId;
+  // Play the fork differently
+  w.files['Makefile'] = 'fork-stack';
+  w.carryOver.eraOutcomes = { 'era-1': 'debt' };
+  w.carryOver.techDebt = 30;
+  w.endingId = null;
+  profile.npcTrust.maya = 40;
+  profile.npcMood.maya = 'annoyed';
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
+
+  const res = WorldSim.switchBranch(w, mainId, { profile });
+  assert.equal(res.ok, true);
+  assert.equal(w.timeline.activeId, mainId);
+  assert.equal(w.eraIdx, 5);
+  assert.equal(w.files['Makefile'], 'main-stack', 'Main stack restored');
+  assert.equal(w.carryOver.techDebt, 0, 'Main Carry-Over restored');
+  assert.equal(w.endingId, 'staff-architect', 'Main Career Ending restored');
+  assert.equal(State.getCareerTitle({ world: w }), 'Staff AI Platform Engineer', 'Main Rank restored');
+  assert.equal(profile.npcTrust.maya, 90, 'Main team trust restored');
+  assert.equal(profile.npcMood.maya, 'happy');
+  assert.deepEqual(w.timelineNodes.map((n) => n.eraIdx), [1], 'Main nodes restored');
+  assert.equal(w.timeline.branches.find((b) => b.id === mainId).head, null, 'Active branch has no head');
+
+  WorldSim.switchBranch(w, forkId, { profile });
+  assert.equal(w.files['Makefile'], 'fork-stack', 'Fork stack restored');
+  assert.equal(w.carryOver.techDebt, 30);
+  assert.equal(w.endingId, null);
+  assert.equal(State.getCareerTitle({ world: w }), 'Mid-Level AI Platform Engineer');
+  assert.equal(profile.npcTrust.maya, 40, 'Fork team trust restored');
+  assert.deepEqual(w.timelineNodes, []);
+  assert.equal(w.timeline.branches.length, 2, 'Switching never forks');
+
+  assert.equal(WorldSim.switchBranch(w, forkId, { profile }).ok, false, 'Switching to the active branch is a no-op');
+  assert.equal(WorldSim.switchBranch(w, 'missing', { profile }).ok, false, 'Unknown branch is refused');
+  assert.equal(w.files['Makefile'], 'fork-stack');
+});
+
+// F02 step 4. Restoring a Checkpoint forks a new Timeline Branch and never overwrites the tree
+check('F02: restoring a Checkpoint forks a branch and never overwrites the tree', () => {
+  State.resetAll();
+  const s = State.get();
+  s.world.started = true;
+  s.world.eraIdx = 2;
+  s.world.files['Makefile'] = 'at-checkpoint';
+  s.world.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: {} } }];
+  const cp = State.saveCheckpoint('mid-era-2', 'manual');
+  assert.equal(cp.branchId, 'main', 'Checkpoints are stamped with their branch');
+  assert.equal('timeline' in cp.snapshot.world, false, 'Checkpoint snapshots never hold the tree');
+
+  // Keep playing on Main, then rewind to make a second branch
+  State.get().world.files['Makefile'] = 'later-main';
+  State.get().world.eraIdx = 3;
+  WorldSim.rewindToTimeline(State.get().world, 1, { profile: State.get().profile });
+  const branchesBefore = State.get().world.timeline.branches.map((b) => b.id);
+  assert.equal(branchesBefore.length, 2);
+
+  const restored = State.restoreCheckpoint(cp.id);
+  assert.ok(restored, 'Restore succeeds');
+  const w = State.get().world;
+  assert.equal(w.timeline.branches.length, 3, 'Restoring a Checkpoint adds a branch');
+  branchesBefore.forEach((id) => assert.ok(w.timeline.branches.some((b) => b.id === id), 'Earlier branches are kept'));
+  const nb = w.timeline.branches[2];
+  assert.equal(w.timeline.activeId, nb.id, 'The restored branch is active');
+  assert.equal(nb.parentId, 'main', "Parent is the Checkpoint's branch, not the branch the engineer was on");
+  assert.equal(nb.forkEraIdx, 2);
+  assert.equal(w.eraIdx, 2);
+  assert.equal(w.files['Makefile'], 'at-checkpoint', 'Live world is the Checkpoint state');
+  assert.deepEqual(w.timelineNodes.map((n) => n.eraIdx), [1], 'Nodes come from the Checkpoint moment');
+  const mainB = w.timeline.branches.find((b) => b.id === 'main');
+  assert.equal(mainB.head.world.files['Makefile'], 'later-main', 'Main keeps its later future');
+
+  // A Checkpoint saved before F02 (no branchId) forks from the active branch
+  const legacy = State.saveCheckpoint('legacy', 'manual');
+  delete legacy.branchId;
+  const activeBefore = State.get().world.timeline.activeId;
+  State.restoreCheckpoint(legacy.id);
+  const tl = State.get().world.timeline;
+  assert.equal(tl.branches.length, 4);
+  assert.equal(tl.branches[3].parentId, activeBefore, 'Legacy Checkpoint forks from the active branch');
+  State.resetAll();
+});
+
+// F02 step 5. The Phone Timeline Tree lists branches and switches to an abandoned one
+check('F02: Phone Timeline lists branches and switches on click', () => {
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.WorldView.handleAction('world-start', makeEl('start'));
+  const w = A.State.get().world;
+  w.eraIdx = 3;
+  w.files['Makefile'] = 'main-at-era3';
+  w.timelineNodes = [{ eraIdx: 1, eraId: 'era-1', name: 'E1', outcome: 'clean', snapshot: { files: Object.assign({}, w.files, { Makefile: 'era1' }) } }];
+  A.WorldSim.rewindToTimeline(w, 1, { profile: A.State.get().profile });
+
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  let html = els['phone-root'].innerHTML;
+  const rows = html.match(/class="timeline-branch[ "]/g) || [];
+  assert.equal(rows.length, 2, 'Two branch rows render');
+  assert.ok(html.includes('Main') && html.includes('B2 · from Era 1'), 'Branch labels render');
+  assert.ok(/timeline-branch is-active[^>]*data-branch="b2-/.test(html), 'Active branch row is highlighted');
+  assert.ok(html.includes('data-action="phone-switch-branch" data-branch="main"'), 'Abandoned branch has a Switch button');
+  assert.equal((html.match(/data-action="phone-switch-branch"/g) || []).length, 1, 'Active branch has no Switch button');
+  assert.ok(html.includes('Era 3'), 'Abandoned branch shows the Era it was left in');
+  assert.equal(html.includes('timeline-size-warn'), false, 'No size warning for a small save');
+
+  A.PhoneView.handleAction('phone-switch-branch', makeEl('sw', { 'data-branch': 'main' }));
+  const w2 = A.State.get().world;
+  assert.equal(w2.timeline.activeId, 'main', 'Clicking Switch makes Main active');
+  assert.equal(w2.eraIdx, 3);
+  assert.equal(w2.files['Makefile'], 'main-at-era3');
+
+  w2.files['big.txt'] = 'x'.repeat(3.2 * 1024 * 1024);
+  A.PhoneView.handleAction('phone-toggle');
+  A.PhoneView.handleAction('phone-tab', makeEl('tab-timeline', { 'data-tab': 'timeline' }));
+  html = els['phone-root'].innerHTML;
+  assert.ok(html.includes('timeline-size-warn'), 'Phone warns once the save passes ~3 MB');
+  delete w2.files['big.txt'];
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

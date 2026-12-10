@@ -4538,6 +4538,16 @@ html[data-theme='light'] .timeline-node {
 .phone-item.is-ok { border-color: var(--ok); }
 .timeline-node.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
+.timeline-branches { display: grid; gap: 8px; }
+.timeline-branch {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(148, 163, 184, 0.32);
+  font-size: 0.82rem;
+}
+.timeline-branch.is-active { border-style: solid; border-color: var(--accent); }
+.timeline-size-warn { border-color: #f59e0b; }
+
 .btn-xs {
   min-height: 34px;
   padding: 7px 13px;
