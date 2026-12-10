@@ -71,26 +71,34 @@
 
   var ERA_CODEX_UNLOCKS = {
     era0: {
-      entries: ['entry-ch0-bootstrap', 'entry-ch1-linux'],
-      badges: ['reproducible-builder', 'linux-foundation']
+      entries: ['entry-ch0-bootstrap'],
+      badges: ['reproducible-builder']
     },
     'era-1': {
+      entries: ['entry-ch1-linux'],
+      badges: ['linux-foundation']
+    },
+    'era-2': {
       entries: ['entry-ch2-k8s'],
       badges: ['gitops-architect']
     },
-    'era-2': {
+    'era-3': {
       entries: ['entry-ch3-math', 'entry-ch4-gpus', 'entry-ch5-serving'],
       badges: ['capacity-mathematician', 'gpu-orchestrator', 'serving-architect']
     },
-    'era-3': {
-      entries: ['entry-ch6-training', 'entry-ch7-llmops'],
-      badges: ['training-orchestrator', 'llmops-guardian']
-    },
     'era-4': {
+      entries: ['entry-ch6-training'],
+      badges: ['training-orchestrator']
+    },
+    'era-5': {
+      entries: ['entry-ch7-llmops'],
+      badges: ['llmops-guardian']
+    },
+    'era-6': {
       entries: ['entry-ch8-governance'],
       badges: ['platform-governor']
     },
-    'era-5': {
+    'era-7': {
       entries: ['entry-ch9-debugging', 'entry-ch10-capstone'],
       badges: ['incident-commander', 'staff-capstone']
     }
@@ -247,7 +255,18 @@
     if (Array.isArray(raw.checkpoints)) {
       base.checkpoints = raw.checkpoints
         .filter(function (cp) { return cp && typeof cp === 'object' && cp.id && cp.snapshot; })
-        .slice(0, 24);
+        .slice(0, 24)
+        .map(function (cp) {
+          var copy = clone(cp);
+          if (copy.snapshot && copy.snapshot.world && typeof copy.snapshot.world === 'object') {
+            var cpVer = parseInt(copy.snapshot.world.schemaVersion, 10) || 1;
+            if (cpVer < 4) {
+              copy.snapshot.world = mergeWorldDefaults(copy.snapshot.world);
+              copy.eraIdx = copy.snapshot.world.eraIdx;
+            }
+          }
+          return copy;
+        });
     }
 
     if (raw.prefs && typeof raw.prefs === 'object') {
@@ -371,7 +390,7 @@
     if (w.bootcampDone || (w.eraIdx || 0) >= 2 || eraOutcomes['era-1']) {
       unlockPair(ERA_CODEX_UNLOCKS.era0);
     }
-    ['era-1', 'era-2', 'era-3', 'era-4', 'era-5'].forEach(function (eraId) {
+    ['era-1', 'era-2', 'era-3', 'era-4', 'era-5', 'era-6', 'era-7'].forEach(function (eraId) {
       if (eraOutcomes[eraId]) unlockPair(ERA_CODEX_UNLOCKS[eraId]);
     });
 
@@ -379,7 +398,7 @@
       s.profile.unlockedBadges.push('trusted-leader');
       changed = true;
     }
-    if (eraOutcomes['era-5'] === 'clean' && s.profile.unlockedBadges.indexOf('zero-downtime') === -1) {
+    if (eraOutcomes['era-7'] === 'clean' && s.profile.unlockedBadges.indexOf('zero-downtime') === -1) {
       s.profile.unlockedBadges.push('zero-downtime');
       changed = true;
     }

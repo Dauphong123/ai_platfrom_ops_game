@@ -1747,21 +1747,21 @@ check('F01: old saves migrate eraIdx and timeline nodes by +1 and keep their sta
   assert.ok(m.files['Makefile'].includes('# player-edit'), 'Files kept');
   assert.equal(m.topology.gpu2Cordoned, true, 'Topology kept');
   assert.equal(m.carryOver.techDebt, 20, 'Carry-Over State kept');
-  assert.deepEqual(m.carryOver.eraOutcomes, { 'era-1': 'debt' });
+  assert.deepEqual(m.carryOver.eraOutcomes, { 'era-1': 'debt', 'era-2': 'debt' });
   assert.equal(m.academyBuild['s0-git'].built, true, 'Era 0 build kept');
-  assert.equal(m.timelineNodes[0].eraIdx, 1, 'Timeline nodes shift +1');
+  assert.equal(m.timelineNodes[0].eraIdx, 1, 'Timeline nodes shift +1 (and stay 1 in v4)');
 
   const oldEra0 = { started: true, eraIdx: 2, inAcademyStage: true };
   const m0 = WorldSim.hydrateWorld(oldEra0);
   assert.equal(m0.eraIdx, 0, 'Old inAcademyStage: true migrates to Era 0');
   assert.equal('inAcademyStage' in m0, false, 'Legacy flag dropped');
-  assert.equal(m0.era0ReturnIdx, 3, 'Old Era it was revisited from is the return Era');
+  assert.equal(m0.era0ReturnIdx, 4, 'Old Era 2 (Era 3 in v2/3) migrates to Era 4 in v4');
 
   const oldEra5 = { started: true, eraIdx: 4 };
-  assert.equal(WorldSim.hydrateWorld(oldEra5).eraIdx, 5, 'Old Era 5 at eraIdx 4 migrates to 5');
+  assert.equal(WorldSim.hydrateWorld(oldEra5).eraIdx, 7, 'Old Era 5 at v1 eraIdx 4 migrates to 7 in v4');
 
   const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
-  assert.equal(again.eraIdx, 1, 'A v2 save is not shifted again');
+  assert.equal(again.eraIdx, 1, 'A v4 save is not shifted again');
   assert.equal(again.timelineNodes[0].eraIdx, 1);
 });
 
@@ -1797,10 +1797,10 @@ check('F01: HUD, checkpoints, NPC text and toasts show the Era number without of
   assert.ok(nw.notifications.some((n) => n.text.includes('Rewound to Era 2 (Cluster & GitOps)')));
 });
 
-// F02 step 1. The Timeline is a tree of Timeline Branches; old linear saves become one Main branch (schemaVersion 3)
+// F02 step 1. The Timeline is a tree of Timeline Branches; old linear saves become one Main branch (schemaVersion 4)
 check('F02: default world and old linear saves become a single Main branch', () => {
   const d = WorldSim.createDefaultWorld();
-  assert.equal(d.schemaVersion, 3);
+  assert.equal(d.schemaVersion, 4);
   assert.ok(d.timeline && d.timeline.activeId === 'main', 'New world has an active Main branch');
   assert.equal(d.timeline.branches.length, 1);
   const main = d.timeline.branches[0];
@@ -1821,17 +1821,17 @@ check('F02: default world and old linear saves become a single Main branch', () 
     ]
   };
   const m = WorldSim.hydrateWorld(v2);
-  assert.equal(m.schemaVersion, 3);
-  assert.equal(m.eraIdx, 3, 'A v2 save is not shifted again');
+  assert.equal(m.schemaVersion, 4);
+  assert.equal(m.eraIdx, 4, 'A v2 save at old Era 3 migrates to Era 4 in v4');
   assert.equal(m.timeline.activeId, 'main');
   assert.equal(m.timeline.branches.length, 1, 'Linear save becomes a single branch');
-  assert.deepEqual(m.timelineNodes.map((n) => n.eraIdx), [1, 2], 'Linear nodes stay on Main');
+  assert.deepEqual(m.timelineNodes.map((n) => n.eraIdx), [1, 3], 'Linear nodes remap [1, 2] -> [1, 3] on Main');
 
   const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m)));
-  assert.deepEqual(again.timeline, m.timeline, 'Hydrating a v3 save changes nothing');
+  assert.deepEqual(again.timeline, m.timeline, 'Hydrating a v4 save changes nothing');
   assert.deepEqual(again.timelineNodes, m.timelineNodes);
 
-  const broken = WorldSim.hydrateWorld({ schemaVersion: 3, started: true, eraIdx: 1, timeline: { activeId: 'nope', branches: 'x' } });
+  const broken = WorldSim.hydrateWorld({ schemaVersion: 4, started: true, eraIdx: 1, timeline: { activeId: 'nope', branches: 'x' } });
   assert.equal(broken.timeline.activeId, 'main', 'A malformed tree is repaired to a single Main branch');
   assert.equal(broken.timeline.branches.length, 1);
 });
@@ -5513,6 +5513,119 @@ check('F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean play
   }
   assert.equal(w.rank, 3, 'Clean 7-Era playthrough must promote to Staff (rank 3)');
   assert.equal(w.endingId, 'staff-architect', 'Clean 7-Era playthrough must award staff-architect ending');
+});
+
+check('F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints', () => {
+  assert.equal(WorldSim.WORLD_SCHEMA_VERSION, 4, 'WORLD_SCHEMA_VERSION must be 4');
+
+  // 1. Every old Era 0..5 maps to {0->0, 1->1, 2->3, 3->4, 4->6, 5->7}
+  const mapExpected = { 0: 0, 1: 1, 2: 3, 3: 4, 4: 6, 5: 7 };
+  for (const [oldIdx, newIdx] of Object.entries(mapExpected)) {
+    const raw = { schemaVersion: 3, started: true, eraIdx: Number(oldIdx) };
+    const h = WorldSim.hydrateWorld(raw);
+    assert.equal(h.schemaVersion, 4);
+    assert.equal(h.eraIdx, newIdx, `v3 eraIdx ${oldIdx} must migrate to ${newIdx}`);
+  }
+
+  // 2. Split outcomes, jumpedEras, era0ReturnIdx, timelineNodes, branches, missions, proactiveEraCleanNotified
+  const v3Complex = {
+    schemaVersion: 3,
+    started: true,
+    eraIdx: 0,
+    era0ReturnIdx: 4,
+    jumpedEras: [0, 1, 3],
+    carryOver: {
+      techDebt: 10,
+      auditRisk: 0,
+      shortcuts: ['e1-digest'],
+      eraOutcomes: { 'era-0': 'skipped', 'era-1': 'clean', 'era-2': 'debt', 'era-3': 'clean', 'era-4': 'clean' }
+    },
+    proactiveEraCleanNotified: { 1: true, 3: true, 4: true },
+    missions: [
+      { id: 'm-s0', scope: 'stage0', eraIdx: 0 },
+      { id: 'm-live-2', scope: 'live', eraIdx: 2 },
+      { id: 'm-live-4', scope: 'live', eraIdx: 4 }
+    ],
+    timelineNodes: [
+      { eraIdx: 1, eraId: 'era-1', outcome: 'clean', snapshot: { files: {}, carryOver: { eraOutcomes: { 'era-1': 'clean' } } } },
+      { eraIdx: 3, eraId: 'era-3', outcome: 'clean', snapshot: { files: {}, carryOver: { eraOutcomes: { 'era-1': 'clean', 'era-3': 'clean' } } } }
+    ],
+    timeline: {
+      activeId: 'main',
+      branches: [
+        { id: 'main', label: 'Main', parentId: null, forkEraIdx: null, nodes: [], head: null },
+        {
+          id: 'b2',
+          label: 'B2 · from Era 2',
+          parentId: 'main',
+          forkEraIdx: 2,
+          nodes: [{ eraIdx: 1, eraId: 'era-1', outcome: 'clean', snapshot: { files: {} } }],
+          head: {
+            world: { schemaVersion: 3, eraIdx: 4, jumpedEras: [2], carryOver: { eraOutcomes: { 'era-2': 'clean', 'era-3': 'debt' } } },
+            profile: { npcTrust: { maya: 80 }, npcMood: { maya: 'pleased' } }
+          }
+        }
+      ]
+    }
+  };
+  const m3 = WorldSim.hydrateWorld(v3Complex);
+  assert.equal(m3.era0ReturnIdx, 6, 'era0ReturnIdx 4 -> 6');
+  assert.deepEqual(m3.jumpedEras, [0, 1, 2, 4, 5], 'jumpedEras 1 -> [1,2] and 3 -> [4,5]');
+  assert.deepEqual(m3.carryOver.eraOutcomes, {
+    'era-0': 'skipped',
+    'era-1': 'clean', 'era-2': 'clean',
+    'era-3': 'debt',
+    'era-4': 'clean', 'era-5': 'clean',
+    'era-6': 'clean'
+  });
+  assert.deepEqual(m3.proactiveEraCleanNotified, { 1: true, 4: true, 6: true });
+  assert.equal(m3.missions[0].eraIdx, 0, 'stage0 mission stays 0');
+  assert.equal(m3.missions[1].eraIdx, 3, 'live mission 2 -> 3');
+  assert.equal(m3.missions[2].eraIdx, 6, 'live mission 4 -> 6');
+  assert.equal(m3.timelineNodes[0].eraIdx, 1);
+  assert.equal(m3.timelineNodes[1].eraIdx, 4);
+  assert.equal(m3.timelineNodes[1].eraId, 'era-4');
+  assert.deepEqual(m3.timelineNodes[1].snapshot.carryOver.eraOutcomes, { 'era-1': 'clean', 'era-2': 'clean', 'era-4': 'clean', 'era-5': 'clean' });
+  const b2 = m3.timeline.branches.find((b) => b.id === 'b2');
+  assert.equal(b2.forkEraIdx, 3, 'branch forkEraIdx 2 -> 3');
+  assert.equal(b2.head.world.schemaVersion, 4, 'parked branch head stamped v4');
+  assert.equal(b2.head.world.eraIdx, 6, 'parked branch head eraIdx 4 -> 6');
+  assert.deepEqual(b2.head.world.jumpedEras, [3]);
+  assert.deepEqual(b2.head.world.carryOver.eraOutcomes, { 'era-3': 'clean', 'era-4': 'debt', 'era-5': 'debt' });
+
+  // 3. Idempotent on already-v4 saves & clamps out-of-range eraIdx
+  const again = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(m3)));
+  assert.equal(again.era0ReturnIdx, 6);
+  assert.deepEqual(again.jumpedEras, [0, 1, 2, 4, 5]);
+  assert.equal(WorldSim.hydrateWorld({ schemaVersion: 4, eraIdx: 99 }).eraIdx, 7, 'v4 eraIdx clamps to 7');
+
+  // 4. Chained v1 -> v4 migration (no schemaVersion, old 0-based eraIdx=2 means old Era 3 -> new Era 4)
+  const v1 = { started: true, eraIdx: 2, missions: [{ id: 'm1', scope: 'live', eraIdx: 2 }], timelineNodes: [{ eraIdx: 1 }] };
+  const m1 = WorldSim.hydrateWorld(v1);
+  assert.equal(m1.schemaVersion, 4);
+  assert.equal(m1.eraIdx, 4, 'v1 eraIdx 2 (old Era 3) -> v2/3 eraIdx 3 -> v4 eraIdx 4');
+  assert.equal(m1.missions[0].eraIdx, 4);
+  assert.equal(m1.timelineNodes[0].eraIdx, 3, 'v1 node eraIdx 1 (old Era 2) -> v2/3 2 -> v4 3');
+
+  // 5. Checkpoints migration & 8-Era Codex unlocks
+  State.resetAll();
+  State.importSave(JSON.stringify({
+    version: 2,
+    xp: 500,
+    world: { schemaVersion: 3, started: true, eraIdx: 5, carryOver: { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: { 'era-1': 'clean', 'era-5': 'clean' } } },
+    checkpoints: [
+      { id: 'cp-old', label: 'Old E4', mode: 'manual', eraIdx: 4, eraTitle: 'Era 4 · Enterprise Reckoning', snapshot: { xp: 400, world: { schemaVersion: 3, started: true, eraIdx: 4 } } }
+    ]
+  }));
+  const stAfter = State.get();
+  assert.equal(stAfter.world.eraIdx, 7);
+  assert.equal(stAfter.checkpoints[0].eraIdx, 6, 'Checkpoint eraIdx 4 must migrate to 6');
+  assert.equal(stAfter.checkpoints[0].snapshot.world.eraIdx, 6, 'Checkpoint snapshot world eraIdx must migrate to 6');
+  assert.ok(stAfter.profile.unlockedCodex.includes('entry-ch1-linux'), 'era-1 unlocks entry-ch1-linux');
+  assert.ok(stAfter.profile.unlockedCodex.includes('entry-ch2-k8s'), 'migrated era-2 unlocks entry-ch2-k8s');
+  assert.ok(stAfter.profile.unlockedCodex.includes('entry-ch10-capstone'), 'migrated era-7 unlocks entry-ch10-capstone');
+  assert.ok(stAfter.profile.unlockedBadges.includes('zero-downtime'), 'clean era-7 unlocks zero-downtime badge');
+  State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
