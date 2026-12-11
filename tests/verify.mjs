@@ -5706,6 +5706,14 @@ check('F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC 
   A.State.resetAll();
 });
 
+check('Cozy painted floor assets exist and are non-empty PNGs', () => {
+  for (const rel of ['assets/scenes/floor-cozy-loft.png', 'assets/scenes/floor-cozy-era0.png']) {
+    const abs = path.join(ROOT, rel);
+    assert.equal(fs.existsSync(abs), true, `Missing floor asset: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 10000, `Floor asset too small: ${rel}`);
+  }
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
