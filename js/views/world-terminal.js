@@ -241,6 +241,7 @@
         AIPE.Sound && AIPE.Sound.pass();
         if (res.justBuilt) {
           AIPE.WorldNav && AIPE.WorldNav.ensurePlayerUnstuck && AIPE.WorldNav.ensurePlayerUnstuck(world);
+          AIPE.WorldCanvas && AIPE.WorldCanvas.triggerJuice && AIPE.WorldCanvas.triggerJuice('fix', 165, 165, 'ONLINE!');
           AIPE.toast && AIPE.toast('Built ' + res.comp.shortName + '! Step back to the floor to see it online.', 'success');
         }
       } else {
@@ -251,6 +252,7 @@
         AIPE.State.adjustTrust(res.alertNpc, res.trustDelta, 'urgent');
       }
       if (res.capturedEvidence && res.capturedEvidence.length) {
+        AIPE.WorldCanvas && AIPE.WorldCanvas.triggerJuice && AIPE.WorldCanvas.triggerJuice('evidence', 165, 165, '+EVIDENCE');
         AIPE.toast && AIPE.toast('Captured Evidence: ' + res.capturedEvidence[0].title, 'info');
       }
       AIPE.Sound && AIPE.Sound.terminalKey();
@@ -272,6 +274,9 @@
     if (!e || !e.target || e.target.id !== 'world-shell-input') return false;
     var termCtx = e.target.getAttribute('data-context') || world.activeStation || 'desk';
     var sess = getTermSession();
+    if (AIPE.Sound && AIPE.Sound.keyThock && e.key && ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].indexOf(e.key) === -1) {
+      AIPE.Sound.keyThock(e.key === 'Enter' || e.key === ' ' || e.key === 'Backspace');
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       runCommand(world, termCtx, e.target.value, ctx);

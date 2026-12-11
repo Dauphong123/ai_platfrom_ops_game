@@ -5769,6 +5769,31 @@ check('WorldCanvas computes panic tiers, caps VFX particles <= 120, and renders 
   WorldCanvas.frame(stubCanvas, { eraIdx: 2, started: true, playerPos: { x: 220, y: 260 }, metrics: { burnRate: 9 }, activeFaults: [] }, 0.05);
 });
 
+check('updateHud syncs data-panic-tier and Sound urgency without altering game logic', () => {
+  const { ctx } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  const docAttrs = {};
+  const origSetAttr = ctx.document.documentElement.setAttribute;
+  ctx.document.documentElement.setAttribute = (k, v) => {
+    docAttrs[k] = v;
+    if (origSetAttr) origSetAttr.call(ctx.document.documentElement, k, v);
+  };
+  const st = A.State.get();
+  st.world.started = true;
+  st.world.eraIdx = 2;
+  st.world.lockdown = false;
+  st.errorBudget = 100;
+  st.world.metrics.burnRate = 1.0;
+  A.App.updateHud();
+  assert.equal(docAttrs['data-panic-tier'], 'calm');
+
+  st.world.lockdown = true;
+  A.App.updateHud();
+  assert.equal(docAttrs['data-panic-tier'], 'panic');
+  assert.equal(A.Sound.getConfig().urgency, 1);
+  A.State.resetAll();
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

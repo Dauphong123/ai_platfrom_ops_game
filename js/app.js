@@ -9,6 +9,20 @@
   var lastHudTheme = null;
   var lastHudSoundIcon = null;
   var kbBtnRendered = false;
+  var lastHudTtft = null;
+  var lastHudBudget = null;
+
+  function flashMetricEl(el) {
+    if (!el || !el.classList || typeof el.classList.add !== 'function') return;
+    el.classList.add('is-metric-flash');
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () {
+        if (el.classList && typeof el.classList.remove === 'function') {
+          el.classList.remove('is-metric-flash');
+        }
+      }, 450);
+    }
+  }
 
   var KEYBIND_META = [
     { id: 'moveUp', label: 'Walk Up (Arrow Up always works too)' },
@@ -117,6 +131,8 @@
         var gwOn = world.academyBuild && world.academyBuild['s0-gateway'] && world.academyBuild['s0-gateway'].built;
         ttftEl.textContent = gwOn ? '240 ms' : '-- ms';
       } else if (typeof wm.ttftMs === 'number') {
+        if (lastHudTtft !== null && wm.ttftMs < lastHudTtft) flashMetricEl(ttftEl);
+        lastHudTtft = wm.ttftMs;
         ttftEl.textContent = wm.ttftMs + ' ms';
       }
     }
@@ -138,7 +154,11 @@
     }
     if (xpEl) xpEl.textContent = 'Lv ' + AIPE.State.getLevel(st.xp).num + ' · ' + st.xp + ' XP';
     if (trustEl) trustEl.textContent = AIPE.State.getTeamTrust(st) + '%';
-    if (budgetEl) budgetEl.textContent = st.errorBudget.toFixed(1) + '%';
+    if (budgetEl) {
+      if (lastHudBudget !== null && st.errorBudget > lastHudBudget) flashMetricEl(budgetEl);
+      lastHudBudget = st.errorBudget;
+      budgetEl.textContent = st.errorBudget.toFixed(1) + '%';
+    }
 
     if (burnEl) {
       var burnRate = wm.burnRate || 0;
@@ -191,9 +211,19 @@
     }
 
     var incActive = isIncidentActive(st);
+    var panicLevel = (AIPE.WorldCanvas && AIPE.WorldCanvas.computePanicLevel)
+      ? AIPE.WorldCanvas.computePanicLevel(world, st)
+      : (incActive ? 1 : 0);
+    var panicTier = (AIPE.WorldCanvas && AIPE.WorldCanvas.getPanicTier)
+      ? AIPE.WorldCanvas.getPanicTier(panicLevel)
+      : (incActive ? 'panic' : 'calm');
     document.documentElement.setAttribute('data-incident', incActive ? 'true' : 'false');
+    document.documentElement.setAttribute('data-panic-tier', panicTier);
     if (AIPE.Sound && AIPE.Sound.setAmbientMode) {
       AIPE.Sound.setAmbientMode(incActive ? 'incident' : 'normal');
+    }
+    if (AIPE.Sound && AIPE.Sound.setUrgency) {
+      AIPE.Sound.setUrgency(panicLevel);
     }
 
     applyTheme(st.prefs.theme);

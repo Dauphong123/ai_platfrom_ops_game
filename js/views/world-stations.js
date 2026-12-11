@@ -403,6 +403,7 @@
       if (AIPE.WorldSim.recoverLockdown(world, AIPE.State)) {
         AIPE.State.save();
         AIPE.Sound && AIPE.Sound.checkpoint();
+        AIPE.WorldCanvas && AIPE.WorldCanvas.triggerJuice && AIPE.WorldCanvas.triggerJuice('fix', 155, 375, 'LOCKDOWN LIFTED');
         ctx.renderStationOnly();
       }
       return true;
@@ -412,6 +413,7 @@
       if (shipRes.ok) {
         AIPE.State.saveCheckpoint('Era ' + world.eraIdx + (shipRes.endingId ? ' Finale' : ' Transition'), 'auto');
         AIPE.Sound && AIPE.Sound.rankUp();
+        AIPE.WorldCanvas && AIPE.WorldCanvas.triggerJuice && AIPE.WorldCanvas.triggerJuice('ship', 794, 344, 'ERA SHIPPED!');
         if (shipRes.rankChange && AIPE.toast) {
           AIPE.toast('Promoted to ' + AIPE.State.getCareerTitle(), 'accent');
         }
