@@ -5794,6 +5794,14 @@ check('updateHud syncs data-panic-tier and Sound urgency without altering game l
   A.State.resetAll();
 });
 
+check('styles.css includes warm frosted-glass, panic-tier tokens, metric flash, and reduced-motion rules', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  assert.ok(css.includes("data-panic-tier='panic'"), 'Missing panic-tier dark styling');
+  assert.ok(css.includes('backdrop-filter'), 'Missing frosted-glass backdrop-filter');
+  assert.ok(css.includes('.is-metric-flash'), 'Missing .is-metric-flash styling');
+  assert.ok(css.includes('prefers-reduced-motion'), 'Missing prefers-reduced-motion rule');
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

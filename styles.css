@@ -1,54 +1,54 @@
 :root {
-  --bg: #12141a;
-  --surface: #1a1d24;
-  --surface-2: #222631;
-  --border: #2c3240;
-  --border-strong: #3b4356;
-  --fg: #f0ede6;
-  --muted: #9fa7b8;
+  --bg: #171216;
+  --surface: rgba(30, 24, 29, 0.88);
+  --surface-2: rgba(42, 33, 40, 0.92);
+  --border: rgba(251, 191, 36, 0.22);
+  --border-strong: rgba(251, 191, 36, 0.38);
+  --fg: #fdf6ec;
+  --muted: #cfc4b8;
   --accent: #f09a2b;
-  --accent-ink: #12141a;
-  --accent-soft: rgba(240, 154, 43, 0.14);
+  --accent-ink: #171216;
+  --accent-soft: rgba(240, 154, 43, 0.16);
   --cyan: #38bdf8;
-  --cyan-soft: rgba(56, 189, 248, 0.13);
+  --cyan-soft: rgba(56, 189, 248, 0.14);
   --ok: #3ec483;
-  --ok-soft: rgba(62, 196, 131, 0.14);
+  --ok-soft: rgba(62, 196, 131, 0.15);
   --err: #e85950;
-  --err-soft: rgba(232, 89, 80, 0.15);
-  --term-bg: #0c0e13;
-  --term-fg: #d9e2ec;
-  --shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+  --err-soft: rgba(232, 89, 80, 0.16);
+  --term-bg: #100c0f;
+  --term-fg: #f3ece2;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
   --font-sans: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 html[data-theme='light'] {
-  --bg: #f4f1ea;
-  --surface: #ffffff;
-  --surface-2: #ebe6dc;
-  --border: #d6cfc2;
-  --border-strong: #b9b0a0;
-  --fg: #181a1f;
-  --muted: #5c574d;
-  --accent: #b8670a;
+  --bg: #f6efe4;
+  --surface: rgba(255, 250, 242, 0.90);
+  --surface-2: rgba(243, 232, 217, 0.94);
+  --border: #d5c6b3;
+  --border-strong: #b49f86;
+  --fg: #1f1916;
+  --muted: #574c42;
+  --accent: #b45309;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(184, 103, 10, 0.12);
+  --accent-soft: rgba(180, 83, 9, 0.12);
   --cyan: #0369a1;
   --cyan-soft: rgba(3, 105, 161, 0.10);
-  --ok: #17794a;
-  --ok-soft: rgba(23, 121, 74, 0.12);
-  --err: #b82b23;
-  --err-soft: rgba(184, 43, 35, 0.12);
-  --term-bg: #16181f;
-  --term-fg: #ebe8df;
-  --shadow: 0 8px 22px rgba(24, 26, 31, 0.08);
+  --ok: #15803d;
+  --ok-soft: rgba(21, 128, 61, 0.12);
+  --err: #b91c1c;
+  --err-soft: rgba(185, 28, 28, 0.12);
+  --term-bg: #1c1619;
+  --term-fg: #f5ede3;
+  --shadow: 0 8px 24px rgba(31, 25, 22, 0.08);
 }
 
 html[data-incident='true'] {
   --accent: #e85950;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(232, 89, 80, 0.16);
-  --border-strong: #633438;
+  --accent-soft: rgba(232, 89, 80, 0.18);
+  --border-strong: #7c353b;
 }
 
 *,
@@ -5981,4 +5981,72 @@ html[data-theme='light'] .timeline-node {
 .code-lab-slot {
   display: grid;
   gap: 4px;
+}
+
+/* Cozy Berlin Dusk Frosted-Glass & Panic-Tier Theme */
+html[data-theme='dark'][data-panic-tier='urgent'] {
+  --bg: #160f14;
+  --surface: rgba(34, 21, 25, 0.90);
+  --border: rgba(245, 158, 11, 0.36);
+  --border-strong: rgba(245, 158, 11, 0.58);
+}
+
+html[data-theme='dark'][data-panic-tier='panic'] {
+  --bg: #0f070a;
+  --surface: rgba(24, 9, 13, 0.92);
+  --surface-2: rgba(36, 12, 18, 0.95);
+  --border: rgba(248, 113, 113, 0.45);
+  --border-strong: rgba(248, 113, 113, 0.72);
+  --accent: #f87171;
+  --accent-ink: #1a070b;
+}
+
+html[data-theme='light'][data-panic-tier='urgent'] {
+  --border-strong: #d97706;
+  --accent: #b45309;
+}
+
+html[data-theme='light'][data-panic-tier='panic'] {
+  --border: #fca5a5;
+  --border-strong: #dc2626;
+  --accent: #b91c1c;
+  --accent-ink: #ffffff;
+}
+
+.topbar,
+.floor-hud-pill,
+.mission-rail,
+.station-popup,
+.phone-panel,
+.term-popup-inner {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.mission-focus-card {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.hud-val {
+  transition: color 0.25s ease, transform 0.25s ease, text-shadow 0.25s ease;
+}
+
+.hud-val.is-metric-flash {
+  color: var(--ok);
+  text-shadow: 0 0 12px rgba(62, 196, 131, 0.45);
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
