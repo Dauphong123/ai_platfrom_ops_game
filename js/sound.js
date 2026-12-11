@@ -4,11 +4,15 @@
 
   var ctx = null;
   var masterGain = null;
+  var reverbNode = null;
+  var noiseBuffer = null;
   var ambientState = {
     enabled: false,
     mode: 'normal', // 'normal' | 'incident'
+    urgency: 0,
     nodes: [],
-    gainNode: null
+    gainNode: null,
+    timer: null
   };
   var localPrefs = {
     volume: 0.7,
@@ -33,6 +37,35 @@
     };
   }
 
+  function buildImpulse(c, seconds, decay) {
+    var rate = c.sampleRate || 44100;
+    var len = Math.max(1, Math.floor(rate * seconds));
+    var buf = c.createBuffer(2, len, rate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      }
+    }
+    return buf;
+  }
+
+  function buildNoiseBuffer(c) {
+    var rate = c.sampleRate || 44100;
+    var len = Math.max(1, rate * 2);
+    var buf = c.createBuffer(1, len, rate);
+    var nd = buf.getChannelData(0);
+    var b0 = 0, b1 = 0, b2 = 0;
+    for (var i = 0; i < len; i++) {
+      var w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.950 * b2 + w * 0.048;
+      nd[i] = (b0 + b1 + b2 + w * 0.16) * 0.5;
+    }
+    return buf;
+  }
+
   function getContext() {
     if (typeof window === 'undefined') return null;
     if (ctx) return ctx;
@@ -43,6 +76,15 @@
       masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(getPrefs().volume, ctx.currentTime);
       masterGain.connect(ctx.destination);
+      if (typeof ctx.createConvolver === 'function') {
+        reverbNode = ctx.createConvolver();
+        reverbNode.buffer = buildImpulse(ctx, 1.8, 2.8);
+        var revGain = ctx.createGain();
+        revGain.gain.setValueAtTime(0.28, ctx.currentTime);
+        reverbNode.connect(revGain);
+        revGain.connect(masterGain);
+      }
+      noiseBuffer = buildNoiseBuffer(ctx);
       return ctx;
     } catch (e) {
       return null;
@@ -70,26 +112,49 @@
     return p.sound && p.volume > 0;
   }
 
-  function tone(freq, duration, type, gainVal, delay) {
-    if (!isEnabled()) return;
-    var c = ensureRunningContext();
-    if (!c || !masterGain) return;
-    var now = c.currentTime + (delay || 0);
-    var dur = duration || 0.08;
-    var osc = c.createOscillator();
-    var g = c.createGain();
-    osc.type = type || 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainVal || 0.06), now + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g);
-    g.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + dur + 0.025);
+  function connectWet(node) {
+    if (!node || !masterGain) return;
+    node.connect(masterGain);
+    if (reverbNode) node.connect(reverbNode);
+  }
+
+  function fmRhodes(c, dest, freq, startTime, dur, vel, useReverb) {
+    var car = c.createOscillator();
+    var mod = c.createOscillator();
+    var mg = c.createGain();
+    var env = c.createGain();
+    car.type = 'sine';
+    mod.type = 'sine';
+    car.frequency.setValueAtTime(freq, startTime);
+    mod.frequency.setValueAtTime(freq * 2, startTime);
+    mg.gain.setValueAtTime(freq * 0.62, startTime);
+    mg.gain.exponentialRampToValueAtTime(1.0, startTime + Math.min(0.35, dur));
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, vel || 0.1), startTime + 0.022);
+    env.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
+
+    mod.connect(mg);
+    mg.connect(car.frequency);
+    car.connect(env);
+    if (dest) {
+      env.connect(dest);
+    } else if (useReverb) {
+      connectWet(env);
+    } else if (masterGain) {
+      env.connect(masterGain);
+    }
+    car.start(startTime);
+    mod.start(startTime);
+    car.stop(startTime + dur + 0.05);
+    mod.stop(startTime + dur + 0.05);
   }
 
   function stopAmbientNodes() {
+    if (ambientState.timer) {
+      clearInterval(ambientState.timer);
+      ambientState.timer = null;
+    }
     var c = ctx;
     if (ambientState.gainNode && c) {
       try {
@@ -121,75 +186,135 @@
     if (!c || !masterGain) return;
 
     try {
-      var ambGain = c.createGain();
-      var filter = c.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(ambientState.mode === 'incident' ? 320 : 420, c.currentTime);
+      var now = c.currentTime;
+      var bus = c.createGain();
+      bus.gain.setValueAtTime(0.0001, now);
+      bus.gain.linearRampToValueAtTime(0.24, now + 0.45);
 
-      ambGain.gain.setValueAtTime(0.0001, c.currentTime);
-      var targetGain = ambientState.mode === 'incident' ? 0.045 : 0.032;
-      ambGain.gain.setTargetAtTime(targetGain, c.currentTime, 0.35);
+      var lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1850, now);
+      bus.connect(lp);
+      connectWet(lp);
 
-      filter.connect(ambGain);
-      ambGain.connect(masterGain);
+      var nodes = [bus, lp];
 
-      var nodes = [filter, ambGain];
-
-      if (ambientState.mode === 'incident') {
-        var subOsc = c.createOscillator();
-        subOsc.type = 'sawtooth';
-        subOsc.frequency.setValueAtTime(73.42, c.currentTime); // D2 subtle tension
-
-        var pulseOsc = c.createOscillator();
-        pulseOsc.type = 'triangle';
-        pulseOsc.frequency.setValueAtTime(110.0, c.currentTime); // A2
-
-        var lfo = c.createOscillator();
-        lfo.type = 'sine';
-        lfo.frequency.setValueAtTime(1.2, c.currentTime); // gentle 1.2 Hz war-room pulse
-        var lfoGain = c.createGain();
-        lfoGain.gain.setValueAtTime(140, c.currentTime);
-
-        lfo.connect(lfoGain);
-        lfoGain.connect(filter.frequency);
-        subOsc.connect(filter);
-        pulseOsc.connect(filter);
-
-        subOsc.start();
-        pulseOsc.start();
-        lfo.start();
-        nodes.push(subOsc, pulseOsc, lfo, lfoGain);
-      } else {
-        var padA = c.createOscillator();
-        padA.type = 'sine';
-        padA.frequency.setValueAtTime(110.0, c.currentTime); // A2 warm studio drone
-
-        var padB = c.createOscillator();
-        padB.type = 'triangle';
-        padB.frequency.setValueAtTime(164.81, c.currentTime); // E3 fifth
-
-        var lfoNormal = c.createOscillator();
-        lfoNormal.type = 'sine';
-        lfoNormal.frequency.setValueAtTime(0.18, c.currentTime);
-        var lfoNormalGain = c.createGain();
-        lfoNormalGain.gain.setValueAtTime(60, c.currentTime);
-
-        lfoNormal.connect(lfoNormalGain);
-        lfoNormalGain.connect(filter.frequency);
-        padA.connect(filter);
-        padB.connect(filter);
-
-        padA.start();
-        padB.start();
-        lfoNormal.start();
-        nodes.push(padA, padB, lfoNormal, lfoNormalGain);
+      if (noiseBuffer) {
+        var air = c.createBufferSource();
+        air.buffer = noiseBuffer;
+        air.loop = true;
+        var abp = c.createBiquadFilter();
+        abp.type = 'bandpass';
+        abp.frequency.setValueAtTime(460, now);
+        abp.Q.setValueAtTime(0.6, now);
+        var ag = c.createGain();
+        ag.gain.setValueAtTime(0.032, now);
+        air.connect(abp);
+        abp.connect(ag);
+        ag.connect(bus);
+        air.start(now);
+        nodes.push(air, abp, ag);
       }
 
-      ambientState.gainNode = ambGain;
+      var cozyProg = [
+        { root: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 493.88] },
+        { root: 87.31,  notes: [174.61, 220.00, 261.63, 329.63, 392.00] },
+        { root: 73.42,  notes: [146.83, 220.00, 261.63, 329.63, 349.23] },
+        { root: 82.41,  notes: [164.81, 220.00, 246.94, 293.66, 392.00] }
+      ];
+      var incProg = [
+        { root: 73.42, notes: [146.83, 174.61, 220.00, 261.63] },
+        { root: 69.30, notes: [138.59, 174.61, 207.65, 261.63] }
+      ];
+
+      var step = 0;
+      var tickGroove = function () {
+        if (!ambientState.enabled || !isEnabled() || !ctx) {
+          stopAmbientNodes();
+          return;
+        }
+        var t = c.currentTime;
+        var beat = step % 8;
+        var bar = Math.floor(step / 8);
+        var isInc = ambientState.mode === 'incident' || ambientState.urgency >= 0.5;
+        var isFull = ambientState.urgency >= 0.8;
+        var prog = isInc ? incProg : cozyProg;
+        var cur = prog[bar % prog.length];
+        step++;
+
+        if (beat === 0) {
+          cur.notes.forEach(function (f, ni) {
+            fmRhodes(c, bus, f, t + ni * 0.025, 2.0, isInc ? 0.068 : 0.1, false);
+          });
+        }
+        if (beat === 0 || beat === 3 || beat === 4 || beat === 6) {
+          var b = c.createOscillator();
+          var bg = c.createGain();
+          b.type = isInc ? 'triangle' : 'sine';
+          b.frequency.setValueAtTime(beat === 6 ? cur.root * 1.122 : cur.root, t);
+          bg.gain.setValueAtTime(0.0001, t);
+          bg.gain.linearRampToValueAtTime(isFull ? 0.24 : 0.2, t + 0.015);
+          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+          b.connect(bg);
+          bg.connect(bus);
+          b.start(t);
+          b.stop(t + 0.38);
+        }
+        if (beat === 0 || (isInc && beat === 1) || (isFull && (beat === 4 || beat === 5)) || (!isFull && beat === 4)) {
+          var k = c.createOscillator();
+          var kg = c.createGain();
+          k.type = 'sine';
+          k.frequency.setValueAtTime(isInc ? 95 : 112, t);
+          k.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+          kg.gain.setValueAtTime(0.0001, t);
+          kg.gain.linearRampToValueAtTime(isFull ? 0.22 : 0.16, t + 0.005);
+          kg.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          k.connect(kg);
+          kg.connect(bus);
+          k.start(t);
+          k.stop(t + 0.14);
+        }
+        if (noiseBuffer && (beat === 2 || beat === 6)) {
+          var sn = c.createBufferSource();
+          sn.buffer = noiseBuffer;
+          var sbp = c.createBiquadFilter();
+          sbp.type = 'bandpass';
+          sbp.frequency.setValueAtTime(1750, t);
+          sbp.Q.setValueAtTime(0.8, t);
+          var sg = c.createGain();
+          sg.gain.setValueAtTime(0.0001, t);
+          sg.gain.linearRampToValueAtTime(0.05, t + 0.004);
+          sg.gain.exponentialRampToValueAtTime(0.0005, t + 0.085);
+          sn.connect(sbp);
+          sbp.connect(sg);
+          sg.connect(bus);
+          sn.start(t);
+          sn.stop(t + 0.1);
+        }
+        if (noiseBuffer && beat % 2 === 1) {
+          var ht = c.createBufferSource();
+          ht.buffer = noiseBuffer;
+          var hhp = c.createBiquadFilter();
+          hhp.type = 'highpass';
+          hhp.frequency.setValueAtTime(5400, t);
+          var hg = c.createGain();
+          hg.gain.setValueAtTime(0.0001, t);
+          hg.gain.linearRampToValueAtTime(0.022, t + 0.003);
+          hg.gain.exponentialRampToValueAtTime(0.0005, t + 0.04);
+          ht.connect(hhp);
+          hhp.connect(hg);
+          hg.connect(bus);
+          ht.start(t);
+          ht.stop(t + 0.05);
+        }
+      };
+
+      tickGroove();
+      ambientState.timer = setInterval(tickGroove, 260);
+      ambientState.gainNode = bus;
       ambientState.nodes = nodes;
     } catch (e) {
-      ambientState.nodes = [];
-      ambientState.gainNode = null;
+      stopAmbientNodes();
     }
   }
 
@@ -218,12 +343,16 @@
 
   function setAmbientMode(mode) {
     var nextMode = mode === 'incident' ? 'incident' : 'normal';
-    var changed = ambientState.mode !== nextMode;
     ambientState.mode = nextMode;
-    if (changed && ambientState.enabled && isEnabled()) {
-      startAmbientNodes();
-    }
     return ambientState.mode;
+  }
+
+  function setUrgency(level) {
+    var n = Number(level);
+    if (!isFinite(n)) n = 0;
+    var clamped = Math.max(0, Math.min(1, n));
+    ambientState.urgency = clamped;
+    return clamped;
   }
 
   function setAmbientEnabled(enabled) {
@@ -264,51 +393,207 @@
       sound: p.sound,
       volume: p.volume,
       ambient: ambientState.enabled,
-      ambientMode: ambientState.mode
+      ambientMode: ambientState.mode,
+      urgency: ambientState.urgency
     };
+  }
+
+  function keyThock(isHeavy) {
+    if (!isEnabled()) return;
+    var c = ensureRunningContext();
+    if (!c || !masterGain) return;
+    var t = c.currentTime;
+    var heavy = !!isHeavy;
+
+    if (noiseBuffer) {
+      var ns = c.createBufferSource();
+      ns.buffer = noiseBuffer;
+      var bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime((heavy ? 680 : 980) + Math.random() * 190, t);
+      bp.Q.setValueAtTime(1.7, t);
+      var ng = c.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.linearRampToValueAtTime(heavy ? 0.16 : 0.12, t + 0.003);
+      ng.gain.exponentialRampToValueAtTime(0.0005, t + 0.036);
+      ns.connect(bp);
+      bp.connect(ng);
+      ng.connect(masterGain);
+      ns.start(t);
+      ns.stop(t + 0.045);
+    }
+
+    var body = c.createOscillator();
+    var bg = c.createGain();
+    body.type = 'sine';
+    body.frequency.setValueAtTime((heavy ? 135 : 185) + Math.random() * 24, t);
+    body.frequency.exponentialRampToValueAtTime(82, t + 0.036);
+    bg.gain.setValueAtTime(0.0001, t);
+    bg.gain.linearRampToValueAtTime(heavy ? 0.18 : 0.14, t + 0.004);
+    bg.gain.exponentialRampToValueAtTime(0.0005, t + 0.048);
+    body.connect(bg);
+    bg.connect(masterGain);
+    body.start(t);
+    body.stop(t + 0.055);
+  }
+
+  function footstep() {
+    if (!isEnabled()) return;
+    var c = ensureRunningContext();
+    if (!c || !masterGain) return;
+    var t = c.currentTime;
+
+    if (noiseBuffer) {
+      var fs = c.createBufferSource();
+      fs.buffer = noiseBuffer;
+      var flp = c.createBiquadFilter();
+      flp.type = 'lowpass';
+      flp.frequency.setValueAtTime(460 + Math.random() * 110, t);
+      var fg = c.createGain();
+      fg.gain.setValueAtTime(0.0001, t);
+      fg.gain.linearRampToValueAtTime(0.08, t + 0.006);
+      fg.gain.exponentialRampToValueAtTime(0.0005, t + 0.065);
+      fs.connect(flp);
+      flp.connect(fg);
+      fg.connect(masterGain);
+      fs.start(t);
+      fs.stop(t + 0.075);
+    }
+
+    var th = c.createOscillator();
+    var tg = c.createGain();
+    th.type = 'sine';
+    th.frequency.setValueAtTime(105 + Math.random() * 18, t);
+    th.frequency.exponentialRampToValueAtTime(52, t + 0.055);
+    tg.gain.setValueAtTime(0.0001, t);
+    tg.gain.linearRampToValueAtTime(0.09, t + 0.005);
+    tg.gain.exponentialRampToValueAtTime(0.0005, t + 0.065);
+    th.connect(tg);
+    tg.connect(masterGain);
+    th.start(t);
+    th.stop(t + 0.075);
+  }
+
+  function playSoftAlert(highPitch) {
+    if (!isEnabled()) return;
+    var c = ensureRunningContext();
+    if (!c || !masterGain) return;
+    var t = c.currentTime;
+    var fStart = highPitch ? 520 : 245;
+    var fEnd = highPitch ? 390 : 170;
+    [0, 0.17].forEach(function (off) {
+      var o = c.createOscillator();
+      var lp = c.createBiquadFilter();
+      var g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(fStart, t + off);
+      o.frequency.exponentialRampToValueAtTime(fEnd, t + off + 0.12);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(highPitch ? 1100 : 640, t + off);
+      g.gain.setValueAtTime(0.0001, t + off);
+      g.gain.linearRampToValueAtTime(0.14, t + off + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + off + 0.16);
+      o.connect(lp);
+      lp.connect(g);
+      connectWet(g);
+      o.start(t + off);
+      o.stop(t + off + 0.18);
+    });
   }
 
   var Sound = {
     click: function () {
-      tone(540, 0.045, 'triangle', 0.035, 0);
+      if (!isEnabled()) return;
+      var c = ensureRunningContext();
+      if (!c || !masterGain) return;
+      var t = c.currentTime;
+      var o = c.createOscillator();
+      var g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(620, t);
+      o.frequency.exponentialRampToValueAtTime(420, t + 0.032);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
+      o.connect(g);
+      connectWet(g);
+      o.start(t);
+      o.stop(t + 0.055);
     },
     slackPing: function () {
-      tone(660, 0.075, 'sine', 0.045, 0);
-      tone(880, 0.11, 'sine', 0.04, 0.065);
+      if (!isEnabled()) return;
+      var c = ensureRunningContext();
+      if (!c || !masterGain) return;
+      var t = c.currentTime;
+      [659.25, 880.00].forEach(function (freq, i) {
+        fmRhodes(c, null, freq, t + i * 0.065, 0.24, 0.1, true);
+      });
     },
     terminalKey: function () {
-      tone(340, 0.03, 'square', 0.018, 0);
+      keyThock(false);
     },
+    keyThock: keyThock,
+    footstep: footstep,
     alarm: function () {
-      tone(440, 0.12, 'sawtooth', 0.038, 0);
-      tone(311.13, 0.14, 'sawtooth', 0.038, 0.14);
+      playSoftAlert(false);
     },
     pager: function () {
-      tone(880, 0.08, 'square', 0.03, 0);
-      tone(880, 0.08, 'square', 0.03, 0.12);
+      playSoftAlert(true);
     },
     pass: function () {
-      tone(523.25, 0.09, 'triangle', 0.055, 0);
-      tone(659.25, 0.13, 'triangle', 0.055, 0.07);
+      if (!isEnabled()) return;
+      var c = ensureRunningContext();
+      if (!c || !masterGain) return;
+      var t = c.currentTime;
+      [392.00, 493.88, 587.33, 739.99].forEach(function (freq, i) {
+        fmRhodes(c, null, freq, t + i * 0.055, 0.45, 0.11, true);
+      });
     },
     fail: function () {
-      tone(190, 0.12, 'sawtooth', 0.04, 0);
-      tone(145, 0.16, 'sawtooth', 0.035, 0.09);
+      if (!isEnabled()) return;
+      var c = ensureRunningContext();
+      if (!c || !masterGain) return;
+      var t = c.currentTime;
+      [220, 165].forEach(function (freq, i) {
+        var o = c.createOscillator();
+        var lp = c.createBiquadFilter();
+        var g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, t + i * 0.09);
+        o.frequency.exponentialRampToValueAtTime(freq * 0.82, t + i * 0.09 + 0.12);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(520, t + i * 0.09);
+        g.gain.setValueAtTime(0.0001, t + i * 0.09);
+        g.gain.linearRampToValueAtTime(0.11, t + i * 0.09 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + i * 0.09 + 0.15);
+        o.connect(lp);
+        lp.connect(g);
+        connectWet(g);
+        o.start(t + i * 0.09);
+        o.stop(t + i * 0.09 + 0.17);
+      });
     },
     checkpoint: function () {
-      tone(523.25, 0.09, 'triangle', 0.05, 0);
-      tone(659.25, 0.09, 'triangle', 0.05, 0.08);
-      tone(783.99, 0.11, 'triangle', 0.055, 0.16);
-      tone(1046.5, 0.22, 'sine', 0.06, 0.24);
+      if (!isEnabled()) return;
+      var c = ensureRunningContext();
+      if (!c || !masterGain) return;
+      var t = c.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, i) {
+        fmRhodes(c, null, freq, t + i * 0.075, 0.42, 0.1, true);
+      });
     },
     rankUp: function () {
-      tone(523.25, 0.11, 'triangle', 0.06, 0);
-      tone(659.25, 0.11, 'triangle', 0.06, 0.09);
-      tone(783.99, 0.14, 'triangle', 0.065, 0.18);
-      tone(1046.5, 0.26, 'triangle', 0.07, 0.27);
+      if (!isEnabled()) return;
+      var c = ensureRunningContext();
+      if (!c || !masterGain) return;
+      var t = c.currentTime;
+      [261.63, 329.63, 392.00, 493.88, 587.33, 783.99].forEach(function (freq, i) {
+        fmRhodes(c, null, freq, t + i * 0.07, 0.72, 0.11, true);
+      });
     },
     setVolume: setVolume,
     setAmbientMode: setAmbientMode,
+    setUrgency: setUrgency,
     setAmbientEnabled: setAmbientEnabled,
     syncWithPrefs: syncWithPrefs,
     getConfig: getConfig

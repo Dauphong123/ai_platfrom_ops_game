@@ -5714,6 +5714,29 @@ check('Cozy painted floor assets exist and are non-empty PNGs', () => {
   }
 });
 
+check('Sound exposes cozy foley & urgency APIs and handles NaN/muted/headless safely', () => {
+  assert.equal(typeof Sound.keyThock, 'function');
+  assert.equal(typeof Sound.footstep, 'function');
+  assert.equal(typeof Sound.setUrgency, 'function');
+  assert.equal(Sound.setUrgency(NaN), 0);
+  assert.equal(Sound.setUrgency(-0.5), 0);
+  assert.equal(Sound.setUrgency(2.4), 1);
+  assert.equal(Sound.getConfig().urgency, 1);
+  assert.equal(Sound.setUrgency(0.25), 0.25);
+
+  const prevVol = Sound.getConfig().volume;
+  Sound.setVolume(0);
+  Sound.keyThock(false);
+  Sound.keyThock(true);
+  Sound.footstep();
+  Sound.setAmbientEnabled(true);
+  Sound.pass();
+  Sound.fail();
+  Sound.alarm();
+  Sound.setAmbientEnabled(false);
+  Sound.setVolume(prevVol);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
