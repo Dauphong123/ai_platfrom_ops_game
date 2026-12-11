@@ -30,13 +30,13 @@ html[data-theme='light'] {
   --border-strong: #b49f86;
   --fg: #1f1916;
   --muted: #574c42;
-  --accent: #b45309;
+  --accent: #92400e;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(180, 83, 9, 0.12);
+  --accent-soft: rgba(146, 64, 14, 0.12);
   --cyan: #0369a1;
   --cyan-soft: rgba(3, 105, 161, 0.10);
-  --ok: #15803d;
-  --ok-soft: rgba(21, 128, 61, 0.12);
+  --ok: #166534;
+  --ok-soft: rgba(22, 101, 52, 0.12);
   --err: #b91c1c;
   --err-soft: rgba(185, 28, 28, 0.12);
   --term-bg: #1c1619;
@@ -5989,6 +5989,8 @@ html[data-theme='dark'][data-panic-tier='urgent'] {
   --surface: rgba(34, 21, 25, 0.90);
   --border: rgba(245, 158, 11, 0.36);
   --border-strong: rgba(245, 158, 11, 0.58);
+  --accent: #f59e0b;
+  --accent-ink: #171216;
 }
 
 html[data-theme='dark'][data-panic-tier='panic'] {
@@ -6002,8 +6004,9 @@ html[data-theme='dark'][data-panic-tier='panic'] {
 }
 
 html[data-theme='light'][data-panic-tier='urgent'] {
-  --border-strong: #d97706;
-  --accent: #b45309;
+  --border-strong: #92400e;
+  --accent: #92400e;
+  --accent-ink: #ffffff;
 }
 
 html[data-theme='light'][data-panic-tier='panic'] {
@@ -6011,6 +6014,24 @@ html[data-theme='light'][data-panic-tier='panic'] {
   --border-strong: #dc2626;
   --accent: #b91c1c;
   --accent-ink: #ffffff;
+}
+
+.hud-lbl,
+.pill,
+.phone-dock-btn,
+.phone-dock-badge,
+.tool-kv-pill,
+.btn-xs,
+.btn-sm,
+.floor-hud-pill,
+.mission-card {
+  font-size: max(12px, 0.857rem);
+}
+
+.station-body,
+.phone-item,
+.term-transcript {
+  font-size: 14px;
 }
 
 .topbar,

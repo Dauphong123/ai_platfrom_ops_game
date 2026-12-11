@@ -1174,13 +1174,13 @@
       }
 
       var status = stepsDone > 0 ? 'BUILDING ' + stepsDone + '/' + totalSteps : 'CHALKED PAD';
-      ctx.font = '700 9px JetBrains Mono, monospace';
+      ctx.font = '700 12px JetBrains Mono, monospace';
       var sw = ctx.measureText(status).width + 12;
       ctx.fillStyle = stepsDone > 0 ? '#f09a2b' : (light ? '#cbd5e1' : '#243247');
-      drawRoundRect(ctx, pad.x + pad.w / 2 - sw / 2, pad.y + pad.h - 24, sw, 15, 7); ctx.fill();
+      drawRoundRect(ctx, pad.x + pad.w / 2 - sw / 2, pad.y + pad.h - 24, sw, 18, 7); ctx.fill();
       ctx.fillStyle = stepsDone > 0 ? '#1a1206' : (light ? '#334155' : '#cbd5e1');
       ctx.textAlign = 'center';
-      ctx.fillText(status, pad.x + pad.w / 2, pad.y + pad.h - 13.5);
+      ctx.fillText(status, pad.x + pad.w / 2, pad.y + pad.h - 11);
       ctx.textAlign = 'left';
       if (stepsDone > 0) {
         ctx.fillStyle = 'rgba(148,163,184,0.3)';
@@ -1198,25 +1198,25 @@
     ctx.fillStyle = pal.plaqueBg;
     ctx.strokeStyle = (isNear || isNext) && !built ? '#f09a2b' : (built ? '#3ec483' : pal.plaqueBorder);
     ctx.lineWidth = isNear ? 1.8 : 1.1;
-    drawRoundRect(ctx, pad.x + 6, pad.y + 6, pad.w - 12, 28, 6); ctx.fill(); ctx.stroke();
+    drawRoundRect(ctx, pad.x + 6, pad.y + 6, pad.w - 12, 32, 6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = pal.plaqueText;
-    ctx.font = '700 10.5px Archivo, sans-serif';
-    ctx.fillText(pad.label, pad.x + 14, pad.y + 20);
+    ctx.font = '700 12px Archivo, sans-serif';
+    ctx.fillText(pad.label, pad.x + 14, pad.y + 21);
     ctx.fillStyle = pal.plaqueSub;
-    ctx.font = '9.5px JetBrains Mono, monospace';
-    ctx.fillText(pad.sub, pad.x + 14, pad.y + 30);
+    ctx.font = '12px JetBrains Mono, monospace';
+    ctx.fillText(pad.sub, pad.x + 14, pad.y + 34);
 
     if (isNear) {
       var kbS = AIPE.State && AIPE.State.getKeybinds ? AIPE.State.getKeybinds() : { interact: 'KeyE' };
       var kLbl = AIPE.State && AIPE.State.formatKeyCode ? AIPE.State.formatKeyCode(kbS.interact) : 'E';
       ctx.fillStyle = '#f09a2b';
-      ctx.font = '700 9.5px JetBrains Mono, monospace';
+      ctx.font = '700 12px JetBrains Mono, monospace';
       ctx.textAlign = 'right';
       ctx.fillText('[' + kLbl + '] ' + (built ? 'INSPECT' : 'BUILD'), pad.x + pad.w - 10, pad.y - 6);
       ctx.textAlign = 'left';
     } else if (isNext && !built) {
       ctx.fillStyle = 'rgba(240, 154, 43, ' + pulse.toFixed(2) + ')';
-      ctx.font = '700 9.5px JetBrains Mono, monospace';
+      ctx.font = '700 12px JetBrains Mono, monospace';
       ctx.textAlign = 'right';
       ctx.fillText('BUILD NEXT', pad.x + pad.w - 10, pad.y - 6);
       ctx.textAlign = 'left';
@@ -1264,7 +1264,9 @@
       ctx.fillStyle = panic >= 0.36 ? 'rgba(248, 113, 113, 0.88)' : 'rgba(125, 211, 252, 0.82)';
       ctx.beginPath(); ctx.arc(pos.x, pos.y, 3.4, 0, Math.PI * 2); ctx.fill();
     });
+  }
 
+  function drawCozyStationPlaques(ctx, world, nearest, isIncident) {
     var kbS = AIPE.State && AIPE.State.getKeybinds ? AIPE.State.getKeybinds() : { interact: 'KeyE' };
     var kLbl = AIPE.State && AIPE.State.formatKeyCode ? AIPE.State.formatKeyCode(kbS.interact) : 'E';
     STATIONS.forEach(function (s) {
@@ -1283,7 +1285,7 @@
         ctx.setLineDash([]);
         ctx.restore();
       }
-      ctx.fillStyle = 'rgba(22, 17, 23, 0.84)';
+      ctx.fillStyle = 'rgba(22, 17, 23, 0.88)';
       ctx.strokeStyle = borderCol;
       ctx.lineWidth = isNear ? 1.8 : 1.1;
       drawRoundRect(ctx, s.x + 8, s.y + 6, s.w - 16, 26, 8);
@@ -1620,6 +1622,7 @@
       });
     } else {
       drawPanicLightingPass(ctx, world, animClock, panicLevel, reduced);
+      drawCozyStationPlaques(ctx, world, nearest, isIncident);
     }
 
     // 4. Click-to-Walk Destination Beacon + Smart Path Preview

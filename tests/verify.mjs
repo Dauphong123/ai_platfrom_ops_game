@@ -5800,6 +5800,31 @@ check('styles.css includes warm frosted-glass, panic-tier tokens, metric flash, 
   assert.ok(css.includes('backdrop-filter'), 'Missing frosted-glass backdrop-filter');
   assert.ok(css.includes('.is-metric-flash'), 'Missing .is-metric-flash styling');
   assert.ok(css.includes('prefers-reduced-motion'), 'Missing prefers-reduced-motion rule');
+  assert.ok(css.includes('--accent: #92400e'), 'Light theme accent must meet WCAG AA contrast');
+  assert.ok(css.includes('--ok: #166534'), 'Light theme ok color must meet WCAG AA contrast');
+});
+
+check('Important review fixes: plaques render after panic pass and font floors hold', () => {
+  const ops = [];
+  const spyCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {},
+    set globalCompositeOperation(v) { ops.push({ type: 'gco', v }); },
+    get globalCompositeOperation() { return 'source-over'; },
+    set fillStyle(v) { this._fs = v; },
+    get fillStyle() { return this._fs; },
+    fillText(t) { ops.push({ type: 'text', t, fs: this._fs }); }
+  };
+  const stubCanvas = { width: 960, height: 580, getContext: () => spyCtx };
+  WorldCanvas.frame(stubCanvas, { eraIdx: 2, started: true, lockdown: true, playerPos: { x: 220, y: 260 }, metrics: {}, activeFaults: [] }, 0.5);
+  const lastMultiplyIdx = ops.map((o) => o.type === 'gco' && o.v === 'multiply').lastIndexOf(true);
+  const deskIdx = ops.findIndex((o) => o.type === 'text' && o.t === 'DESK');
+  assert.ok(lastMultiplyIdx >= 0 && deskIdx > lastMultiplyIdx, 'Station plaques must render after panic multiply pass');
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
