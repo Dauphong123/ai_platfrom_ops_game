@@ -5737,6 +5737,38 @@ check('Sound exposes cozy foley & urgency APIs and handles NaN/muted/headless sa
   Sound.setVolume(prevVol);
 });
 
+check('WorldCanvas computes panic tiers, caps VFX particles <= 120, and renders safely headless', () => {
+  assert.equal(typeof WorldCanvas.computePanicLevel, 'function');
+  assert.equal(typeof WorldCanvas.getPanicTier, 'function');
+  assert.equal(typeof WorldCanvas.triggerJuice, 'function');
+
+  assert.equal(WorldCanvas.computePanicLevel({ eraIdx: 0 }, { errorBudget: 0 }), 0);
+  assert.equal(WorldCanvas.computePanicLevel({ eraIdx: 1, beginnerSafeMode: true, bootcampDone: false }, { errorBudget: 10 }), 0);
+  assert.equal(WorldCanvas.computePanicLevel({ eraIdx: 2, lockdown: true }, { errorBudget: 100 }), 1);
+  assert.equal(WorldCanvas.computePanicLevel(null, null), 0);
+
+  const mid = WorldCanvas.computePanicLevel({ eraIdx: 2, metrics: { burnRate: 6 }, activeFaults: [] }, { errorBudget: 60 });
+  assert.ok(mid >= 0.36 && mid < 0.75, `Expected urgent tier, got ${mid}`);
+  assert.equal(WorldCanvas.getPanicTier(0.1), 'calm');
+  assert.equal(WorldCanvas.getPanicTier(mid), 'urgent');
+  assert.equal(WorldCanvas.getPanicTier(0.9), 'panic');
+
+  for (let i = 0; i < 20; i++) WorldCanvas.triggerJuice('fix', 160, 140, '+40 XP');
+  assert.ok(WorldCanvas.getVfxDebugState().particleCount <= 120, 'Particles must be capped at 120');
+
+  const noRoundRectCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    fillText() {}, measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {}
+  };
+  const stubCanvas = { width: 960, height: 580, getContext: () => noRoundRectCtx };
+  WorldCanvas.frame(stubCanvas, { eraIdx: 2, started: true, playerPos: { x: 220, y: 260 }, metrics: { burnRate: 9 }, activeFaults: [] }, 0.05);
+});
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -53,6 +53,141 @@
 
   var animClock = 0;
   var footsteps = [];
+  var lastFootstepSoundAt = -99;
+  var panicLevel = 0;
+  var particles = [];
+  var floatTexts = [];
+  var steamPuffs = [];
+  var celebrationWave = 0;
+  var motes = [];
+  for (var mi = 0; mi < 24; mi++) {
+    motes.push({
+      x: 40 + ((mi * 97) % 880),
+      y: 30 + ((mi * 53) % 230),
+      vx: ((mi % 5) - 2) * 1.4,
+      vy: -2 - (mi % 4) * 0.9,
+      r: 1.2 + (mi % 3) * 0.5
+    });
+  }
+
+  var floorImages = {
+    loft: null,
+    loftReady: false,
+    era0: null,
+    era0Ready: false,
+    initDone: false
+  };
+
+  function ensureFloorImages() {
+    if (floorImages.initDone || typeof Image === 'undefined') return;
+    floorImages.initDone = true;
+    try {
+      var imgLoft = new Image();
+      imgLoft.onload = function () { floorImages.loftReady = true; };
+      imgLoft.src = 'assets/scenes/floor-cozy-loft.png';
+      floorImages.loft = imgLoft;
+
+      var imgEra0 = new Image();
+      imgEra0.onload = function () { floorImages.era0Ready = true; };
+      imgEra0.src = 'assets/scenes/floor-cozy-era0.png';
+      floorImages.era0 = imgEra0;
+    } catch (e) {
+      // ignore in headless environments
+    }
+  }
+
+  function isReducedMotion() {
+    try {
+      return typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clamp01(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return 0;
+    return Math.max(0, Math.min(1, n));
+  }
+
+  function computePanicLevel(world, state) {
+    if (!world || typeof world !== 'object') return 0;
+    var eraIdx = Number(world.eraIdx) || 0;
+    if (eraIdx === 0) return 0;
+    if (world.beginnerSafeMode && eraIdx === 1 && !world.bootcampDone) return 0;
+    if (world.lockdown) return 1;
+
+    var st = state || (AIPE.State && typeof AIPE.State.get === 'function' ? AIPE.State.get() : null) || {};
+    var m = world.metrics || {};
+    var budget = typeof st.errorBudget === 'number' && isFinite(st.errorBudget) ? st.errorBudget : 100;
+    var burn = typeof m.burnRate === 'number' && isFinite(m.burnRate) ? m.burnRate : 0;
+    var faults = Array.isArray(world.activeFaults) ? world.activeFaults.length : 0;
+
+    var budgetStress = clamp01((100 - budget) / 80);
+    var burnStress = clamp01((burn - 1.5) / 8.5);
+    var faultStress = Math.min(1, faults * 0.45);
+    var era7Floor = eraIdx >= 7 ? 0.55 : 0;
+
+    return clamp01(Math.max(budgetStress, burnStress, faultStress, era7Floor));
+  }
+
+  function getPanicTier(level) {
+    var n = clamp01(level);
+    if (n < 0.36) return 'calm';
+    if (n < 0.75) return 'urgent';
+    return 'panic';
+  }
+
+  function triggerJuice(kind, x, y, label) {
+    var px = typeof x === 'number' && isFinite(x) ? x : W / 2;
+    var py = typeof y === 'number' && isFinite(y) ? y : H / 2;
+    var reduced = isReducedMotion();
+    var cols = kind === 'alert'
+      ? ['#fecaca', '#f87171', '#fbbf24']
+      : kind === 'ship'
+        ? ['#fde68a', '#6ee7b7', '#7dd3fc', '#c4b5fd']
+        : ['#fde68a', '#6ee7b7', '#7dd3fc'];
+    var count = reduced ? 4 : (kind === 'ship' ? 28 : 18);
+    for (var i = 0; i < count; i++) {
+      if (particles.length >= 120) particles.shift();
+      var ang = Math.random() * Math.PI * 2;
+      var spd = 24 + Math.random() * 82;
+      particles.push({
+        x: px,
+        y: py,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 28,
+        life: 0.9 + Math.random() * 0.45,
+        maxLife: 1.35,
+        size: 3 + Math.random() * 3.2,
+        color: cols[i % cols.length]
+      });
+    }
+    if (kind === 'ship' && !reduced) {
+      celebrationWave = 1.0;
+    }
+    if (label) {
+      if (floatTexts.length >= 14) floatTexts.shift();
+      floatTexts.push({
+        x: px,
+        y: py - 18,
+        text: String(label),
+        color: kind === 'alert' ? '#fecaca' : (kind === 'evidence' ? '#7dd3fc' : '#fde68a'),
+        life: 1.55
+      });
+    }
+  }
+
+  function getVfxDebugState() {
+    return {
+      panic: panicLevel,
+      tier: getPanicTier(panicLevel),
+      particleCount: particles.length,
+      floatTextCount: floatTexts.length
+    };
+  }
 
   function getNav() {
     if (AIPE.WorldNav) return AIPE.WorldNav;
@@ -139,6 +274,10 @@
   function spawnFootstep(x, y) {
     if (footsteps.length >= 18) footsteps.shift();
     footsteps.push({ x: x + (Math.random() - 0.5) * 4, y: y + (Math.random() - 0.5) * 2, life: 0.55, maxLife: 0.55 });
+    if (animClock - lastFootstepSoundAt >= 0.26 && AIPE.Sound && typeof AIPE.Sound.footstep === 'function') {
+      lastFootstepSoundAt = animClock;
+      AIPE.Sound.footstep();
+    }
   }
 
   function samplePolyline(pts, t) {
@@ -694,69 +833,34 @@
   }
 
   function drawAcademyFloor(ctx, pal, world, anim) {
+    ensureFloorImages();
     var light = isLightTheme();
-    ctx.fillStyle = light ? '#e9eff6' : '#0a1322';
-    ctx.fillRect(0, 0, W, H);
+    if (floorImages.era0Ready && floorImages.era0) {
+      ctx.drawImage(floorImages.era0, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = light ? '#efe6d8' : '#261e26';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = light ? '#e6d8c4' : '#32262e';
+      ctx.fillRect(20, 42, W - 40, H - 66);
+    }
 
-    ctx.strokeStyle = light ? 'rgba(37, 99, 235, 0.13)' : 'rgba(56, 189, 248, 0.10)';
+    ctx.strokeStyle = light ? 'rgba(37, 99, 235, 0.10)' : 'rgba(125, 211, 252, 0.08)';
     ctx.lineWidth = 1;
-    for (var gx = 20; gx <= W - 20; gx += 24) {
-      ctx.beginPath(); ctx.moveTo(gx, 40); ctx.lineTo(gx, H - 24); ctx.stroke();
+    for (var gx = 24; gx <= W - 24; gx += 32) {
+      ctx.beginPath(); ctx.moveTo(gx, 44); ctx.lineTo(gx, H - 26); ctx.stroke();
     }
-    for (var gy = 40; gy <= H - 24; gy += 24) {
-      ctx.beginPath(); ctx.moveTo(20, gy); ctx.lineTo(W - 20, gy); ctx.stroke();
+    for (var gy = 44; gy <= H - 26; gy += 32) {
+      ctx.beginPath(); ctx.moveTo(24, gy); ctx.lineTo(W - 24, gy); ctx.stroke();
     }
 
-    ctx.fillStyle = pal.wallTop;
-    ctx.fillRect(0, 0, W, 40);
-    ctx.fillRect(0, 0, 20, H);
-    ctx.fillRect(W - 20, 0, 20, H);
-    ctx.fillRect(0, H - 24, W, 24);
-    ctx.strokeStyle = pal.wallTrim;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(20, 40, W - 40, H - 64);
-
-    [120, 420, 720].forEach(function (wx) {
-      ctx.fillStyle = pal.windowSky;
-      ctx.fillRect(wx, 7, 104, 28);
-      ctx.strokeStyle = pal.wallTrim;
-      ctx.strokeRect(wx, 7, 104, 28);
-    });
-
-    ctx.fillStyle = light ? 'rgba(30, 41, 59, 0.55)' : 'rgba(148, 163, 184, 0.55)';
-    ctx.font = '700 11px JetBrains Mono, monospace';
+    ctx.fillStyle = 'rgba(20, 15, 22, 0.72)';
+    drawRoundRect(ctx, W / 2 - 235, H - 46, 470, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 12px JetBrains Mono, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('ERA 0: GROUND ZERO  |  BUILD YOUR AI PLATFORM FROM SCRATCH', W / 2, H - 34);
+    ctx.fillText('ERA 0: GROUND ZERO  |  BUILD YOUR AI PLATFORM', W / 2, H - 31);
     ctx.textAlign = 'left';
-
-    var builtN = AIPE.BeginnerGuide ? AIPE.BeginnerGuide.getStage0Progress(world).builtCount : 0;
-    if (builtN > 0) {
-      var wash = Math.min(0.16, builtN * 0.028);
-      [120, 420, 720].forEach(function (wx) {
-        ctx.fillStyle = 'rgba(255, 226, 160, ' + wash.toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.moveTo(wx, 42); ctx.lineTo(wx + 104, 42); ctx.lineTo(wx + 150, 200); ctx.lineTo(wx - 46, 200);
-        ctx.closePath();
-        ctx.fill();
-      });
-    }
-    if (builtN < 4) {
-      // Day-0 moving-in props: boxes and a rolled blueprint
-      [[40, 496, 26, 22], [66, 502, 24, 18]].forEach(function (b) {
-        ctx.fillStyle = '#b08a5c';
-        ctx.fillRect(b[0], b[1], b[2], b[3]);
-        ctx.strokeStyle = '#7d5f3a';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(b[0], b[1], b[2], b[3]);
-        ctx.fillStyle = 'rgba(240, 225, 190, 0.8)';
-        ctx.fillRect(b[0] + b[2] / 2 - 2, b[1], 4, b[3]);
-      });
-      ctx.fillStyle = light ? '#cfd8e3' : '#d6e4f5';
-      drawRoundRect(ctx, 40, 478, 46, 9, 4); ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
 
     var unlockedIds = (AIPE.BeginnerGuide && AIPE.BeginnerGuide.getUnlockedStage0Ids)
       ? AIPE.BeginnerGuide.getUnlockedStage0Ids(world)
@@ -768,7 +872,7 @@
       if (!on) {
         ctx.save();
         ctx.setLineDash([5, 6]);
-        ctx.strokeStyle = light ? 'rgba(71, 85, 105, 0.35)' : 'rgba(148, 163, 184, 0.28)';
+        ctx.strokeStyle = light ? 'rgba(71, 85, 105, 0.45)' : 'rgba(253, 230, 138, 0.35)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(pts[0], pts[1]);
@@ -783,7 +887,7 @@
       ctx.moveTo(pts[0], pts[1]);
       for (var j = 2; j < pts.length; j += 2) ctx.lineTo(pts[j], pts[j + 1]);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(62, 196, 131, 0.75)';
+      ctx.strokeStyle = 'rgba(62, 196, 131, 0.85)';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(pts[0], pts[1]);
@@ -1120,290 +1224,336 @@
     ctx.restore();
   }
 
+  function softRadialFill(ctx, x, y, r0, r1, col0, col1) {
+    if (typeof ctx.createRadialGradient === 'function') {
+      var gr = ctx.createRadialGradient(x, y, r0, x, y, r1);
+      gr.addColorStop(0, col0);
+      gr.addColorStop(1, col1);
+      ctx.fillStyle = gr;
+    } else {
+      ctx.fillStyle = col0;
+    }
+  }
+
+  function drawCozyLoftScene(ctx, world, pal, nearest, isIncident, anim, panic) {
+    ensureFloorImages();
+    if (floorImages.loftReady && floorImages.loft) {
+      ctx.drawImage(floorImages.loft, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = isLightTheme() ? '#efe6d8' : '#251e28';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = isLightTheme() ? '#e2d2bc' : '#352932';
+      ctx.fillRect(20, 42, W - 40, H - 66);
+    }
+
+    var cozyDim = Math.max(0.15, 1 - panic * 0.85);
+    var glowA = (0.22 + Math.sin(anim * 2.0) * 0.04) * cozyDim;
+    [[198, 116, 92], [802, 73, 86], [890, 73, 86], [632, 518, 76]].forEach(function (lp) {
+      softRadialFill(ctx, lp[0], lp[1], 6, lp[2], 'rgba(254, 240, 138, ' + glowA.toFixed(3) + ')', 'rgba(254, 240, 138, 0)');
+      ctx.beginPath(); ctx.arc(lp[0], lp[1], lp[2], 0, Math.PI * 2); ctx.fill();
+    });
+
+    steamPuffs.forEach(function (sp) {
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + (Math.max(0, sp.life * 0.32 * cozyDim)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.5 + (1.1 - sp.life) * 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+
+    CONDUITS.forEach(function (pts, idx) {
+      var u = (anim * (0.38 + panic * 0.45) + idx * 0.24) % 1;
+      var pos = samplePolyline(pts, u);
+      ctx.fillStyle = panic >= 0.36 ? 'rgba(248, 113, 113, 0.88)' : 'rgba(125, 211, 252, 0.82)';
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, 3.4, 0, Math.PI * 2); ctx.fill();
+    });
+
+    var kbS = AIPE.State && AIPE.State.getKeybinds ? AIPE.State.getKeybinds() : { interact: 'KeyE' };
+    var kLbl = AIPE.State && AIPE.State.formatKeyCode ? AIPE.State.formatKeyCode(kbS.interact) : 'E';
+    STATIONS.forEach(function (s) {
+      var hasIssue = stationHasIssue(s.id, world);
+      var isNear = nearest && nearest.id === s.id;
+      var borderCol = (s.id === 'warroom' && isIncident)
+        ? '#f87171'
+        : (isNear ? '#fbbf24' : hasIssue ? '#f59e0b' : 'rgba(251, 191, 36, 0.32)');
+      if (isNear) {
+        ctx.save();
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        drawRoundRect(ctx, s.x - 4, s.y - 4, s.w + 8, s.h + 8, 12);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      ctx.fillStyle = 'rgba(22, 17, 23, 0.84)';
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = isNear ? 1.8 : 1.1;
+      drawRoundRect(ctx, s.x + 8, s.y + 6, s.w - 16, 26, 8);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fdf6ec';
+      ctx.font = '700 12px Archivo, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(s.label, s.x + 16, s.y + 23);
+      if (isNear) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '700 12px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('[' + kLbl + '] OPEN', s.x + s.w - 16, s.y + 23);
+        ctx.textAlign = 'left';
+      }
+    });
+  }
+
+  function drawPanicLightingPass(ctx, world, anim, panic, reduced) {
+    var eraIdx = world.eraIdx || 0;
+    if (panic > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = 'rgba(34, 14, 26, ' + (panic * 0.78).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(6, 3, 10, ' + (panic * 0.52).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+
+      var scrGlow = 0.08 + panic * 0.28;
+      softRadialFill(ctx, 112, 112, 8, 86, panic > 0.5 ? 'rgba(248, 113, 113, ' + scrGlow.toFixed(3) + ')' : 'rgba(125, 211, 252, ' + scrGlow.toFixed(3) + ')', 'rgba(0,0,0,0)');
+      ctx.beginPath(); ctx.arc(112, 112, 86, 0, Math.PI * 2); ctx.fill();
+
+      if (panic > 0.08) {
+        var strobe = reduced ? 0.65 : (0.5 + 0.5 * Math.sin(anim * (3.5 + panic * 3.5)));
+        softRadialFill(ctx, 138, 435, 10, 175, 'rgba(239, 68, 68, ' + ((0.22 + strobe * 0.34) * panic).toFixed(3) + ')', 'rgba(239, 68, 68, 0)');
+        ctx.beginPath(); ctx.arc(138, 435, 175, 0, Math.PI * 2); ctx.fill();
+
+        softRadialFill(ctx, 465, 128, 12, 165, 'rgba(239, 68, 68, ' + ((0.18 + strobe * 0.28) * panic).toFixed(3) + ')', 'rgba(239, 68, 68, 0)');
+        ctx.beginPath(); ctx.arc(465, 128, 165, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    [382, 438, 498, 554].forEach(function (rx, rk) {
+      var gpu2Fault = rk === 1 && eraIdx >= 3 && !(world.topology && world.topology.gpu2Cordoned);
+      var faultRk = gpu2Fault || (panic >= 0.36 && (rk === 1 || (panic >= 0.75 && rk === 2)));
+      for (var row = 0; row < 4; row++) {
+        var blink = reduced ? true : (Math.sin(anim * (4.8 + panic * 4) + rk * 1.4 + row * 0.9) > -0.15);
+        ctx.fillStyle = faultRk ? (blink ? '#ff4d4d' : '#7f1d1d') : (blink ? '#6ee7b7' : '#7dd3fc');
+        ctx.fillRect(rx + 18, 90 + row * 13, 6, 3);
+        ctx.fillRect(rx + 30, 90 + row * 13, 6, 3);
+      }
+    });
+
+    if (panic > 0.05) {
+      softRadialFill(ctx, W / 2, H / 2, H * (0.45 - panic * 0.2), W * 0.65, 'rgba(0,0,0,0)', 'rgba(14, 2, 6, ' + (0.78 * panic).toFixed(3) + ')');
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function updateAndDrawVfx(ctx, dt, panic, reduced, inS0) {
+    if (!inS0 && !reduced && Math.random() < dt * 4.2) {
+      if (steamPuffs.length < 18) {
+        steamPuffs.push({ x: 171 + (Math.random() - 0.5) * 4, y: 145, life: 1.1 });
+        steamPuffs.push({ x: 775 + (Math.random() - 0.5) * 5, y: 158, life: 1.1 });
+      }
+    }
+    for (var si = steamPuffs.length - 1; si >= 0; si--) {
+      var sp = steamPuffs[si];
+      sp.life -= dt;
+      if (sp.life <= 0) { steamPuffs.splice(si, 1); continue; }
+      sp.y -= 16 * dt;
+      sp.x += Math.sin(animClock * 4 + si) * 6 * dt;
+    }
+
+    var cozyDim = Math.max(0.15, 1 - panic * 0.85);
+    if (!reduced) {
+      motes.forEach(function (m) {
+        var mx = (m.x + animClock * m.vx + W) % W;
+        var my = 30 + ((m.y + animClock * m.vy + 230) % 230);
+        ctx.fillStyle = 'rgba(254, 240, 138, ' + (0.36 * cozyDim).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    if (celebrationWave > 0.01) {
+      celebrationWave = Math.max(0, celebrationWave - dt * 0.7);
+      ctx.strokeStyle = 'rgba(251, 191, 36, ' + (celebrationWave * 0.55).toFixed(3) + ')';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(794, 344, (1 - celebrationWave) * 440, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (var pi = particles.length - 1; pi >= 0; pi--) {
+      var p = particles[pi];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(pi, 1); continue; }
+      p.vy += 110 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    for (var ti = floatTexts.length - 1; ti >= 0; ti--) {
+      var ft = floatTexts[ti];
+      ft.life -= dt;
+      if (ft.life <= 0) { floatTexts.splice(ti, 1); continue; }
+      ft.y -= 26 * dt;
+      ctx.globalAlpha = Math.min(1, ft.life);
+      ctx.font = '800 13px Archivo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#1e1620';
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+    }
+  }
+
   function drawHumanCharacter(ctx, id, label, x, y, anim, badgeText, badgeSeverity, isPlayer, pal) {
     var ap = CHAR_APPEARANCE[id] || CHAR_APPEARANCE.player;
     var facing = (anim && anim.facing) || 'down';
     var isMoving = !!(anim && anim.isMoving);
     var walkCycle = (anim && anim.walkCycle) || 0;
     var idlePhase = (anim && anim.idlePhase) || 0;
-    var footY = y + 18;
-    var stride = isMoving ? Math.sin(walkCycle) : 0;
-    var bob = isMoving ? -Math.abs(Math.sin(walkCycle)) * 2.6 : Math.sin(idlePhase) * 0.7;
+    var pLvl = panicLevel;
+    var speedMult = 1 + pLvl * 0.85;
+    var hop = isMoving
+      ? -Math.abs(Math.sin(walkCycle * speedMult)) * (3.6 + pLvl * 2.0)
+      : Math.sin(idlePhase * speedMult) * (0.9 + pLvl * 0.8);
+    var swing = isMoving ? Math.sin(walkCycle * speedMult) * 3.2 : 0;
+    var armRaise = pLvl >= 0.75 ? -5 : 0;
     var isSide = facing === 'left' || facing === 'right';
     var dir = facing === 'left' ? -1 : 1;
+    var blinkSeed = label.length * 0.7;
+    var isBlink = pLvl < 0.36 && (((animClock + blinkSeed) % 3.8) > 3.66);
 
     ctx.save();
 
-    // 1. Grounded contact shadow & player floor locator ring
     if (isPlayer) {
-      ctx.strokeStyle = 'rgba(240, 154, 43, 0.52)';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = pLvl >= 0.75 ? 'rgba(248, 113, 113, 0.7)' : 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(x, footY + 1, 15, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 14, 15, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+
+    ctx.fillStyle = 'rgba(18, 10, 18, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(x, footY + 1, 11.5 - Math.abs(stride) * 1.4, 4.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 14, 12.5, 5.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Vertical walking bob starts here (feet anchor near footY)
-    var hipY = footY - 11 + bob * 0.45;
-    var torsoTopY = hipY - 15;
-    var headCY = torsoTopY - 6.5;
-
-    // Helper for articulated arm + hand
-    function drawArm(sx, sy, dxTip, dyTip, farSide) {
-      ctx.save();
-      ctx.strokeStyle = farSide ? pal.wallTrim : ap.jacket;
-      ctx.lineWidth = 4.6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(dxTip, dyTip);
-      ctx.stroke();
-      ctx.fillStyle = farSide ? ap.skinShade : ap.skin;
-      ctx.beginPath();
-      ctx.arc(dxTip, dyTip, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Helper for articulated leg + shoe
-    function drawLeg(hx, hy, fx, fy, farSide) {
-      ctx.save();
-      ctx.strokeStyle = farSide ? '#101622' : ap.pants;
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(hx, hy);
-      ctx.lineTo(fx, fy);
-      ctx.stroke();
-      ctx.fillStyle = ap.shoes;
-      ctx.beginPath();
-      ctx.ellipse(fx + (isSide ? dir * 2 : 0), fy + 1, 3.8, 2.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 2. Back arm & Legs (depth ordered)
-    var armAmp = isMoving ? stride * 6.5 : Math.sin(idlePhase) * 0.8;
-    if (isSide) {
-      drawArm(x + dir * 1, torsoTopY + 3, x + dir * 1 - dir * armAmp, hipY + 2, true);
-      var liftBack = Math.max(0, -stride) * 3.5;
-      var liftFront = Math.max(0, stride) * 3.5;
-      drawLeg(x - dir * 1.5, hipY, x - dir * stride * 7, footY - liftBack, true);
-      drawLeg(x + dir * 1.5, hipY, x + dir * stride * 7, footY - liftFront, false);
-    } else {
-      var stepL = isMoving ? Math.max(0, stride) * 3.6 : 0;
-      var stepR = isMoving ? Math.max(0, -stride) * 3.6 : 0;
-      drawLeg(x - 3.6, hipY, x - 3.8, footY - stepL, stride < 0);
-      drawLeg(x + 3.6, hipY, x + 3.8, footY - stepR, stride >= 0);
-    }
-
-    // 3. Torso & Engineering Jacket
-    var torsoW = isSide ? 12 : 16;
     ctx.fillStyle = ap.jacket;
-    drawRoundRect(ctx, x - torsoW / 2, torsoTopY, torsoW, 16, 4.5);
-    ctx.fill();
-    ctx.strokeStyle = isLightTheme() ? 'rgba(15, 23, 42, 0.2)' : 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - 10, y - 1 + hop + swing + armRaise, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 10, y - 1 + hop - swing + armRaise, 3.5, 0, Math.PI * 2); ctx.fill();
 
+    ctx.fillStyle = ap.jacket;
+    ctx.strokeStyle = '#1e1b24';
+    ctx.lineWidth = 1.6;
+    drawRoundRect(ctx, x - 9, y - 9 + hop, 18, 17, 7);
+    ctx.fill(); ctx.stroke();
     if (facing !== 'up') {
-      // Crisp shirt collar V-neck (proportioned cleanly at chest top)
-      ctx.fillStyle = ap.shirt;
-      ctx.beginPath();
-      ctx.moveTo(x - (isSide ? 0.5 : 2.3), torsoTopY + 1);
-      ctx.lineTo(x + (isSide ? dir * 2.5 : 2.3), torsoTopY + 1);
-      ctx.lineTo(x + (isSide ? dir * 1.1 : 0), torsoTopY + 7);
-      ctx.closePath();
-      ctx.fill();
-
-      // Neat chest lanyard & ID badge
-      ctx.strokeStyle = ap.lanyard;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(x + (isSide ? 0 : -1.5), torsoTopY + 2);
-      ctx.lineTo(x + (isSide ? dir * 2 : 1.5), torsoTopY + 9);
-      ctx.stroke();
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(x + (isSide ? dir * 1.6 : 0.8), torsoTopY + 8.5, 2.6, 3.2);
-    } else {
-      // Back shoulder yoke seam
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x - 6, torsoTopY + 5);
-      ctx.lineTo(x + 6, torsoTopY + 5);
-      ctx.stroke();
+      ctx.fillStyle = ap.lanyard;
+      ctx.fillRect(x - 1.5, y - 7 + hop, 3, 8);
     }
 
-    // 4. Front Arm(s)
-    if (isSide) {
-      drawArm(x + dir * 0.5, torsoTopY + 3, x + dir * 0.5 + dir * armAmp, hipY + 2, false);
-    } else {
-      drawArm(x - 8.5, torsoTopY + 3, x - 9, hipY + 2 - armAmp * 0.5, false);
-      drawArm(x + 8.5, torsoTopY + 3, x + 9, hipY + 2 + armAmp * 0.5, false);
-    }
-
-    // 5. Neck & Human Head
-    ctx.fillStyle = ap.skinShade;
-    ctx.fillRect(x - 2.2, torsoTopY - 2.5, 4.4, 3.5);
-
-    // Back hair layer (tapered behind face/neck; strictly behind head in side view)
-    if (ap.hairStyle === 'shoulder' || ap.hairStyle === 'wavy' || ap.hairStyle === 'bob') {
-      var hairDrop = ap.hairStyle === 'bob' ? 5.5 : 8.5;
-      ctx.fillStyle = ap.hair;
-      if (isSide) {
-        ctx.beginPath();
-        ctx.moveTo(x - dir * 1.5, headCY - 5);
-        ctx.lineTo(x - dir * 7.2, headCY - 3);
-        ctx.quadraticCurveTo(x - dir * 8.2, headCY + hairDrop, x - dir * 2.4, headCY + hairDrop);
-        ctx.lineTo(x - dir * 0.8, headCY + 2);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(x - 6.8, headCY - 3);
-        ctx.quadraticCurveTo(x - 8.2, headCY + hairDrop * 0.55, x - 6.2, headCY + hairDrop);
-        ctx.lineTo(x + 6.2, headCY + hairDrop);
-        ctx.quadraticCurveTo(x + 8.2, headCY + hairDrop * 0.55, x + 6.8, headCY - 3);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-
+    var headY = y - 18 + hop;
     ctx.fillStyle = ap.skin;
     ctx.beginPath();
-    ctx.ellipse(x, headCY, 6.4, 6.9, 0, 0, Math.PI * 2);
+    ctx.arc(x, headY, 10.6, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
 
-    // Face Features vs Back Hair
     if (facing === 'up') {
       ctx.fillStyle = ap.hair;
       ctx.beginPath();
-      ctx.ellipse(x, headCY - 0.4, 6.8, 7.1, 0, 0, Math.PI * 2);
+      ctx.arc(x, headY - 0.5, 11.0, 0, Math.PI * 2);
       ctx.fill();
-      if (ap.hairHighlight) {
-        ctx.strokeStyle = ap.hairHighlight;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.arc(x, headCY - 1, 4.5, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-      }
     } else {
-      var eyeShift = isSide ? dir * 2.3 : 0;
-      var blink = ((animClock + label.length * 0.7) % 4.3) > 4.16;
+      ctx.fillStyle = ap.hair;
+      ctx.beginPath();
+      ctx.arc(x, headY - 2, 11.0, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x - 2, headY - 11.5, 4, 2.4, -0.35, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Soft jawline chin shading + Alex stubble
       if (ap.beard) {
-        ctx.fillStyle = 'rgba(40, 26, 18, 0.36)';
+        ctx.fillStyle = 'rgba(40, 26, 18, 0.32)';
         ctx.beginPath();
-        ctx.arc(x + eyeShift * 0.4, headCY + 2.4, 4.4, 0.3, Math.PI - 0.3);
+        ctx.arc(x + (isSide ? dir * 1.2 : 0), headY + 3.5, 5.2, 0.3, Math.PI - 0.3);
         ctx.fill();
       }
 
-      // Eyes (at headCY + 0.6) & friendly mouth dash (headCY + 3.5)
-      ctx.fillStyle = '#111622';
-      if (isSide) {
-        if (blink) {
-          ctx.fillRect(x + dir * 2.1, headCY + 0.4, 2.3, 1);
-        } else {
-          ctx.beginPath(); ctx.arc(x + dir * 3.0, headCY + 0.6, 1.1, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.fillStyle = 'rgba(110, 58, 48, 0.55)';
-        ctx.fillRect(x + dir * 2.0, headCY + 3.4, dir * 1.6, 1);
-      } else {
-        if (blink) {
-          ctx.fillRect(x - 3.5, headCY + 0.4, 2.1, 1);
-          ctx.fillRect(x + 1.4, headCY + 0.4, 2.1, 1);
-        } else {
-          ctx.beginPath(); ctx.arc(x - 2.3, headCY + 0.6, 1.1, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.arc(x + 2.3, headCY + 0.6, 1.1, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.fillStyle = 'rgba(110, 58, 48, 0.52)';
-        ctx.fillRect(x - 1.2, headCY + 3.5, 2.4, 1);
+      if (pLvl < 0.75) {
+        ctx.fillStyle = 'rgba(255, 148, 168, 0.55)';
+        ctx.beginPath(); ctx.ellipse(x - 5.8, headY + 3, 2.4, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x + 5.8, headY + 3, 2.4, 1.4, 0, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Devon's rectangular glasses
+      var eyeOffset = isSide ? dir * 2.0 : 0;
+      if (pLvl >= 0.75) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x - 4 + eyeOffset, headY, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 4 + eyeOffset, headY, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1e1b24';
+        ctx.beginPath(); ctx.arc(x - 4 + eyeOffset, headY, 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 4 + eyeOffset, headY, 1.3, 0, Math.PI * 2); ctx.fill();
+        var swY = Math.sin(animClock * 6 + blinkSeed) * 1.5;
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath(); ctx.arc(x + 11, headY - 6 + swY, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (isBlink) {
+        ctx.fillStyle = '#1e1b24';
+        ctx.fillRect(x - 5.5 + eyeOffset, headY, 3.4, 1.4);
+        ctx.fillRect(x + 2.1 + eyeOffset, headY, 3.4, 1.4);
+      } else {
+        ctx.fillStyle = '#1e1b24';
+        ctx.beginPath(); ctx.arc(x - 4 + eyeOffset, headY, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 4 + eyeOffset, headY, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x - 4.5 + eyeOffset, headY - 0.6, 0.7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 3.5 + eyeOffset, headY - 0.6, 0.7, 0, Math.PI * 2); ctx.fill();
+        if (pLvl >= 0.36) {
+          ctx.strokeStyle = '#1e1b24';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(x - 6 + eyeOffset, headY - 3.5); ctx.lineTo(x - 2 + eyeOffset, headY - 2.3);
+          ctx.moveTo(x + 6 + eyeOffset, headY - 3.5); ctx.lineTo(x + 2 + eyeOffset, headY - 2.3);
+          ctx.stroke();
+        }
+      }
+
       if (ap.glasses) {
         ctx.strokeStyle = '#93c5fd';
-        ctx.lineWidth = 1.1;
-        if (isSide) {
-          ctx.strokeRect(x + dir * 1.3, headCY - 1.1, 3.5, 3.0);
-        } else {
-          ctx.strokeRect(x - 4.3, headCY - 1.1, 3.7, 3.0);
-          ctx.strokeRect(x + 0.6, headCY - 1.1, 3.7, 3.0);
-          ctx.beginPath(); ctx.moveTo(x - 0.6, headCY + 0.2); ctx.lineTo(x + 0.6, headCY + 0.2); ctx.stroke();
-        }
-      }
-
-      // Natural hair crown/bangs sitting cleanly ABOVE the forehead (never covering eyes)
-      ctx.fillStyle = ap.hair;
-      if (ap.hairStyle === 'swept' || ap.hairStyle === 'parted') {
-        ctx.beginPath();
-        ctx.ellipse(x + (isSide ? -dir * 0.8 : 0), headCY - 4.6, 6.8, 3.8, isSide ? -dir * 0.16 : -0.08, Math.PI, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(x + (isSide ? -dir * 3.8 : -5.3), headCY - 2.4, 1.9, 2.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (ap.hairStyle === 'cropped') {
-        ctx.beginPath();
-        ctx.ellipse(x, headCY - 4.4, 6.6, 3.3, 0, Math.PI, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Parted top cap + gentle side-swept temple curves framing shoulder / wavy / bob hair
-        ctx.beginPath();
-        ctx.ellipse(x, headCY - 4.5, 6.8, 3.5, 0, Math.PI * 0.96, Math.PI * 2.04);
-        ctx.fill();
-        if (!isSide) {
-          ctx.beginPath();
-          ctx.arc(x - 5.1, headCY - 2.3, 1.8, 0, Math.PI * 2);
-          ctx.arc(x + 5.1, headCY - 2.3, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      if (ap.hairHighlight) {
-        ctx.strokeStyle = ap.hairHighlight;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x + (isSide ? -dir * 0.8 : 0), headCY - 3.9, 4.4, Math.PI * 1.18, Math.PI * 1.82);
-        ctx.stroke();
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x - 6.8 + eyeOffset, headY - 2.3, 5.2, 4.4);
+        ctx.strokeRect(x + 1.6 + eyeOffset, headY - 2.3, 5.2, 4.4);
+        ctx.beginPath(); ctx.moveTo(x - 1.6 + eyeOffset, headY); ctx.lineTo(x + 1.6 + eyeOffset, headY); ctx.stroke();
       }
     }
 
-    // 6. Crisp Nameplate Pill Below Feet
-    ctx.font = '600 10px Archivo, sans-serif';
-    var nameW = Math.max(38, ctx.measureText(label).width + 18);
-    ctx.fillStyle = pal.nameBg;
-    drawRoundRect(ctx, x - nameW / 2, footY + 4, nameW, 15, 7);
+    ctx.font = '700 12px Archivo, sans-serif';
+    var nameW = Math.max(46, ctx.measureText(label).width + 20);
+    ctx.fillStyle = 'rgba(20, 14, 20, 0.88)';
+    drawRoundRect(ctx, x - nameW / 2, y + 17, nameW, 18, 9);
     ctx.fill();
     ctx.fillStyle = ap.roleCol;
-    ctx.beginPath(); ctx.arc(x - nameW / 2 + 7, footY + 11.5, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = pal.nameText;
+    ctx.beginPath(); ctx.arc(x - nameW / 2 + 8, y + 26, 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fdf6ec';
     ctx.textAlign = 'center';
-    ctx.fillText(label, x + 3, footY + 14.5);
+    ctx.fillText(label, x + 4, y + 30);
 
-    // 7. Alert / Nearby Prompt Badge Above Head
     if (badgeText) {
-      var bCol = badgeSeverity === 'crit' ? '#e85950' : '#f09a2b';
-      ctx.font = '700 9px JetBrains Mono, monospace';
-      var bw = Math.max(20, ctx.measureText(badgeText).width + 10);
-      var by = headCY - 25;
-      ctx.fillStyle = bCol;
-      drawRoundRect(ctx, x - bw / 2, by, bw, 15, 4);
-      ctx.fill();
-      // Pointer triangle
-      ctx.beginPath();
-      ctx.moveTo(x - 3.5, by + 15);
-      ctx.lineTo(x + 3.5, by + 15);
-      ctx.lineTo(x, by + 18.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#0c1018';
-      ctx.fillText(badgeText, x, by + 10.5);
+      var isCrit = badgeSeverity === 'crit' || pLvl >= 0.75;
+      ctx.font = '700 12px JetBrains Mono, monospace';
+      var bw = Math.max(30, ctx.measureText(badgeText).width + 16);
+      var by = headY - 34;
+      ctx.fillStyle = isCrit ? 'rgba(185, 28, 28, 0.95)' : 'rgba(255, 251, 245, 0.95)';
+      ctx.strokeStyle = isCrit ? '#fecaca' : '#d97706';
+      ctx.lineWidth = 1.4;
+      drawRoundRect(ctx, x - bw / 2, by, bw, 21, 10);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isCrit ? '#ffffff' : '#29201b';
+      ctx.fillText(badgeText, x, by + 14.5);
     }
 
     ctx.textAlign = 'left';
@@ -1415,9 +1565,10 @@
     var nav = getNav();
     if (!nav) return;
 
+    var dt = Math.min(0.1, Math.max(0, dtSec || 0.016));
     var inS0 = (world.eraIdx === 0);
     nav.stepFrame(world, dtSec, Object.assign({}, hooks || {}, { onFootstep: spawnFootstep }));
-    updateFootsteps(Math.min(0.1, Math.max(0, dtSec || 0.016)));
+    updateFootsteps(dt);
 
     var activeIds = nav.getActiveNpcIds(world);
     var actMap = nav.ensureActors();
@@ -1425,7 +1576,7 @@
     var moveTarget = nav.getMoveTarget();
     var playerAnim = nav.getPlayerAnim();
 
-    animClock += Math.min(0.1, dtSec || 0.016) * (world.simSpeed || 1);
+    animClock += dt * (world.simSpeed || 1);
 
     var ctx = canvasEl.getContext && canvasEl.getContext('2d');
     if (!ctx) return;
@@ -1438,42 +1589,40 @@
 
     var m = world.metrics || {};
     var isIncident = !inS0 && !!(world.lockdown || (world.activeFaults && world.activeFaults.length > 0) || (m.burnRate || 0) >= 6 || (world.eraIdx || 0) >= 7);
+    var targetPanic = computePanicLevel(world);
+    panicLevel += (targetPanic - panicLevel) * Math.min(1, dt * 4.5);
     var pal = getPalette(isLightTheme());
+    var nearest = nav.findNearestTarget(world);
+    var reduced = isReducedMotion();
 
-    // 1. Building Shell, Flooring, Glass Walls & Fiber Channels (Stage 0 = empty blueprint loft)
+    // 1. Cozy Painted Loft Backdrop + Live Overlays (Stage 0 = bare cozy starter loft)
     if (inS0) {
       drawAcademyFloor(ctx, pal, world, animClock);
     } else {
-      drawBuildingFloor(ctx, pal, isIncident, animClock);
-
-      // 2. Non-blocking Studio Decor (Espresso bar, lounge, plants)
-      drawAmbientDecor(ctx, pal, animClock);
+      drawCozyLoftScene(ctx, world, pal, nearest, isIncident, animClock, panicLevel);
     }
 
-    // 3. Soft fading footsteps on floor
+    // 2. Soft fading footsteps on floor
     footsteps.forEach(function (fs) {
       var alpha = Math.max(0, Math.min(0.32, (fs.life / fs.maxLife) * 0.3));
-      ctx.fillStyle = 'rgba(148, 163, 184, ' + alpha.toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(255, 240, 215, ' + alpha.toFixed(3) + ')';
       ctx.beginPath();
       ctx.ellipse(fs.x, fs.y, 4, 2, 0, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    // 4. Nearest proximity highlight & 5 Detailed Station Renders
-    var nearest = nav.findNearestTarget(world);
+    // 3. Era 0 Foundation Pads
     var s0Prog = inS0 && AIPE.BeginnerGuide ? AIPE.BeginnerGuide.getStage0Progress(world) : null;
-    activeStations.forEach(function (s) {
-      if (inS0) {
+    if (inS0) {
+      activeStations.forEach(function (s) {
         var isNextPad = !!(s0Prog && s0Prog.nextPad && s0Prog.nextPad.id === s.id);
         drawAcademyPad(ctx, s, world, pal, !!(nearest && nearest.id === s.id), isNextPad, animClock);
-        return;
-      }
-      var hasIssue = stationHasIssue(s.id, world);
-      var isNear = nearest && nearest.id === s.id;
-      drawStationFurniture(ctx, s, world, pal, isNear, hasIssue, isIncident, animClock);
-    });
+      });
+    } else {
+      drawPanicLightingPass(ctx, world, animClock, panicLevel, reduced);
+    }
 
-    // 5. Click-to-Walk Destination Beacon + Smart Path Preview
+    // 4. Click-to-Walk Destination Beacon + Smart Path Preview
     if (moveTarget) {
       if (moveTarget.path && moveTarget.path.length) {
         ctx.save();
@@ -1540,6 +1689,8 @@
     renderQueue.forEach(function (c) {
       drawHumanCharacter(ctx, c.id, c.label, c.x, c.y, c.anim, c.badge, c.sev, c.isPlayer, pal);
     });
+
+    updateAndDrawVfx(ctx, dt, panicLevel, reduced, inS0);
   }
 
   function drawFoundationPreview(canvasEl, padId, world) {
@@ -1581,7 +1732,11 @@
     findNearestTarget: function (world) { var n = getNav(); return n ? n.findNearestTarget(world) : null; },
     setKey: function (code, down) { var n = getNav(); if (n) n.setKey(code, down); },
     clearKeys: function () { var n = getNav(); if (n) n.clearKeys(); },
-    getDebugState: function (world) { var n = getNav(); return n ? n.getDebugState(world) : {}; }
+    getDebugState: function (world) { var n = getNav(); return n ? n.getDebugState(world) : {}; },
+    computePanicLevel: computePanicLevel,
+    getPanicTier: getPanicTier,
+    triggerJuice: triggerJuice,
+    getVfxDebugState: getVfxDebugState
   };
 
   if (typeof module !== 'undefined' && module.exports) {
