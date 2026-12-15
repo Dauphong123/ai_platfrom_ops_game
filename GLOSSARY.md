@@ -8,6 +8,10 @@ Canonical domain vocabulary for the interactive Kestrel AI Platform Engineering 
 One of the eight cumulative chronological phases of Kestrel AI's platform growth (`Era 0` through `Era 7`), from bare-concrete founding through multi-team production scale. `Era 0` (Ground Zero) is a full Era, not a prologue.
 _Avoid_: chapter, episode, stage, level, prologue
 
+**Primer**:
+A short optional lesson taken before Era 0. It teaches one basic idea (terminal, config files, Git, containers, Kubernetes, GPUs and model serving) with pictures and a practice terminal. A Primer is not an Era: finishing one never changes the Persistent Stack, Rank or Carry-Over State.
+_Avoid_: stage, tutorial level, Era -1, prologue
+
 **Foundation**:
 One of the five pieces of core infrastructure chalked onto the bare Era 0 Floor and progressively assembled step-by-step from scratch before Era 1 traffic arrives.
 _Avoid_: pad, academy pad, build bench, bootcamp lesson, layer

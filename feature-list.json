@@ -2248,9 +2248,37 @@
       ],
       "verification": "Full node tests/verify.mjs: 189/189 suites passed.",
       "stepStatus": [
-        { "n": 1, "title": "Fix Phone errorBudget/clock and openStation interception clear", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-10", "commit": "105f0f0", "verification": "Full node tests/verify.mjs: 187/187 passed." },
-        { "n": 2, "title": "Shuffle Practice Drill MCQ and terminal-hint options", "status": "done", "tests": ["F23: Practice Drill MCQ options shuffle and grade by original index"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 188/188 passed." },
-        { "n": 3, "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish", "status": "done", "tests": ["F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 189/189 passed." }
+        {
+          "n": 1,
+          "title": "Fix Phone errorBudget/clock and openStation interception clear",
+          "status": "done",
+          "tests": [
+            "F23: Phone errorBudget, shift clock, and openStation interception clear"
+          ],
+          "date": "2026-12-10",
+          "commit": "105f0f0",
+          "verification": "Full node tests/verify.mjs: 187/187 passed."
+        },
+        {
+          "n": 2,
+          "title": "Shuffle Practice Drill MCQ and terminal-hint options",
+          "status": "done",
+          "tests": [
+            "F23: Practice Drill MCQ options shuffle and grade by original index"
+          ],
+          "date": "2026-12-10",
+          "verification": "Full node tests/verify.mjs: 188/188 passed."
+        },
+        {
+          "n": 3,
+          "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish",
+          "status": "done",
+          "tests": [
+            "F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"
+          ],
+          "date": "2026-12-10",
+          "verification": "Full node tests/verify.mjs: 189/189 passed."
+        }
       ],
       "notes": "Ported cleanly onto origin/main (c4ae512). Original F23 Step 2 (NPC shellCmd/runbook fixes) was already delivered by F14 on main. Also fixed Windows CRLF tolerance in tests/verify.mjs:5164 (0f6964d)."
     },
@@ -2316,13 +2344,179 @@
         "result": "194 passed, 0 failed (8 eras)"
       },
       "stepStatus": [
-        { "n": 1, "title": "Author ADR-0012 (superseding ADR-0004) and update GLOSSARY.md", "status": "done", "tests": ["F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)"], "date": "2026-12-10", "commit": "04e531f", "verification": { "escalation": "none", "selected": ["node tests/verify.mjs (all 190 checks)"], "why_sufficient": "verify.mjs is the single ~1s suite covering ADRs and GLOSSARY; no CI exists.", "result": "190 passed, 0 failed" } },
-        { "n": 2, "title": "Expand WORLD_ERAS (Era 0-7), Canonical Stacks, WHITEBOARD_NOTES, RECURRING_FAULTS, ISSUE_RULES, Rank ladder, and WORLD_TOPOLOGY", "status": "done", "tests": ["F24: WORLD_ERAS defines 8 focused Eras (Era 0-7) with valid cumulative Canonical Stacks and split rule counts", "F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean playthrough reaches Staff Architect"], "date": "2026-12-10", "commit": "03fa7dd", "verification": { "escalation": "global constants + core world-sim; no CI", "selected": ["node tests/verify.mjs (all 192 checks)"], "why_sufficient": "Full suite ran after all edits and passed 192/192 with inventory showing 8 eras.", "result": "192 passed, 0 failed" } },
-        { "n": 3, "title": "Implement lossless v3->v4 (and chained v1->v4) save & checkpoint migration + 8-Era Codex unlocks", "status": "done", "tests": ["F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints"], "date": "2026-12-10", "commit": "cb84992", "verification": { "escalation": "save schemaVersion 3->4 migration; no CI", "selected": ["node tests/verify.mjs (all 193 checks)"], "why_sufficient": "Full suite ran after all edits and passed 193/193.", "result": "193 passed, 0 failed" } },
-        { "n": 4, "title": "Align HUD, Phone, Floor, Shell, Canvas, Nav, NPCs, BeginnerGuide, and Career Codex to Era 0-7", "status": "done", "tests": ["F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7"], "date": "2026-12-10", "commit": "6e766cf", "verification": { "escalation": "UI/shell/codex 8-Era alignment; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran after all edits and passed 194/194.", "result": "194 passed, 0 failed" } },
-        { "n": 5, "title": "Sync README.md, run final cleanup and full verification, and finalize bookkeeping", "status": "done", "tests": [], "date": "2026-12-10", "commit": null, "verification": { "escalation": "full branch verification; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran over whole branch diff; 0 secrets/debug leftovers.", "result": "194 passed, 0 failed" } }
+        {
+          "n": 1,
+          "title": "Author ADR-0012 (superseding ADR-0004) and update GLOSSARY.md",
+          "status": "done",
+          "tests": [
+            "F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)"
+          ],
+          "date": "2026-12-10",
+          "commit": "04e531f",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 190 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering ADRs and GLOSSARY; no CI exists.",
+            "result": "190 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Expand WORLD_ERAS (Era 0-7), Canonical Stacks, WHITEBOARD_NOTES, RECURRING_FAULTS, ISSUE_RULES, Rank ladder, and WORLD_TOPOLOGY",
+          "status": "done",
+          "tests": [
+            "F24: WORLD_ERAS defines 8 focused Eras (Era 0-7) with valid cumulative Canonical Stacks and split rule counts",
+            "F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean playthrough reaches Staff Architect"
+          ],
+          "date": "2026-12-10",
+          "commit": "03fa7dd",
+          "verification": {
+            "escalation": "global constants + core world-sim; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 192 checks)"
+            ],
+            "why_sufficient": "Full suite ran after all edits and passed 192/192 with inventory showing 8 eras.",
+            "result": "192 passed, 0 failed"
+          }
+        },
+        {
+          "n": 3,
+          "title": "Implement lossless v3->v4 (and chained v1->v4) save & checkpoint migration + 8-Era Codex unlocks",
+          "status": "done",
+          "tests": [
+            "F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints"
+          ],
+          "date": "2026-12-10",
+          "commit": "cb84992",
+          "verification": {
+            "escalation": "save schemaVersion 3->4 migration; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 193 checks)"
+            ],
+            "why_sufficient": "Full suite ran after all edits and passed 193/193.",
+            "result": "193 passed, 0 failed"
+          }
+        },
+        {
+          "n": 4,
+          "title": "Align HUD, Phone, Floor, Shell, Canvas, Nav, NPCs, BeginnerGuide, and Career Codex to Era 0-7",
+          "status": "done",
+          "tests": [
+            "F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7"
+          ],
+          "date": "2026-12-10",
+          "commit": "6e766cf",
+          "verification": {
+            "escalation": "UI/shell/codex 8-Era alignment; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 194 checks)"
+            ],
+            "why_sufficient": "Full suite ran after all edits and passed 194/194.",
+            "result": "194 passed, 0 failed"
+          }
+        },
+        {
+          "n": 5,
+          "title": "Sync README.md, run final cleanup and full verification, and finalize bookkeeping",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-10",
+          "commit": null,
+          "verification": {
+            "escalation": "full branch verification; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 194 checks)"
+            ],
+            "why_sufficient": "Full suite ran over whole branch diff; 0 secrets/debug leftovers.",
+            "result": "194 passed, 0 failed"
+          }
+        }
       ],
       "notes": "Agreed Q1-Q7: branch off feature/F23-runtime-bugs-and-pacing-main (4352819); 8 Eras (0 Ground Zero, 1 Day 1 Loft, 2 Cluster & GitOps, 3 The GPU Aisle, 4 Distributed Training, 5 30-Team AI Gateway, 6 Enterprise Reckoning, 7 03:14 War Room & Staff Board); deployment.yaml stays in Era 1 unlockedFiles for image digest bumps while its 7 rules + main.tf unlock in Era 2; retrieval.yaml stays in Era 5; rule IDs e1-*..e5-* stay stable; rankCapFor scales to 2/4/6 across era-1..era-7 (jump cap 2); WORLD_SCHEMA_VERSION 3->4 lossless migration {0->0,1->1,2->3,3->4,4->6,5->7} with split outcomes; ADR-0012 supersedes ADR-0004."
+    },
+    {
+      "id": "F25",
+      "title": "Beginner basics Primers before Era 0",
+      "category": "content",
+      "status": "in_progress",
+      "created": "2026-12-15",
+      "description": "Optional Primers before Era 0 that teach basic concepts (terminal, files, YAML, Git, containers, Kubernetes, GPUs and model serving) with pictures and a practice terminal.",
+      "passes": false,
+      "branch": "feature/F25-basics-primers",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Primer content data",
+          "status": "done",
+          "tests": [
+            "F25 step 1: six Primers in the agreed order with lesson pages, tasks, recap and quiz",
+            "F25 step 1: every task explains its command in plain words and game-only commands are tagged simulated",
+            "F25 step 1: the YAML Primer explains the GPU driver file and every Era 0 Foundation links to a Primer"
+          ],
+          "commit": null,
+          "date": "2026-12-15",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (full run, 214 checks)"
+            ],
+            "why_sufficient": "New data file not yet loaded by index.html; only consumer is the F25 checks. Full suite ran anyway.",
+            "result": "214 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Beginner dictionary and term underlining",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Primer engine (pretend terminal)",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Primer progress in State",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "Primer pictures (SVG)",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 6,
+          "title": "Basics screen view",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 7,
+          "title": "Entry points (title, New Game, Phone, Era 0 Mission Panel)",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 8,
+          "title": "Codex recaps, README and finish",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ],
+      "notes": "Grilling round 1 (2026-12-15, all accepted): Q1 commit the cozy visual/audio work on its own branch first, then branch feature/F25-basics-primers off it. Q2 new glossary term Primer (not an Era, no stack/Rank/Carry-Over effect, no save migration). Q3 six Primers: 1 Terminal & files, 2 Config files & YAML, 3 Git, 4 Containers, 5 Kubernetes, 6 GPUs, models & gateway. Q4 each = inline SVG diagram that changes per step + practice terminal (3-5 tasks, plain-sentence explanation, Hint types it) + recap card; no new image files. Q5 separate Basics screen from title menu + Phone, list with checkmarks; Floor unchanged. Q6 optional, beginner path offers it first with Skip to Era 0, progress saved, replayable. Q7 first-time XP (Level only) + Codex entry. Q8 Era 0 Foundation Mission Panel links to its Primer; Era 0 text not rewritten. User: explain like to a complete beginner, in detail. Grilling round 2 (2026-12-15, all accepted): Q9 the six detailed Primer outlines (lesson pages with everyday analogies, SVG picture, terminal tasks: P1 pwd/ls/cd kestrel/cat README.txt/cd ..; P2 cat/set deployment.yaml replicas 3/fix indentation, explains nvidia-device-plugin.yaml; P3 git init/status/add/commit/log/push; P4 cat Dockerfile/docker build/images/run/push; P5 kubectl get nodes/apply/get pods/delete pod self-heal/scale to 5; P6 get nodes GPU label/apply device plugin/vllm/gateway/curl -N stream; recap sentence each). Q10 clickable beginner dictionary for technical words in Primers and Era 0 Mission Panel, one shared source. Q11 wrong commands explained in plain words, no penalty, Hint glows after 2 misses and types the command (player presses Enter). Q12 real commands labelled real, game-only (set) tagged simulated. Q13 2-3 multiple-choice quick-check questions per Primer, wrong answer explains + links lesson page, finishing counts either way. Q14 English only. Q15 resume exact page/task, Basics card shows Continue."
     }
   ]
 }

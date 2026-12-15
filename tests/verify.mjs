@@ -6521,6 +6521,10 @@ check('FileEditorSchema, value autocomplete, Live File Card, anatomy strip, and 
   A.State.resetAll();
 });
 
+// F25: beginner Primers (checks live in their own file to keep this one navigable)
+const { runF25Checks } = await import('./f25-primers.mjs');
+runF25Checks({ check, ROOT, require, BeginnerGuide, State, makeEl, bootAppVm });
+
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
