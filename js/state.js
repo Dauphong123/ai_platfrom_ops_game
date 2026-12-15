@@ -310,7 +310,7 @@
     return currentState;
   }
 
-  function save() {
+  function save(opts) {
     if (!currentState) currentState = defaultState();
     var st = getStorage();
     if (st) {
@@ -322,7 +322,7 @@
     } else {
       memoryFallback = clone(currentState);
     }
-    if (typeof root.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    if (!(opts && opts.silent) && typeof root.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
       root.dispatchEvent(new CustomEvent('aipe:statechange', { detail: currentState }));
     }
   }

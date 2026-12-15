@@ -5,6 +5,17 @@
   var ui = {
     mountedFloor: false,
     briefExpanded: false,
+    missionRailCollapsed: false,
+    hudBriefMinimized: false,
+    pauseMenuOpen: false,
+    returnToTitle: false,
+    titlePage: 'menu',
+    titleTab: 'guide',
+    titleLlmStatus: '',
+    titleLlmStatusOk: true,
+    wikiFilter: 'all',
+    wikiLabKind: 'all',
+    wikiSearch: '',
     lastBriefHtml: '',
     lastMissionHtml: '',
     lastBeatHtml: '',
@@ -24,6 +35,7 @@
       renderMissionRail: renderMissionRail,
       runShellCommand: runShellCommand,
       getQuestStatus: getQuestStatus,
+      selectIssue: function (issueId) { if (issueId) ui.eraFocusIssueId = issueId; },
       focusNoScroll: focusNoScroll,
       scrollDialogToLatest: scrollDialogToLatest
     };
@@ -65,63 +77,1326 @@
     }
   }
 
+  function getTitleEraPhase(num) {
+    if (num === 0) return { label: 'FOUNDATION', cls: 'is-foundation' };
+    if (num <= 2) return { label: 'PRODUCTION', cls: 'is-prod' };
+    if (num <= 5) return { label: 'GPU SCALE', cls: 'is-scale' };
+    if (num === 6) return { label: 'GOVERNANCE', cls: 'is-gov' };
+    return { label: 'SEV-1 FINALE', cls: 'is-finale' };
+  }
+
+  function isOnTitle() {
+    var w = getWorld();
+    return !w || !w.started || !!ui.returnToTitle;
+  }
+
+  function setReturnToTitle(flag) {
+    ui.returnToTitle = !!flag;
+    if (!flag) ui.titlePage = 'menu';
+  }
+
+  function resetTitleUi() {
+    ui.returnToTitle = false;
+    ui.titlePage = 'menu';
+    ui.mountedFloor = false;
+    ui.pauseMenuOpen = false;
+  }
+
+  function openTitleMenu(page) {
+    if (AIPE.WorldTerminalView && AIPE.WorldTerminalView.stopActiveStream) {
+      AIPE.WorldTerminalView.stopActiveStream(true);
+    }
+    var nav = AIPE.WorldNav || AIPE.WorldCanvas;
+    if (nav && nav.clearKeys) nav.clearKeys();
+    ui.pauseMenuOpen = false;
+    ui.returnToTitle = true;
+    ui.titlePage = (page === 'briefing' || page === 'saves' || page === 'settings') ? page : 'menu';
+    ui.mountedFloor = false;
+    AIPE.State && AIPE.State.save && AIPE.State.save();
+    render();
+    AIPE.PhoneView && AIPE.PhoneView.render && AIPE.PhoneView.render();
+    AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
+  }
+
+  function resumeFloor() {
+    ui.pauseMenuOpen = false;
+    ui.returnToTitle = false;
+    ui.titlePage = 'menu';
+    AIPE.Sound && AIPE.Sound.pass && AIPE.Sound.pass();
+    render();
+    AIPE.PhoneView && AIPE.PhoneView.render && AIPE.PhoneView.render();
+    AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
+  }
+
+  function isPauseMenuOpen() {
+    return !!ui.pauseMenuOpen;
+  }
+
+  function renderPauseMenu() {
+    var host = byId('world-pause-host');
+    if (!host) return;
+    var st = AIPE.State && AIPE.State.get();
+    var world = st && st.world;
+    if (!ui.pauseMenuOpen || !world || !world.started || ui.returnToTitle) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    var eras = AIPE.WORLD_ERAS || [];
+    var curEra = eras[world.eraIdx || 0] || { num: 0, name: 'Ground Zero' };
+    var lv = (AIPE.State && AIPE.State.getLevel) ? AIPE.State.getLevel((st && st.xp) || 0).num : 1;
+    var trust = (AIPE.State && AIPE.State.getTeamTrust) ? AIPE.State.getTeamTrust(st) : 58;
+    var cps = (st && st.checkpoints) || [];
+
+    host.hidden = false;
+    host.innerHTML =
+      '<div class="pause-menu-card" role="dialog" aria-modal="true" aria-label="Game Menu">' +
+        '<div class="pause-menu-head">' +
+          '<span class="pause-menu-kicker mono">GAME PAUSED</span>' +
+          '<h2 class="pause-menu-title">RUNBOOK // MENU</h2>' +
+          '<p class="pause-menu-sub mono">ERA ' + curEra.num + ': ' + esc(curEra.name.toUpperCase()) + ' &middot; LV ' + lv + ' &middot; ' + trust + '% TRUST</p>' +
+        '</div>' +
+        '<nav class="pause-menu-stack" aria-label="Pause Menu">' +
+          '<button type="button" class="btn btn-primary title-menu-btn is-primary" data-action="world-pause-resume">' +
+            '<span class="title-menu-btn-left">' + AIPE.Icons.svg('play', 17) + '<span>Resume Game</span></span>' +
+            '<span class="title-menu-tag mono">ESC</span>' +
+          '</button>' +
+          '<button type="button" class="btn title-menu-btn" data-action="world-pause-checkpoints">' +
+            '<span class="title-menu-btn-left">' + AIPE.Icons.svg('download', 16) + '<span>Save &amp; Checkpoints</span></span>' +
+            '<span class="title-menu-tag mono">' + cps.length + ' SAVED &middot; REWIND</span>' +
+          '</button>' +
+          '<div class="pause-menu-row">' +
+            '<button type="button" class="btn title-menu-btn is-half" data-action="world-pause-keybinds">' +
+              AIPE.Icons.svg('sliders', 15) +
+              '<span>Controls</span>' +
+            '</button>' +
+            '<button type="button" class="btn title-menu-btn is-half" data-action="world-quick-checkpoint">' +
+              AIPE.Icons.svg('check', 15) +
+              '<span>Quick Save</span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="pause-menu-row">' +
+            '<button type="button" class="btn title-menu-btn is-half" data-action="world-pause-title-page" data-page="briefing" data-tab="guide">' +
+              AIPE.Icons.svg('book', 15) +
+              '<span>Help &amp; Wiki</span>' +
+            '</button>' +
+            '<button type="button" class="btn title-menu-btn is-half" data-action="world-pause-title-page" data-page="settings">' +
+              AIPE.Icons.svg('sliders', 15) +
+              '<span>Settings</span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="pause-menu-row">' +
+            '<button type="button" class="btn title-menu-btn is-half" data-action="toggle-theme">' +
+              AIPE.Icons.svg('sun', 15) +
+              '<span>Toggle Theme</span>' +
+            '</button>' +
+            '<button type="button" class="btn title-menu-btn is-half" data-action="world-pause-dossier">' +
+              AIPE.Icons.svg('layers', 15) +
+              '<span>Role Dossier</span>' +
+            '</button>' +
+          '</div>' +
+          '<button type="button" class="btn title-menu-btn" data-action="world-pause-title">' +
+            '<span class="title-menu-btn-left">' + AIPE.Icons.svg('arrowLeft', 16) + '<span>Return to Title Screen</span></span>' +
+            '<span class="title-menu-tag mono">MAIN MENU</span>' +
+          '</button>' +
+        '</nav>' +
+        '<div class="pause-menu-footer mono">Press <kbd>Esc</kbd> to resume &middot; Simulation paused while menu is open</div>' +
+      '</div>';
+  }
+
+  function openPauseMenu() {
+    var nav = AIPE.WorldNav || AIPE.WorldCanvas;
+    if (nav && nav.clearKeys) nav.clearKeys();
+    ui.pauseMenuOpen = true;
+    AIPE.State && AIPE.State.save && AIPE.State.save();
+    AIPE.Sound && AIPE.Sound.click && AIPE.Sound.click();
+    renderPauseMenu();
+  }
+
+  function closePauseMenu(silent) {
+    if (!ui.pauseMenuOpen) return;
+    ui.pauseMenuOpen = false;
+    if (!silent) AIPE.Sound && AIPE.Sound.click && AIPE.Sound.click();
+    renderPauseMenu();
+  }
+
+  function refreshTitleSettings() {
+    if (isOnTitle() && ui.titlePage === 'settings') {
+      preserveWindowScroll(render);
+    }
+  }
+
+  function renderTitleFrontpage(player, st) {
+    var s = st || {};
+    var world = s.world || {};
+    var started = !!world.started;
+    var cps = s.checkpoints || [];
+    var eras = AIPE.WORLD_ERAS || [];
+    var curEra = eras[world.eraIdx || 0] || { num: 0, name: 'Ground Zero' };
+    var lv = (AIPE.State && AIPE.State.getLevel) ? AIPE.State.getLevel(s.xp || 0).num : 1;
+    var trust = (AIPE.State && AIPE.State.getTeamTrust) ? AIPE.State.getTeamTrust(s) : 58;
+
+    var menuHtml;
+    if (started) {
+      menuHtml =
+        '<button type="button" class="btn btn-primary title-menu-btn is-primary" data-action="world-resume-floor">' +
+          '<span class="title-menu-btn-left">' + AIPE.Icons.svg('play', 18) + '<span>Continue Career</span></span>' +
+          '<span class="title-menu-tag mono">ERA ' + curEra.num + ' &middot; RESUME</span>' +
+        '</button>' +
+        '<button type="button" class="btn title-menu-btn" data-action="world-new-game">' +
+          '<span class="title-menu-btn-left">' + AIPE.Icons.svg('refresh', 17) + '<span>New Game</span></span>' +
+          '<span class="title-menu-tag mono">FRESH RUN &middot; ERA 0</span>' +
+        '</button>' +
+        '<div class="title-menu-row">' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="saves">' +
+            AIPE.Icons.svg('download', 16) +
+            '<span>Save &amp; Checkpoints</span>' +
+            (cps.length > 0 ? '<span class="title-menu-count mono">' + cps.length + '</span>' : '') +
+          '</button>' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="briefing" data-tab="guide">' +
+            AIPE.Icons.svg('book', 16) +
+            '<span>Help &amp; Wiki</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="title-menu-row">' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="settings">' +
+            AIPE.Icons.svg('sliders', 16) +
+            '<span>Settings</span>' +
+          '</button>' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="open-career-dossier">' +
+            AIPE.Icons.svg('layers', 16) +
+            '<span>Role Dossier</span>' +
+          '</button>' +
+        '</div>';
+    } else {
+      menuHtml =
+        '<button type="button" class="btn btn-primary title-menu-btn is-primary" data-action="world-start-beginner">' +
+          '<span class="title-menu-btn-left">' + AIPE.Icons.svg('play', 18) + '<span>New Game</span></span>' +
+          '<span class="title-menu-tag mono">ERA 0 &middot; GROUND ZERO</span>' +
+        '</button>' +
+        '<button type="button" class="btn title-menu-btn" data-action="world-start">' +
+          '<span class="title-menu-btn-left">' + AIPE.Icons.svg('zap', 17) + '<span>Jump to Era 1: Day 1 Loft</span></span>' +
+          '<span class="title-menu-tag mono">PRE-BUILT BASE</span>' +
+        '</button>' +
+        '<div class="title-menu-row">' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="briefing" data-tab="guide">' +
+            AIPE.Icons.svg('book', 16) +
+            '<span>Help &amp; Wiki</span>' +
+          '</button>' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="saves">' +
+            AIPE.Icons.svg('download', 16) +
+            '<span>Save &amp; Checkpoints</span>' +
+            (cps.length > 0 ? '<span class="title-menu-count mono">' + cps.length + '</span>' : '') +
+          '</button>' +
+        '</div>' +
+        '<div class="title-menu-row">' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="settings">' +
+            AIPE.Icons.svg('sliders', 16) +
+            '<span>Settings</span>' +
+          '</button>' +
+          '<button type="button" class="btn title-menu-btn is-half" data-action="open-career-dossier">' +
+            AIPE.Icons.svg('layers', 16) +
+            '<span>Role Dossier</span>' +
+          '</button>' +
+        '</div>';
+    }
+
+    return (
+      '<section class="title-frontpage world-arrival">' +
+        '<img class="title-front-bg" src="assets/scenes/scene-office.png" alt="Kestrel AI Berlin engineering loft at dusk" ' +
+        'onerror="if(window.AIPE&&AIPE.Visuals)AIPE.Visuals.handleImgError(this,\'scene\',\'office\')" />' +
+        '<div class="title-front-scrim" aria-hidden="true"></div>' +
+        '<div class="title-front-center">' +
+          '<div class="title-front-header">' +
+            '<h1 class="title-front-logo">RUNBOOK<span class="title-wordmark-slash mono" aria-hidden="true">//</span></h1>' +
+            '<p class="title-front-sub">AI Platform Engineer Career Simulator</p>' +
+            '<p class="title-front-tagline">Walk a live Berlin loft. Debug real terminals, wire GPU clusters, survive 03:14 UTC.</p>' +
+            (started
+              ? '<div class="title-career-pill mono">PAUSED &middot; ERA ' + curEra.num + ': ' + esc(curEra.name.toUpperCase()) + ' &middot; LV ' + lv + ' &middot; ' + trust + '% TRUST</div>'
+              : '') +
+          '</div>' +
+          '<nav class="title-menu-stack" aria-label="Main Menu">' +
+            menuHtml +
+          '</nav>' +
+          '<div class="title-callsign-bar">' +
+            (AIPE.Visuals ? AIPE.Visuals.renderPortrait('player', 'calm', 'sm', false) : '') +
+            '<label for="player-name-input" class="title-callsign-lbl mono">CALLSIGN</label>' +
+            '<input id="player-name-input" type="text" class="input title-callsign-input mono" maxlength="24" value="' + esc(player) + '" placeholder="Alex" />' +
+          '</div>' +
+        '</div>' +
+        '<footer class="title-front-footer mono">' +
+          '<span>Kestrel AI Berlin &middot; Era 0 + 7 Cumulative Production Eras</span>' +
+          '<span class="title-front-controls" aria-label="Default Controls">' +
+            '<span class="title-ctrl-item"><kbd>WASD</kbd> Walk</span>' +
+            '<span class="title-ctrl-item"><kbd>E</kbd> Interact</span>' +
+            '<span class="title-ctrl-item"><kbd>P</kbd> Phone</span>' +
+            '<span class="title-ctrl-item"><kbd>Esc</kbd> Back</span>' +
+          '</span>' +
+        '</footer>' +
+      '</section>'
+    );
+  }
+
+  var WIKI_MOD_META = {
+    m0: { era: 0, entryId: 'entry-ch0-bootstrap' },
+    m1: { era: 1, entryId: 'entry-ch1-linux' },
+    m2: { era: 2, entryId: 'entry-ch2-k8s' },
+    m3: { era: 3, entryId: 'entry-ch3-math' },
+    m4: { era: 3, entryId: 'entry-ch4-gpus' },
+    m5: { era: 3, entryId: 'entry-ch5-serving' },
+    m6: { era: 4, entryId: 'entry-ch6-training' },
+    m7: { era: 5, entryId: 'entry-ch7-llmops' },
+    m8: { era: 6, entryId: 'entry-ch8-governance' },
+    m9: { era: 7, entryId: 'entry-ch9-debugging' },
+    m10: { era: 7, entryId: 'entry-ch10-capstone' }
+  };
+
+  var WIKI_NPC_FIRST_ERA = {
+    maya: 0,
+    priya: 1,
+    lukas: 1,
+    devon: 3,
+    elena: 5
+  };
+
+  function buildWikiRevealModel(st) {
+    if (AIPE.State && AIPE.State.syncEraCodexUnlocks) {
+      AIPE.State.syncEraCodexUnlocks(st, true);
+    }
+    var s = st || {};
+    var prof = s.profile || {};
+    var w = s.world || {};
+    var unlockedCodex = Array.isArray(prof.unlockedCodex) ? prof.unlockedCodex : [];
+    var modStats = s.moduleStats || {};
+    var incScores = s.incidentScores || {};
+    var codeLabs = s.codeLabs || {};
+    var bpScores = s.blueprintScores || {};
+    var mathSolved = s.mathSolved || {};
+    var eraOutcomes = (w.carryOver && w.carryOver.eraOutcomes) || {};
+    var npcLogs = w.npcLogs || {};
+
+    function isMod(modId) {
+      var meta = WIKI_MOD_META[modId];
+      if (meta && unlockedCodex.indexOf(meta.entryId) !== -1) return true;
+      var ms = modStats[modId];
+      return !!(ms && ((ms.answered || 0) > 0 || ms.checkpointPassed));
+    }
+
+    function isInc(incId) {
+      if (unlockedCodex.indexOf('entry-ch9-debugging') !== -1) return true;
+      var rec = incScores[incId];
+      return !!(rec && ((rec.attempts || 0) > 0 || (rec.bestScore || 0) > 0));
+    }
+
+    function isCodeLab(labId) {
+      return !!(codeLabs[labId] && codeLabs[labId].passed);
+    }
+
+    function isBlueprint(bpId) {
+      var rec = bpScores[bpId];
+      return !!(rec && (rec.completed || (rec.bestPct || 0) > 0));
+    }
+
+    function isMath(drill) {
+      if (!drill) return false;
+      if (mathSolved[drill.id] && mathSolved[drill.id].solved) return true;
+      return isMod(drill.moduleId);
+    }
+
+    function isEra(eraObj) {
+      if (!eraObj) return false;
+      if (eraObj.num <= 1) return true;
+      if (eraOutcomes[eraObj.id]) return true;
+      return !!(w.started && (w.eraIdx || 0) >= eraObj.num);
+    }
+
+    function isNpc(npcId) {
+      if (npcId === 'maya') return true;
+      var firstEra = typeof WIKI_NPC_FIRST_ERA[npcId] === 'number' ? WIKI_NPC_FIRST_ERA[npcId] : 0;
+      if (w.started && (w.eraIdx || 0) >= firstEra) return true;
+      if (Array.isArray(npcLogs[npcId]) && npcLogs[npcId].length > 0) return true;
+      return !!eraOutcomes['era-' + firstEra];
+    }
+
+    var mods = AIPE.MODULES || [];
+    var incs = AIPE.INCIDENTS || [];
+    var cLabs = AIPE.CODE_LABS || [];
+    var bps = AIPE.BLUEPRINTS || [];
+    var maths = AIPE.MATH_DRILLS || [];
+    var eras = AIPE.WORLD_ERAS || [];
+    var npcs = ['maya', 'devon', 'elena', 'priya', 'lukas'];
+
+    var modsRev = mods.filter(function (m) { return isMod(m.id); }).length;
+    var incsRev = incs.filter(function (x) { return isInc(x.id); }).length;
+    var cLabsRev = cLabs.filter(function (x) { return isCodeLab(x.id); }).length;
+    var bpsRev = bps.filter(function (x) { return isBlueprint(x.id); }).length;
+    var labsRev = incsRev + cLabsRev + bpsRev;
+    var labsTotal = incs.length + cLabs.length + bps.length;
+    var mathRev = maths.filter(isMath).length;
+    var npcsRev = npcs.filter(isNpc).length;
+    var erasRev = eras.filter(isEra).length;
+    var worldRev = npcsRev + erasRev;
+    var worldTotal = npcs.length + eras.length;
+
+    return {
+      isMod: isMod,
+      isInc: isInc,
+      isCodeLab: isCodeLab,
+      isBlueprint: isBlueprint,
+      isMath: isMath,
+      isEra: isEra,
+      isNpc: isNpc,
+      counts: {
+        mods: { rev: modsRev, total: mods.length },
+        incs: { rev: incsRev, total: incs.length },
+        cLabs: { rev: cLabsRev, total: cLabs.length },
+        bps: { rev: bpsRev, total: bps.length },
+        labs: { rev: labsRev, total: labsTotal },
+        math: { rev: mathRev, total: maths.length },
+        world: { rev: worldRev, total: worldTotal },
+        knowledge: {
+          rev: modsRev + labsRev + mathRev,
+          total: mods.length + labsTotal + maths.length
+        }
+      }
+    };
+  }
+
+  function renderVoidBars(widths) {
+    var list = widths || [78, 92, 60];
+    return (
+      '<div class="wiki-void-lines" aria-label="Redacted until revealed">' +
+      list.map(function (w) {
+        return '<span class="wiki-void-bar" style="width:' + w + '%" aria-hidden="true"></span>';
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function renderWikiToolbar(extraChipsHtml) {
+    var filters = [
+      { id: 'all', label: 'All' },
+      { id: 'revealed', label: 'Revealed' },
+      { id: 'voided', label: 'Voided' }
+    ];
+    return (
+      '<div class="wiki-toolbar">' +
+        (extraChipsHtml || '') +
+        '<div class="filter-group" role="group" aria-label="Reveal Status Filter">' +
+          filters.map(function (f) {
+            return '<button type="button" class="chip' + (ui.wikiFilter === f.id ? ' is-active' : '') + '" data-action="world-wiki-filter" data-filter="' + f.id + '">' + esc(f.label) + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderGlobalWikiSearchResults(model, rawQuery, teamNpcs) {
+    var q = String(rawQuery || '').trim().toLowerCase();
+    if (!q) return '';
+    var hits = [];
+    var codexEntries = (AIPE.CAREER_CODEX && AIPE.CAREER_CODEX.entries) || [];
+
+    (AIPE.MODULES || []).forEach(function (m) {
+      if (!model.isMod(m.id)) return;
+      var meta = WIKI_MOD_META[m.id];
+      var entry = meta ? codexEntries.find(function (e) { return e.id === meta.entryId; }) : null;
+      var blob = [m.code, m.title, m.goal, (m.keyTakeaways || []).join(' '), (m.formulasOrCommands || []).join(' '), entry ? entry.artifactTemplate : ''].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'MODULE', tab: 'modules', title: m.code + ' · ' + m.title, snippet: m.goal });
+      }
+    });
+
+    (AIPE.INCIDENTS || []).forEach(function (inc) {
+      if (!model.isInc(inc.id)) return;
+      var exp = inc.phase3Cause && inc.phase3Cause.explanation ? inc.phase3Cause.explanation : '';
+      var blob = [inc.drillNumber, inc.title, inc.badHopId, exp].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'INCIDENT', tab: 'labs', title: (inc.drillNumber ? inc.drillNumber + ' · ' : '') + inc.title, snippet: exp });
+      }
+    });
+
+    (AIPE.CODE_LABS || []).forEach(function (lab) {
+      if (!model.isCodeLab(lab.id)) return;
+      var blob = [lab.title, lab.goal, lab.hint].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'CODE LAB', tab: 'labs', title: lab.title, snippet: lab.goal });
+      }
+    });
+
+    (AIPE.BLUEPRINTS || []).forEach(function (bp) {
+      if (!model.isBlueprint(bp.id)) return;
+      var seqSec = (bp.sections || []).find(function (s) { return s.kind === 'sequence'; });
+      var blob = [bp.title, bp.summary, seqSec ? seqSec.explanation : ''].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'BLUEPRINT', tab: 'labs', title: bp.title, snippet: bp.summary });
+      }
+    });
+
+    (AIPE.MATH_DRILLS || []).forEach(function (d) {
+      if (!model.isMath(d)) return;
+      var blob = [d.id, d.title, d.formula, d.steps, d.moduleId].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'MATH', tab: 'math', title: d.id.toUpperCase() + ' · ' + d.title, snippet: d.formula + ' (' + d.expected + ' ' + (d.unit || '') + ')' });
+      }
+    });
+
+    ['maya', 'devon', 'elena', 'priya', 'lukas'].forEach(function (id) {
+      if (!model.isNpc(id)) return;
+      var npc = teamNpcs[id] || (AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(id) : null);
+      if (!npc) return;
+      var blob = [npc.name, npc.role, npc.shortRole, npc.bio].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'TEAMMATE', tab: 'world', title: npc.name + ' — ' + (npc.role || ''), snippet: npc.bio || '' });
+      }
+    });
+
+    (AIPE.WORLD_ERAS || []).forEach(function (e) {
+      if (!model.isEra(e)) return;
+      var blob = ['Era ' + e.num, e.name, e.subtitle].join(' ');
+      if (blob.toLowerCase().indexOf(q) !== -1) {
+        hits.push({ kind: 'ERA ' + e.num, tab: 'world', title: e.name, snippet: e.subtitle });
+      }
+    });
+
+    if (!hits.length) {
+      return (
+        '<div class="panel empty-panel">' +
+          '<h3>No Revealed Matches for &ldquo;' + esc(rawQuery.trim()) + '&rdquo;</h3>' +
+          '<p class="muted">Voided entries stay hidden until unlocked on the Floor or in Practice Drills.</p>' +
+        '</div>'
+      );
+    }
+
+    return (
+      '<section class="wiki-search-results" aria-label="Search Results across Revealed Wiki">' +
+        '<div class="wiki-search-head">' +
+          '<h3>Revealed Matches (' + hits.length + ')</h3>' +
+        '</div>' +
+        '<div class="wiki-labs-grid">' +
+          hits.slice(0, 24).map(function (h) {
+            return (
+              '<article class="wiki-card is-revealed wiki-search-hit">' +
+                '<div class="wiki-card-head">' +
+                  '<div>' +
+                    '<span class="wiki-slot-tag mono">' + esc(h.kind) + '</span>' +
+                    '<h3>' + esc(h.title) + '</h3>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-secondary btn-xs" data-action="world-title-tab" data-tab="' + esc(h.tab) + '">Open Tab</button>' +
+                '</div>' +
+                (h.snippet ? '<p class="muted">' + rich(h.snippet) + '</p>' : '') +
+              '</article>'
+            );
+          }).join('') +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function wikiMatchesFilter(revealed, searchBlob) {
+    if (ui.wikiFilter === 'revealed' && !revealed) return false;
+    if (ui.wikiFilter === 'voided' && revealed) return false;
+    var q = String(ui.wikiSearch || '').trim().toLowerCase();
+    if (!q) return true;
+    // Never match or leak voided entries in search results.
+    if (!revealed) return false;
+    return String(searchBlob || '').toLowerCase().indexOf(q) !== -1;
+  }
+
+  function renderTitleBriefing(tab, st) {
+    var model = buildWikiRevealModel(st);
+    var c = model.counts;
+    var teamNpcs = (AIPE.TEAM && AIPE.TEAM.npcs) || {};
+    var teamIds = ['maya', 'devon', 'elena', 'priya', 'lukas'];
+    var activeTab = (tab === 'modules' || tab === 'labs' || tab === 'math' || tab === 'world') ? tab : 'guide';
+    var kPct = c.knowledge.total ? Math.round((c.knowledge.rev / c.knowledge.total) * 100) : 0;
+    var bodyHtml = '';
+
+    if (activeTab === 'guide') {
+      var stations = [
+        { ico: 'terminal', name: 'Desk', desc: 'Shell, Git repo, and live config editor' },
+        { ico: 'cpu', name: 'GPU Server Aisle', desc: 'Live animated Topology and GPU nodes' },
+        { ico: 'blueprint', name: 'Glass Whiteboard', desc: 'Capacity math, blueprints, and simulators' },
+        { ico: 'alert', name: 'SEV-1 War Room', desc: 'Incident Labs and fault containment (Era 7)' },
+        { ico: 'trophy', name: 'Boardroom', desc: 'Era sign-off and career review' }
+      ];
+      var stationsHtml = stations.map(function (stItem) {
+        return (
+          '<article class="title-station-card">' +
+            '<span class="title-station-ico">' + AIPE.Icons.svg(stItem.ico, 18) + '</span>' +
+            '<h3>' + esc(stItem.name) + '</h3>' +
+            '<p>' + esc(stItem.desc) + '</p>' +
+          '</article>'
+        );
+      }).join('');
+
+      var searchHitsHtml = renderGlobalWikiSearchResults(model, ui.wikiSearch, teamNpcs);
+      bodyHtml =
+        searchHitsHtml +
+        '<section class="title-section title-wiki-guide" aria-labelledby="title-guide-heading">' +
+          '<div class="title-guide-top">' +
+            '<div class="title-section-head">' +
+              '<h2 id="title-guide-heading">Help &amp; Wiki &mdash; How Kestrel AI Works</h2>' +
+              '<p class="muted">Core loop, controls, floor stations, and entry paths. Curriculum entries stay voided until you reveal them.</p>' +
+            '</div>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-action="world-title-tab" data-tab="modules">' +
+              AIPE.Icons.svg('book', 15) +
+              '<span>Browse ' + c.knowledge.total + '-Entry Knowledge Wiki</span>' +
+            '</button>' +
+          '</div>' +
+
+          '<div class="title-wiki-grid">' +
+            '<article class="title-wiki-card">' +
+              '<h3>Core Loop &amp; Progression</h3>' +
+              '<ul class="title-wiki-list">' +
+                '<li><strong>Walk the 2D Floor:</strong> Move between stations and teammates while production traffic runs continuously.</li>' +
+                '<li><strong>Inspect &amp; Ship:</strong> Debug logs in real terminals, edit repo configs, and wire GPU clusters.</li>' +
+                '<li><strong>Evidence-First Triage:</strong> Capture real diagnostic output on your Engineer Phone before asking leads to sign off.</li>' +
+                '<li><strong>Persistent Stack:</strong> Every config you ship carries from Era 0 through Era 7 on a rewindable Timeline Tree.</li>' +
+                '<li><strong>3-Tier Escalation:</strong> Unresolved faults escalate from a Phone Buzz to Floor Interception to Red Alert Lockdown.</li>' +
+              '</ul>' +
+            '</article>' +
+
+            '<article class="title-wiki-card">' +
+              '<div class="title-wiki-card-head">' +
+                '<h3>Controls &amp; Shortcuts</h3>' +
+                '<button type="button" class="btn btn-secondary btn-xs" data-action="open-keybinds">' +
+                  AIPE.Icons.svg('keyboard', 14) +
+                  '<span>Customize Keybinds</span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="title-kb-grid">' +
+                '<div class="title-kb-row"><span class="title-kb-keys mono"><kbd>WASD</kbd> / <kbd>Arrows</kbd></span><span>Walk the Floor (or click to move)</span></div>' +
+                '<div class="title-kb-row"><span class="title-kb-keys mono"><kbd>E</kbd></span><span>Interact with Station or Teammate</span></div>' +
+                '<div class="title-kb-row"><span class="title-kb-keys mono"><kbd>P</kbd></span><span>Open or close Engineer Phone</span></div>' +
+                '<div class="title-kb-row"><span class="title-kb-keys mono"><kbd>Space</kbd></span><span>Pause or resume live simulation</span></div>' +
+                '<div class="title-kb-row"><span class="title-kb-keys mono"><kbd>/</kbd></span><span>Open Career Codex &amp; Dossier</span></div>' +
+                '<div class="title-kb-row"><span class="title-kb-keys mono"><kbd>Esc</kbd></span><span>Close station, drawer, or return to Title</span></div>' +
+              '</div>' +
+            '</article>' +
+          '</div>' +
+
+          '<div class="title-stations-wrap">' +
+            '<h3 class="title-subhead">Floor Stations &amp; Engineer Phone</h3>' +
+            '<div class="title-stations-grid">' + stationsHtml + '</div>' +
+          '</div>' +
+
+          '<div class="title-stations-wrap">' +
+            '<h3 class="title-subhead">Two Ways Into Kestrel AI</h3>' +
+            '<div class="title-paths-grid">' +
+              '<article class="title-path-card is-recommended">' +
+                '<div class="title-path-media">' +
+                  '<img src="assets/scenes/floor-cozy-era0.png" alt="Bare concrete Era 0 loft before infrastructure is built" />' +
+                  '<div class="title-path-scrim" aria-hidden="true"></div>' +
+                  '<span class="title-path-tag mono is-accent">RECOMMENDED · ERA 0</span>' +
+                '</div>' +
+                '<div class="title-path-body">' +
+                  '<h3>Ground Zero — Bare Loft</h3>' +
+                  '<p>Build all 5 Foundations step by step in the shell—Git &amp; Make, Docker, Kubernetes, GPU vLLM worker, and Gateway API—before live traffic arrives.</p>' +
+                  '<div class="title-spec-chips mono">' +
+                    '<span class="title-spec-chip">5 Foundations</span>' +
+                    '<span class="title-spec-chip">Guided &amp; Safe</span>' +
+                    '<span class="title-spec-chip">Top Ending Eligible</span>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-primary title-path-btn" data-action="world-start-beginner">' +
+                    '<span>Start From Bare Concrete</span>' +
+                    AIPE.Icons.svg('arrowRight', 16) +
+                  '</button>' +
+                '</div>' +
+              '</article>' +
+              '<article class="title-path-card">' +
+                '<div class="title-path-media">' +
+                  '<img src="assets/scenes/floor-cozy-loft.png" alt="Live Kestrel AI studio floor with server aisle and workstations" />' +
+                  '<div class="title-path-scrim" aria-hidden="true"></div>' +
+                  '<span class="title-path-tag mono">FAST START · ERA 1</span>' +
+                '</div>' +
+                '<div class="title-path-body">' +
+                  '<h3>Day 1 Loft — Live Production</h3>' +
+                  '<p>Skip Era 0 onto the Canonical Stack with real beta traffic flowing. Harden Linux PID 1 signals, file descriptors, and SSE streams while teammates watch.</p>' +
+                  '<div class="title-spec-chips mono">' +
+                    '<span class="title-spec-chip">Live Telemetry</span>' +
+                    '<span class="title-spec-chip">Jumped Career</span>' +
+                    '<span class="title-spec-chip">Immediate Ops</span>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-secondary title-path-btn" data-action="world-start">' +
+                    '<span>Step Onto Live Floor</span>' +
+                    AIPE.Icons.svg('arrowRight', 16) +
+                  '</button>' +
+                '</div>' +
+              '</article>' +
+            '</div>' +
+          '</div>' +
+        '</section>';
+    } else if (activeTab === 'modules') {
+      var codexEntries = (AIPE.CAREER_CODEX && AIPE.CAREER_CODEX.entries) || [];
+      var modsList = (AIPE.MODULES || []).filter(function (m) {
+        var rev = model.isMod(m.id);
+        var meta = WIKI_MOD_META[m.id];
+        var entry = meta ? codexEntries.find(function (e) { return e.id === meta.entryId; }) : null;
+        var blob = rev
+          ? [m.code, m.title, m.goal, (m.keyTakeaways || []).join(' '), (m.formulasOrCommands || []).join(' '), entry ? entry.artifactTemplate : ''].join(' ')
+          : '';
+        return wikiMatchesFilter(rev, blob);
+      });
+
+      var modCardsHtml = modsList.length
+        ? modsList.map(function (m) {
+          var rev = model.isMod(m.id);
+          var meta = WIKI_MOD_META[m.id] || { era: 0, entryId: '' };
+          var entry = codexEntries.find(function (e) { return e.id === meta.entryId; });
+          if (!rev) {
+            var lessonCount = (m.keyTakeaways || []).length;
+            var cmdCount = (m.formulasOrCommands || []).length;
+            return (
+              '<article class="wiki-card is-voided">' +
+                '<div class="wiki-card-head">' +
+                  '<span class="wiki-slot-tag mono">' + esc(m.code) + ' &middot; ERA ' + meta.era + '</span>' +
+                  '<span class="pill wiki-pill-void mono">' + AIPE.Icons.svg('lock', 13) + ' VOIDED</span>' +
+                '</div>' +
+                renderVoidBars([46, 88, 72]) +
+                '<div class="wiki-unlock-hint mono">' +
+                  lessonCount + ' lessons &middot; ' + cmdCount + ' formulas' + (entry ? ' &middot; 1 playbook' : '') +
+                  ' &mdash; Complete Era ' + meta.era + ' on the Floor or practice ' + esc(m.code) + ' to reveal.' +
+                '</div>' +
+              '</article>'
+            );
+          }
+          return (
+            '<article class="wiki-card is-revealed">' +
+              '<div class="wiki-card-head">' +
+                '<div>' +
+                  '<span class="wiki-slot-tag mono">' + esc(m.code) + ' &middot; ' + esc(m.level || '') + '</span>' +
+                  '<h3>' + esc(m.title) + '</h3>' +
+                '</div>' +
+                '<span class="pill pill-ok wiki-pill-revealed mono">REVEALED</span>' +
+              '</div>' +
+              '<p class="muted">' + rich(m.goal) + '</p>' +
+              '<ul class="wiki-bullet-list">' +
+                (m.keyTakeaways || []).map(function (t) { return '<li>' + rich(t) + '</li>'; }).join('') +
+              '</ul>' +
+              (m.formulasOrCommands && m.formulasOrCommands.length
+                ? '<pre class="term-block">' + esc(m.formulasOrCommands.join('\n')) + '</pre>'
+                : '') +
+              (entry && entry.artifactTemplate
+                ? '<div class="wiki-playbook-box mono"><strong>Playbook:</strong> ' + esc(entry.artifactTemplate) + '</div>'
+                : '') +
+            '</article>'
+          );
+        }).join('')
+        : '<div class="panel empty-panel"><h3>No Matching Modules</h3><p class="muted">Try another search term or switch the reveal filter.</p></div>';
+
+      bodyHtml =
+        '<section class="title-section" aria-labelledby="title-modules-heading">' +
+          '<div class="title-section-head">' +
+            '<h2 id="title-modules-heading">Curriculum Modules &amp; Playbooks (' + c.mods.rev + ' / ' + c.mods.total + ')</h2>' +
+            '<p class="muted">Every engineering lesson, command, and Era playbook taught in RUNBOOK.</p>' +
+          '</div>' +
+          renderWikiToolbar('') +
+          '<div class="wiki-cards-stack">' + modCardsHtml + '</div>' +
+        '</section>';
+    } else if (activeTab === 'labs') {
+      var labKinds = [
+        { id: 'all', label: 'All (' + c.labs.total + ')' },
+        { id: 'incidents', label: 'Incidents (' + c.incs.total + ')' },
+        { id: 'codelabs', label: 'Code Labs (' + c.cLabs.total + ')' },
+        { id: 'blueprints', label: 'Blueprints (' + c.bps.total + ')' }
+      ];
+      var kindChips =
+        '<div class="filter-group" role="group" aria-label="Lab Category Filter">' +
+        labKinds.map(function (k) {
+          return '<button type="button" class="chip' + (ui.wikiLabKind === k.id ? ' is-active' : '') + '" data-action="world-wiki-lab-kind" data-kind="' + k.id + '">' + esc(k.label) + '</button>';
+        }).join('') +
+        '</div>';
+
+      var labCards = [];
+      if (ui.wikiLabKind === 'all' || ui.wikiLabKind === 'incidents') {
+        (AIPE.INCIDENTS || []).forEach(function (inc, idx) {
+          var rev = model.isInc(inc.id);
+          var exp = inc.phase3Cause && inc.phase3Cause.explanation ? inc.phase3Cause.explanation : '';
+          var blob = rev ? [inc.drillNumber, inc.title, inc.badHopId, exp].join(' ') : '';
+          if (!wikiMatchesFilter(rev, blob)) return;
+          if (!rev) {
+            var numLbl = (idx + 1 < 10 ? '0' : '') + (idx + 1);
+            labCards.push(
+              '<article class="wiki-card is-voided">' +
+                '<div class="wiki-card-head">' +
+                  '<span class="wiki-slot-tag mono">INCIDENT ' + numLbl + ' &middot; ' + esc(inc.severity || 'SEV-2') + '</span>' +
+                  '<span class="pill wiki-pill-void mono">' + AIPE.Icons.svg('lock', 13) + ' VOIDED</span>' +
+                '</div>' +
+                renderVoidBars([68, 90]) +
+                '<div class="wiki-unlock-hint mono">Attempt in Incident Labs or complete Era 7 War Room to reveal.</div>' +
+              '</article>'
+            );
+          } else {
+            labCards.push(
+              '<article class="wiki-card is-revealed">' +
+                '<div class="wiki-card-head">' +
+                  '<div>' +
+                    '<span class="wiki-slot-tag mono">' + esc(inc.drillNumber || 'INCIDENT') + ' &middot; ' + esc(inc.severity || '') + ' &middot; Hop: ' + esc(inc.badHopId || '') + '</span>' +
+                    '<h3>' + esc(inc.title) + '</h3>' +
+                  '</div>' +
+                  '<span class="pill pill-ok wiki-pill-revealed mono">REVEALED</span>' +
+                '</div>' +
+                '<p class="muted">' + rich(exp) + '</p>' +
+              '</article>'
+            );
+          }
+        });
+      }
+      if (ui.wikiLabKind === 'all' || ui.wikiLabKind === 'codelabs') {
+        (AIPE.CODE_LABS || []).forEach(function (lab, idx) {
+          var rev = model.isCodeLab(lab.id);
+          var blob = rev ? [lab.title, lab.goal, lab.hint].join(' ') : '';
+          if (!wikiMatchesFilter(rev, blob)) return;
+          if (!rev) {
+            labCards.push(
+              '<article class="wiki-card is-voided">' +
+                '<div class="wiki-card-head">' +
+                  '<span class="wiki-slot-tag mono">CODE LAB 0' + (idx + 1) + '</span>' +
+                  '<span class="pill wiki-pill-void mono">' + AIPE.Icons.svg('lock', 13) + ' VOIDED</span>' +
+                '</div>' +
+                renderVoidBars([62, 86]) +
+                '<div class="wiki-unlock-hint mono">Pass this Python proxy lab in Code Labs to reveal.</div>' +
+              '</article>'
+            );
+          } else {
+            labCards.push(
+              '<article class="wiki-card is-revealed">' +
+                '<div class="wiki-card-head">' +
+                  '<div>' +
+                    '<span class="wiki-slot-tag mono">CODE LAB &middot; +' + (lab.xp || 0) + ' XP</span>' +
+                    '<h3>' + esc(lab.title) + '</h3>' +
+                  '</div>' +
+                  '<span class="pill pill-ok wiki-pill-revealed mono">REVEALED</span>' +
+                '</div>' +
+                '<p class="muted">' + rich(lab.goal) + '</p>' +
+                (lab.hint ? '<p class="wiki-note"><strong>Takeaway:</strong> ' + rich(lab.hint) + '</p>' : '') +
+              '</article>'
+            );
+          }
+        });
+      }
+      if (ui.wikiLabKind === 'all' || ui.wikiLabKind === 'blueprints') {
+        (AIPE.BLUEPRINTS || []).forEach(function (bp, idx) {
+          var rev = model.isBlueprint(bp.id);
+          var seqSec = (bp.sections || []).find(function (s) { return s.kind === 'sequence'; });
+          var blob = rev ? [bp.title, bp.summary, seqSec ? seqSec.explanation : ''].join(' ') : '';
+          if (!wikiMatchesFilter(rev, blob)) return;
+          if (!rev) {
+            labCards.push(
+              '<article class="wiki-card is-voided">' +
+                '<div class="wiki-card-head">' +
+                  '<span class="wiki-slot-tag mono">BLUEPRINT 0' + (idx + 1) + '</span>' +
+                  '<span class="pill wiki-pill-void mono">' + AIPE.Icons.svg('lock', 13) + ' VOIDED</span>' +
+                '</div>' +
+                renderVoidBars([70, 92]) +
+                '<div class="wiki-unlock-hint mono">Complete in System Design Studio to reveal.</div>' +
+              '</article>'
+            );
+          } else {
+            labCards.push(
+              '<article class="wiki-card is-revealed">' +
+                '<div class="wiki-card-head">' +
+                  '<div>' +
+                    '<span class="wiki-slot-tag mono">BLUEPRINT &middot; ' + esc(bp.moduleRef || '') + '</span>' +
+                    '<h3>' + esc(bp.title) + '</h3>' +
+                  '</div>' +
+                  '<span class="pill pill-ok wiki-pill-revealed mono">REVEALED</span>' +
+                '</div>' +
+                '<p class="muted">' + rich(bp.summary) + '</p>' +
+                (seqSec && seqSec.explanation ? '<p class="wiki-note"><strong>Flow:</strong> ' + rich(seqSec.explanation) + '</p>' : '') +
+              '</article>'
+            );
+          }
+        });
+      }
+
+      bodyHtml =
+        '<section class="title-section" aria-labelledby="title-labs-heading">' +
+          '<div class="title-section-head">' +
+            '<h2 id="title-labs-heading">Incidents, Code Labs &amp; Blueprints (' + c.labs.rev + ' / ' + c.labs.total + ')</h2>' +
+            '<p class="muted">31 scripted 3 A.M. incidents, 3 async Python proxy labs, and 4 architecture blueprints.</p>' +
+          '</div>' +
+          renderWikiToolbar(kindChips) +
+          (labCards.length
+            ? '<div class="wiki-labs-grid">' + labCards.join('') + '</div>'
+            : '<div class="panel empty-panel"><h3>No Matching Labs</h3><p class="muted">Try another search term or filter.</p></div>') +
+        '</section>';
+    } else if (activeTab === 'math') {
+      var mathList = (AIPE.MATH_DRILLS || []).filter(function (d) {
+        var rev = model.isMath(d);
+        var blob = rev ? [d.title, d.formula, d.steps, d.moduleId].join(' ') : '';
+        return wikiMatchesFilter(rev, blob);
+      });
+
+      var mathCardsHtml = mathList.length
+        ? mathList.map(function (d) {
+          var rev = model.isMath(d);
+          var modUpper = String(d.moduleId || '').toUpperCase();
+          if (!rev) {
+            return (
+              '<article class="wiki-card is-voided">' +
+                '<div class="wiki-card-head">' +
+                  '<span class="wiki-slot-tag mono">' + esc(d.id.toUpperCase()) + ' &middot; ' + esc(modUpper) + '</span>' +
+                  '<span class="pill wiki-pill-void mono">' + AIPE.Icons.svg('lock', 13) + ' VOIDED</span>' +
+                '</div>' +
+                renderVoidBars([58, 86, 70]) +
+                '<div class="wiki-unlock-hint mono">Solve in Whiteboard Math or reveal ' + esc(modUpper) + ' to unlock.</div>' +
+              '</article>'
+            );
+          }
+          return (
+            '<article class="wiki-card is-revealed">' +
+              '<div class="wiki-card-head">' +
+                '<div>' +
+                  '<span class="wiki-slot-tag mono">' + esc(d.id.toUpperCase()) + ' &middot; ' + esc(modUpper) + '</span>' +
+                  '<h3>' + esc(d.title) + '</h3>' +
+                '</div>' +
+                '<span class="pill pill-ok wiki-pill-revealed mono">' + esc(String(d.expected)) + ' ' + esc(d.unit || '') + '</span>' +
+              '</div>' +
+              '<div class="code-strip mono">' + esc(d.formula) + '</div>' +
+              '<p class="muted">' + rich(d.steps) + '</p>' +
+            '</article>'
+          );
+        }).join('')
+        : '<div class="panel empty-panel"><h3>No Matching Formulas</h3><p class="muted">Try another search term or switch the reveal filter.</p></div>';
+
+      bodyHtml =
+        '<section class="title-section" aria-labelledby="title-math-heading">' +
+          '<div class="title-section-head">' +
+            '<h2 id="title-math-heading">Whiteboard Math &amp; Capacity Formulas (' + c.math.rev + ' / ' + c.math.total + ')</h2>' +
+            '<p class="muted">Every VRAM, KV-cache, Little\'s law, Young checkpoint, and SRE burn-rate formula.</p>' +
+          '</div>' +
+          renderWikiToolbar('') +
+          '<div class="wiki-math-grid">' + mathCardsHtml + '</div>' +
+        '</section>';
+    } else {
+      var worldQuery = String(ui.wikiSearch || '').trim().toLowerCase();
+      var castHtml = teamIds.filter(function (id) {
+        if (!worldQuery) return true;
+        if (!model.isNpc(id)) return false;
+        var npc = teamNpcs[id] || (AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(id) : null) || {};
+        return [npc.name, npc.role, npc.shortRole, npc.bio].join(' ').toLowerCase().indexOf(worldQuery) !== -1;
+      }).map(function (id) {
+        var rev = model.isNpc(id);
+        var npc = teamNpcs[id] || (AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(id) : null) || { name: id, role: '', shortRole: '', bio: '', accent: 'cyan' };
+        var portraitSrc = npc.portrait || ('assets/portraits/' + id + '.png');
+        var accent = npc.accent || 'cyan';
+        var firstEra = typeof WIKI_NPC_FIRST_ERA[id] === 'number' ? WIKI_NPC_FIRST_ERA[id] : 0;
+        if (!rev) {
+          return (
+            '<article class="title-crew-card is-voided">' +
+              '<div class="title-crew-media">' +
+                '<img class="title-crew-img is-silhouette" src="' + esc(portraitSrc) + '" alt="Unmet teammate silhouette" ' +
+                'onerror="if(window.AIPE&&AIPE.Visuals)AIPE.Visuals.handleImgError(this,\'portrait\',\'' + esc(id) + '\')" />' +
+                '<span class="title-crew-role-pill mono">' + AIPE.Icons.svg('lock', 12) + ' VOIDED</span>' +
+              '</div>' +
+              '<div class="title-crew-body">' +
+                '<div class="title-crew-fullrole mono">CLASSIFIED LEAD</div>' +
+                renderVoidBars([72, 92, 64]) +
+                '<div class="wiki-unlock-hint mono">Meet on the Floor in Era ' + firstEra + ' to reveal.</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }
+        var badgeLabel = npc.shortRole || npc.role || 'Teammate';
+        return (
+          '<article class="title-crew-card" data-accent="' + esc(accent) + '">' +
+            '<div class="title-crew-media">' +
+              '<img class="title-crew-img" src="' + esc(portraitSrc) + '" alt="' + esc(npc.name) + ' portrait" ' +
+              'onerror="if(window.AIPE&&AIPE.Visuals)AIPE.Visuals.handleImgError(this,\'portrait\',\'' + esc(id) + '\')" />' +
+              '<span class="title-crew-role-pill mono">' + esc(badgeLabel) + '</span>' +
+            '</div>' +
+            '<div class="title-crew-body">' +
+              '<h3>' + esc(npc.name) + '</h3>' +
+              '<div class="title-crew-fullrole">' + esc(npc.role || '') + '</div>' +
+              (npc.bio ? '<p class="title-crew-bio">' + esc(npc.bio) + '</p>' : '') +
+            '</div>' +
+          '</article>'
+        );
+      }).join('');
+
+      var erasHtml = (AIPE.WORLD_ERAS || []).filter(function (e) {
+        if (!worldQuery) return true;
+        if (!model.isEra(e)) return false;
+        return ['Era ' + e.num, e.name, e.subtitle].join(' ').toLowerCase().indexOf(worldQuery) !== -1;
+      }).map(function (e) {
+        var rev = model.isEra(e);
+        var phase = getTitleEraPhase(e.num);
+        var idxStr = (e.num < 10 ? '0' : '') + e.num;
+        if (!rev) {
+          return (
+            '<article class="title-era-card is-voided ' + phase.cls + '">' +
+              '<div class="title-era-top">' +
+                '<span class="title-era-num mono">' + esc(idxStr) + '</span>' +
+                '<span class="title-era-phase mono">' + AIPE.Icons.svg('lock', 12) + ' VOIDED</span>' +
+              '</div>' +
+              renderVoidBars([68, 90]) +
+              '<div class="title-era-foot mono">Reach Era ' + e.num + ' on the Floor to reveal</div>' +
+            '</article>'
+          );
+        }
+        var leadMeta = e.leadNpc && (teamNpcs[e.leadNpc] || (AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(e.leadNpc) : null));
+        var leadName = leadMeta ? leadMeta.name : (e.leadNpc || 'Kestrel Team');
+        var leadAccent = (teamNpcs[e.leadNpc] && teamNpcs[e.leadNpc].accent) || 'accent';
+        return (
+          '<article class="title-era-card ' + phase.cls + '">' +
+            '<div class="title-era-top">' +
+              '<span class="title-era-num mono">' + esc(idxStr) + '</span>' +
+              '<span class="title-era-phase mono">' + esc(phase.label) + '</span>' +
+            '</div>' +
+            '<h3 class="title-era-name">' + esc(e.name) + '</h3>' +
+            '<p class="title-era-sub">' + esc(e.subtitle) + '</p>' +
+            '<div class="title-era-foot">' +
+              '<span class="title-era-dot" data-accent="' + esc(leadAccent) + '" aria-hidden="true"></span>' +
+              '<span>Lead: ' + esc(leadName) + '</span>' +
+            '</div>' +
+          '</article>'
+        );
+      }).join('');
+
+      bodyHtml =
+        '<section class="title-section" aria-labelledby="title-crew-heading">' +
+          '<div class="title-section-head">' +
+            '<h2 id="title-crew-heading">Teammates &amp; Production Eras (' + c.world.rev + ' / ' + c.world.total + ')</h2>' +
+            '<p class="muted">Unmet leads and future Eras stay classified until you reach them on the Floor.</p>' +
+          '</div>' +
+          '<div class="title-crew-grid">' + castHtml + '</div>' +
+          '<h3 class="title-subhead">Era 0 + 7 Cumulative Production Eras</h3>' +
+          '<div class="title-roadmap-grid">' + erasHtml + '</div>' +
+        '</section>';
+    }
+
+    return (
+      '<section class="title-briefing world-arrival">' +
+        '<div class="title-briefing-bar">' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-action="world-title-page" data-page="menu">' +
+            AIPE.Icons.svg('arrowLeft', 15) +
+            '<span>Back to Title</span>' +
+          '</button>' +
+          '<div class="title-briefing-tabs" role="tablist" aria-label="Help and Wiki Sections">' +
+            '<button type="button" role="tab" aria-selected="' + (activeTab === 'guide' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'guide' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="guide">How to Play</button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeTab === 'modules' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'modules' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="modules">Modules (' + c.mods.rev + '/' + c.mods.total + ')</button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeTab === 'labs' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'labs' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="labs">Incidents &amp; Labs (' + c.labs.rev + '/' + c.labs.total + ')</button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeTab === 'math' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'math' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="math">Math (' + c.math.rev + '/' + c.math.total + ')</button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeTab === 'world' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'world' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="world">Crew &amp; Eras (' + c.world.rev + '/' + c.world.total + ')</button>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-sm" data-action="' + ((st && st.world && st.world.started) ? 'world-resume-floor' : 'world-start-beginner') + '">' +
+            AIPE.Icons.svg('play', 14) +
+            '<span>' + ((st && st.world && st.world.started) ? 'Continue Career' : 'New Game') + '</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="wiki-progress-strip">' +
+          '<div class="wiki-progress-top">' +
+            '<strong class="mono">RUNBOOK KNOWLEDGE BASE &middot; ' + c.knowledge.rev + ' / ' + c.knowledge.total + ' ENTRIES REVEALED (' + kPct + '%)</strong>' +
+            '<span class="muted">Unrevealed entries stay voided until you earn them on the Floor or in Practice Drills.</span>' +
+          '</div>' +
+          '<div class="wiki-progress-track" aria-hidden="true"><div class="wiki-progress-fill" style="width:' + kPct + '%"></div></div>' +
+          '<div class="wiki-global-search">' +
+            '<div class="search-wrap">' +
+              AIPE.Icons.svg('search', 15) +
+              '<input id="wiki-search-input" class="input" type="search" placeholder="Search all revealed wiki info (modules, commands, incidents, math, crew, eras)..." value="' + esc(ui.wikiSearch || '') + '" />' +
+            '</div>' +
+            (String(ui.wikiSearch || '').trim()
+              ? '<button type="button" class="btn btn-secondary btn-sm" data-action="world-wiki-clear-search">' + AIPE.Icons.svg('x', 14) + '<span>Clear</span></button>'
+              : '') +
+          '</div>' +
+        '</div>' +
+        bodyHtml +
+      '</section>'
+    );
+  }
+
+  function renderTitleSubpageBar(activePage, st) {
+    var started = !!(st && st.world && st.world.started);
+    return (
+      '<div class="title-briefing-bar">' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-action="world-title-page" data-page="menu">' +
+          AIPE.Icons.svg('arrowLeft', 15) +
+          '<span>Back to Title</span>' +
+        '</button>' +
+        '<div class="title-briefing-tabs" role="tablist" aria-label="Title Subpages">' +
+          '<button type="button" role="tab" aria-selected="' + (activePage === 'saves' ? 'true' : 'false') + '" class="title-briefing-tab' + (activePage === 'saves' ? ' is-active' : '') + '" data-action="world-title-page" data-page="saves">Save &amp; Checkpoints</button>' +
+          '<button type="button" role="tab" aria-selected="' + (activePage === 'settings' ? 'true' : 'false') + '" class="title-briefing-tab' + (activePage === 'settings' ? ' is-active' : '') + '" data-action="world-title-page" data-page="settings">Settings</button>' +
+          '<button type="button" role="tab" aria-selected="' + (activePage === 'briefing' ? 'true' : 'false') + '" class="title-briefing-tab' + (activePage === 'briefing' ? ' is-active' : '') + '" data-action="world-title-page" data-page="briefing" data-tab="guide">Help &amp; Wiki</button>' +
+        '</div>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="' + (started ? 'world-resume-floor' : 'world-start-beginner') + '">' +
+          AIPE.Icons.svg('play', 14) +
+          '<span>' + (started ? 'Continue Career' : 'New Game') + '</span>' +
+        '</button>' +
+      '</div>'
+    );
+  }
+
+  function renderTitleSaves(st) {
+    var s = st || {};
+    var world = s.world || {};
+    var cps = s.checkpoints || [];
+    var eras = AIPE.WORLD_ERAS || [];
+    var curEraIdx = world.eraIdx || 0;
+    var curEra = eras[curEraIdx] || { num: 0, name: 'Ground Zero' };
+    var careerTitle = (AIPE.State && AIPE.State.getCareerTitle) ? AIPE.State.getCareerTitle(s) : 'Junior AI Platform Engineer';
+    var lv = (AIPE.State && AIPE.State.getLevel) ? AIPE.State.getLevel(s.xp || 0).num : 1;
+    var trust = (AIPE.State && AIPE.State.getTeamTrust) ? AIPE.State.getTeamTrust(s) : 58;
+    var exportStr = (AIPE.State && AIPE.State.exportSave) ? AIPE.State.exportSave() : '';
+    var sizeKb = ((exportStr || '').length / 1024).toFixed(1);
+
+    var cpListHtml = cps.length
+      ? cps.map(function (cp) {
+          var badgeCls = cp.kind === 'auto' ? 'pill-muted' : 'pill-ok';
+          var when = cp.createdAt ? cp.createdAt.replace('T', ' ').slice(0, 16) : '';
+          var cpEra = (cp.world && typeof cp.world.eraIdx === 'number') ? cp.world.eraIdx : curEraIdx;
+          return (
+            '<article class="title-cp-card">' +
+              '<div class="title-cp-main">' +
+                '<div class="title-cp-top">' +
+                  '<span class="pill ' + badgeCls + ' mono">' + esc(String(cp.kind || 'manual').toUpperCase()) + '</span>' +
+                  '<span class="title-cp-era mono">ERA ' + cpEra + '</span>' +
+                  '<span class="muted mono">' + esc(when) + '</span>' +
+                '</div>' +
+                '<h4>' + esc(cp.label || 'Checkpoint') + '</h4>' +
+                '<div class="muted mono">XP ' + (cp.xp || 0) + ' &middot; Trust ' + (cp.teamTrust || 58) + '% &middot; Drills ' + (cp.drillsPassed || 0) + '</div>' +
+              '</div>' +
+              '<div class="title-cp-actions">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="world-cp-restore" data-cp="' + esc(cp.id) + '">' + AIPE.Icons.svg('play', 14) + '<span>Restore</span></button>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-action="world-cp-delete" data-cp="' + esc(cp.id) + '" aria-label="Delete checkpoint">' + AIPE.Icons.svg('trash', 14) + '</button>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('')
+      : '<div class="panel empty-panel"><h3>No Saved Checkpoints Yet</h3><p class="muted">Create a manual checkpoint above before an Era promotion, risky refactor, or incident drill.</p></div>';
+
+    var rewindHtml = eras.map(function (e) {
+      var activeCls = curEraIdx === e.num ? 'btn-primary' : 'btn-secondary';
+      return (
+        '<button type="button" class="btn ' + activeCls + ' btn-sm" data-action="world-cp-rewind-era" data-era="' + e.num + '">' +
+          'Era ' + e.num + ': ' + esc(e.name) +
+        '</button>'
+      );
+    }).join('');
+
+    return (
+      '<section class="title-briefing world-arrival">' +
+        renderTitleSubpageBar('saves', s) +
+        '<div class="title-section-head">' +
+          '<h2>Save Checkfile &amp; Checkpoints</h2>' +
+          '<p class="muted">Snapshot your current run, export or import a portable JSON checkfile, or branch back to any Era.</p>' +
+        '</div>' +
+        '<div class="title-saves-grid">' +
+          '<article class="title-save-card">' +
+            '<div class="title-save-card-head">' +
+              '<h3>Manual Checkpoint Snapshot</h3>' +
+              '<span class="stat-chip mono">' + cps.length + ' / 15 SAVED</span>' +
+            '</div>' +
+            '<div class="title-save-meta mono">' +
+              '<span>Era ' + curEra.num + ': ' + esc(curEra.name) + '</span>' +
+              '<span>' + esc(careerTitle) + '</span>' +
+              '<span>Lv ' + lv + ' &middot; ' + (s.xp || 0) + ' XP</span>' +
+              '<span>Trust ' + trust + '%</span>' +
+            '</div>' +
+            '<div class="bot-input-row">' +
+              '<input id="title-cp-label-input" type="text" class="input" maxlength="60" placeholder="Optional label, e.g. Before Era 4 GPU Scale..." />' +
+              '<button type="button" class="btn btn-primary btn-sm" data-action="world-cp-save">' + AIPE.Icons.svg('check', 15) + '<span>Save Checkpoint</span></button>' +
+            '</div>' +
+          '</article>' +
+          '<article class="title-save-card">' +
+            '<div class="title-save-card-head">' +
+              '<h3>Portable Save Checkfile (.json)</h3>' +
+              '<span class="stat-chip mono">' + esc(sizeKb) + ' KB</span>' +
+            '</div>' +
+            '<p class="muted">Back up your entire career, unlocked Wiki entries, terminal filesystem edits, and checkpoints to disk or restore from a file.</p>' +
+            '<div class="title-save-btn-row">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="export-save">' + AIPE.Icons.svg('download', 15) + '<span>Export Checkfile (.json)</span></button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="import-save">' + AIPE.Icons.svg('upload', 15) + '<span>Import Checkfile (.json)</span></button>' +
+            '</div>' +
+            '<div class="title-danger-row">' +
+              '<span class="muted">Wipe local save, XP, and checkpoints</span>' +
+              '<button type="button" class="btn btn-ghost btn-sm title-danger-btn" data-action="reset-save">' + AIPE.Icons.svg('trash', 15) + '<span>Reset All Progress</span></button>' +
+            '</div>' +
+          '</article>' +
+        '</div>' +
+        '<section class="title-section">' +
+          '<div class="title-save-card">' +
+            '<div class="title-save-card-head">' +
+              '<h3>Timeline Rewind &amp; Jump to Any Era</h3>' +
+              '<span class="muted">Keep unlocked badges and branch into any Era</span>' +
+            '</div>' +
+            '<div class="title-era-strip">' + rewindHtml + '</div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="title-section">' +
+          '<h3>Saved Checkpoints (' + cps.length + ')</h3>' +
+          '<div class="title-cp-list">' + cpListHtml + '</div>' +
+        '</section>' +
+      '</section>'
+    );
+  }
+
+  function renderTitleSettings(st) {
+    var s = st || {};
+    var prefs = s.prefs || {};
+    var world = s.world || {};
+    var curTheme = prefs.theme === 'light' ? 'light' : 'dark';
+    var soundOn = prefs.sound !== false;
+    var volPct = Math.round((typeof prefs.volume === 'number' ? prefs.volume : 0.7) * 100);
+    var ambientOn = !!prefs.ambient;
+    var kb = (AIPE.State && AIPE.State.getKeybinds) ? AIPE.State.getKeybinds() : {};
+    var fmtKey = (AIPE.State && AIPE.State.formatKeyCode) ? AIPE.State.formatKeyCode : function (c) { return c || ''; };
+    var curSpeed = typeof world.simSpeed === 'number' ? world.simSpeed : 1;
+    var llmCfg = (AIPE.OptionalLLM && AIPE.OptionalLLM.getConfig)
+      ? AIPE.OptionalLLM.getConfig()
+      : { enabled: false, provider: 'ollama', endpoint: 'http://localhost:11434/api/chat', model: 'llama3.2', apiKey: '' };
+    var providers = (AIPE.OptionalLLM && AIPE.OptionalLLM.PROVIDERS) ? AIPE.OptionalLLM.PROVIDERS : [];
+    var preset = (AIPE.OptionalLLM && AIPE.OptionalLLM.getProviderPreset) ? AIPE.OptionalLLM.getProviderPreset(llmCfg.provider) : { keyPlaceholder: 'Optional API Key' };
+
+    var speedBtnsHtml = [0, 1, 2, 4].map(function (sp) {
+      var lbl = sp === 0 ? 'Pause' : (sp + 'x');
+      var active = curSpeed === sp ? 'btn-primary' : 'btn-secondary';
+      var dis = world.hardcore ? ' disabled' : '';
+      return '<button type="button" class="btn ' + active + ' btn-sm" data-action="world-set-speed" data-speed="' + sp + '"' + dis + '>' + lbl + '</button>';
+    }).join('');
+
+    var providerOptsHtml = providers.map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (p.id === llmCfg.provider ? ' selected' : '') + '>' + esc(p.label) + '</option>';
+    }).join('');
+
+    return (
+      '<section class="title-briefing world-arrival">' +
+        renderTitleSubpageBar('settings', s) +
+        '<div class="title-section-head">' +
+          '<h2>Settings &amp; Environment</h2>' +
+          '<p class="muted">Configure theme, audio, keyboard layout, simulation rules, and optional AI companion directly from the Title Page.</p>' +
+        '</div>' +
+        '<div class="title-settings-grid">' +
+          '<article class="title-setting-card">' +
+            '<h3>Appearance &amp; Audio</h3>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>Color Theme</strong><div class="muted">Cozy Berlin Dusk (Dark) or Crisp Daylight (Light)</div></div>' +
+              '<div class="title-seg-group">' +
+                '<button type="button" class="btn btn-sm ' + (curTheme === 'dark' ? 'btn-primary' : 'btn-secondary') + '" data-action="world-set-theme" data-theme-val="dark">' + AIPE.Icons.svg('moon', 14) + '<span>Dark</span></button>' +
+                '<button type="button" class="btn btn-sm ' + (curTheme === 'light' ? 'btn-primary' : 'btn-secondary') + '" data-action="world-set-theme" data-theme-val="light">' + AIPE.Icons.svg('sun', 14) + '<span>Light</span></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>Sound Effects</strong><div class="muted">Terminal clicks, pager alerts, and checkpoint chimes</div></div>' +
+              '<button type="button" class="btn btn-sm ' + (soundOn ? 'btn-primary' : 'btn-secondary') + '" data-action="toggle-sound">' +
+                AIPE.Icons.svg(soundOn ? 'volume' : 'volumeOff', 14) +
+                '<span>' + (soundOn ? 'Sound: ON' : 'Sound: MUTED') + '</span>' +
+              '</button>' +
+            '</div>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>Master Volume</strong><div class="muted">Adjust synth SFX &amp; ambient mix level</div></div>' +
+              '<label class="title-vol-row mono" for="title-audio-volume-slider">' +
+                '<input id="title-audio-volume-slider" type="range" min="0" max="100" value="' + volPct + '" />' +
+                '<span id="title-audio-vol-label">' + volPct + '%</span>' +
+              '</label>' +
+            '</div>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>Adaptive Ambient Soundscape</strong><div class="muted">Server-room hum that shifts during SEV-1 incidents</div></div>' +
+              '<button type="button" class="btn btn-sm ' + (ambientOn ? 'btn-primary' : 'btn-secondary') + '" data-action="toggle-ambient">' +
+                '<span>Ambient: ' + (ambientOn ? 'ON' : 'OFF') + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</article>' +
+
+          '<article class="title-setting-card">' +
+            '<div class="title-save-card-head">' +
+              '<h3>Controls &amp; Keybinds</h3>' +
+              '<button type="button" class="btn btn-primary btn-sm" data-action="open-keybinds">' + AIPE.Icons.svg('keyboard', 14) + '<span>Customize Keybinds</span></button>' +
+            '</div>' +
+            '<p class="muted">Switch movement presets for QWERTY or AZERTY keyboards, or rebind individual floor actions.</p>' +
+            '<div class="title-seg-group">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="kb-preset" data-preset="wasd">WASD</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="kb-preset" data-preset="zqsd">AZERTY (ZQSD)</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="kb-preset" data-preset="ijkl">IJKL</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-action="kb-reset">Reset</button>' +
+            '</div>' +
+            '<div class="title-kb-summary mono">' +
+              '<span><kbd>' + esc(fmtKey(kb.moveUp)) + esc(fmtKey(kb.moveLeft)) + esc(fmtKey(kb.moveDown)) + esc(fmtKey(kb.moveRight)) + '</kbd> Move</span>' +
+              '<span><kbd>' + esc(fmtKey(kb.interact)) + '</kbd> Interact</span>' +
+              '<span><kbd>' + esc(fmtKey(kb.phone)) + '</kbd> Phone</span>' +
+              '<span><kbd>' + esc(fmtKey(kb.pause)) + '</kbd> Pause</span>' +
+              '<span><kbd>' + esc(fmtKey(kb.codex)) + '</kbd> Codex</span>' +
+            '</div>' +
+          '</article>' +
+
+          '<article class="title-setting-card">' +
+            '<h3>Simulation &amp; Difficulty</h3>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>Floor Simulation Speed</strong><div class="muted">' + (world.hardcore ? 'Hardcore locks speed at 1x' : 'Control live traffic &amp; clock speed') + '</div></div>' +
+              '<div class="title-seg-group">' + speedBtnsHtml + '</div>' +
+            '</div>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>Hardcore On-Call (No Pause)</strong><div class="muted">Disables pausing during active live floor shifts</div></div>' +
+              '<button type="button" class="btn btn-sm ' + (world.hardcore ? 'btn-primary' : 'btn-secondary') + '" data-action="world-toggle-hardcore">' +
+                '<span>Hardcore: ' + (world.hardcore ? 'ON' : 'OFF') + '</span>' +
+              '</button>' +
+            '</div>' +
+            '<div class="title-setting-row">' +
+              '<div><strong>All-Access Free Explore</strong><div class="muted">Unlock all stations &amp; practice tools immediately</div></div>' +
+              '<button type="button" class="btn btn-sm ' + (world.freeExplore ? 'btn-primary' : 'btn-secondary') + '" data-action="world-toggle-free">' +
+                '<span>Free Explore: ' + (world.freeExplore ? 'ON' : 'OFF') + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</article>' +
+
+          '<article class="title-setting-card">' +
+            '<div class="title-save-card-head">' +
+              '<h3>Optional AI Companion (BYOK)</h3>' +
+              '<span class="pill ' + (llmCfg.enabled ? 'pill-ok' : 'pill-muted') + ' mono">' + (llmCfg.enabled ? 'EXTERNAL AI' : 'OFFLINE BRAIN') + '</span>' +
+            '</div>' +
+            '<p class="muted">RUNBOOK runs 100% offline by default. Optionally connect local Ollama, Gemini, or an OpenAI-compatible API.</p>' +
+            '<div class="title-llm-fields">' +
+              '<label class="title-field"><span class="title-field-lbl mono">Provider</span><select id="title-llm-provider" class="input" data-action="world-llm-provider">' + providerOptsHtml + '</select></label>' +
+              '<label class="title-field"><span class="title-field-lbl mono">Endpoint</span><input id="title-llm-endpoint" class="input mono" type="text" value="' + esc(llmCfg.endpoint || '') + '" placeholder="Endpoint URL" /></label>' +
+              '<label class="title-field"><span class="title-field-lbl mono">Model</span><input id="title-llm-model" class="input mono" type="text" value="' + esc(llmCfg.model || '') + '" placeholder="Model ID" /></label>' +
+              '<label class="title-field"><span class="title-field-lbl mono">API Key</span><input id="title-llm-key" class="input mono" type="password" value="' + esc(llmCfg.apiKey || '') + '" placeholder="' + esc(preset.keyPlaceholder || 'API Key') + '" /></label>' +
+            '</div>' +
+            '<div class="title-save-btn-row">' +
+              '<button type="button" class="btn btn-sm ' + (llmCfg.enabled ? 'btn-primary' : 'btn-secondary') + '" data-action="world-toggle-llm">' + (llmCfg.enabled ? 'Disable External AI' : 'Enable External AI') + '</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="world-save-llm">Save Config</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-action="world-test-llm">Test Connection</button>' +
+            '</div>' +
+            (ui.titleLlmStatus
+              ? '<div class="title-llm-status mono ' + (ui.titleLlmStatusOk ? 'is-ok' : 'is-err') + '">' + esc(ui.titleLlmStatus) + '</div>'
+              : '') +
+          '</article>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  function readTitleLlmFormConfig() {
+    var doc = typeof document !== 'undefined' ? document : null;
+    var prEl = doc && doc.getElementById('title-llm-provider');
+    var epEl = doc && doc.getElementById('title-llm-endpoint');
+    var mdEl = doc && doc.getElementById('title-llm-model');
+    var keyEl = doc && doc.getElementById('title-llm-key');
+    return {
+      provider: prEl ? prEl.value : 'ollama',
+      endpoint: epEl ? epEl.value : '',
+      model: mdEl ? mdEl.value : '',
+      apiKey: keyEl ? keyEl.value : ''
+    };
+  }
+
   function renderWelcomeOverlay(container, st) {
     ui.mountedFloor = false;
     ui.lastBriefHtml = '';
     ui.lastMissionHtml = '';
     ui.lastBeatHtml = '';
     ui.lastRenderedStation = null;
+
     var player = (st.profile && st.profile.playerName) || 'Alex';
-    var teamIds = ['maya', 'devon', 'elena', 'priya', 'lukas'];
-    var cast = teamIds.map(function (id) {
-      var npc = AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(id) : { name: id, role: '' };
-      return (
-        '<div class="story-cast-card">' +
-        (AIPE.Visuals ? AIPE.Visuals.renderPortrait(id, 'calm', 'sm', false) : '') +
-        '<div class="story-cast-info"><strong>' + esc(npc.name) + '</strong><span class="muted">' + esc(npc.role) + '</span></div>' +
-        '</div>'
-      );
-    }).join('');
-
-    var eras = (AIPE.WORLD_ERAS || []).map(function (e) {
-      return (
-        '<div class="roadmap-item">' +
-        '<span class="roadmap-num mono">ERA ' + e.num + '</span>' +
-        '<strong>' + esc(e.name) + '</strong>' +
-        '<span class="muted">' + esc(e.subtitle) + '</span>' +
-        '</div>'
-      );
-    }).join('');
-
-    container.innerHTML =
-      '<section class="story-welcome world-arrival">' +
-      (AIPE.Visuals ? AIPE.Visuals.renderSceneBanner('office', {
-        badge: 'LIVE WORKSPACE SIMULATION · BERLIN',
-        concept: 'ALWAYS-LIVE 5-ERA CUMULATIVE PLATFORM',
-        title: 'Walk Into Kestrel AI as Platform Engineer',
-        subtitle: 'No multiple-choice cards: explore the 2D Floor, inspect logs in a real terminal, edit repo configs live, wire your GPU Topology, and bring real Evidence to teammates.'
-      }) : '') +
-      '<div class="panel story-welcome-body">' +
-      '<div class="story-welcome-top">' +
-      '<div class="story-player-card">' +
-      (AIPE.Visuals ? AIPE.Visuals.renderPortrait('player', 'calm', 'md', false) : '') +
-      '<div>' +
-      '<h2>Day-1 Badge Pickup</h2>' +
-      '<p class="muted">Production runs continuously while you walk. Ignoring alerts brings teammates directly to you with real operational consequences.</p>' +
-      '<div class="player-row mt-12">' +
-      '<label for="player-name-input" class="mono muted">CALLSIGN:</label>' +
-      '<input id="player-name-input" type="text" class="input" maxlength="24" value="' + esc(player) + '" placeholder="Alex" />' +
-      '</div></div></div>' +
-      '<div class="story-welcome-actions">' +
-      '<button type="button" class="btn btn-primary" data-action="world-start-beginner">' + AIPE.Icons.svg('book', 16) + ' Start Era 0: Ground Zero (Build From Scratch)</button>' +
-      '<button type="button" class="btn btn-accent" data-action="world-start">' + AIPE.Icons.svg('play', 16) + ' Skip to Era 1 (Pre-Built Base)</button>' +
-      '<button type="button" class="btn btn-secondary" data-action="open-career-dossier">' + AIPE.Icons.svg('sliders', 15) + ' Read Role Dossier</button>' +
-      '</div></div>' +
-      '<h3 class="mt-20">Your Cross-Functional Teammates</h3>' +
-      '<div class="story-cast-grid mt-12">' + cast + '</div>' +
-      '<h3 class="mt-20">Era 0 + 7 Cumulative Production Eras (Persistent Stack &amp; Rewindable Timeline)</h3>' +
-      '<div class="roadmap-grid mt-12">' + eras + '</div>' +
-      '</div></section>';
+    if (ui.titlePage === 'briefing') {
+      container.innerHTML = renderTitleBriefing(ui.titleTab, st);
+    } else if (ui.titlePage === 'saves') {
+      container.innerHTML = renderTitleSaves(st);
+    } else if (ui.titlePage === 'settings') {
+      container.innerHTML = renderTitleSettings(st);
+    } else {
+      container.innerHTML = renderTitleFrontpage(player, st);
+    }
   }
 
   function getSortedIssues(m) {
@@ -148,11 +1423,21 @@
     };
   }
 
+  function triggerEraArrivalBeat(world) {
+    if (!world || (world.eraIdx || 0) < 1 || world.endingId) return;
+    var era = (AIPE.WORLD_ERAS || [])[world.eraIdx];
+    var lines = era && era.chapterIntro && era.chapterIntro.arrivalLines;
+    if (!Array.isArray(lines) || !lines.length) return;
+    if (world.eraSeenArrivals && world.eraSeenArrivals[world.eraIdx]) return;
+    world.eraArrivalBeat = world.eraIdx;
+    world.eraArrivalLine = 0;
+  }
+
   function renderStage0StoryBeat() {
     var host = byId('world-story-beat');
     var world = getWorld();
     if (!host || !world || !world.started || world.activeStation) {
-      if (host && (ui.lastBeatHtml || !host.hasAttribute('hidden'))) {
+      if (host && (ui.lastBeatHtml || (typeof host.hasAttribute === 'function' && !host.hasAttribute('hidden')))) {
         ui.lastBeatHtml = '';
         host.innerHTML = '';
         host.setAttribute('hidden', '');
@@ -235,7 +1520,43 @@
       return;
     }
 
-    if (ui.lastBeatHtml || !host.hasAttribute('hidden')) {
+    if (world.eraIdx >= 1 && world.eraArrivalBeat === world.eraIdx && !world.proactiveDialog) {
+      var arrEra = (AIPE.WORLD_ERAS || [])[world.eraIdx];
+      var arrLines = arrEra && arrEra.chapterIntro && arrEra.chapterIntro.arrivalLines;
+      if (Array.isArray(arrLines) && arrLines.length) {
+        var arrIdx = Math.max(0, Math.min(arrLines.length - 1, world.eraArrivalLine || 0));
+        var arrLine = arrLines[arrIdx];
+        var arrMeta = AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(arrLine.npc) : { name: arrLine.npc, role: '' };
+        var arrIsLast = arrIdx >= arrLines.length - 1;
+        var arrText = String(arrLine.text || '').replace(/\{player\}/g, playerName);
+        var arrHtml =
+          '<div class="s0-story-beat">' +
+          (AIPE.Visuals ? AIPE.Visuals.renderPortrait(arrLine.npc, arrLine.mood || 'calm', 'sm', false) : '') +
+          '<div class="s0-story-copy">' +
+          '<div class="s0-story-head">' +
+          '<span class="pill pill-accent mono">ERA ' + arrEra.num + ' &middot; ' + esc(arrEra.name) + '</span>' +
+          '<strong>' + esc(arrMeta.name) + '</strong>' +
+          '<span class="muted">' + esc(arrMeta.role) + '</span>' +
+          '<span class="muted mono">(' + (arrIdx + 1) + '/' + arrLines.length + ')</span>' +
+          '</div>' +
+          '<p class="s0-story-text">' + esc(arrText) + '</p>' +
+          '</div>' +
+          '<div class="s0-story-actions">' +
+          '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-arrival-dismiss">Skip</button>' +
+          (arrIsLast
+            ? '<button type="button" class="btn btn-primary btn-sm" data-action="world-era-arrival-done">Meet Era ' + arrEra.num + ' &amp; Open Desk &rarr;</button>'
+            : '<button type="button" class="btn btn-primary btn-sm" data-action="world-era-arrival-next">Next &rarr;</button>') +
+          '</div></div>';
+        host.removeAttribute('hidden');
+        if (arrHtml !== ui.lastBeatHtml) {
+          ui.lastBeatHtml = arrHtml;
+          preserveWindowScroll(function () { host.innerHTML = arrHtml; });
+        }
+        return;
+      }
+    }
+
+    if (ui.lastBeatHtml || (typeof host.hasAttribute === 'function' && !host.hasAttribute('hidden'))) {
       ui.lastBeatHtml = '';
       host.innerHTML = '';
       host.setAttribute('hidden', '');
@@ -288,6 +1609,23 @@
     }
   }
 
+  function getFocusIssue(world) {
+    var issues = getSortedIssues((world && world.metrics) || {});
+    var found = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;
+    if (found) ui.eraFocusIssueId = found.id;
+    return found;
+  }
+
+  function syncMissionRailCollapsed(host) {
+    if (host && host.classList && typeof host.classList.toggle === 'function') {
+      host.classList.toggle('is-collapsed', !!ui.missionRailCollapsed);
+    }
+    var grid = byId('world-play-grid') || (host && host.parentNode);
+    if (grid && grid.classList && typeof grid.classList.toggle === 'function') {
+      grid.classList.toggle('is-rail-collapsed', !!ui.missionRailCollapsed);
+    }
+  }
+
   function renderMissionRail() {
     var host = byId('world-mission-rail');
     var world = getWorld();
@@ -327,7 +1665,9 @@
         var npcMeta = AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(activeM.givenBy || 'maya') : { name: 'Maya' };
         var giver = npcMeta.name.split(' ')[0];
         var hintKey = fId + ':' + nowIdx;
-        var hintOpen = !!ui.s0HintsOpen[hintKey];
+        var hintLvl = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.getHintLevel)
+          ? AIPE.WorldTerminalView.getHintLevel(fId, nowIdx)
+          : (typeof ui.s0HintsOpen[hintKey] === 'number' ? ui.s0HintsOpen[hintKey] : (ui.s0HintsOpen[hintKey] ? 1 : 0));
 
         var stepsListHtml = comp ? (
           '<div class="mission-steps-list mt-8">' +
@@ -341,22 +1681,49 @@
           '</div>'
         ) : '';
 
-        var anatomyHtml = (nowSpec && Array.isArray(nowSpec.anatomy) && nowSpec.anatomy.length)
-          ? '<div class="s0-anatomy-row mt-8">' + nowSpec.anatomy.map(function (a) {
-              return '<span class="s0-anatomy-chip"><code>' + esc(a.token) + '</code> <span class="muted">' + esc(a.role) + '</span></span>';
-            }).join('') + '</div>'
+        var railRec = (AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0RecommendedCommand)
+          ? AIPE.BeginnerGuide.getStage0RecommendedCommand(world, fId, nowIdx)
+          : null;
+        var railSubHint = (railRec && railRec.subHint)
+          ? '<div class="s0-part-banner mono mt-4">' + esc(railRec.subHint) + '</div>'
           : '';
+        var railHintBox = '';
+        if (hintLvl === 1) {
+          var nudgeCopy = (nowStep && nowStep.nudge) || (nowSpec && nowSpec.hint) || '';
+          if (nudgeCopy) {
+            railHintBox = '<div class="s0-hint-box mt-8"><strong>Nudge:</strong> ' + esc(nudgeCopy) + '</div>';
+          }
+        } else if (hintLvl >= 2) {
+          var solCopy = (railRec && railRec.cmd) || (nowSpec && nowSpec.hint) || (nowStep && nowStep.cmd) || '';
+          if (solCopy) {
+            railHintBox =
+              '<div class="s0-hint-box mt-8">' +
+              '<div><strong>Solution:</strong> <code class="mono">' + esc(solCopy) + '</code></div>' +
+              '<div class="pane-actions mt-4">' +
+              '<button type="button" class="btn btn-primary btn-xs" data-action="world-s0-fill-step" data-pad="' + esc(fId) + '">Fill in Prompt</button>' +
+              '</div></div>';
+          }
+        }
 
+        var railDockerInitBtn = (fId === 's0-docker' && nowIdx === 0 && !fEntry.built)
+          ? '<button type="button" class="btn btn-primary btn-xs" data-action="world-s0-tool-init" data-pad="s0-docker" data-tool-action="docker-engine">Start Docker Engine</button>'
+          : '';
+        var hintBtnLbl = hintLvl === 0 ? 'Need a Nudge?' : (hintLvl === 1 ? 'Show Solution' : 'Hide Hint');
         var nowBoxHtml = (nowStep && nowSpec && !fEntry.built) ? (
           '<div class="mission-now-box mt-8">' +
-          '<div><strong>Do now:</strong> ' + esc(nowStep.detail) + '</div>' +
-          '<div class="mt-4"><span class="muted">Pattern:</span> <code class="mono">' + esc(nowSpec.pattern || 'command') + '</code></div>' +
-          anatomyHtml +
-          (hintOpen && nowSpec.hint ? '<div class="s0-hint-box mt-8">' + esc(nowSpec.hint) + '</div>' : '') +
+          '<div><span class="dialogue-speaker-tag">' + esc(giver) + ':</span>' + esc(nowStep.goal || nowStep.detail) + '</div>' +
+          railSubHint +
+          (nowStep.why ? '<div class="s0-mission-why muted mt-4">' + esc(nowStep.why) + '</div>' : '') +
+          railHintBox +
           '<div class="pane-actions mt-8">' +
-          (nowSpec.hint ? '<button type="button" class="btn btn-ghost btn-xs" data-action="world-s0-toggle-hint" data-pad="' + esc(fId) + '" data-step="' + nowIdx + '">' + (hintOpen ? 'Hide Hint' : 'Hint') + '</button>' : '') +
+          railDockerInitBtn +
+          '<button type="button" class="btn btn-ghost btn-xs" data-action="world-s0-toggle-hint" data-pad="' + esc(fId) + '" data-step="' + nowIdx + '">' + hintBtnLbl + '</button>' +
+          (hintLvl === 0 ? '<button type="button" class="btn btn-secondary btn-xs" data-action="world-s0-show-cmd" data-pad="' + esc(fId) + '" data-step="' + nowIdx + '">Show Command</button>' : '') +
+          (hintLvl === 1 ? '<button type="button" class="btn btn-ghost btn-xs" data-action="world-s0-nudge-reset" data-pad="' + esc(fId) + '" data-step="' + nowIdx + '">Hide</button>' : '') +
           '<button type="button" class="btn btn-secondary btn-xs" data-action="world-s0-test-now" data-pad="' + esc(fId) + '">Test Now</button>' +
-          (world.activeStation !== fId ? '<button type="button" class="btn btn-primary btn-xs" data-action="world-mission-go" data-mid="' + esc(activeM.id) + '">Walk Here &rarr;</button>' : '') +
+          (world.activeStation !== fId
+            ? '<button type="button" class="btn btn-primary btn-xs" data-action="world-mission-go" data-mid="' + esc(activeM.id) + '">Walk Here &rarr;</button>'
+            : '') +
           '</div></div>'
         ) : (
           '<div class="mission-now-box mt-8"><strong style="color:var(--ok);">Foundation complete!</strong> Step back to the Floor to continue.</div>'
@@ -378,18 +1745,22 @@
           '<div class="mission-focus-card">' +
           '<div class="summary-top"><strong>' + esc(activeM.title) + '</strong>' +
           '<span class="pill ' + (fEntry.built ? 'pill-ok' : 'pill-accent') + ' mono">' + stepsDone + '/' + (comp ? comp.steps.length : 5) + '</span></div>' +
-          '<div class="muted mt-4">Given by ' + esc(giver) + ' &middot; ' + esc(activeM.summary || '') + '</div>' +
+          '<div class="muted mt-4">' + esc(giver) + ' &middot; ' + esc(activeM.summary || '') + '</div>' +
           stepsListHtml + nowBoxHtml +
           '</div>' + otherHtml;
       }
 
+      syncMissionRailCollapsed(host);
       var nextHtmlS0 =
         '<div class="mission-rail-head">' +
         '<div><strong class="mono">MISSIONS</strong> <span class="pill pill-muted mono">' + openCount + ' open</span></div>' +
+        '<div class="mission-rail-head-actions">' +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
         AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
-        '</button></div>' +
-        '<div class="mt-8">' + bodyHtml + '</div>';
+        '</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!ui.missionRailCollapsed) + '" title="' + (ui.missionRailCollapsed ? 'Expand Missions' : 'Minimize Missions') + '">' + (ui.missionRailCollapsed ? '+' : '&minus;') + '</button>' +
+        '</div></div>' +
+        '<div class="mission-rail-body mt-8">' + bodyHtml + '</div>';
 
       if (nextHtmlS0 === ui.lastMissionHtml) return;
       var prevS0Scroll = host.scrollTop;
@@ -416,33 +1787,65 @@
         '</div>';
     } else {
       var gf = AIPE.BeginnerGuide && AIPE.BeginnerGuide.getGuidedFix ? AIPE.BeginnerGuide.getGuidedFix(focusIssue.id) : null;
-      var eraHintOn = !!ui.eraHintOpen[focusIssue.id];
+      var eraHintLvl = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.getEraHintLevel)
+        ? AIPE.WorldTerminalView.getEraHintLevel(focusIssue.id)
+        : (typeof ui.eraHintOpen[focusIssue.id] === 'number' ? ui.eraHintOpen[focusIssue.id] : (ui.eraHintOpen[focusIssue.id] ? 1 : 0));
       var shortFile = focusIssue.file.split('/').pop();
       var ownerLbl = focusIssue.ownerNpc ? focusIssue.ownerNpc.charAt(0).toUpperCase() + focusIssue.ownerNpc.slice(1) : 'Maya';
       var unappList = (AIPE.WorldSim && AIPE.WorldSim.getUnappliedFiles) ? AIPE.WorldSim.getUnappliedFiles(world) : [];
-      var imgDirty = (AIPE.WorldSim && AIPE.WorldSim.isImageDirty) ? AIPE.WorldSim.isImageDirty(world) : false;
-      var deployBanner = unappList.length
+      var deployStep = (AIPE.WorldSim && AIPE.WorldSim.getDeployNextStep)
+        ? AIPE.WorldSim.getDeployNextStep(world, focusIssue.file)
+        : null;
+      var nextAct = (AIPE.WorldSim && AIPE.WorldSim.getNextActionForIssue)
+        ? AIPE.WorldSim.getNextActionForIssue(world, focusIssue)
+        : null;
+      var deployBanner = (unappList.length && deployStep)
         ? '<div class="deploy-banner mt-8">' +
           '<strong>UNAPPLIED WORKING TREE (' + unappList.length + ')</strong>' +
-          '<div class="muted">' +
-          (imgDirty
-            ? 'Dockerfile edited: run <code>docker build -t ghcr.io/kestrel/proxy:v2 .</code> &rarr; <code>docker push ghcr.io/kestrel/proxy:v2</code> &rarr; <code>kubectl apply -f .</code>'
-            : 'Run <code>kubectl apply -f ' + esc(unappList[0]) + '</code> (or <code>git add .</code> &rarr; <code>git commit -m "fix"</code> &rarr; <code>git push</code>)') +
+          '<div class="muted mt-4">' + esc(deployStep.headline) + '</div>' +
+          '<div class="mt-4"><code class="mono">' + esc(deployStep.cmd) + '</code></div>' +
+          '<div class="pane-actions mt-4">' +
+          '<button type="button" class="btn btn-primary btn-xs" data-action="world-era-fill-cmd" data-cmd="' + esc(deployStep.cmd) + '">Fill in Prompt</button>' +
           '</div></div>'
         : '';
+      var eraWhyCopy = focusIssue.why || (gf && gf.plainEnglish) || '';
+      var eraHintBox = '';
+      if (nextAct && nextAct.isDeployPhase) {
+        eraHintBox =
+          '<div class="s0-deploy-ready-box mt-8">' +
+          '<div><strong>Edit ready in Working Tree!</strong> ' + esc(nextAct.headline) + '</div>' +
+          '<div class="mt-4"><code class="mono">' + esc(nextAct.cmd) + '</code></div>' +
+          '<div class="pane-actions mt-4">' +
+          '<button type="button" class="btn btn-primary btn-xs" data-action="world-era-fill-cmd" data-cmd="' + esc(nextAct.cmd) + '">Fill in Prompt</button>' +
+          '</div></div>';
+      } else if (eraHintLvl === 1 && eraWhyCopy) {
+        eraHintBox = '<div class="s0-hint-box mt-8"><strong>Why:</strong> ' + esc(eraWhyCopy) + '</div>';
+      } else if (eraHintLvl >= 2) {
+        eraHintBox =
+          '<div class="s0-hint-box mt-8">' +
+          '<div><strong>Exact Fix:</strong> ' + rich(focusIssue.detail) + '</div>' +
+          (nextAct && nextAct.cmd
+            ? '<div class="mt-4"><code class="mono">' + esc(nextAct.cmd) + '</code></div>' +
+              '<div class="pane-actions mt-4"><button type="button" class="btn btn-primary btn-xs" data-action="world-era-fill-cmd" data-cmd="' + esc(nextAct.cmd) + '">Fill in Prompt</button></div>'
+            : '') +
+          '</div>';
+      }
+      var eraHintBtnLbl = eraHintLvl === 0 ? 'Need a Nudge?' : (eraHintLvl === 1 ? 'Show Exact Fix' : 'Hide Hint');
       focusHtml =
         '<div class="mission-focus-card">' +
         '<div class="summary-top"><strong>' + esc(focusIssue.title) + '</strong>' +
         '<span class="pill ' + (focusIssue.severity === 'crit' ? 'pill-err' : 'pill-warn') + ' mono">' + (focusIssue.severity === 'crit' ? 'CRIT' : 'WARN') + '</span></div>' +
         '<div class="mt-4"><span class="pill pill-muted mono">' + esc(focusIssue.file) + '</span></div>' +
-        '<div class="muted mt-4">' + esc((gf && gf.plainEnglish) || focusIssue.plainEnglish || focusIssue.why || focusIssue.symptom || '') + '</div>' +
+        '<div class="muted mt-4">' + esc(focusIssue.symptom || focusIssue.title) + '</div>' +
         deployBanner +
         '<div class="mission-now-box mt-8">' +
-        '<div><span class="muted">Inspect:</span> <code class="mono">cat ' + esc(shortFile) + '</code></div>' +
-        '<div class="mt-4"><span class="muted">Edit:</span> <code class="mono">set ' + esc(shortFile) + ' &lt;KEY&gt; &lt;VALUE&gt;</code></div>' +
-        (eraHintOn ? '<div class="s0-hint-box mt-8">' + rich(focusIssue.detail) + '</div>' : '') +
+        '<div class="s0-discover-tip muted mono">Inspect with <code>cat ' + esc(shortFile) + '</code> at the Desk.</div>' +
+        eraHintBox +
         '<div class="pane-actions mt-8">' +
-        '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-toggle-hint" data-issue="' + esc(focusIssue.id) + '">' + (eraHintOn ? 'Hide Hint' : 'Hint') + '</button>' +
+        (focusIssue.file ? '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-inspect-file" data-file="' + esc(focusIssue.file) + '">Inspect File</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-toggle-hint" data-issue="' + esc(focusIssue.id) + '">' + eraHintBtnLbl + '</button>' +
+        (eraHintLvl === 0 ? '<button type="button" class="btn btn-secondary btn-xs" data-action="world-era-show-cmd" data-issue="' + esc(focusIssue.id) + '">Show Command</button>' : '') +
+        (eraHintLvl === 1 ? '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-nudge-reset" data-issue="' + esc(focusIssue.id) + '">Hide</button>' : '') +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="world-ask-npc-why" data-npc="' + esc(focusIssue.ownerNpc || 'maya') + '" data-issue="' + esc(focusIssue.id) + '">Ask ' + esc(ownerLbl) + '</button>' +
         (world.activeStation !== 'desk' ? '<button type="button" class="btn btn-primary btn-xs" data-action="world-goto-issue" data-station="desk">Walk to Desk &rarr;</button>' : '') +
         '</div></div></div>';
@@ -471,13 +1874,29 @@
         }).join('') + '</div>'
       : '';
 
+    var eraLeadId = era.leadNpc || 'maya';
+    var eraLeadFirst = eraLeadId.charAt(0).toUpperCase() + eraLeadId.slice(1);
+    var eraContextHtml = (era && era.chapterIntro) ? (
+      '<div class="s0-analogy-card mb-8">' +
+      '<div class="summary-top">' +
+      '<span class="s0-analogy-title">' + esc(eraLeadFirst) + ' &middot; Era ' + era.num + '</span>' +
+      '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-open-brief">Briefing</button>' +
+      '</div>' +
+      '<div class="muted">' + esc(era.chapterIntro.headline || era.missionPurpose || '') + '</div>' +
+      '</div>'
+    ) : '';
+
+    syncMissionRailCollapsed(host);
     var nextHtml =
       '<div class="mission-rail-head">' +
       '<div><strong class="mono">MISSIONS</strong> <span class="pill pill-muted mono">' + issues.length + ' open</span></div>' +
+      '<div class="mission-rail-head-actions">' +
       '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
       AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
-      '</button></div>' +
-      '<div class="mt-8">' + jumpBanner + focusHtml + issueListHtml +
+      '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!ui.missionRailCollapsed) + '" title="' + (ui.missionRailCollapsed ? 'Expand Missions' : 'Minimize Missions') + '">' + (ui.missionRailCollapsed ? '+' : '&minus;') + '</button>' +
+      '</div></div>' +
+      '<div class="mission-rail-body mt-8">' + jumpBanner + eraContextHtml + focusHtml + issueListHtml +
       '<div class="pane-actions mt-8">' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="world-open-era-module" data-mod="' + esc(qst.spec.moduleIds[0]) + '">Era Concept Drills</button>' +
       '</div></div>';
@@ -532,11 +1951,19 @@
     } else if (next) {
       var askNpc = (next.leadNpc && activeNpcs.indexOf(next.leadNpc) !== -1) ? next.leadNpc : 'maya';
       var askName = askNpc.charAt(0).toUpperCase() + askNpc.slice(1);
+      var s0EntHud = (world.academyBuild && world.academyBuild[next.id]) || { steps: [] };
+      var s0StepIdx = 0;
+      if (next.steps) {
+        var foundS0 = next.steps.findIndex(function (_, si) { return !(s0EntHud.steps && s0EntHud.steps[si]); });
+        s0StepIdx = foundS0 >= 0 ? foundS0 : Math.max(0, next.steps.length - 1);
+      }
+      var s0StepObj = next.steps && next.steps[s0StepIdx];
+      var stepTitleText = s0StepObj ? (' · Step ' + (s0StepIdx + 1) + '/' + next.steps.length + ': ' + s0StepObj.title) : '';
       nextBar =
         '<div class="walkthrough-next"><div class="walkthrough-next-text">' +
         '<span class="pill pill-warn mono">FOUNDATION ' + next.num + '/' + prog.totalCount + '</span>' +
-        '<strong>CURRENT MISSION: ' + esc(next.shortName) + '</strong>' +
-        '<span class="muted">&mdash; ' + esc(next.whatIsIt) + '</span></div>' +
+        '<strong>' + esc(next.shortName) + esc(stepTitleText) + '</strong>' +
+        '<span class="muted">&mdash; ' + esc(next.problemHook || next.whatIsIt) + '</span></div>' +
         '<div class="walkthrough-actions">' +
         '<button type="button" class="btn btn-secondary btn-xs" data-action="world-s0-ask-maya" data-npc="' + esc(askNpc) + '" data-pad="' + esc(next.id) + '">Ask ' + esc(askName) + ' Why</button>' +
         '<button type="button" class="btn btn-primary btn-xs" data-action="world-s0-walk" data-pad="' + esc(next.id) + '">Walk to Foundation ' + next.num + ' &rarr;</button>' +
@@ -555,7 +1982,7 @@
           return (
             '<div class="walkthrough-next"><div class="walkthrough-next-text">' +
             '<span class="pill ' + cls + ' mono">' + label + '</span>' +
-            '<div><strong>' + esc(c.label) + '</strong> <span class="muted">' + esc(c.sub) + ' (' + pc.stepsDone + '/' + pc.totalSteps + ' steps)</span></div></div>' +
+            '<div><strong>' + esc(c.mapTitle || c.label) + '</strong> <span class="muted">' + esc(c.mapRole || c.sub) + ' (' + pc.stepsDone + '/' + pc.totalSteps + ' steps)</span></div></div>' +
             (isLocked
               ? '<span class="muted mono">Unlocks via story</span>'
               : '<button type="button" class="btn btn-secondary btn-xs" data-action="world-s0-walk" data-pad="' + esc(c.id) + '">Walk Here &rarr;</button>') +
@@ -567,7 +1994,7 @@
     }
 
     var html =
-      '<div class="floor-hud-pill">' +
+      '<div class="floor-hud-pill' + (ui.hudBriefMinimized ? ' is-minimized' : '') + '">' +
       '<div class="walkthrough-strip"><div class="walkthrough-title-group">' +
       '<strong class="mono">ERA 0 · GROUND ZERO</strong>' +
       '<span class="pill pill-ok mono">Foundations: ' + prog.builtCount + ' / ' + prog.totalCount + '</span>' +
@@ -578,9 +2005,11 @@
       (prog.allBuilt
         ? '<button type="button" class="btn btn-accent btn-xs" data-action="world-academy-finish">Enter Era 1 Live Floor (+120 XP)</button>'
         : '<button type="button" class="btn btn-secondary btn-xs" data-action="world-academy-skip">Skip to Era 1</button>') +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!ui.hudBriefMinimized) + '" title="' + (ui.hudBriefMinimized ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (ui.hudBriefMinimized ? '+' : '&minus;') + '</button>' +
       '</div></div>' +
-      '<div class="walkthrough-mission"><strong class="mono">STORY:</strong> ' + esc(storyLine) + '</div>' +
-      nextBar + checklist + '</div>';
+      '<div class="floor-hud-body">' +
+      '<div class="walkthrough-mission"><span class="dialogue-speaker-tag">Maya:</span>' + esc(storyLine) + '</div>' +
+      nextBar + checklist + '</div></div>';
     if (html !== ui.lastBriefHtml) {
       ui.lastBriefHtml = html;
       preserveWindowScroll(function () {
@@ -632,14 +2061,45 @@
         '<button type="button" class="btn btn-primary btn-xs" data-action="world-goto-issue" data-file="' + esc(f0.fileHint || '') + '" data-station="' + esc(fStation) + '">Go Fix &rarr;</button>' +
         '</div>';
     } else if (nextIssue) {
-      nextBarHtml =
-        '<div class="walkthrough-next">' +
-        '<div class="walkthrough-next-text">' +
-        '<span class="pill pill-muted mono">FOCUS</span>' +
-        '<strong>Active task &amp; commands are in the left Mission Panel.</strong>' +
-        '<span class="muted">&mdash; Press [Space] anytime to pause the clock while reading.</span>' +
-        '</div>' +
-        '</div>';
+      var ci = era && era.chapterIntro;
+      var eraIntroSeen = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.hasSeenEraIntro)
+        ? AIPE.WorldTerminalView.hasSeenEraIntro(world, era.num)
+        : true;
+      if (ci && !eraIntroSeen) {
+        nextBarHtml =
+          '<div class="walkthrough-next">' +
+          '<div class="walkthrough-next-text">' +
+          '<span class="pill pill-accent mono">NEW IN ERA ' + era.num + '</span>' +
+          '<strong>' + esc(ci.headline || era.name) + '</strong>' +
+          '<span class="muted">&mdash; Meet the new concepts before diving in.</span>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-xs" data-action="world-era-open-brief">Meet Era ' + era.num + ' &rarr;</button>' +
+          '</div>';
+      } else {
+        var hudFocus = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || nextIssue;
+        var hudDeploy = (AIPE.WorldSim && AIPE.WorldSim.getDeployNextStep)
+          ? AIPE.WorldSim.getDeployNextStep(world, hudFocus && hudFocus.file)
+          : null;
+        var hudShortFile = hudFocus && hudFocus.file ? hudFocus.file.split('/').pop() : '';
+        nextBarHtml =
+          '<div class="walkthrough-next">' +
+          '<div class="walkthrough-next-text">' +
+          (hudDeploy
+            ? '<span class="pill pill-warn mono">DEPLOY PENDING</span>' +
+              '<strong>' + esc(hudDeploy.headline) + '</strong>' +
+              '<span class="muted">&mdash; Run <code>' + esc(hudDeploy.cmd) + '</code> at the Desk.</span>'
+            : '<span class="pill pill-muted mono">NEXT TASK</span>' +
+              '<strong>' + esc(hudFocus.title) + (hudShortFile ? ' (' + esc(hudShortFile) + ')' : '') + '</strong>' +
+              '<span class="muted">&mdash; Inspect &amp; edit in the Engineering Desk (<code>Space</code> pauses).</span>') +
+          '</div>' +
+          '<div class="walkthrough-actions">' +
+          (world.activeStation !== 'desk'
+            ? '<button type="button" class="btn btn-primary btn-xs" data-action="world-goto-issue" data-station="desk">Open Desk &rarr;</button>'
+            : '') +
+          (ci ? '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-open-brief">Era ' + era.num + ' Concepts (?)</button>' : '') +
+          '</div>' +
+          '</div>';
+      }
     } else {
       nextBarHtml =
         '<div class="walkthrough-next">' +
@@ -679,7 +2139,7 @@
                 '<div class="file-check-why"><strong>Impact:</strong> ' + rich(it.symptom || '') + ' <strong>Why:</strong> ' + rich(it.why || '') + '</div>' +
                 '<div class="file-check-fix mono">Fix: ' + rich(it.detail) + '</div></div>' +
                 '</div>' +
-                '<button type="button" class="btn btn-secondary btn-xs" data-action="world-goto-issue" data-file="' + esc(it.file) + '" data-station="desk">Go Fix &rarr;</button>' +
+                '<button type="button" class="btn btn-secondary btn-xs" data-action="world-goto-issue" data-issue="' + esc(it.id) + '" data-file="' + esc(it.file) + '" data-station="desk">Go Fix &rarr;</button>' +
                 '</div>'
               );
             }).join('')
@@ -693,8 +2153,10 @@
         })();
     }
 
+    var hudLeadId = era.leadNpc || 'maya';
+    var hudLeadName = hudLeadId.charAt(0).toUpperCase() + hudLeadId.slice(1);
     var nextHtml =
-      '<div class="floor-hud-pill">' +
+      '<div class="floor-hud-pill' + (ui.hudBriefMinimized ? ' is-minimized' : '') + '">' +
       '<div class="walkthrough-strip">' +
       '<div class="walkthrough-title-group">' +
       '<strong class="mono">ERA ' + era.num + ': ' + esc(era.name) + '</strong>' +
@@ -707,17 +2169,19 @@
       '<div class="walkthrough-actions">' +
       '<button type="button" class="btn btn-secondary btn-xs" data-action="world-toggle-pause">' + (isPaused ? 'Resume' : 'Pause') + '</button>' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="world-toggle-brief">' + (ui.briefExpanded ? 'Hide Checklist' : 'Steps Checklist (' + issues.length + ')') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!ui.hudBriefMinimized) + '" title="' + (ui.hudBriefMinimized ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (ui.hudBriefMinimized ? '+' : '&minus;') + '</button>' +
       '</div>' +
       '</div>' +
+      '<div class="floor-hud-body">' +
       (era.missionPurpose
-        ? '<div class="walkthrough-mission"><strong class="mono">MISSION:</strong> ' + esc(era.missionPurpose) + '</div>'
+        ? '<div class="walkthrough-mission"><span class="dialogue-speaker-tag">' + esc(hudLeadName) + ':</span>' + esc(era.missionPurpose) + '</div>'
         : '') +
       nextBarHtml +
       checklistHtml +
       (world.lockdown
         ? '<div class="feedback-banner is-err mt-8"><strong>RED ALERT LOCKDOWN:</strong> Error budget hit 0%. Fix critical issues then recover in the War Room.</div>'
         : '') +
-      '</div>';
+      '</div></div>';
 
     if (nextHtml !== ui.lastBriefHtml) {
       ui.lastBriefHtml = nextHtml;
@@ -839,6 +2303,17 @@
     if (active === 'rack' && AIPE.WorldTopology) {
       var tCanvas = document.getElementById('topology-canvas');
       if (tCanvas) AIPE.WorldTopology.frame(tCanvas, world, 0.016);
+    } else if (s0Pad && AIPE.WorldCanvas && AIPE.WorldCanvas.drawFoundationPreview) {
+      var s0Prev = document.getElementById('s0-build-preview');
+      if (s0Prev) AIPE.WorldCanvas.drawFoundationPreview(s0Prev, active, world);
+    } else if (active === 'desk' && AIPE.WorldCanvas && AIPE.WorldCanvas.drawEraComponentPreview) {
+      var eraPrev = document.getElementById('era-component-preview');
+      if (eraPrev) {
+        var eraF = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.getActiveEraFile)
+          ? AIPE.WorldTerminalView.getActiveEraFile(world, getFocusIssue(world))
+          : null;
+        AIPE.WorldCanvas.drawEraComponentPreview(eraPrev, world, eraF);
+      }
     }
     scrollDialogToLatest('shell');
     if (isTermPopup && !sameStation) {
@@ -901,14 +2376,14 @@
     canvas.setAttribute('data-bound', '1');
     canvas.addEventListener('click', function (e) {
       var world = getWorld();
-      if (!world || !world.started || world.activeStation) return;
+      if (!world || !world.started || world.activeStation || ui.pauseMenuOpen) return;
       var nav = AIPE.WorldNav || AIPE.WorldCanvas;
       if (!nav || !nav.handleClick) return;
-      var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: canvas.width || 960, height: canvas.height || 580 };
-      var scaleX = (canvas.width || 960) / (rect.width || canvas.width || 960);
-      var scaleY = (canvas.height || 580) / (rect.height || canvas.height || 580);
-      var lx = (e.clientX - rect.left) * scaleX;
-      var ly = (e.clientY - rect.top) * scaleY;
+      var logicalW = (AIPE.WorldCanvas && AIPE.WorldCanvas.WIDTH) || 960;
+      var logicalH = (AIPE.WorldCanvas && AIPE.WorldCanvas.HEIGHT) || 580;
+      var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: logicalW, height: logicalH };
+      var lx = ((e.clientX - rect.left) / (rect.width || logicalW)) * logicalW;
+      var ly = ((e.clientY - rect.top) / (rect.height || logicalH)) * logicalH;
       nav.handleClick(lx, ly, world, { onOpenTarget: openStation });
     });
   }
@@ -918,7 +2393,7 @@
     if (!container || !AIPE.State) return;
     var st = AIPE.State.get();
     var world = st.world;
-    if (!world || !world.started) {
+    if (!world || !world.started || ui.returnToTitle) {
       renderWelcomeOverlay(container, st);
       return;
     }
@@ -932,12 +2407,13 @@
       container.innerHTML =
         '<div class="world-stage">' +
         '<div id="world-brief-host"></div>' +
-        '<div class="world-play-grid">' +
+        '<div id="world-play-grid" class="world-play-grid">' +
         '<aside id="world-mission-rail" class="mission-rail" aria-label="Mission List"></aside>' +
         '<div class="floor-canvas-wrap">' +
         '<canvas id="floor-canvas" width="960" height="580" aria-label="Interactive Kestrel AI Office Floor"></canvas>' +
         '<div id="world-station-host" hidden></div>' +
         '<div id="world-story-beat" hidden></div>' +
+        '<div id="world-pause-host" hidden></div>' +
         '</div>' +
         '</div>' +
         '</div>';
@@ -945,6 +2421,10 @@
       if (container.getAttribute('data-world-listeners') !== '1') {
         container.setAttribute('data-world-listeners', '1');
         container.addEventListener('click', function (e) {
+          if (e.target && e.target.id === 'world-pause-host') {
+            closePauseMenu();
+            return;
+          }
           if (e.target && e.target.id === 'world-station-host') {
             var curW = getWorld();
             if (curW && curW.activeStation) {
@@ -962,11 +2442,36 @@
     renderFloorHudPill();
     renderMissionRail();
     renderStationOnly();
+    renderPauseMenu();
   }
 
   function handleKeyDown(e) {
     var world = getWorld();
-    if (!world || !world.started) return false;
+    if (!world || !world.started || ui.returnToTitle) {
+      if (e.key === 'Escape') {
+        if (ui.titlePage !== 'menu') {
+          e.preventDefault();
+          ui.titlePage = 'menu';
+          AIPE.Sound && AIPE.Sound.click();
+          render();
+          return true;
+        }
+        if (world && world.started && ui.returnToTitle) {
+          e.preventDefault();
+          resumeFloor();
+          return true;
+        }
+      }
+      return false;
+    }
+    if (ui.pauseMenuOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePauseMenu();
+        return true;
+      }
+      return true;
+    }
     var doc = typeof document !== 'undefined' ? document : null;
     var tag = doc && doc.activeElement && doc.activeElement.tagName;
     var inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
@@ -1001,6 +2506,28 @@
         handleAction(onLast ? 'world-s0-beat-done' : 'world-s0-beat-next');
         return true;
       }
+    }
+
+    if (!world.activeStation && world.eraIdx >= 1 && world.eraArrivalBeat === world.eraIdx && !world.proactiveDialog) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleAction('world-era-arrival-dismiss');
+        return true;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var arrE = (AIPE.WORLD_ERAS || [])[world.eraIdx];
+        var arrLs = arrE && arrE.chapterIntro && arrE.chapterIntro.arrivalLines;
+        var arrOnLast = !!(arrLs && (world.eraArrivalLine || 0) >= arrLs.length - 1);
+        handleAction(arrOnLast ? 'world-era-arrival-done' : 'world-era-arrival-next');
+        return true;
+      }
+    }
+
+    if (!world.activeStation && e.key === 'Escape') {
+      e.preventDefault();
+      openPauseMenu();
+      return true;
     }
 
     var kb = AIPE.State && AIPE.State.getKeybinds
@@ -1057,10 +2584,44 @@
     var world = getWorld();
     if (!world) return false;
 
-    if (action === 'world-start' || action === 'world-start-beginner') {
-      var beginner = action === 'world-start-beginner';
-      AIPE.WorldSim.startFloor(world, { beginner: beginner, beginnerGuide: AIPE.BeginnerGuide });
-      if (!beginner) grantEra1WelcomeMission(world);
+    if (action === 'world-title-page') {
+      var reqPage = el && el.getAttribute('data-page');
+      ui.titlePage = (reqPage === 'briefing' || reqPage === 'saves' || reqPage === 'settings') ? reqPage : 'menu';
+      var reqTab = el && el.getAttribute('data-tab');
+      if (reqTab === 'guide' || reqTab === 'modules' || reqTab === 'labs' || reqTab === 'math' || reqTab === 'world') {
+        ui.titleTab = reqTab;
+      }
+      AIPE.Sound && AIPE.Sound.click();
+      render();
+      return true;
+    }
+    if (action === 'world-resume-floor') {
+      resumeFloor();
+      return true;
+    }
+    if (action === 'world-new-game') {
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        if (!window.confirm('Start a New Game from Era 0: Ground Zero? Current career progress will be reset (export a Save Checkfile first if you want to keep it).')) {
+          return true;
+        }
+      }
+      var curBeforeReset = AIPE.State.get();
+      var savedName = (curBeforeReset && curBeforeReset.profile && curBeforeReset.profile.playerName) || 'Alex';
+      var savedPrefs = curBeforeReset && curBeforeReset.prefs ? JSON.parse(JSON.stringify(curBeforeReset.prefs)) : null;
+      AIPE.State.resetAll();
+      var freshSt = AIPE.State.get();
+      if (freshSt && freshSt.profile) freshSt.profile.playerName = savedName;
+      if (freshSt && savedPrefs) freshSt.prefs = savedPrefs;
+      AIPE.WorldTerminalView && AIPE.WorldTerminalView.resetStage0 && AIPE.WorldTerminalView.resetStage0();
+      ui.pauseMenuOpen = false;
+      ui.returnToTitle = false;
+      ui.titlePage = 'menu';
+      ui.mountedFloor = false;
+      ui.s0HintsOpen = {};
+      ui.s0LastTest = {};
+      ui.eraFocusIssueId = null;
+      ui.eraHintOpen = {};
+      AIPE.WorldSim.startFloor(freshSt.world, { beginner: true, beginnerGuide: AIPE.BeginnerGuide });
       AIPE.Sound && AIPE.Sound.pass();
       if (AIPE.App && AIPE.App.syncFloorViews) {
         AIPE.App.syncFloorViews({ fullFloor: true });
@@ -1068,6 +2629,231 @@
         AIPE.State.save();
         render();
         AIPE.PhoneView && AIPE.PhoneView.render();
+        AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
+      }
+      AIPE.toast && AIPE.toast('Started a new career in Era 0: Ground Zero.', 'info');
+      return true;
+    }
+    if (action === 'world-quick-checkpoint') {
+      var qcp = AIPE.State.saveCheckpoint('', 'manual');
+      AIPE.Sound && AIPE.Sound.checkpoint && AIPE.Sound.checkpoint();
+      if (AIPE.toast && qcp) AIPE.toast('Checkpoint saved: ' + qcp.label, 'success');
+      render();
+      return true;
+    }
+    if (action === 'world-cp-save') {
+      var cpInp = byId('title-cp-label-input');
+      var cpLabel = cpInp && cpInp.value.trim() ? cpInp.value.trim() : '';
+      if (cpInp) cpInp.value = '';
+      var savedCp = AIPE.State.saveCheckpoint(cpLabel, 'manual');
+      AIPE.Sound && AIPE.Sound.checkpoint && AIPE.Sound.checkpoint();
+      if (AIPE.toast && savedCp) AIPE.toast('Checkpoint saved: ' + savedCp.label, 'success');
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-cp-restore') {
+      var cpId = el && el.getAttribute('data-cp');
+      var restoredCp = AIPE.State.restoreCheckpoint(cpId);
+      if (restoredCp) {
+        ui.returnToTitle = false;
+        ui.titlePage = 'menu';
+        AIPE.Sound && AIPE.Sound.pass();
+        if (AIPE.toast) AIPE.toast('Restored checkpoint: ' + restoredCp.label, 'accent');
+        render();
+        if (AIPE.PhoneView) AIPE.PhoneView.render();
+        if (AIPE.App && AIPE.App.updateHud) AIPE.App.updateHud();
+      }
+      return true;
+    }
+    if (action === 'world-cp-delete') {
+      var delId = el && el.getAttribute('data-cp');
+      AIPE.State.deleteCheckpoint(delId);
+      AIPE.Sound && AIPE.Sound.click();
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-cp-rewind-era') {
+      var eraNum = parseInt(el && el.getAttribute('data-era'), 10);
+      if (!isFinite(eraNum)) eraNum = 1;
+      var curSt = AIPE.State.get();
+      var rewWorld = curSt.world;
+      if (AIPE.WorldSim && AIPE.WorldSim.rewindToTimeline) {
+        AIPE.WorldSim.rewindToTimeline(rewWorld, eraNum, { profile: curSt.profile });
+      }
+      rewWorld.started = true;
+      ui.returnToTitle = false;
+      ui.titlePage = 'menu';
+      var navRew = AIPE.WorldNav || AIPE.WorldCanvas;
+      if (navRew && navRew.ensurePlayerUnstuck) navRew.ensurePlayerUnstuck(rewWorld);
+      AIPE.Sound && AIPE.Sound.click();
+      if (AIPE.toast) AIPE.toast(eraNum <= 0 ? 'Returned to Era 0: Ground Zero.' : 'Jumped to Era ' + eraNum + '.', 'info');
+      if (AIPE.App && AIPE.App.syncFloorViews) {
+        AIPE.App.syncFloorViews({ fullFloor: true });
+      } else {
+        AIPE.State.save();
+        render();
+        if (AIPE.PhoneView) AIPE.PhoneView.render();
+      }
+      return true;
+    }
+    if (action === 'world-set-theme') {
+      var nextTh = el && el.getAttribute('data-theme-val') === 'light' ? 'light' : 'dark';
+      AIPE.State.setPref('theme', nextTh);
+      AIPE.Sound && AIPE.Sound.click();
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-set-speed') {
+      var reqSp = parseFloat(el && el.getAttribute('data-speed'));
+      if (!isNaN(reqSp) && AIPE.WorldSim && AIPE.WorldSim.setSimSpeed) {
+        AIPE.WorldSim.setSimSpeed(world, reqSp);
+        AIPE.Sound && AIPE.Sound.click();
+        AIPE.State.save();
+        AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
+        preserveWindowScroll(render);
+      }
+      return true;
+    }
+    if (action === 'world-toggle-hardcore') {
+      if (AIPE.WorldSim && AIPE.WorldSim.toggleHardcore) AIPE.WorldSim.toggleHardcore(world);
+      AIPE.Sound && AIPE.Sound.click();
+      AIPE.State.save();
+      AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-toggle-free') {
+      if (AIPE.WorldSim && AIPE.WorldSim.toggleFreeExplore) AIPE.WorldSim.toggleFreeExplore(world);
+      AIPE.Sound && AIPE.Sound.click();
+      AIPE.State.save();
+      AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-llm-provider' && AIPE.OptionalLLM && AIPE.OptionalLLM.applyProviderPreset) {
+      var epEl = byId('title-llm-endpoint');
+      var mdEl = byId('title-llm-model');
+      var keyEl = byId('title-llm-key');
+      var nextProv = el ? el.value : 'ollama';
+      var nextPreset = AIPE.OptionalLLM.applyProviderPreset({
+        endpoint: epEl ? epEl.value : '',
+        model: mdEl ? mdEl.value : ''
+      }, nextProv);
+      if (epEl) epEl.value = nextPreset.endpoint;
+      if (mdEl) mdEl.value = nextPreset.model;
+      if (keyEl && AIPE.OptionalLLM.getProviderPreset) {
+        keyEl.placeholder = AIPE.OptionalLLM.getProviderPreset(nextProv).keyPlaceholder;
+      }
+      return true;
+    }
+    if (action === 'world-toggle-llm' && AIPE.OptionalLLM) {
+      var curLlm = AIPE.OptionalLLM.getConfig();
+      AIPE.OptionalLLM.saveConfig({ enabled: !curLlm.enabled });
+      ui.titleLlmStatus = !curLlm.enabled ? 'External AI enabled (' + curLlm.provider + ').' : 'Switched to Offline Brain.';
+      ui.titleLlmStatusOk = true;
+      AIPE.Sound && AIPE.Sound.click();
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-save-llm' && AIPE.OptionalLLM) {
+      var formLlm = readTitleLlmFormConfig();
+      var savedLlm = AIPE.OptionalLLM.saveConfig(Object.assign({ enabled: true }, formLlm));
+      ui.titleLlmStatus = 'Saved ' + savedLlm.provider + ' (' + savedLlm.model + ').';
+      ui.titleLlmStatusOk = true;
+      AIPE.toast && AIPE.toast('Saved external AI companion configuration.', 'success');
+      preserveWindowScroll(render);
+      return true;
+    }
+    if (action === 'world-test-llm' && AIPE.OptionalLLM && AIPE.OptionalLLM.testConnection) {
+      var testLlm = readTitleLlmFormConfig();
+      ui.titleLlmStatus = 'Testing ' + (testLlm.provider || 'ollama') + '...';
+      ui.titleLlmStatusOk = true;
+      preserveWindowScroll(render);
+      AIPE.OptionalLLM.testConnection(testLlm, function (err, reply) {
+        if (err) {
+          ui.titleLlmStatus = 'Failed: ' + err.message;
+          ui.titleLlmStatusOk = false;
+          AIPE.toast && AIPE.toast('AI test failed: ' + err.message, 'warn');
+        } else {
+          ui.titleLlmStatus = 'Connected! Reply: ' + reply;
+          ui.titleLlmStatusOk = true;
+          AIPE.toast && AIPE.toast('AI Connected: ' + reply, 'success');
+        }
+        if (isOnTitle() && ui.titlePage === 'settings') preserveWindowScroll(render);
+      });
+      return true;
+    }
+    if (action === 'world-title-tab') {
+      var nextTab = el && el.getAttribute('data-tab');
+      ui.titleTab = (nextTab === 'modules' || nextTab === 'labs' || nextTab === 'math' || nextTab === 'world') ? nextTab : 'guide';
+      AIPE.Sound && AIPE.Sound.click();
+      render();
+      return true;
+    }
+    if (action === 'world-wiki-filter') {
+      var nf = el && el.getAttribute('data-filter');
+      ui.wikiFilter = (nf === 'revealed' || nf === 'voided') ? nf : 'all';
+      AIPE.Sound && AIPE.Sound.click();
+      render();
+      return true;
+    }
+    if (action === 'world-wiki-lab-kind') {
+      var nk = el && el.getAttribute('data-kind');
+      ui.wikiLabKind = (nk === 'incidents' || nk === 'codelabs' || nk === 'blueprints') ? nk : 'all';
+      AIPE.Sound && AIPE.Sound.click();
+      render();
+      return true;
+    }
+    if (action === 'world-wiki-clear-search') {
+      ui.wikiSearch = '';
+      AIPE.Sound && AIPE.Sound.click();
+      render();
+      focusNoScroll(byId('wiki-search-input'));
+      return true;
+    }
+    if (action === 'world-start' || action === 'world-start-beginner') {
+      ui.returnToTitle = false;
+      ui.titlePage = 'menu';
+      var beginner = action === 'world-start-beginner';
+      AIPE.WorldSim.startFloor(world, { beginner: beginner, beginnerGuide: AIPE.BeginnerGuide });
+      if (!beginner) {
+        grantEra1WelcomeMission(world);
+        triggerEraArrivalBeat(world);
+      }
+      AIPE.Sound && AIPE.Sound.pass();
+      if (AIPE.App && AIPE.App.syncFloorViews) {
+        AIPE.App.syncFloorViews({ fullFloor: true });
+      } else {
+        AIPE.State.save();
+        render();
+        AIPE.PhoneView && AIPE.PhoneView.render();
+      }
+      return true;
+    }
+    if (action === 'world-era-arrival-next') {
+      var eArr = (AIPE.WORLD_ERAS || [])[world.eraIdx];
+      var eLines = eArr && eArr.chapterIntro && eArr.chapterIntro.arrivalLines;
+      if (Array.isArray(eLines) && eLines.length) {
+        world.eraArrivalLine = Math.min(eLines.length - 1, (world.eraArrivalLine || 0) + 1);
+      }
+      AIPE.Sound && AIPE.Sound.click();
+      AIPE.State.save();
+      renderStage0StoryBeat();
+      return true;
+    }
+    if (action === 'world-era-arrival-dismiss' || action === 'world-era-arrival-done') {
+      if (!world.eraSeenArrivals) world.eraSeenArrivals = {};
+      if ((world.eraIdx || 0) >= 1) world.eraSeenArrivals[world.eraIdx] = true;
+      world.eraArrivalBeat = null;
+      world.eraArrivalLine = 0;
+      AIPE.Sound && AIPE.Sound.click();
+      AIPE.State.save();
+      renderStage0StoryBeat();
+      if (action === 'world-era-arrival-done') {
+        if (AIPE.WorldTerminalView && AIPE.WorldTerminalView.setEraIntroPeek) {
+          AIPE.WorldTerminalView.setEraIntroPeek(world.eraIdx || 1, true);
+        }
+        openStation('desk');
       }
       return true;
     }
@@ -1095,20 +2881,48 @@
       return true;
     }
     if (action === 'world-s0-toggle-hint') {
-      var hk = (el.getAttribute('data-pad') || '') + ':' + (el.getAttribute('data-step') || '0');
-      ui.s0HintsOpen[hk] = !ui.s0HintsOpen[hk];
+      var hPad = el.getAttribute('data-pad') || '';
+      var hStep = parseInt(el.getAttribute('data-step') || '0', 10) || 0;
+      var hk = hPad + ':' + hStep;
+      var curLvl = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.getHintLevel)
+        ? AIPE.WorldTerminalView.getHintLevel(hPad, hStep)
+        : (typeof ui.s0HintsOpen[hk] === 'number' ? ui.s0HintsOpen[hk] : 0);
+      var nextLvl = (curLvl + 1) % 3;
+      ui.s0HintsOpen[hk] = nextLvl;
+      if (AIPE.WorldTerminalView && AIPE.WorldTerminalView.setHintLevel) {
+        AIPE.WorldTerminalView.setHintLevel(hPad, hStep, nextLvl);
+      }
       renderMissionRail();
+      if (world.activeStation === hPad) renderStationOnly();
       return true;
     }
     if (action === 'world-mission-select-issue') {
       ui.eraFocusIssueId = el.getAttribute('data-issue') || null;
       renderMissionRail();
+      if (world.activeStation === 'desk') renderStationOnly();
       return true;
     }
     if (action === 'world-era-toggle-hint') {
       var eIss = el.getAttribute('data-issue') || '';
-      if (eIss) ui.eraHintOpen[eIss] = !ui.eraHintOpen[eIss];
+      if (eIss) {
+        var curE = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.getEraHintLevel)
+          ? AIPE.WorldTerminalView.getEraHintLevel(eIss)
+          : (typeof ui.eraHintOpen[eIss] === 'number' ? ui.eraHintOpen[eIss] : 0);
+        var nextE = (curE + 1) % 3;
+        ui.eraHintOpen[eIss] = nextE;
+        if (AIPE.WorldTerminalView && AIPE.WorldTerminalView.setEraHintLevel) {
+          AIPE.WorldTerminalView.setEraHintLevel(eIss, nextE);
+        }
+      }
       renderMissionRail();
+      if (world.activeStation === 'desk') renderStationOnly();
+      return true;
+    }
+    if (action === 'world-era-open-brief') {
+      if (AIPE.WorldTerminalView && AIPE.WorldTerminalView.setEraIntroPeek) {
+        AIPE.WorldTerminalView.setEraIntroPeek(world.eraIdx || 1, true);
+      }
+      openStation('desk');
       return true;
     }
     if (AIPE.WorldTerminalView && AIPE.WorldTerminalView.handleAction(action, el, world, viewCtx())) {
@@ -1181,6 +2995,7 @@
       }
       (AIPE.WorldNav || AIPE.WorldCanvas) && (AIPE.WorldNav || AIPE.WorldCanvas).ensurePlayerUnstuck && (AIPE.WorldNav || AIPE.WorldCanvas).ensurePlayerUnstuck(world);
       grantEra1WelcomeMission(world);
+      triggerEraArrivalBeat(world);
       AIPE.Sound && AIPE.Sound.pass();
       if (AIPE.App && AIPE.App.syncFloorViews) {
         AIPE.App.syncFloorViews({ fullFloor: true });
@@ -1194,6 +3009,54 @@
     if (action === 'world-toggle-brief') {
       ui.briefExpanded = !ui.briefExpanded;
       renderFloorHudPill();
+      return true;
+    }
+    if (action === 'world-toggle-mission-rail') {
+      ui.missionRailCollapsed = !ui.missionRailCollapsed;
+      ui.lastMissionHtml = '';
+      AIPE.Sound && AIPE.Sound.click();
+      renderMissionRail();
+      return true;
+    }
+    if (action === 'world-toggle-hud-brief') {
+      ui.hudBriefMinimized = !ui.hudBriefMinimized;
+      ui.lastBriefHtml = '';
+      AIPE.Sound && AIPE.Sound.click();
+      renderFloorHudPill();
+      return true;
+    }
+    if (action === 'world-pause-resume') {
+      closePauseMenu();
+      return true;
+    }
+    if (action === 'world-pause-checkpoints') {
+      closePauseMenu(true);
+      AIPE.App && AIPE.App.openCheckpoints && AIPE.App.openCheckpoints();
+      return true;
+    }
+    if (action === 'world-pause-keybinds') {
+      closePauseMenu(true);
+      AIPE.App && AIPE.App.openKeybinds && AIPE.App.openKeybinds();
+      return true;
+    }
+    if (action === 'world-pause-dossier') {
+      closePauseMenu(true);
+      AIPE.App && AIPE.App.openTool && AIPE.App.openTool('codex', { tab: 'role' });
+      return true;
+    }
+    if (action === 'world-pause-title-page') {
+      var pausePage = el && el.getAttribute('data-page');
+      var pauseTab = el && el.getAttribute('data-tab');
+      if (pauseTab === 'guide' || pauseTab === 'modules' || pauseTab === 'labs' || pauseTab === 'math' || pauseTab === 'world') {
+        ui.titleTab = pauseTab;
+      }
+      closePauseMenu(true);
+      openTitleMenu((pausePage === 'briefing' || pausePage === 'saves' || pausePage === 'settings') ? pausePage : 'menu');
+      return true;
+    }
+    if (action === 'world-pause-title') {
+      closePauseMenu(true);
+      openTitleMenu('menu');
       return true;
     }
     if (action === 'world-close-station') {
@@ -1220,17 +3083,44 @@
     return false;
   }
 
+  function handleWikiSearch(val) {
+    ui.wikiSearch = String(val || '');
+    var doc = typeof document !== 'undefined' ? document : null;
+    var prevInp = doc ? doc.getElementById('wiki-search-input') : null;
+    var cursor = prevInp && typeof prevInp.selectionStart === 'number' ? prevInp.selectionStart : ui.wikiSearch.length;
+    preserveWindowScroll(function () {
+      render();
+    });
+    var nextInp = doc ? doc.getElementById('wiki-search-input') : null;
+    if (nextInp) {
+      focusNoScroll(nextInp);
+      try { nextInp.setSelectionRange(cursor, cursor); } catch (_) {}
+    }
+  }
+
   AIPE.WorldView = {
     init: function () { render(); },
     render: render,
+    isOnTitle: isOnTitle,
+    isPauseMenuOpen: isPauseMenuOpen,
+    openPauseMenu: openPauseMenu,
+    closePauseMenu: closePauseMenu,
+    openTitleMenu: openTitleMenu,
+    resumeFloor: resumeFloor,
+    setReturnToTitle: setReturnToTitle,
+    resetTitleUi: resetTitleUi,
+    refreshTitleSettings: refreshTitleSettings,
     renderStationOnly: renderStationOnly,
     renderFloorHudPill: renderFloorHudPill,
     renderMissionRail: renderMissionRail,
+    getFocusIssue: getFocusIssue,
+    triggerEraArrivalBeat: triggerEraArrivalBeat,
     renderStage0StoryBeat: renderStage0StoryBeat,
     handleNpcProactiveTalk: handleNpcProactiveTalk,
     openStation: openStation,
     walkToTarget: walkToTarget,
     runShellCommand: runShellCommand,
+    handleWikiSearch: handleWikiSearch,
     handleAction: handleAction,
     handleKeyDown: handleKeyDown,
     handleKeyUp: handleKeyUp,

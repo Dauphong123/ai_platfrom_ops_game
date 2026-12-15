@@ -396,7 +396,7 @@
       sessionSpendEur: 0,
       endingId: null,
       activeStation: null, // null | 'desk' | 'rack' | 'whiteboard' | 'warroom' | 'boardroom' | 'npc:<id>'
-      playerPos: { x: 210, y: 265 },
+      playerPos: { x: 274, y: 265 },
       metrics: {}
     };
     ensureTimeline(world);
@@ -786,7 +786,8 @@
       symptom: 'Llama-3 BF16 weights leave almost zero VRAM for KV cache, bottlenecking an L4 card to a handful of concurrent users.',
       why: 'A 24 GB L4 (22.35 GiB, ~20.1 GiB usable at 0.9) loses ~15 GiB to unquantized BF16 weights; INT4 shrinks weights to ~3.7 GiB, leaving ~14.9 GiB for KV: ~60 concurrent users at 4k (~30 at 8k) with FP8 KV.',
       check: function (ctx) { return ctx.gpu.l4_quantization !== 'int4' && ctx.gpu.l4_quantization !== 'fp8'; },
-      impact: function (m) { m.kvCachePct += 42; m.ttftMs += 420; }
+      impact: function (m) { m.kvCachePct += 42; m.ttftMs += 420; },
+      fixPatches: [{ key: 'l4_quantization', value: 'int4' }]
     },
     {
       id: 'e2-kvfp8',
@@ -800,7 +801,8 @@
       symptom: 'Concurrent 8k context sessions exhaust GPU VRAM at half the L4 target capacity.',
       why: 'KV cache memory scales linearly with token count and dtype precision; switching kv_cache_dtype from FP16 to FP8 halves bytes per token and doubles user concurrency.',
       check: function (ctx) { return ctx.gpu.kv_cache_dtype !== 'fp8'; },
-      impact: function (m) { m.kvCachePct += 18; }
+      impact: function (m) { m.kvCachePct += 18; },
+      fixPatches: [{ key: 'kv_cache_dtype', value: 'fp8' }]
     },
     {
       id: 'e2-mig',
@@ -817,7 +819,8 @@
         var h100 = ctx.gpu.gpu_isolation === 'mig' || ctx.gpu.gpu_isolation === 'whole';
         return !h100 || ctx.gpu.l4_isolation !== 'whole';
       },
-      impact: function (m) { m.securityScore -= 12; m.errorRatePct += 0.6; }
+      impact: function (m) { m.securityScore -= 12; m.errorRatePct += 0.6; },
+      fixPatches: [{ key: 'gpu_isolation', value: 'mig' }, { key: 'l4_isolation', value: 'whole' }]
     },
     {
       id: 'e2-gfd',
@@ -830,7 +833,8 @@
       detail: 'Set driver_pin: gfd-cuda-pinned.',
       symptom: 'Mixed CUDA and driver minor versions across worker nodes cause sporadic kernel mismatch failures.',
       why: 'Auto-updating host drivers breaks running inference containers; pinning GFD and CUDA images ensures deterministic GPU runtime compatibility across nodes.',
-      check: function (ctx) { return ctx.gpu.driver_pin !== 'gfd-cuda-pinned'; }
+      check: function (ctx) { return ctx.gpu.driver_pin !== 'gfd-cuda-pinned'; },
+      fixPatches: [{ key: 'driver_pin', value: 'gfd-cuda-pinned' }]
     },
     {
       id: 'e2-sm',
@@ -844,7 +848,8 @@
       symptom: 'Weekend monitoring reports 98% gpu-util while Finance pays 1,728 EUR for completely idle GPUs.',
       why: 'gpu-util only measures whether any single kernel touched the GPU, not how busy SMs are; DCGM SM_ACTIVE plus board power exposes idle wasted reservations.',
       check: function (ctx) { return ctx.gpu.dcgm_alert_metric !== 'sm-active'; },
-      impact: function (m) { m.smActivePct = 28; m.monthlyBurnEur += 1728; }
+      impact: function (m) { m.smActivePct = 28; m.monthlyBurnEur += 1728; },
+      fixPatches: [{ key: 'dcgm_alert_metric', value: 'sm-active' }]
     },
     {
       id: 'e2-xid79',
@@ -858,7 +863,8 @@
       symptom: 'Kubernetes keeps scheduling fresh pods onto broken GPU-2, failing every request immediately.',
       why: 'NVRM XID 79 means the GPU fell off the PCIe/NVLink bus; auto-tainting (plus cordoning the node) stops the scheduler from sending traffic into dead hardware. The GPU Operator does not taint on its own: DCGM health checks feed node-problem-detector (or similar automation), which applies the taint.',
       check: function (ctx) { return ctx.gpu.xid79_action !== 'auto-taint'; },
-      impact: function (m) { m.errorRatePct += 0.9; }
+      impact: function (m) { m.errorRatePct += 0.9; },
+      fixPatches: [{ key: 'xid79_action', value: 'auto-taint' }]
     },
     {
       id: 'e2-vllm',
@@ -872,7 +878,8 @@
       symptom: 'First-token latency spikes over 300ms: every request re-prefills the 3,000-token system prompt, and long prompts crawl through 256-token prefill steps.',
       why: 'vLLM V1 keeps prefix caching and chunked prefill on by default, but a cache hit needs an identical prefix from token 0, so a leading timestamp misses every time; and a 256-token max_num_batched_tokens budget splits a 3,000-token prefill into 12 steps.',
       check: function (ctx) { return ctx.gpu.prompt_layout !== 'static-first' || (parseInt(ctx.gpu.max_num_batched_tokens, 10) || 0) < 2048; },
-      impact: function (m) { m.ttftMs += 300; }
+      impact: function (m) { m.ttftMs += 300; },
+      fixPatches: [{ key: 'prompt_layout', value: 'static-first' }, { key: 'max_num_batched_tokens', value: '2048' }]
     },
     {
       id: 'e2-llmd',
@@ -886,7 +893,8 @@
       symptom: 'Round-robin routing sends repeated system prompts to cold pods, throwing away cached KV state.',
       why: 'An InferencePool (Gateway API Inference Extension) with llm-d\'s KV-aware scheduler on top steers matching prompt prefixes straight to the pod already holding those warm KV cache pages in GPU memory.',
       check: function (ctx) { return ctx.gpu.routing_pool !== 'llmd-kv-aware'; },
-      impact: function (m) { m.ttftMs += 240; }
+      impact: function (m) { m.ttftMs += 240; },
+      fixPatches: [{ key: 'routing_pool', value: 'llmd-kv-aware' }]
     },
     {
       id: 'e2-modelcar',
@@ -900,7 +908,8 @@
       symptom: 'Autoscaling new GPU pods takes 3 to 6 minutes downloading multi-gigabyte weights over the network.',
       why: 'Cold hub pulls bottleneck on internet bandwidth during traffic spikes; ModelCar DaemonSets pre-stage OCI weight images on host NVMe so pods boot in under 40s.',
       check: function (ctx) { return ctx.gpu.weight_loader !== 'modelcar-daemonset'; },
-      impact: function (m) { m.ttftMs += 130; }
+      impact: function (m) { m.ttftMs += 130; },
+      fixPatches: [{ key: 'weight_loader', value: 'modelcar-daemonset' }]
     },
 
     // ---- ERA 3 RULES (Training Kueue/QLoRA/Young/MLflow & 30-Team AI Gateway) ----
@@ -916,7 +925,8 @@
       symptom: 'Multi-GPU training jobs reserve partial GPUs and hang indefinitely waiting for missing peer workers.',
       why: 'All-or-nothing NCCL collectives deadlock unless every gang worker starts together; Kueue gang scheduling admits full jobs atomically and preempts cleanly by cohort.',
       check: function (ctx) { return ctx.trn.queue_scheduler !== 'kueue-gang'; },
-      impact: function (m) { m.smActivePct = Math.min(m.smActivePct, 32); m.monthlyBurnEur += 2400; }
+      impact: function (m) { m.smActivePct = Math.min(m.smActivePct, 32); m.monthlyBurnEur += 2400; },
+      fixPatches: [{ key: 'queue_scheduler', value: 'kueue-gang' }]
     },
     {
       id: 'e3-qlora',
@@ -930,7 +940,8 @@
       symptom: 'Full-parameter fine-tuning burns 128 GB of optimizer VRAM state for a tiny domain adaptation.',
       why: 'FSDP QLoRA freezes quantized base weights and trains only ~13.6M LoRA adapter parameters, cutting optimizer memory sharply while letting serving pods hot-swap adapters.',
       check: function (ctx) { return ctx.trn.finetune_method !== 'fsdp-qlora'; },
-      impact: function (m) { m.monthlyBurnEur += 1900; }
+      impact: function (m) { m.monthlyBurnEur += 1900; },
+      fixPatches: [{ key: 'finetune_method', value: 'fsdp-qlora' }]
     },
     {
       id: 'e3-young',
@@ -946,7 +957,8 @@
       check: function (ctx) {
         return !withinThreshold('checkpoint_interval_min', ctx.trn.checkpoint_interval_min) || ctx.trn.checkpoint_write !== 'atomic-last3';
       },
-      impact: function (m) { m.monthlyBurnEur += 1200; }
+      impact: function (m) { m.monthlyBurnEur += 1200; },
+      fixPatches: [{ key: 'checkpoint_interval_min', value: '54' }, { key: 'checkpoint_write', value: 'atomic-last3' }]
     },
     {
       id: 'e3-template',
@@ -960,7 +972,8 @@
       symptom: 'Fine-tuned models output raw role tokens or ignore stop markers in production chat.',
       why: 'Training and serving with mismatched tokenizer chat templates breaks prompt framing; pinning the exact MLflow artifact SHA keeps tokenization identical end to end.',
       check: function (ctx) { return ctx.trn.chat_template_pin !== 'mlflow-sha-pin'; },
-      impact: function (m) { m.errorRatePct += 1.2; }
+      impact: function (m) { m.errorRatePct += 1.2; },
+      fixPatches: [{ key: 'chat_template_pin', value: 'mlflow-sha-pin' }]
     },
     {
       id: 'e3-dbbuf',
@@ -974,7 +987,8 @@
       symptom: 'Token billing writes lock database connections, adding 260ms of jitter to live streaming replies.',
       why: 'Synchronous SQL inserts put Postgres contention on the critical response path; async-buffered telemetry decouples usage metering from user-facing latency.',
       check: function (ctx) { return ctx.gw.gateway_usage_db !== 'async-buffer'; },
-      impact: function (m) { m.ttftMs += 260; m.errorRatePct += 0.7; }
+      impact: function (m) { m.ttftMs += 260; m.errorRatePct += 0.7; },
+      fixPatches: [{ key: 'gateway_usage_db', value: 'async-buffer' }]
     },
     {
       id: 'e3-evals',
@@ -991,7 +1005,8 @@
         var evalCases = parseInt(ctx.gw.ci_eval_cases, 10) || 0;
         return evalCases < 686 || ctx.gw.ci_eval_mode !== 'paired';
       },
-      impact: function (m) { m.auditScore -= 10; }
+      impact: function (m) { m.auditScore -= 10; },
+      fixPatches: [{ key: 'ci_eval_cases', value: '690' }, { key: 'ci_eval_mode', value: 'paired' }]
     },
     {
       id: 'e3-rail',
@@ -1005,7 +1020,8 @@
       symptom: 'Full-response safety moderation holds every token hostage for ~3 seconds before the user sees a word.',
       why: 'Checking safety incrementally in ~400ms streaming chunks (with fast inline classifiers <= 60ms) preserves sub-second TTFT without giving up content moderation.',
       check: function (ctx) { return ctx.gw.output_guardrail !== 'chunk-400ms'; },
-      impact: function (m) { m.ttftMs += 3100; }
+      impact: function (m) { m.ttftMs += 3100; },
+      fixPatches: [{ key: 'output_guardrail', value: 'chunk-400ms' }]
     },
     {
       id: 'e3-mcp',
@@ -1021,7 +1037,8 @@
       check: function (ctx) {
         return !withinThreshold('mcp_max_steps', ctx.gw.mcp_max_steps) || !withinThreshold('team_budget_cap_eur', ctx.gw.team_budget_cap_eur);
       },
-      impact: function (m) { m.monthlyBurnEur += 4800; }
+      impact: function (m) { m.monthlyBurnEur += 4800; },
+      fixPatches: [{ key: 'mcp_max_steps', value: '8' }, { key: 'team_budget_cap_eur', value: '300' }]
     },
     {
       id: 'e3-tenant',
@@ -1035,7 +1052,8 @@
       symptom: 'Team B receives a cached answer generated for Team A because the semantic cache key ignores who asked.',
       why: 'A semantic cache matches similar prompts by embedding, so the tenant (virtual key / team) and model must be part of the key; otherwise one team\'s private context is served to another.',
       check: function (ctx) { return ctx.gw.cache_key_scope !== 'tenant-model-prompt'; },
-      impact: function (m) { m.auditScore -= 15; }
+      impact: function (m) { m.auditScore -= 15; },
+      fixPatches: [{ key: 'cache_key_scope', value: 'tenant-model-prompt' }]
     },
     {
       id: 'e3-keys',
@@ -1051,7 +1069,8 @@
       check: function (ctx) {
         return !withinThreshold('key_revoke_max_hours', ctx.gw.key_revoke_max_hours) || !withinThreshold('key_rotation_days', ctx.gw.key_rotation_days);
       },
-      impact: function (m) { m.auditScore -= 8; }
+      impact: function (m) { m.auditScore -= 8; },
+      fixPatches: [{ key: 'key_revoke_max_hours', value: '4' }, { key: 'key_rotation_days', value: '60' }]
     },
     {
       id: 'e3-routing',
@@ -1065,7 +1084,8 @@
       symptom: 'One provider 503 fails every chat request, and one team\'s batch job drains the shared TPM quota so every team gets 429.',
       why: 'An ordered fallback list (retried only before the first byte streams) survives a provider outage; per-key token limits that sum below the provider quota stop one tenant from starving the rest.',
       check: function (ctx) { return ctx.gw.provider_fallback !== 'ordered-before-first-byte' || ctx.gw.rate_limit_unit !== 'tokens-per-key'; },
-      impact: function (m) { m.errorRatePct += 1.5; }
+      impact: function (m) { m.errorRatePct += 1.5; },
+      fixPatches: [{ key: 'provider_fallback', value: 'ordered-before-first-byte' }, { key: 'rate_limit_unit', value: 'tokens-per-key' }]
     },
     {
       id: 'e3-mcp-auth',
@@ -1079,7 +1099,8 @@
       symptom: 'The support agent can call every registered MCP tool, and each MCP server forwards the same shared admin token to downstream APIs.',
       why: 'Remote MCP servers are OAuth 2.1 resource servers: each must accept only tokens issued for its own audience (RFC 8707) and never pass the client token through. A per-agent tool allow-list plus short-lived per-user tokens keeps a hijacked agent inside one user\'s rights.',
       check: function (ctx) { return ctx.gw.mcp_tool_policy !== 'allow-list' || ctx.gw.mcp_token_scope !== 'per-user-audience'; },
-      impact: function (m) { m.auditScore -= 15; }
+      impact: function (m) { m.auditScore -= 15; },
+      fixPatches: [{ key: 'mcp_tool_policy', value: 'allow-list' }, { key: 'mcp_token_scope', value: 'per-user-audience' }]
     },
     {
       id: 'e3-injection',
@@ -1093,7 +1114,8 @@
       symptom: 'Hidden instructions in a fetched web page make the agent email customer records to an outside address without anyone approving it.',
       why: 'Indirect prompt injection rides in on tool output and retrieved documents, not the user prompt. Scan that text with a classifier (Prompt Guard 2 / Llama Guard 4) before the model sees it, and require human approval for send, pay, delete and outbound calls.',
       check: function (ctx) { return ctx.gw.tool_output_guard !== 'classifier' || ctx.gw.risky_tool_approval !== 'human'; },
-      impact: function (m) { m.auditScore -= 15; }
+      impact: function (m) { m.auditScore -= 15; },
+      fixPatches: [{ key: 'tool_output_guard', value: 'classifier' }, { key: 'risky_tool_approval', value: 'human' }]
     },
     {
       id: 'e3-agent-runtime',
@@ -1107,7 +1129,8 @@
       symptom: 'A slow CRM tool never answers, so agent runs sit open for hours holding sessions and KV cache.',
       why: 'Every tool call needs its own timeout so a run can retry or fail cleanly; durable execution then resumes from the last finished step instead of re-running paid tool calls.',
       check: function (ctx) { return !withinThreshold('agent_tool_timeout_s', ctx.gw.agent_tool_timeout_s); },
-      impact: function (m) { m.errorRatePct += 0.5; }
+      impact: function (m) { m.errorRatePct += 0.5; },
+      fixPatches: [{ key: 'agent_tool_timeout_s', value: '30' }]
     },
     {
       id: 'e3-trace-context',
@@ -1121,7 +1144,8 @@
       symptom: 'A slow chat request shows an app trace that ends at the gateway and a separate vLLM trace with a new trace-id, so nobody can tell which hop added the latency.',
       why: 'The W3C traceparent header (00-<trace-id>-<parent-id>-<flags>) must pass app -> gateway -> vLLM so every span, with its gen_ai.* attributes, lands under one trace-id; a gateway that drops or regenerates it splits the trace.',
       check: function (ctx) { return ctx.gw.trace_context !== 'w3c-traceparent'; },
-      impact: function (m) { m.auditScore -= 5; }
+      impact: function (m) { m.auditScore -= 5; },
+      fixPatches: [{ key: 'trace_context', value: 'w3c-traceparent' }]
     },
     {
       id: 'e3-eval-gate',
@@ -1135,7 +1159,8 @@
       symptom: 'CI scores jump between runs of the same prompt because the eval set is "latest", and the LLM judge passes changes that human reviewers fail.',
       why: 'Pin the eval dataset by content hash so a score change means the model or prompt changed, and trust an LLM judge only after it agrees with ~100-200 human labels at Cohen kappa >= 0.6; re-calibrate when the judge model or rubric changes.',
       check: function (ctx) { return ctx.gw.eval_dataset_ref !== 'pinned-hash' || !withinThreshold('judge_min_kappa', ctx.gw.judge_min_kappa); },
-      impact: function (m) { m.auditScore -= 8; }
+      impact: function (m) { m.auditScore -= 8; },
+      fixPatches: [{ key: 'eval_dataset_ref', value: 'pinned-hash' }, { key: 'judge_min_kappa', value: '0.7' }]
     },
     {
       id: 'e3-rag-hybrid',
@@ -1149,7 +1174,8 @@
       symptom: 'The bot cannot find "policy HR-114" or a product SKU, and the right chunk sits at rank 9 so the answer cites the wrong passage.',
       why: 'Embeddings blur exact tokens such as IDs and error codes, so fuse BM25 with vector search (RRF), then rerank the top 50-100 candidates with a cross-encoder before the top few reach the prompt.',
       check: function (ctx) { return ctx.rag.retrieval_mode !== 'hybrid-bm25-vector' || ctx.rag.reranker !== 'cross-encoder'; },
-      impact: function (m) { m.auditScore -= 4; }
+      impact: function (m) { m.auditScore -= 4; },
+      fixPatches: [{ key: 'retrieval_mode', value: 'hybrid-bm25-vector' }, { key: 'reranker', value: 'cross-encoder' }]
     },
     {
       id: 'e3-index-freshness',
@@ -1163,7 +1189,8 @@
       symptom: 'The nightly re-index failed three weeks ago with no alert, so the bot keeps citing a policy that was replaced.',
       why: 'Stream changes into the index with CDC and alert on index freshness lag (newest document age vs source), instead of a batch job whose failure nobody sees.',
       check: function (ctx) { return ctx.rag.index_sync !== 'cdc'; },
-      impact: function (m) { m.auditScore -= 5; }
+      impact: function (m) { m.auditScore -= 5; },
+      fixPatches: [{ key: 'index_sync', value: 'cdc' }]
     },
     {
       id: 'e3-embed-pin',
@@ -1177,7 +1204,8 @@
       symptom: 'A provider alias moved to a new embedding model with the same dimensions: no error, but queries and stored vectors no longer match and recall@10 collapses.',
       why: 'Pin the exact embedding model version, and on any change build a new index alongside, gate on recall@k over a labelled query set, then switch the alias. Mixed-model vectors fail silently.',
       check: function (ctx) { return ctx.rag.embedding_model_pin !== 'pinned-version' || !withinThreshold('recall_at_k_min', ctx.rag.recall_at_k_min); },
-      impact: function (m) { m.auditScore -= 6; }
+      impact: function (m) { m.auditScore -= 6; },
+      fixPatches: [{ key: 'embedding_model_pin', value: 'pinned-version' }, { key: 'recall_at_k_min', value: '0.9' }]
     },
     {
       id: 'e3-rag-acl',
@@ -1191,7 +1219,8 @@
       symptom: 'Tenant A asks a question and a chunk from tenant B\'s contract is in the retrieved context.',
       why: 'Apply the tenant/ACL filter inside the vector search (pre-filter) so no other tenant\'s chunk is ever a candidate; filtering after top-k leaks and also returns too few results.',
       check: function (ctx) { return ctx.rag.acl_filter !== 'pre-filter-tenant'; },
-      impact: function (m) { m.auditScore -= 20; }
+      impact: function (m) { m.auditScore -= 20; },
+      fixPatches: [{ key: 'acl_filter', value: 'pre-filter-tenant' }]
     },
 
     // ---- ERA 4 RULES (FinOps OpenCost, SRE Burn Alerts, Cosign/Kyverno, EU AI Act) ----
@@ -1209,7 +1238,8 @@
       check: function (ctx) { return ctx.minRep > 3 || ctx.gov.cost_attribution !== 'opencost'; },
       impact: function (m, ctx) {
         m.monthlyBurnEur += (ctx.minRep - 2) * 2800 + (ctx.gov.cost_attribution !== 'opencost' ? 3200 : 0);
-      }
+      },
+      fixPatches: [{ key: 'min_replicas_night', value: '2' }, { key: 'cost_attribution', value: 'opencost' }]
     },
     {
       id: 'e4-burn',
@@ -1224,7 +1254,8 @@
       why: 'Google SRE multi-window burn alerts page on (14.4x over 1h AND 5m) OR (6x over 6h AND 30m), and ticket on (3x over 24h AND 2h) OR (1x over 3d AND 6h). The long window proves real budget is gone; the short window proves it is still burning, so alerts fire fast on outages and clear fast after the fix.',
       check: function (ctx) {
         return ctx.gov.page_burn_rule !== '14.4x-1h-5m-or-6x-6h-30m' || ctx.gov.ticket_burn_rule !== '3x-24h-2h-or-1x-3d-6h';
-      }
+      },
+      fixPatches: [{ key: 'page_burn_rule', value: '14.4x-1h-5m-or-6x-6h-30m' }, { key: 'ticket_burn_rule', value: '3x-24h-2h-or-1x-3d-6h' }]
     },
     {
       id: 'e4-supply',
@@ -1240,7 +1271,8 @@
       check: function (ctx) {
         return ctx.gov.weight_format !== 'safetensors' || ctx.gov.admission_policy !== 'kyverno-cosign';
       },
-      impact: function (m) { m.securityScore -= 25; }
+      impact: function (m) { m.securityScore -= 25; },
+      fixPatches: [{ key: 'weight_format', value: 'safetensors' }, { key: 'admission_policy', value: 'kyverno-cosign' }]
     },
     {
       id: 'e4-euai',
@@ -1257,7 +1289,8 @@
         var retMonths = parseInt(ctx.gov.audit_retention_months, 10) || 0;
         return retMonths < 6 || ctx.gov.art25_provider_check !== 'true';
       },
-      impact: function (m) { m.auditScore -= 40; }
+      impact: function (m) { m.auditScore -= 40; },
+      fixPatches: [{ key: 'audit_retention_months', value: '6' }, { key: 'art25_provider_check', value: 'true' }]
     },
     {
       id: 'e4-quality-signals',
@@ -1271,7 +1304,8 @@
       symptom: 'A cheaper prompt cut cost per token 10%, but thumbs-down doubled and support tickets rose: nobody tracks how many tasks actually succeed.',
       why: 'Offline evals miss production drift. Cost per successful task (spend / tasks that succeeded) moves when quality drops, so track it with the thumbs-down rate and input drift instead of cost per token alone.',
       check: function (ctx) { return ctx.gov.quality_kpi !== 'cost-per-successful-task'; },
-      impact: function (m) { m.monthlyBurnEur += 1200; }
+      impact: function (m) { m.monthlyBurnEur += 1200; },
+      fixPatches: [{ key: 'quality_kpi', value: 'cost-per-successful-task' }]
     },
 
     // ---- ERA 5 RULES (03:14 ECONNRESET SEV-1, 70B @ 500 = 16 H100s, Fresh Rebuild) ----
@@ -1291,7 +1325,8 @@
         var srvKa = parseFloat(ctx.tm.uvicorn_keepalive_sec) || 5;
         return gwTo >= srvKa || gwTo <= 0;
       },
-      impact: function (m) { m.errorRatePct += 0.9; m.rps = Math.round(m.rps * 0.85); }
+      impact: function (m) { m.errorRatePct += 0.9; m.rps = Math.round(m.rps * 0.85); },
+      fixPatches: [{ key: 'gateway_idle_timeout_sec', value: '4' }]
     },
     {
       id: 'e5-regtest',
@@ -1304,7 +1339,8 @@
       detail: 'Set regression_test_10s: true in platform/gateway/timeouts.yaml.',
       symptom: 'A future Helm upgrade could silently reintroduce the Gateway-vs-Uvicorn keepalive mismatch.',
       why: 'Running an automated 10s soak test across idle pool boundaries in CI guarantees keepalive configuration drift fails tests before reaching production.',
-      check: function (ctx) { return ctx.tm.regression_test_10s !== 'true'; }
+      check: function (ctx) { return ctx.tm.regression_test_10s !== 'true'; },
+      fixPatches: [{ key: 'regression_test_10s', value: 'true' }]
     },
     {
       id: 'e5-14h100',
@@ -1317,7 +1353,8 @@
       detail: 'Size staff_70b_h100_count: 16 (ceil(500 / 100 * 1.25) + 1 = 8 replicas x 2 H100s).',
       symptom: 'Executive capacity sizing for Llama-3-70B @ 500 concurrent users (2,000-token context) has not been validated.',
       why: 'Each TP=2 pair of 80 GB H100s holds 65.8 GiB FP8 weights plus 64.4 GiB KV (~211k tok at 320 KiB/tok, ~105 users by memory). Plan at 100 users/replica: ceil(500 / 100 * 1.25) + 1 = 8 TP=2 replicas (25% headroom + 1 N+1 spare) = 16 H100 GPUs.',
-      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 16; }
+      check: function (ctx) { return parseInt(ctx.tm.staff_70b_h100_count, 10) !== 16; },
+      fixPatches: [{ key: 'staff_70b_h100_count', value: '16' }]
     },
     {
       id: 'e5-fresh',
@@ -1330,7 +1367,8 @@
       detail: 'Run `make rebuild-fresh` in Desk shell once your stack is green.',
       symptom: 'Your GitOps repository has not been proven to bootstrap cleanly on a brand-new empty cloud account.',
       why: 'Running `make rebuild-fresh` proves zero hidden manual state or snowflake secrets exist outside Git before Staff capstone sign-off.',
-      check: function (ctx) { return ctx.tm.fresh_account_rebuilt !== 'true'; }
+      check: function (ctx) { return ctx.tm.fresh_account_rebuilt !== 'true'; },
+      fixCmd: 'make rebuild-fresh'
     }
   ];
 
@@ -1359,21 +1397,18 @@
     return out;
   }
 
-  function evaluateWorld(world) {
-    var data = getErasData();
-    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 8) - 1, world.eraIdx || 0));
-    var parsed = parseAllFiles(world.files);
+  function buildEvalCtxFromFiles(world, filesMap, eraIdx) {
+    var parsed = parseAllFiles(filesMap || {});
     var mk = parsed['Makefile'] || {};
-    var df = parsed['apps/proxy/Dockerfile'] || {};
-    var k8s = parsed['platform/k8s/deployment.yaml'] || {};
+    var df = parsed[DOCKERFILE_PATH] || {};
+    var k8s = parsed[DEPLOYMENT_PATH] || {};
     var gpu = parsed['platform/gpu/fleet.yaml'] || {};
     var trn = parsed['platform/train/kueue-mlflow.yaml'] || {};
     var gw = parsed['platform/llmops/gateway.yaml'] || {};
     var gov = parsed['platform/ops/governance.yaml'] || {};
     var tm = parsed['platform/gateway/timeouts.yaml'] || {};
     var rag = parsed['platform/rag/retrieval.yaml'] || {};
-
-    var ctx = {
+    return {
       eraIdx: eraIdx,
       world: world,
       parsed: parsed,
@@ -1390,6 +1425,253 @@
       proxyWorkers: parseFloat(k8s.proxy_workers) || 8,
       minRep: parseInt(gov.min_replicas_night, 10) || 8
     };
+  }
+
+  function getIssueFixPatches(rule) {
+    if (!rule) return [];
+    if (rule.guidedFix && rule.guidedFix.key) {
+      var list = [{ key: rule.guidedFix.key, value: String(rule.guidedFix.value) }];
+      if (Array.isArray(rule.guidedFix.extraPatches)) {
+        rule.guidedFix.extraPatches.forEach(function (ep) {
+          if (ep && ep.key) list.push({ key: ep.key, value: String(ep.value) });
+        });
+      }
+      return list;
+    }
+    if (Array.isArray(rule.fixPatches)) {
+      return rule.fixPatches.map(function (p) { return { key: p.key, value: String(p.value) }; });
+    }
+    return [];
+  }
+
+  function isRuleStillFailingInWorkingTree(world, rule) {
+    if (!world || !rule || typeof rule.check !== 'function') return false;
+    var workFiles = (world.workingFiles && Object.keys(world.workingFiles).length) ? world.workingFiles : world.files;
+    var ctx = buildEvalCtxFromFiles(world, workFiles, world.eraIdx || 0);
+    return !!rule.check(ctx);
+  }
+
+  function makePipeline(steps, activeIdx) {
+    return steps.map(function (label, idx) {
+      return {
+        label: label,
+        status: idx < activeIdx ? 'done' : (idx === activeIdx ? 'now' : 'todo')
+      };
+    });
+  }
+
+  function getDeployNextStep(world, preferredFile) {
+    if (!world) return null;
+    ensureWorkingTree(world);
+    var unapplied = getUnappliedFiles(world);
+    var dirtyImg = isImageDirty(world);
+    if (!unapplied.length && !dirtyImg) return null;
+
+    var ds = world.deployState || {};
+    var argo = isArgoActive(world);
+    var useDockerFlow = (preferredFile === DOCKERFILE_PATH && dirtyImg) || (dirtyImg && unapplied.every(function (f) { return f === DOCKERFILE_PATH; }));
+
+    if (useDockerFlow) {
+      var builtCur = !!(ds.lastBuild && ds.lastBuild.dockerfile === world.workingFiles[DOCKERFILE_PATH]);
+      var pushedCur = builtCur && !!ds.imagePushed && !!ds.lastPushedRef;
+      var depKv = parseKeyValues(world.workingFiles[DEPLOYMENT_PATH] || '');
+      var bumpedCur = pushedCur && depKv.image === ds.lastPushedRef;
+      var pipeLabels = argo
+        ? ['Edit Dockerfile', 'docker build', 'docker push', 'Bump image:', 'git add', 'git commit', 'git push']
+        : ['Edit Dockerfile', 'docker build', 'docker push', 'Bump image:', 'kubectl apply'];
+
+      if (!builtCur) {
+        return {
+          phase: 'build',
+          isDeployPhase: true,
+          file: DOCKERFILE_PATH,
+          stepNum: 2,
+          totalSteps: pipeLabels.length,
+          headline: 'Dockerfile edited — build the container image',
+          cmd: 'docker build -t ' + DEFAULT_BUILD_REF + ' .',
+          pipeline: makePipeline(pipeLabels, 1)
+        };
+      }
+      if (!pushedCur) {
+        return {
+          phase: 'push',
+          isDeployPhase: true,
+          file: DOCKERFILE_PATH,
+          stepNum: 3,
+          totalSteps: pipeLabels.length,
+          headline: 'Image built — push to Container Registry',
+          cmd: 'docker push ' + ds.lastBuild.ref,
+          pipeline: makePipeline(pipeLabels, 2)
+        };
+      }
+      if (!bumpedCur) {
+        return {
+          phase: 'bump',
+          isDeployPhase: true,
+          file: DEPLOYMENT_PATH,
+          stepNum: 4,
+          totalSteps: pipeLabels.length,
+          headline: 'Image pushed — pin new digest in deployment.yaml',
+          cmd: 'set ' + DEPLOYMENT_PATH + ' image ' + ds.lastPushedRef,
+          pipeline: makePipeline(pipeLabels, 3)
+        };
+      }
+      preferredFile = DEPLOYMENT_PATH;
+    }
+
+    var manifestTargets = unapplied.filter(function (f) { return f !== DOCKERFILE_PATH; });
+    var targetFile = (preferredFile && manifestTargets.indexOf(preferredFile) !== -1) ? preferredFile : manifestTargets[0];
+    if (!targetFile) return null;
+
+    var fromDocker = dirtyImg && targetFile === DEPLOYMENT_PATH;
+    if (argo) {
+      var argoLabels = fromDocker
+        ? ['Edit Dockerfile', 'docker build', 'docker push', 'Bump image:', 'git add', 'git commit', 'git push']
+        : ['Edit Config', 'git add .', 'git commit', 'git push'];
+      var baseIdx = fromDocker ? 4 : 1;
+      var isCommitted = (ds.gitCommitted || []).indexOf(targetFile) !== -1;
+      var isStaged = (ds.gitStaged || []).indexOf(targetFile) !== -1;
+      if (!isStaged && !isCommitted) {
+        return {
+          phase: 'git-add',
+          isDeployPhase: true,
+          file: targetFile,
+          stepNum: baseIdx + 1,
+          totalSteps: argoLabels.length,
+          headline: 'Argo CD active — stage your changes for GitOps',
+          cmd: 'git add .',
+          pipeline: makePipeline(argoLabels, baseIdx)
+        };
+      }
+      if (isStaged && !isCommitted) {
+        return {
+          phase: 'git-commit',
+          isDeployPhase: true,
+          file: targetFile,
+          stepNum: baseIdx + 2,
+          totalSteps: argoLabels.length,
+          headline: 'Changes staged — commit snapshot',
+          cmd: 'git commit -m "platform fix"',
+          pipeline: makePipeline(argoLabels, baseIdx + 1)
+        };
+      }
+      return {
+        phase: 'git-push',
+        isDeployPhase: true,
+        file: targetFile,
+        stepNum: baseIdx + 3,
+        totalSteps: argoLabels.length,
+        headline: 'Committed — push to origin/main so Argo CD syncs live',
+        cmd: 'git push',
+        pipeline: makePipeline(argoLabels, baseIdx + 2)
+      };
+    }
+
+    var stdLabels = fromDocker
+      ? ['Edit Dockerfile', 'docker build', 'docker push', 'Bump image:', 'kubectl apply']
+      : ['Edit Config', 'kubectl apply'];
+    var applyIdx = stdLabels.length - 1;
+    return {
+      phase: 'apply',
+      isDeployPhase: true,
+      file: targetFile,
+      stepNum: applyIdx + 1,
+      totalSteps: stdLabels.length,
+      headline: 'Working Tree updated — apply to Live Cluster',
+      cmd: 'kubectl apply -f ' + targetFile,
+      pipeline: makePipeline(stdLabels, applyIdx)
+    };
+  }
+
+  function getNextActionForIssue(world, issue) {
+    if (!world || !issue) return null;
+    var rule = ISSUE_RULE_BY_ID[issue.id] || issue;
+    var file = rule.file || issue.file || '';
+    var shortFile = file.split('/').pop();
+    var inspectCmd = shortFile ? ('cat ' + shortFile) : 'status';
+
+    if (rule.fixCmd) {
+      var otherIssues = ((world.metrics && world.metrics.issues) || []).filter(function (it) { return it.id !== rule.id; });
+      if (otherIssues.length > 0) {
+        return {
+          phase: 'blocked',
+          isDeployPhase: false,
+          file: file,
+          inspectCmd: inspectCmd,
+          headline: 'Clear the other open issues first, then run ' + rule.fixCmd,
+          cmd: 'status',
+          pipeline: makePipeline(['Fix Open Issues', rule.fixCmd], 0)
+        };
+      }
+      return {
+        phase: 'run',
+        isDeployPhase: false,
+        file: file,
+        inspectCmd: inspectCmd,
+        headline: 'All repo checks green — run final fresh-account rebuild',
+        cmd: rule.fixCmd,
+        pipeline: makePipeline(['Fix Open Issues', rule.fixCmd], 1)
+      };
+    }
+
+    if (!isRuleStillFailingInWorkingTree(world, rule)) {
+      var depStep = getDeployNextStep(world, file);
+      if (depStep) {
+        depStep.inspectCmd = inspectCmd;
+        return depStep;
+      }
+    }
+
+    var patches = getIssueFixPatches(rule);
+    var workKv = parseKeyValues(((world.workingFiles && world.workingFiles[file]) || (world.files && world.files[file])) || '');
+    var remaining = patches.filter(function (p) { return String(workKv[p.key] || '') !== String(p.value); });
+    var activePatch = remaining[0] || patches[0] || null;
+    var cmd = activePatch ? ('set ' + file + ' ' + activePatch.key + ' ' + activePatch.value) : inspectCmd;
+    var allEditCmds = patches.map(function (p) { return 'set ' + file + ' ' + p.key + ' ' + p.value; });
+
+    var argo = isArgoActive(world);
+    var pipeLabels = file === DOCKERFILE_PATH
+      ? (argo
+        ? ['Edit Dockerfile', 'docker build', 'docker push', 'Bump image:', 'git add', 'git commit', 'git push']
+        : ['Edit Dockerfile', 'docker build', 'docker push', 'Bump image:', 'kubectl apply'])
+      : (argo
+        ? ['Edit Config', 'git add .', 'git commit', 'git push']
+        : ['Edit Config', 'kubectl apply']);
+
+    var donePatches = Math.max(0, patches.length - remaining.length);
+    var partTotal = patches.length;
+    var partNum = Math.min(partTotal, donePatches + 1);
+
+    return {
+      phase: 'edit',
+      isDeployPhase: false,
+      file: file,
+      inspectCmd: inspectCmd,
+      headline: partTotal > 1
+        ? ('Update ' + shortFile + ' (Part ' + partNum + ' of ' + partTotal + ': ' + activePatch.key + ')')
+        : ('Update ' + shortFile + (activePatch ? ' (' + activePatch.key + ')' : '')),
+      cmd: cmd,
+      allEditCmds: allEditCmds,
+      partNum: partNum,
+      partTotal: partTotal,
+      pipeline: makePipeline(pipeLabels, 0)
+    };
+  }
+
+  function evaluateWorld(world) {
+    var data = getErasData();
+    var eraIdx = Math.max(0, Math.min((data.ERAS.length || 8) - 1, world.eraIdx || 0));
+    var ctx = buildEvalCtxFromFiles(world, world.files, eraIdx);
+    var parsed = ctx.parsed;
+    var mk = ctx.mk;
+    var df = ctx.df;
+    var k8s = ctx.k8s;
+    var gpu = ctx.gpu;
+    var trn = ctx.trn;
+    var gw = ctx.gw;
+    var gov = ctx.gov;
+    var tm = ctx.tm;
+    var rag = ctx.rag;
 
     var m = {
       ttftMs: 170,
@@ -1621,6 +1903,85 @@
     });
   }
 
+  var evalCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function shallowCopyFiles(files) {
+    var out = {};
+    var src = files || {};
+    var keys = Object.keys(src);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      out[k] = src[k];
+    }
+    return out;
+  }
+
+  function filesMatch(a, b) {
+    if (!a || !b) return false;
+    var ka = Object.keys(a);
+    var kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) {
+      var k = ka[i];
+      if (a[k] !== b[k]) return false;
+    }
+    return true;
+  }
+
+  function buildEvalSignature(world) {
+    var eraIdx = world.eraIdx || 0;
+    var burstOn = (world.topology && (world.topology.burstActiveUntilSec || 0) > (world.simTimeSec || 0)) ? 1 : 0;
+    var gpu2Cordoned = (world.topology && world.topology.gpu2Cordoned) ? 1 : 0;
+    var faults = world.activeFaults || [];
+    var faultSig = '';
+    for (var i = 0; i < faults.length; i++) {
+      faultSig += (i ? ',' : '') + faults[i].id;
+    }
+    var penCount = Object.keys(world.penalties || {}).length;
+    var tfSig = world.terraform ? JSON.stringify(world.terraform) : '';
+    var bpBonus = 0;
+    var bg = AIPE.BeginnerGuide;
+    if (bg && typeof bg.getIntegrationForEra === 'function') {
+      var intSpec = bg.getIntegrationForEra(eraIdx);
+      var cb = world.completedBlueprints || {};
+      var peekSt = (AIPE.State && typeof AIPE.State.peek === 'function') ? AIPE.State.peek() : null;
+      var bpRec = peekSt && peekSt.blueprintScores && peekSt.blueprintScores[intSpec.blueprintId];
+      if (cb[intSpec.blueprintId] || (bpRec && (bpRec.completed || bpRec.bestPct >= 80))) {
+        bpBonus = 1;
+      }
+    }
+    return [
+      eraIdx,
+      world.lockdown ? 1 : 0,
+      world.evidenceDestroyed ? 1 : 0,
+      (world.evidence || []).length,
+      burstOn,
+      gpu2Cordoned,
+      faultSig,
+      penCount,
+      tfSig,
+      bpBonus
+    ].join('|');
+  }
+
+  function getTickEvaluation(world) {
+    if (!evalCache || !world || typeof world !== 'object') {
+      return evaluateWorld(world);
+    }
+    var sig = buildEvalSignature(world);
+    var cached = evalCache.get(world);
+    if (cached && cached.sig === sig && filesMatch(cached.files, world.files)) {
+      return cached.metrics;
+    }
+    var res = evaluateWorld(world);
+    evalCache.set(world, {
+      sig: sig,
+      files: shallowCopyFiles(world.files),
+      metrics: res
+    });
+    return res;
+  }
+
   function tick(world, dtSec, hooks) {
     if (!world || !world.started) return { changed: false };
     var data = getErasData();
@@ -1628,7 +1989,7 @@
     var rawDt = Math.min(0.1, Math.max(0, dtSec || 0));
     var dt = rawDt * simScale;
 
-    var res = evaluateWorld(world);
+    var res = getTickEvaluation(world);
     world.metrics = res;
     if (dt <= 0) return { changed: false, metrics: res };
 
@@ -1664,6 +2025,13 @@
       if (changed) {
         res = evaluateWorld(world);
         world.metrics = res;
+        if (evalCache) {
+          evalCache.set(world, {
+            sig: buildEvalSignature(world),
+            files: shallowCopyFiles(world.files),
+            metrics: res
+          });
+        }
       }
     }
 
@@ -2660,7 +3028,7 @@
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
     out.academyBuild = Object.assign({}, def.academyBuild || {}, (rawWorld.academyBuild && typeof rawWorld.academyBuild === 'object') ? clone(rawWorld.academyBuild) : {});
     if (!out.playerPos || typeof out.playerPos.x !== 'number' || typeof out.playerPos.y !== 'number') {
-      out.playerPos = { x: 210, y: 265 };
+      out.playerPos = { x: 274, y: 265 };
     }
 
     var bg = getBeginnerGuide(hooks);
@@ -2698,7 +3066,7 @@
       }
     } else {
       world.eraIdx = Math.max(1, world.eraIdx || 0);
-      world.playerPos = { x: 210, y: 265 };
+      world.playerPos = { x: 274, y: 265 };
       skipEra0(world);
     }
     world.metrics = evaluateWorld(world);
@@ -2752,7 +3120,7 @@
     if ((world.simSpeed || 0) === 0) world.simSpeed = 1;
     world.activeStation = null;
     world.proactiveDialog = null;
-    world.playerPos = { x: 210, y: 265 };
+    world.playerPos = { x: 274, y: 265 };
     world.metrics = evaluateWorld(world);
     return { completed: completed, metrics: world.metrics };
   }
@@ -2993,6 +3361,8 @@
     getIssueRule: getIssueRule,
     getGuidedFix: getGuidedFix,
     getGuidedFixesMap: getGuidedFixesMap,
+    getDeployNextStep: getDeployNextStep,
+    getNextActionForIssue: getNextActionForIssue,
     parseKeyValues: parseKeyValues,
     parseAllFiles: parseAllFiles,
     setKeyInFile: setKeyInFile,

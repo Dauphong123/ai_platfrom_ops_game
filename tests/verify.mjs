@@ -286,8 +286,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 41 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 41, `Expected 41 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 42 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 42, `Expected 42 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -846,7 +846,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   assert.equal(WorldNpcs.getSuggestedQuestions(w26, 'maya').length, 4);
   const dockerReply = WorldNpcs.buildInteractiveReply(w26, 'maya', 'What is Docker and why do we need it?');
   assert.ok(dockerReply.action && dockerReply.action.station === 's0-docker', 'Maya must point at the Docker foundation');
-  assert.equal(dockerReply.text.includes('sealed box'), true);
+  assert.equal(dockerReply.text.includes('immutable image'), true);
 
   // Live cause-and-effect tests fail realistically before initialization
   assert.equal(BeginnerGuide.runStage0LiveTest(w26, 's0-git').state, 'fail');
@@ -893,7 +893,7 @@ check('Era 0 Ground Zero starts bare, chalks 5 Foundations mission-by-mission, t
   // Verify Era 0 story beats, arriving teammates, pattern-only type/edit steps & mission/inbox gating
   const beats = BeginnerGuide.STAGE0_STORY_BEATS;
   assert.equal(Object.keys(beats).length, 6);
-  assert.equal(beats.arrival.lines[0].text.includes('this is our base'), true);
+  assert.equal(beats.arrival.lines[0].text.includes('Kestrel AI Berlin'), true);
   Object.keys(beats).forEach((bk) => {
     assert.equal(JSON.stringify(beats[bk]).includes(bt), false, `Backtick in beat ${bk}`);
   });
@@ -2730,10 +2730,10 @@ check('F06: no player-facing text uses legacy names', () => {
   assert.ok(f06VisibleLiterals('x.js', "x = 'Open the Campaign'").some((l) => F06_BANNED.test(l)), 'Scanner catches a banned word');
   assert.equal(f06VisibleLiterals('x.js', "openTool('campaign')").length, 0, 'Scanner skips tool ids');
   const beats = BeginnerGuide.STAGE0_STORY_BEATS;
-  assert.equal(beats['after-s0-git'].title, 'Foundation 1/5 · Desk & Git Online');
-  assert.equal(beats['after-s0-docker'].title, 'Foundation 2/5 · Container Running');
-  assert.equal(beats['after-s0-k8s-cp'].title, 'Foundation 3/5 · Control Tower Awake');
-  assert.equal(beats['after-s0-k8s-worker'].title, 'Foundation 4/5 · First AI Pod Running');
+  assert.equal(beats['after-s0-git'].title, 'Foundation 1/5 · Git & Origin Live');
+  assert.equal(beats['after-s0-docker'].title, 'Foundation 2/5 · Image on ghcr.io');
+  assert.equal(beats['after-s0-k8s-cp'].title, 'Foundation 3/5 · Control Plane Ready');
+  assert.equal(beats['after-s0-k8s-worker'].title, 'Foundation 4/5 · vLLM & Proxy Up');
   const { A, els } = f06RenderedText();
   A.App.openTool('codex', { tab: 'artifacts' });
   assert.ok(els['view-codex'].innerHTML.includes('across your Kestrel AI career'), 'Codex speaks of a career, not a campaign');
@@ -5825,6 +5825,700 @@ check('Important review fixes: plaques render after panic pass and font floors h
   const lastMultiplyIdx = ops.map((o) => o.type === 'gco' && o.v === 'multiply').lastIndexOf(true);
   const deskIdx = ops.findIndex((o) => o.type === 'text' && o.t === 'DESK');
   assert.ok(lastMultiplyIdx >= 0 && deskIdx > lastMultiplyIdx, 'Station plaques must render after panic multiply pass');
+});
+
+check('Era 0 Natural Onboarding: Meet-this-Piece intro, plain-English why, guided Run Step, and smooth Era 0 -> Era 1 transition', () => {
+  const comps = BeginnerGuide.STAGE0_COMPONENTS;
+  assert.equal(comps.length, 5, 'Must have 5 Foundations');
+  comps.forEach((c) => {
+    assert.ok(c.mapTitle && c.mapTitle.length <= 15, `${c.id} mapTitle must fit narrow plaque`);
+    assert.ok(c.mapRole && c.mapRole.length <= 15, `${c.id} mapRole must fit narrow plaque`);
+    assert.ok(c.problemHook && !c.problemHook.includes('`'), `${c.id} problemHook must be plain English without backticks`);
+    assert.ok(Array.isArray(c.flowChain) && c.flowChain.length === 3, `${c.id} must have 3-box flowChain`);
+    assert.ok(c.era1Bridge && !c.era1Bridge.includes('`'), `${c.id} era1Bridge must be plain English without backticks`);
+    c.steps.forEach((s, si) => {
+      assert.ok(s.goal && !s.goal.includes('`'), `${c.id} step ${si} must have plain-English goal without backticks`);
+      assert.ok(s.nudge && !s.nudge.includes('`'), `${c.id} step ${si} must have conceptual nudge without backticks`);
+      assert.ok(s.why && !s.why.includes('`'), `${c.id} step ${si} must have plain-English why without backticks`);
+    });
+  });
+
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  A.WorldView.handleAction('world-start-beginner');
+  const w = A.State.get().world;
+  assert.equal(w.eraIdx, 0, 'Beginner start enters Era 0');
+  assert.equal(A.BeginnerGuide.hasSeenStage0Intro(w, 's0-git'), false, 'Intro starts unseen');
+
+  const introHtml = A.WorldTerminalView.renderPopup(w, 's0-git');
+  assert.ok(introHtml.includes('s0-pipeline-bar'), 'Era 0 popup renders pipeline bar');
+  assert.ok(introHtml.includes('s0-intro-card'), 'Era 0 popup renders Meet-this-Piece intro card first');
+  assert.ok(!introHtml.includes('world-shell-log'), 'Terminal log hidden until intro is acknowledged');
+
+  w.activeStation = 's0-git';
+  A.WorldTerminalView.handleAction('world-s0-intro-continue', { getAttribute: (k) => (k === 'data-pad' ? 's0-git' : null) }, w, {});
+  assert.equal(A.BeginnerGuide.hasSeenStage0Intro(w, 's0-git'), true, 'Intro marked seen after continue');
+  const termHtml = A.WorldTerminalView.renderPopup(w, 's0-git');
+  assert.ok(termHtml.includes('s0-guided-bar'), 'Guided step bar renders after intro');
+  assert.ok(termHtml.includes(comps[0].steps[0].goal), 'Guided bar shows spoiler-free goal');
+  assert.ok(!termHtml.includes('gh repo create kestrel-ai'), 'Level 0 guided bar must NOT spoil exact command');
+  assert.ok(!termHtml.includes('world-s0-run-step'), 'Level 0 guided bar must NOT have auto-run spoiler button');
+  assert.ok(termHtml.includes('world-shell-log'), 'Terminal renders after intro');
+
+  A.WorldView.renderMissionRail();
+  const railHtml = els['world-mission-rail'] ? els['world-mission-rail'].innerHTML : '';
+  assert.ok(!railHtml.includes('Pattern:'), 'Level 0 Mission Rail must NOT spoil Pattern:');
+  assert.ok(!railHtml.includes('gh repo create kestrel-ai'), 'Level 0 Mission Rail must NOT spoil exact command');
+
+  // Progressive 3-level nudge: 0 -> 1 (conceptual nudge, no exact cmd) -> 2 (exact cmd opt-in) -> 0
+  const nudgeEl = { getAttribute: (k) => (k === 'data-pad' ? 's0-git' : (k === 'data-step' ? '0' : null)) };
+  A.WorldTerminalView.handleAction('world-s0-nudge-next', nudgeEl, w, {});
+  const lvl1Html = A.WorldTerminalView.renderPopup(w, 's0-git');
+  assert.ok(lvl1Html.includes(comps[0].steps[0].nudge), 'Level 1 shows conceptual nudge');
+  assert.ok(!lvl1Html.includes('gh repo create kestrel-ai'), 'Level 1 still hides exact command');
+
+  A.WorldTerminalView.handleAction('world-s0-nudge-next', nudgeEl, w, {});
+  const lvl2Html = A.WorldTerminalView.renderPopup(w, 's0-git');
+  assert.ok(lvl2Html.includes('gh repo create kestrel-ai'), 'Level 2 reveals opt-in exact command');
+  assert.ok(lvl2Html.includes('world-s0-fill-step'), 'Level 2 offers Fill in Prompt');
+
+  A.WorldTerminalView.handleAction('world-s0-nudge-reset', nudgeEl, w, {});
+  assert.equal(A.WorldTerminalView.getHintLevel('s0-git', 0), 0, 'Reset returns hint level to 0');
+
+  // Drive all 5 Foundations strictly via getStage0RecommendedCommand + WorldShell.run
+  let safety = 0;
+  for (const c of comps) {
+    while (!(w.academyBuild && w.academyBuild[c.id] && w.academyBuild[c.id].built)) {
+      safety += 1;
+      assert.ok(safety <= 40, `Guided step loop exceeded 40 steps at ${c.id}`);
+      const entry = (w.academyBuild && w.academyBuild[c.id]) || { steps: [] };
+      let stepIdx = c.steps.findIndex((_, i) => !(entry.steps && entry.steps[i]));
+      if (stepIdx < 0) stepIdx = c.steps.length - 1;
+      const rec = A.BeginnerGuide.getStage0RecommendedCommand(w, c.id, stepIdx);
+      assert.ok(rec && rec.cmd, `Missing recommended command for ${c.id}:${stepIdx}`);
+      const res = A.WorldShell.run(w, c.id, rec.cmd);
+      assert.ok(res && (res.ok || res.infoOnly), `Recommended cmd "${rec.cmd}" failed at ${c.id}:${stepIdx}: ${(res && res.output || []).join(' ')}`);
+    }
+  }
+  assert.equal(A.BeginnerGuide.getStage0Progress(w).allBuilt, true, 'All 5 Foundations must be built via guided commands');
+  assert.equal(w.stage0ActiveBeat, 'after-s0-gateway', 'Completing Foundation 5 triggers graduation beat');
+
+  // Verify smooth transition into Era 1
+  A.WorldView.handleAction('world-academy-finish');
+  assert.equal(w.eraIdx, 1, 'Graduating Era 0 transitions smoothly to Era 1');
+  assert.equal(w.bootcampDone, true, 'bootcampDone is marked true');
+  assert.ok(w.missions.some((m) => m.id === 'm-era-1-lead'), 'Era 1 lead mission granted');
+  const e1Issues = (w.metrics && w.metrics.issues || []).map((i) => i.id);
+  assert.equal(e1Issues.includes('e1-make'), false, 'Era 0 Makefile fix carries cleanly into Era 1');
+  assert.equal(e1Issues.includes('e1-vm'), false, 'Era 0 Full VM choice carries cleanly into Era 1');
+
+  // Ensure resetStage0Build clears s0IntroSeen
+  A.BeginnerGuide.resetStage0Build(w);
+  assert.equal(A.BeginnerGuide.hasSeenStage0Intro(w, 's0-git'), false, 'resetStage0Build clears intro seen state');
+  A.State.resetAll();
+});
+
+check('Era 1-7 Smooth Chapter Intros & Spoiler-Free Progressive Hints', () => {
+  const eras = WORLD_DATA.WORLD_ERAS;
+  assert.equal(eras.length, 8, 'Must have 8 Eras (0..7)');
+  for (let i = 1; i <= 7; i++) {
+    const ci = eras[i].chapterIntro;
+    assert.ok(ci && ci.headline && ci.whatChanged && ci.firstLook, `Era ${i} missing chapterIntro fields`);
+    assert.ok(Array.isArray(ci.newPieces) && ci.newPieces.length === 3, `Era ${i} must introduce 3 newPieces`);
+    ci.newPieces.forEach((p, pi) => {
+      assert.ok(p.name && p.everyday && p.plain, `Era ${i} piece ${pi} missing name/everyday/plain`);
+    });
+    assert.ok(Array.isArray(ci.flowChain) && ci.flowChain.length === 3, `Era ${i} must have 3-box flowChain`);
+    assert.ok(Array.isArray(ci.arrivalLines) && ci.arrivalLines.length === 2, `Era ${i} must have 2 arrivalLines`);
+    ci.arrivalLines.forEach((ln, li) => {
+      assert.ok(ln.npc && ln.mood && ln.text && !ln.text.includes('`'), `Era ${i} arrivalLine ${li} invalid`);
+    });
+  }
+
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  els['world-story-beat'] = els['world-story-beat'] || makeEl('world-story-beat');
+  A.WorldView.handleAction('world-start');
+  const w = A.State.get().world;
+  assert.equal(w.eraIdx, 1, 'world-start enters Era 1');
+  assert.equal(w.proactiveDialog, null, 'proactiveDialog stays null on start');
+  assert.equal(w.eraArrivalBeat, 1, 'world-start triggers Era 1 arrival beat');
+  A.WorldView.renderStage0StoryBeat();
+  assert.ok(els['world-story-beat'].innerHTML.includes('s0-story-beat'), 'Era 1 arrival beat renders teammate dialogue');
+
+  A.WorldView.handleAction('world-era-arrival-next');
+  assert.equal(w.eraArrivalLine, 1, 'Next advances Era 1 arrival dialogue');
+  A.WorldView.handleAction('world-era-arrival-done');
+  assert.equal(w.eraSeenArrivals[1], true, 'Done marks Era 1 arrival seen');
+  assert.equal(w.eraArrivalBeat, null, 'Done clears active arrival beat');
+  assert.equal(w.activeStation, 'desk', 'Meet Era 1 CTA opens Engineering Desk');
+  assert.equal(A.WorldTerminalView.hasSeenEraIntro(w, 1), false, 'Era 1 intro starts unseen');
+
+  // Opening desk first time shows Meet Era 1 briefing card and hides terminal log
+  const deskIntroHtml = A.WorldTerminalView.renderPopup(w, 'desk');
+  assert.ok(deskIntroHtml.includes('era-progress-strip'), 'Desk renders 8-era progress strip');
+  assert.ok(deskIntroHtml.includes('s0-intro-card'), 'Desk renders Meet Era 1 intro card');
+  assert.ok(deskIntroHtml.includes('era-piece-card'), 'Desk renders new concept cards');
+  assert.ok(!deskIntroHtml.includes('world-shell-log'), 'Terminal log waits until Era 1 intro is acknowledged');
+
+  // Acknowledge Era 1 intro -> reveals Desk terminal + spoiler-free active issue bar
+  w.activeStation = 'desk';
+  A.WorldTerminalView.handleAction('world-era-intro-continue', { getAttribute: (k) => (k === 'data-era' ? '1' : null) }, w, {});
+  assert.equal(A.WorldTerminalView.hasSeenEraIntro(w, 1), true, 'Era 1 intro marked seen');
+  const deskTermHtml = A.WorldTerminalView.renderPopup(w, 'desk');
+  assert.ok(deskTermHtml.includes('world-shell-log'), 'Terminal log renders after Era 1 intro');
+  assert.ok(deskTermHtml.includes('s0-guided-bar'), 'Active issue bar renders in Desk');
+
+  const focusIssue = A.WorldView.getFocusIssue(w);
+  assert.ok(focusIssue && focusIssue.detail && focusIssue.why, 'Era 1 has an active issue with why & detail');
+  assert.ok(!deskTermHtml.includes(focusIssue.detail), 'Level 0 Desk bar must NOT spoil exact fix detail');
+
+  // Mission Rail progressive 3-level hint: 0 -> 1 (why, no exact detail) -> 2 (exact detail) -> 0
+  els['world-mission-rail'] = els['world-mission-rail'] || makeEl('world-mission-rail');
+  A.WorldView.renderMissionRail();
+  const rail0 = els['world-mission-rail'].innerHTML;
+  assert.ok(!rail0.includes(focusIssue.detail), 'Level 0 Mission Rail must NOT spoil exact fix detail');
+  assert.ok(rail0.includes('Need a Nudge?'), 'Level 0 Mission Rail offers opt-in nudge');
+
+  A.WorldView.handleAction('world-era-toggle-hint', { getAttribute: (k) => (k === 'data-issue' ? focusIssue.id : null) });
+  assert.equal(A.WorldTerminalView.getEraHintLevel(focusIssue.id), 1, 'First toggle advances to Level 1');
+  const rail1 = els['world-mission-rail'].innerHTML;
+  assert.ok(rail1.includes(focusIssue.why), 'Level 1 Mission Rail shows why');
+  assert.ok(!rail1.includes(focusIssue.detail), 'Level 1 Mission Rail still hides exact fix detail');
+
+  A.WorldView.handleAction('world-era-toggle-hint', { getAttribute: (k) => (k === 'data-issue' ? focusIssue.id : null) });
+  assert.equal(A.WorldTerminalView.getEraHintLevel(focusIssue.id), 2, 'Second toggle advances to Level 2');
+  const rail2 = els['world-mission-rail'].innerHTML;
+  assert.ok(rail2.includes('Exact Fix:'), 'Level 2 Mission Rail reveals opt-in Exact Fix');
+
+  A.WorldTerminalView.handleAction('world-era-nudge-reset', { getAttribute: (k) => (k === 'data-issue' ? focusIssue.id : null) }, w, {});
+  assert.equal(A.WorldTerminalView.getEraHintLevel(focusIssue.id), 0, 'Reset returns Era hint level to 0');
+
+  // Transitioning to Era 2 automatically surfaces Era 2's unseen chapter intro
+  w.eraIdx = 2;
+  assert.equal(A.WorldTerminalView.hasSeenEraIntro(w, 2), false, 'Advancing to Era 2 surfaces Era 2 intro');
+  const era2DeskHtml = A.WorldTerminalView.renderPopup(w, 'desk');
+  assert.ok(era2DeskHtml.includes('Era 2'), 'Era 2 Desk opens with Era 2 teammate briefing');
+  assert.ok(era2DeskHtml.includes('s0-intro-card is-dialogue') && era2DeskHtml.includes('dialogue-bubble'), 'Era 2 briefing renders teammate dialogue card');
+
+  // All 4 non-Desk stations render plain-English station role banners
+  const stationCtx = { getQuestStatus: (wd) => A.BeginnerGuide.getEraQuestStatus(wd, A.State.get()) };
+  ['rack', 'whiteboard', 'warroom', 'boardroom'].forEach((sid) => {
+    const sHtml = A.WorldStationsView.renderStation(sid, w, stationCtx);
+    assert.ok(sHtml.includes('station-role-banner'), `Station ${sid} must render plain-English role banner`);
+  });
+
+  // Era 1+ floor plaques render both station label and plain-English role after panic lighting pass
+  const plaqueOps = [];
+  const plaqueSpy = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {},
+    fillText(t) { plaqueOps.push(t); }
+  };
+  WorldCanvas.frame({ width: 960, height: 580, getContext: () => plaqueSpy }, w, 0.5);
+  assert.ok(plaqueOps.includes('DESK') && plaqueOps.includes('Code & Shell'), 'Era 1+ floor plaques show label and role');
+
+  A.State.resetAll();
+});
+
+check('Era 0 chalkboxes and Era 1-7 floorBox hitboxes align with room floor bounds and render cleanly', () => {
+  const comps = BeginnerGuide.STAGE0_COMPONENTS;
+  assert.equal(comps.length, 5);
+  for (const c of comps) {
+    assert.ok(c.y >= 125, `Era 0 pad ${c.id} (y=${c.y}) must sit below the y=125 baseboard`);
+    assert.ok(c.y + c.h <= 560, `Era 0 pad ${c.id} (bottom=${c.y + c.h}) must stay inside room floor`);
+  }
+
+  const stations = WORLD_DATA.WORLD_STATIONS;
+  assert.equal(stations.length, 5);
+  for (const s of stations) {
+    assert.ok(s.floorBox && typeof s.floorBox.x === 'number' && typeof s.floorBox.y === 'number' && typeof s.floorBox.w === 'number' && typeof s.floorBox.h === 'number', `Station ${s.id} must define floorBox`);
+    assert.ok(s.floorBox.y >= 122, `Station ${s.id} floorBox.y (${s.floorBox.y}) must sit on the floor below baseboard`);
+  }
+  const wb = stations.find((s) => s.id === 'whiteboard');
+  assert.ok(wb.x >= 500 && wb.x + wb.w <= 650, 'Whiteboard hitbox must align with painted whiteboard');
+  const br = stations.find((s) => s.id === 'boardroom');
+  assert.ok(br.y >= 310, 'Boardroom hitbox must align with blue rug');
+  const wr = stations.find((s) => s.id === 'warroom');
+  assert.ok(wr.y >= 340 && wr.y + wr.h >= 540, 'War Room hitbox must cover lower-left booth');
+
+  const mkSpy = () => ({
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {}, fillText() {}
+  });
+  const canvasStub = { width: 960, height: 580, getContext: mkSpy };
+
+  // Era 0: unbuilt, building, and built
+  const w0 = WorldSim.createDefaultWorld();
+  w0.started = true;
+  w0.eraIdx = 0;
+  w0.playerPos = { x: 196, y: 470 };
+  WorldCanvas.frame(canvasStub, w0, 0.05);
+  w0.academyBuild = { 's0-git': { steps: [true, true, false, false, false], built: false } };
+  WorldCanvas.frame(canvasStub, w0, 0.05);
+  w0.academyBuild['s0-git'] = { steps: [true, true, true, true, true], built: true };
+  WorldCanvas.frame(canvasStub, w0, 0.05);
+
+  // Era 1+: calm, near desk, and incident
+  const w1 = WorldSim.createDefaultWorld();
+  w1.started = true;
+  w1.eraIdx = 1;
+  WorldCanvas.frame(canvasStub, w1, 0.05);
+  w1.playerPos = { x: 266, y: 252 };
+  WorldCanvas.frame(canvasStub, w1, 0.05);
+  w1.lockdown = true;
+  w1.playerPos = { x: 296, y: 424 };
+  WorldCanvas.frame(canvasStub, w1, 0.05);
+});
+
+check('Fullscreen GTA-style playing field CSS, dynamic canvas scaling, and HUD collapse toggles work cleanly', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  assert.ok(css.includes("html[data-started='true'] .floor-canvas-wrap"), 'Missing fullscreen .floor-canvas-wrap rule');
+  assert.ok(css.includes('100vw') && css.includes('100vh'), 'Fullscreen stage must span 100vw x 100vh');
+  assert.ok(css.includes("html[data-started='true'] .mission-rail"), 'Missing docked .mission-rail rule');
+  assert.ok(css.includes("html[data-started='true'] #world-brief-host"), 'Missing docked #world-brief-host rule');
+  assert.ok(css.includes("html[data-started='true'] .topbar"), 'Missing docked .topbar rule');
+  assert.ok(css.includes('.mission-rail.is-collapsed'), 'Missing .mission-rail.is-collapsed rule');
+  assert.ok(css.includes('.floor-hud-pill.is-minimized'), 'Missing .floor-hud-pill.is-minimized rule');
+  assert.ok(css.includes("html[data-started='true'] .world-play-grid"), 'Missing .world-play-grid rule');
+  assert.ok(css.includes('is-rail-collapsed'), 'Missing .is-rail-collapsed rule');
+
+  // Verify mission rail & brief host are docked (never position: fixed over the gameview) and floor-canvas-wrap does not trap stacking context
+  const gridBlock = css.match(/html\[data-started='true'\]\s+\.world-play-grid\s*\{[^}]*\}/);
+  assert.ok(gridBlock && /display:\s*grid/.test(gridBlock[0]), '.world-play-grid must use display: grid when started');
+  const railBlock = css.match(/html\[data-started='true'\]\s+\.mission-rail\s*\{[^}]*\}/);
+  assert.ok(railBlock && !/position:\s*fixed/.test(railBlock[0]), '.mission-rail must not use position: fixed over gameview');
+  const wrapBlock = css.match(/html\[data-started='true'\]\s+\.floor-canvas-wrap\s*\{[^}]*\}/);
+  assert.ok(wrapBlock && !/position:\s*fixed/.test(wrapBlock[0]) && /z-index:\s*auto/.test(wrapBlock[0]), '.floor-canvas-wrap must not use position: fixed or trap z-index');
+
+  // Dynamic backing-store scaling when clientWidth/clientHeight are provided, fallback to 960x580 when absent
+  const scaledSpy = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {}, fillText() {}
+  };
+  const fsCanvas = { width: 960, height: 580, clientWidth: 1920, clientHeight: 1080, getContext: () => scaledSpy };
+  const wScale = WorldSim.createDefaultWorld();
+  wScale.started = true;
+  wScale.eraIdx = 1;
+  WorldCanvas.frame(fsCanvas, wScale, 0.05);
+  assert.equal(fsCanvas.width, 1920, 'Canvas backing store width must scale to clientWidth');
+  assert.equal(fsCanvas.height, 1080, 'Canvas backing store height must scale to clientHeight');
+
+  const fallbackCanvas = { width: 100, height: 100, getContext: () => scaledSpy };
+  WorldCanvas.frame(fallbackCanvas, wScale, 0.05);
+  assert.equal(fallbackCanvas.width, 960, 'Canvas backing store width must fall back to 960 without clientWidth');
+  assert.equal(fallbackCanvas.height, 580, 'Canvas backing store height must fall back to 580 without clientHeight');
+
+  // HUD collapse/minimize toggles in VM harness
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  els['world-play-grid'] = els['world-play-grid'] || makeEl('world-play-grid');
+  els['world-mission-rail'] = els['world-mission-rail'] || makeEl('world-mission-rail');
+  els['world-brief-host'] = els['world-brief-host'] || makeEl('world-brief-host');
+  A.WorldView.handleAction('world-start');
+  assert.equal(A.WorldView.handleAction('world-toggle-mission-rail'), true);
+  assert.ok(els['world-mission-rail'].innerHTML.includes('aria-expanded="false"'), 'Mission rail toggle must mark aria-expanded="false"');
+  assert.equal(els['world-play-grid'].classList.contains('is-rail-collapsed'), true, 'Collapsing mission rail must add is-rail-collapsed to world-play-grid');
+  assert.equal(A.WorldView.handleAction('world-toggle-mission-rail'), true);
+  assert.ok(els['world-mission-rail'].innerHTML.includes('aria-expanded="true"'), 'Second toggle must expand mission rail');
+  assert.equal(els['world-play-grid'].classList.contains('is-rail-collapsed'), false, 'Expanding mission rail must remove is-rail-collapsed from world-play-grid');
+
+  assert.equal(A.WorldView.handleAction('world-toggle-hud-brief'), true);
+  assert.ok(els['world-brief-host'].innerHTML.includes('floor-hud-pill is-minimized'), 'Objective HUD toggle must add is-minimized class');
+  assert.equal(A.WorldView.handleAction('world-toggle-hud-brief'), true);
+  assert.ok(!els['world-brief-host'].innerHTML.includes('is-minimized'), 'Second toggle must restore objective HUD');
+  A.State.resetAll();
+});
+
+check('Pressing Escape during gameplay opens and closes the GTA-style Pause Menu cleanly', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  assert.ok(css.includes('#world-pause-host'), 'Missing #world-pause-host CSS');
+  assert.ok(css.includes('.pause-menu-card'), 'Missing .pause-menu-card CSS');
+
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  els['world-pause-host'] = els['world-pause-host'] || makeEl('world-pause-host');
+  A.WorldView.handleAction('world-start');
+  A.WorldView.handleAction('world-era-arrival-dismiss');
+
+  assert.equal(A.WorldView.isPauseMenuOpen(), false, 'Pause menu must start closed');
+
+  // Pressing Escape opens the pause menu
+  const openHandled = A.WorldView.handleKeyDown({ key: 'Escape', preventDefault() {} });
+  assert.equal(openHandled, true, 'Escape on live floor must be handled');
+  assert.equal(A.WorldView.isPauseMenuOpen(), true, 'Escape must open pause menu');
+  assert.equal(els['world-pause-host'].hidden, false, '#world-pause-host must be visible');
+  assert.ok(els['world-pause-host'].innerHTML.includes('Resume Game'), 'Pause menu must render Resume Game button');
+
+  // Movement keys are swallowed while pause menu is open
+  const moveSwallowed = A.WorldView.handleKeyDown({ key: 'w', code: 'KeyW', preventDefault() {} });
+  assert.equal(moveSwallowed, true, 'Movement keys must be swallowed while pause menu is open');
+  assert.equal(A.WorldView.isPauseMenuOpen(), true, 'Pause menu stays open on movement key');
+
+  // Pressing Escape again closes the pause menu
+  const closeHandled = A.WorldView.handleKeyDown({ key: 'Escape', preventDefault() {} });
+  assert.equal(closeHandled, true, 'Second Escape must be handled');
+  assert.equal(A.WorldView.isPauseMenuOpen(), false, 'Second Escape must close pause menu');
+  assert.equal(els['world-pause-host'].hidden, true, '#world-pause-host must be hidden after resume');
+
+  // When a station is open, Escape closes the station first without opening the pause menu
+  const w = A.State.get().world;
+  w.activeStation = 'desk';
+  A.WorldView.handleKeyDown({ key: 'Escape', preventDefault() {} });
+  assert.equal(w.activeStation, null, 'First Escape must close active station');
+  assert.equal(A.WorldView.isPauseMenuOpen(), false, 'Closing a station must not immediately open pause menu');
+
+  // Pressing Escape again on the clear floor opens the pause menu
+  A.WorldView.handleKeyDown({ key: 'Escape', preventDefault() {} });
+  assert.equal(A.WorldView.isPauseMenuOpen(), true, 'Subsequent Escape on clear floor opens pause menu');
+  A.State.resetAll();
+});
+
+check('Clear Next-Step Guidance: all 54 rules, 5-step Dockerfile deploy, Argo CD loop, Era 0/1-7 Show Command & Fill, and Codex Commands tab', () => {
+  // 1. Every single one of the 54 ISSUE_RULES produces a valid getNextActionForIssue
+  const baseW = WorldSim.createDefaultWorld();
+  baseW.started = true;
+  for (const rule of WorldSim.ISSUE_RULES) {
+    baseW.eraIdx = rule.eraIdx;
+    const act = WorldSim.getNextActionForIssue(baseW, rule);
+    assert.ok(act && act.cmd && act.headline && Array.isArray(act.pipeline) && act.pipeline.length >= 2, `Missing next action for rule ${rule.id}`);
+  }
+
+  // 2. Era 1 Dockerfile 5-step deploy progression (edit -> build -> push -> bump image -> apply)
+  const dw = WorldSim.createDefaultWorld();
+  dw.started = true;
+  dw.eraIdx = 1;
+  dw.metrics = WorldSim.evaluateWorld(dw);
+  const pid1 = dw.metrics.issues.find((i) => i.id === 'e1-pid1');
+  assert.ok(pid1, 'e1-pid1 should be open initially');
+
+  let step1 = WorldSim.getNextActionForIssue(dw, pid1);
+  assert.equal(step1.phase, 'edit');
+  assert.equal(step1.cmd, 'set apps/proxy/Dockerfile ENTRYPOINT_FORM exec');
+  WorldShell.exec(dw, step1.cmd);
+
+  let step2 = WorldSim.getNextActionForIssue(dw, pid1);
+  assert.equal(step2.phase, 'build');
+  assert.ok(step2.cmd.startsWith('docker build'), `Expected docker build, got ${step2.cmd}`);
+  WorldShell.exec(dw, step2.cmd);
+
+  let step3 = WorldSim.getNextActionForIssue(dw, pid1);
+  assert.equal(step3.phase, 'push');
+  assert.ok(step3.cmd.startsWith('docker push'), `Expected docker push, got ${step3.cmd}`);
+  WorldShell.exec(dw, step3.cmd);
+
+  let step4 = WorldSim.getNextActionForIssue(dw, pid1);
+  assert.equal(step4.phase, 'bump');
+  assert.ok(step4.cmd.includes('set platform/k8s/deployment.yaml image ghcr.io/kestrel/proxy:v2@sha256:'), `Expected pinned digest bump, got ${step4.cmd}`);
+  WorldShell.exec(dw, step4.cmd);
+
+  let step5 = WorldSim.getNextActionForIssue(dw, pid1);
+  assert.equal(step5.phase, 'apply');
+  assert.equal(step5.cmd, 'kubectl apply -f platform/k8s/deployment.yaml');
+  WorldShell.exec(dw, step5.cmd);
+
+  dw.metrics = WorldSim.evaluateWorld(dw);
+  assert.equal(dw.metrics.issues.some((i) => i.id === 'e1-pid1'), false, 'e1-pid1 must be cleared after 5-step Dockerfile deploy');
+
+  // 3. Argo CD active progression (edit -> git add -> git commit -> git push)
+  const aw = WorldSim.createDefaultWorld();
+  aw.started = true;
+  aw.eraIdx = 2;
+  WorldSim.patchFileKey(aw, 'platform/k8s/deployment.yaml', 'gitops_sync', 'argocd');
+  aw.deployState.originFiles['platform/k8s/deployment.yaml'] = aw.files['platform/k8s/deployment.yaml'];
+  assert.equal(WorldSim.isArgoActive(aw), true, 'Argo CD must be active');
+  const startupIssue = aw.metrics.issues.find((i) => i.id === 'e1-startup');
+  assert.ok(startupIssue);
+  let a1 = WorldSim.getNextActionForIssue(aw, startupIssue);
+  assert.equal(a1.phase, 'edit');
+  WorldShell.exec(aw, a1.cmd);
+  let a2 = WorldSim.getNextActionForIssue(aw, startupIssue);
+  assert.equal(a2.phase, 'git-add');
+  WorldShell.exec(aw, a2.cmd);
+  let a3 = WorldSim.getNextActionForIssue(aw, startupIssue);
+  assert.equal(a3.phase, 'git-commit');
+  WorldShell.exec(aw, a3.cmd);
+  let a4 = WorldSim.getNextActionForIssue(aw, startupIssue);
+  assert.equal(a4.phase, 'git-push');
+  WorldShell.exec(aw, a4.cmd);
+  aw.metrics = WorldSim.evaluateWorld(aw);
+  assert.equal(aw.metrics.issues.some((i) => i.id === 'e1-startup'), false, 'e1-startup must be cleared after Argo CD git push');
+
+  // 4. Era 0 & Era 1-7 UI: world-s0-show-cmd, world-era-show-cmd, world-era-fill-cmd, world-era-inspect-file, Codex Commands tab
+  const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  els['world-shell-input'] = els['world-shell-input'] || makeEl('world-shell-input');
+  els['world-mission-rail'] = els['world-mission-rail'] || makeEl('world-mission-rail');
+  A.WorldView.handleAction('world-start-beginner');
+  const w0 = A.State.get().world;
+  w0.activeStation = 's0-git';
+  A.BeginnerGuide.markStage0IntroSeen(w0, 's0-git');
+  A.WorldTerminalView.handleAction('world-s0-show-cmd', makeEl('sc', { 'data-pad': 's0-git', 'data-step': '0' }), w0, {});
+  assert.equal(A.WorldTerminalView.getHintLevel('s0-git', 0), 2, 'world-s0-show-cmd jumps to Level 2');
+  A.WorldTerminalView.handleAction('world-s0-fill-step', makeEl('fs', { 'data-pad': 's0-git' }), w0, {});
+  assert.equal(els['world-shell-input'].value, 'gh repo create kestrel-ai', 'Fill in Prompt populates shell input');
+
+  // Era 1-7: world-era-show-cmd & world-era-fill-cmd
+  A.State.resetAll();
+  A.WorldView.handleAction('world-start');
+  A.WorldView.handleAction('world-era-arrival-dismiss');
+  const w1 = A.State.get().world;
+  const f1 = A.WorldView.getFocusIssue(w1);
+  A.WorldTerminalView.handleAction('world-era-show-cmd', makeEl('esc', { 'data-issue': f1.id }), w1, {});
+  assert.equal(A.WorldTerminalView.getEraHintLevel(f1.id), 2, 'world-era-show-cmd jumps to Level 2');
+  const n1 = A.WorldSim.getNextActionForIssue(w1, f1);
+  A.WorldTerminalView.handleAction('world-era-fill-cmd', makeEl('efc', { 'data-cmd': n1.cmd }), w1, {});
+  assert.equal(els['world-shell-input'].value, n1.cmd, 'world-era-fill-cmd populates shell input');
+
+  // Codex Commands & Next Steps tab + Manual Current Era filter
+  A.App.openTool('codex', { tab: 'commands' });
+  assert.ok(els['view-codex'].innerHTML.includes('Your Live Next Step Right Now'), 'Codex commands tab shows live next step');
+  assert.ok(els['view-codex'].innerHTML.includes('2. Dockerfile Container Fix (5 Steps)'), 'Codex commands tab shows 4 workflows');
+  A.CodexView.handleAction('codex-tab', makeEl('ct', { 'data-tab': 'manual' }));
+  A.CodexView.handleAction('codex-mod', makeEl('cm', { 'data-mod': 'current-era' }));
+  assert.ok(els['view-codex'].innerHTML.includes('Desk Shell Quick Reference'), 'Codex manual tab renders Desk Shell Quick Reference');
+  A.App.closeTool();
+  A.State.resetAll();
+});
+
+check('Performance optimizations and beginner-friendly Era 0 nudges work cleanly', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  for (const sel of [
+    "html[data-started='true'] .topbar",
+    "html[data-started='true'] .mission-rail",
+    "html[data-started='true'] #world-station-host.is-terminal-popup",
+    "html[data-started='true'] .station-overlay"
+  ]) {
+    const escaped = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = css.match(new RegExp(escaped + '\\s*\\{[^}]*\\}'));
+    assert.ok(match && !/backdrop-filter/.test(match[0]), `${sel} must not use backdrop-filter on live gameplay`);
+  }
+  const pauseMatch = css.match(/#world-pause-host\s*\{[^}]*\}/);
+  assert.ok(pauseMatch && /backdrop-filter/.test(pauseMatch[0]), '#world-pause-host retains backdrop-filter when paused');
+
+  // WorldSim.tick() memoizes unchanged world inputs and invalidates on file change
+  const tw = WorldSim.createDefaultWorld();
+  tw.started = true;
+  tw.eraIdx = 1;
+  const t1 = WorldSim.tick(tw, 0.016, { stateApi: State });
+  const t2 = WorldSim.tick(tw, 0.016, { stateApi: State });
+  assert.strictEqual(t1.metrics, t2.metrics, 'WorldSim.tick() should reuse memoized metrics when inputs are unchanged');
+  WorldSim.patchFileKey(tw, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+  const t3 = WorldSim.tick(tw, 0.016, { stateApi: State });
+  assert.notStrictEqual(t2.metrics, t3.metrics, 'WorldSim.tick() must invalidate metrics cache when a file changes');
+
+  // WorldCanvas.frame() clamps high-DPI pixel budget while keeping 1920x1080 at dpr = 1
+  const hiDpiSpy = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {}, fillText() {}
+  };
+  const { ctx: hiCtx } = bootAppVm(ROOT, scriptMatches);
+  hiCtx.window.devicePixelRatio = 3;
+  const hiCanvas = { width: 960, height: 580, clientWidth: 1920, clientHeight: 1080, getContext: () => hiDpiSpy };
+  const hw = hiCtx.AIPE.WorldSim.createDefaultWorld();
+  hw.started = true;
+  hw.eraIdx = 1;
+  hiCtx.AIPE.WorldCanvas.frame(hiCanvas, hw, 0.016);
+  assert.ok(hiCanvas.width * hiCanvas.height <= 1920 * 1080 + 4096, 'High-DPI canvas backing store must be clamped');
+
+  // Beginner-friendly Era 0 nudges, cd handling, and scoped Tab completion
+  const gitStep1 = BeginnerGuide.STAGE0_COMPONENTS[0].steps[1];
+  assert.ok(gitStep1.nudge.includes('git init'), 's0-git step 2 nudge must clearly mention git init');
+  BeginnerGuide.STAGE0_COMPONENTS.forEach((c) => {
+    c.steps.forEach((s) => {
+      assert.equal(s.nudge.includes('Git initialization command'), false, `${c.id} must not use cryptic Git initialization phrasing`);
+      assert.equal(s.nudge.includes('Pattern Hint'), false, `${c.id} must not reference stale Pattern Hint`);
+    });
+  });
+  const cdRes = BeginnerGuide.execStage0Command(WorldSim.createDefaultWorld(), 's0-git', 'cd kestrel-ai');
+  assert.equal(cdRes.infoOnly, true, 'cd command should return friendly infoOnly output');
+  assert.ok(cdRes.output.join('\n').includes('already inside'), 'cd output should explain user is already in workspace');
+  const gitComp = BeginnerGuide.getStage0CompletionContext(WorldSim.createDefaultWorld(), 's0-git');
+  assert.equal(gitComp.commands.includes('kubeadm init'), false, 's0-git completion should not include k8s commands');
+  assert.ok(gitComp.commands.includes('git init'), 's0-git completion should include git init');
+});
+
+check('Global IBM Plex typography and teammate dialogue flow', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+  const canvasJs = fs.readFileSync(path.join(ROOT, 'js/world-canvas.js'), 'utf8');
+  const topoJs = fs.readFileSync(path.join(ROOT, 'js/world-topology.js'), 'utf8');
+  const visualsJs = fs.readFileSync(path.join(ROOT, 'js/visuals.js'), 'utf8');
+
+  assert.ok(html.includes('IBM+Plex+Sans') && html.includes('IBM+Plex+Mono'), 'index.html must load IBM Plex Sans and IBM Plex Mono');
+  assert.ok(css.includes("'IBM Plex Sans'") && css.includes("'IBM Plex Mono'"), 'styles.css must configure IBM Plex font tokens');
+  assert.ok(css.includes('--text: var(--fg)'), 'styles.css must define --text');
+  for (const [name, src] of [['index.html', html], ['styles.css', css], ['world-canvas.js', canvasJs], ['world-topology.js', topoJs], ['visuals.js', visualsJs]]) {
+    assert.equal(/Archivo|JetBrains Mono/.test(src), false, `${name} must not reference Archivo or JetBrains Mono`);
+  }
+
+  const { ctx } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  A.WorldView.handleAction('world-start-beginner');
+  const w0 = A.State.get().world;
+  const s0Intro = A.WorldTerminalView.renderPopup(w0, 's0-git');
+  assert.ok(s0Intro.includes('s0-intro-card is-dialogue') && s0Intro.includes('dialogue-bubble'), 'Era 0 intro renders teammate dialogue card');
+  assert.equal(s0Intro.includes('Everyday Analogy'), false, 'Era 0 intro must not show Everyday Analogy textbook label');
+  A.State.resetAll();
+});
+
+check('Era 0 Docker init handles docker start, systemctl start docker, service docker start, docker init guidance, and UI surface', () => {
+  const w1 = WorldSim.createDefaultWorld();
+  w1.eraIdx = 0;
+  assert.equal(WorldShell.run(w1, 's0-docker', 'docker build -t kestrel/proxy:v1 .').ok, false, 'docker build still fails when engine is stopped');
+  const initRes = WorldShell.run(w1, 's0-docker', 'docker init');
+  assert.equal(initRes.infoOnly, true, 'docker init should return helpful infoOnly explanation');
+  assert.ok(initRes.output.join(' ').includes('does not start the Docker Engine'), 'docker init explains it does not start the daemon');
+  assert.equal(WorldShell.run(w1, 's0-docker', 'docker start').ok, true, 'docker start must start Docker Engine');
+
+  const w2 = WorldSim.createDefaultWorld();
+  w2.eraIdx = 0;
+  assert.equal(WorldShell.run(w2, 's0-docker', 'systemctl start docker').ok, true, 'systemctl start docker starts Docker Engine');
+
+  const w3 = WorldSim.createDefaultWorld();
+  w3.eraIdx = 0;
+  assert.equal(WorldShell.run(w3, 's0-docker', 'service docker start').ok, true, 'service docker start starts Docker Engine');
+
+  const { ctx } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  A.WorldView.handleAction('world-start-beginner');
+  const wUi = A.State.get().world;
+  A.BeginnerGuide.markStage0IntroSeen(wUi, 's0-docker');
+  const docHtml = A.WorldTerminalView.renderPopup(wUi, 's0-docker');
+  assert.ok(docHtml.includes('tool-kv-pill mono is-warn'), 'Docker Engine: Stopped pill uses is-warn styling');
+  assert.ok(docHtml.includes('s0-guided-bar') && docHtml.includes('data-tool-action="docker-engine"'), 'Step 1/6 guided bar surfaces Start Docker Engine action');
+  A.State.resetAll();
+});
+
+check('Era 0 cozy 2.5D illustrated foundations render cleanly across every step (0..built) on floor and preview', () => {
+  const wcSrc = fs.readFileSync(path.join(ROOT, 'js/world-canvas.js'), 'utf8');
+  assert.ok(wcSrc.includes('STAGE0_PAINT_ZONES') && wcSrc.includes('drawPaintedZoneCrop') && wcSrc.includes('selectLoftStage'), 'Missing progressive painted zone reveal and era-evolving loft in world-canvas.js');
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/scenes/prop-cozy-docker.png')), true, 'Missing assets/scenes/prop-cozy-docker.png');
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/scenes/floor-cozy-era1.png')), true, 'Missing assets/scenes/floor-cozy-era1.png');
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/scenes/floor-cozy-era3.png')), true, 'Missing assets/scenes/floor-cozy-era3.png');
+
+  const mkSpy = () => ({
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {}, fillText() {}
+  });
+  const canvasStub = { width: 960, height: 580, getContext: mkSpy };
+  const previewStub = { width: 160, height: 92, getContext: mkSpy };
+
+  const comps = BeginnerGuide.STAGE0_COMPONENTS;
+  assert.equal(comps.length, 5);
+  for (const c of comps) {
+    const w = WorldSim.createDefaultWorld();
+    w.started = true;
+    w.eraIdx = 0;
+    w.stage0SeenBeats = { arrival: true };
+    w.missions = comps.map((x) => Object.assign({}, BeginnerGuide.STAGE0_MISSIONS[x.id], { done: false }));
+    for (let s = 0; s <= c.steps.length; s++) {
+      w.academyBuild[c.id] = {
+        steps: c.steps.map((_, idx) => idx < s),
+        built: s === c.steps.length
+      };
+      WorldCanvas.frame(canvasStub, w, 0.05);
+      WorldCanvas.drawFoundationPreview(previewStub, c.id, w);
+    }
+  }
+});
+
+check('FileEditorSchema, value autocomplete, Live File Card, anatomy strip, and unified Era 1-7 preview canvas work across all Eras', () => {
+  const FileEditorSchema = require(path.join(ROOT, 'js/file-editor-schema.js'));
+  for (const padId of ['s0-git', 's0-docker', 's0-k8s-worker', 's0-gateway']) {
+    assert.ok(FileEditorSchema.getStage0Fields(padId).length >= 1, `Missing Stage 0 schema for ${padId}`);
+  }
+  for (const filePath of Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS)) {
+    assert.ok(FileEditorSchema.getEraFileFields(filePath).length >= 1, `Missing Era 1-7 schema for ${filePath}`);
+  }
+
+  const w0 = WorldSim.createDefaultWorld();
+  w0.eraIdx = 0;
+  const cmdAC = WorldShell.autocomplete('set Dockerfile CMD ', w0, 's0-docker');
+  assert.ok(cmdAC.some((c) => c.includes('["uvicorn","main:app","--port","8000"]')), 'Era 0 Tab autocomplete must suggest uvicorn CMD');
+
+  const w1 = WorldSim.createDefaultWorld();
+  w1.eraIdx = 1;
+  const epAC = WorldShell.autocomplete('set apps/proxy/Dockerfile ENTRYPOINT_FORM ', w1, 'desk');
+  assert.ok(epAC.includes('set apps/proxy/Dockerfile ENTRYPOINT_FORM exec'), 'Era 1 Tab autocomplete must suggest exec');
+
+  const { ctx } = bootAppVm(ROOT, scriptMatches);
+  const A = ctx.AIPE;
+  A.State.resetAll();
+  A.WorldView.handleAction('world-start-beginner');
+  const wUi = A.State.get().world;
+  A.BeginnerGuide.markStage0IntroSeen(wUi, 's0-docker');
+  A.WorldShell.run(wUi, 's0-docker', 'dockerd');
+  wUi.activeStation = 's0-docker';
+  const s0Html = A.WorldTerminalView.renderPopup(wUi, 's0-docker');
+  assert.ok(s0Html.includes('s0-anatomy-strip'), 'Era 0 guided bar must render command anatomy strip');
+  assert.ok(s0Html.includes('term-file-card') && s0Html.includes('world-file-edit'), 'Era 0 terminal must render Live File Card');
+  assert.ok(s0Html.includes('s0-build-preview'), 'Era 0 terminal must render s0-build-preview canvas');
+
+  const fakeCtx = A.WorldView ? { renderStationOnly() {}, renderFloorHudPill() {}, renderMissionRail() {}, focusNoScroll() {} } : null;
+  A.WorldTerminalView.handleAction('world-file-edit', Object.assign(makeEl('select', { 'data-file': 'Dockerfile', 'data-key': 'FROM' }), { value: 'python:3.12-slim' }), wUi, fakeCtx);
+  A.WorldTerminalView.handleAction('world-file-edit', Object.assign(makeEl('select', { 'data-file': 'Dockerfile', 'data-key': 'CMD' }), { value: '["uvicorn","main:app","--port","8000"]' }), wUi, fakeCtx);
+  assert.equal(wUi.academyBuild['s0-docker'].steps[1], true, 'Editing FROM & CMD via Live File Card must complete s0-docker step 2');
+
+  A.WorldView.handleAction('world-academy-skip');
+  const wLive = A.State.get().world;
+  A.WorldTerminalView.markEraIntroSeen(wLive, 1);
+  wLive.activeStation = 'desk';
+  const era1Html = A.WorldTerminalView.renderPopup(wLive, 'desk');
+  assert.ok(era1Html.includes('term-file-card') && era1Html.includes('world-file-edit'), 'Era 1 Desk must render Live File Card');
+  assert.ok(era1Html.includes('era-component-preview'), 'Era 1 Desk must render unified era-component-preview canvas');
+
+  const beforeLive = wLive.files['Makefile'];
+  A.WorldTerminalView.handleAction('world-file-edit', Object.assign(makeEl('select', { 'data-file': 'Makefile', 'data-key': 'REBUILD_CMD' }), { value: 'make-down-up' }), wLive, fakeCtx);
+  assert.ok(wLive.workingFiles['Makefile'].includes('REBUILD_CMD=make-down-up'), 'Era 1 Live File Card edit must update workingFiles');
+  assert.equal(wLive.files['Makefile'], beforeLive, 'Era 1 Live File Card edit must leave live files untouched until deployed');
+
+  const mkSpy = () => ({
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setTransform() {}, setLineDash() {},
+    measureText(t) { return { width: String(t || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage() {}, fillText() {}
+  });
+  const eraPrevStub = { width: 180, height: 100, getContext: mkSpy };
+  for (const filePath of Object.keys(WORLD_DATA.WORLD_REPO_DEFAULTS)) {
+    WorldCanvas.drawEraComponentPreview(eraPrevStub, wLive, filePath);
+  }
+  A.State.resetAll();
 });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);

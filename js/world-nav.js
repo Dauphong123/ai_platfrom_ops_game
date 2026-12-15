@@ -10,28 +10,28 @@
   var NAV_MARGIN = 15;
 
   var DESK_LAYOUT = {
-    maya: { id: 'maya', x: 165, y: 476, domain: 'Linux, K8s, Burn Alerts & Triage' },
-    devon: { id: 'devon', x: 412, y: 404, domain: 'Capacity Math, Kueue, MLflow & Evals' },
-    elena: { id: 'elena', x: 532, y: 404, domain: 'Streaming SSE UX, vLLM Prefix & Rails' },
-    priya: { id: 'priya', x: 765, y: 464, domain: 'GPU Cloud Cost, OpenCost & Staff 70B Sizing' },
+    maya: { id: 'maya', x: 318, y: 504, domain: 'Linux, K8s, Burn Alerts & Triage' },
+    devon: { id: 'devon', x: 520, y: 374, domain: 'Capacity Math, Kueue, MLflow & Evals' },
+    elena: { id: 'elena', x: 604, y: 374, domain: 'Streaming SSE UX, vLLM Prefix & Rails' },
+    priya: { id: 'priya', x: 765, y: 506, domain: 'GPU Cloud Cost, OpenCost & Staff 70B Sizing' },
     lukas: { id: 'lukas', x: 740, y: 160, domain: 'Containers, MIG, Cosign & EU AI Act' }
   };
 
   var FLOOR_WAYPOINTS = {
-    maya_south: { x: 165, y: 476 },
+    maya_south: { x: 318, y: 504 },
     sw_hall: { x: 296, y: 472 },
-    warroom_door: { x: 296, y: 368 },
+    warroom_door: { x: 296, y: 424 },
     nw_hall: { x: 296, y: 244 },
-    desk_front: { x: 205, y: 252 },
-    rack_door: { x: 480, y: 238 },
-    ne_hall: { x: 658, y: 238 },
+    desk_front: { x: 266, y: 252 },
+    rack_door: { x: 480, y: 224 },
+    ne_hall: { x: 658, y: 224 },
     lukas_post: { x: 740, y: 160 },
     espresso: { x: 845, y: 134 },
-    boardroom_door: { x: 658, y: 326 },
-    se_hall: { x: 658, y: 464 },
-    priya_south: { x: 765, y: 464 },
-    wb_front_left: { x: 412, y: 404 },
-    wb_front_right: { x: 532, y: 404 },
+    boardroom_door: { x: 658, y: 396 },
+    se_hall: { x: 658, y: 492 },
+    priya_south: { x: 765, y: 506 },
+    wb_front_left: { x: 520, y: 374 },
+    wb_front_right: { x: 604, y: 374 },
     mid_south: { x: 472, y: 468 }
   };
 

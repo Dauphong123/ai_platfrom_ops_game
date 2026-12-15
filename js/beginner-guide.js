@@ -146,31 +146,50 @@
     };
   }
 
-  // ---- Era 0: Ground Zero. An empty loft where 5 Foundations (26 real-world steps) are built from scratch ----
+  // ---- Era 0: Ground Zero. A cozy starter loft where 5 Foundations (26 real-world steps) are built from scratch ----
   var STAGE0_COMPONENTS = [
     {
       id: 's0-git', num: 1, lessonId: 'git-makefile',
       label: '1. WORKSPACE, GIT & REMOTE', shortName: 'Git & Remote Repo', sub: 'Repo · Makefile · Push',
+      mapTitle: '1. Git & Repo', mapRole: 'Version Control',
       parts: ['Remote Repo', 'Local .git', 'Makefile', 'Commit', 'Origin Sync'],
-      x: 68, y: 98, w: 184, h: 112, standX: 160, standY: 242, prereq: null,
-      whatIsIt: 'A workstation where you create a remote repository, initialize local Git + folders, write a Makefile recipe, stage/commit, and push to origin.',
-      analogyTitle: 'Everyday Analogy: A Shared Recipe Book & Cloud Backup',
-      analogyBody: 'Before cooking anything, a kitchen needs a recipe book (Git) and a cloud backup (remote origin) so nothing vanishes if a laptop dies.',
-      whyItMatters: 'Everything you build lives in Git. Staging before committing and pushing to a remote prevents lost work and undocumented drift.',
+      x: 36, y: 126, w: 206, h: 144, standX: 266, standY: 252, prereq: null,
+      whatIsIt: 'Set up the shared remote repo, initialize local Git + folders, wire a Makefile rebuild target, commit, and push to origin.',
+      problemHook: "Right now our code only lives on one laptop. One disk crash or teammate handoff and we're stuck.",
+      flowChain: ['Workspace', 'Local Git', 'Remote origin'],
+      era1Bridge: 'Carries straight into Era 1 as your Engineering Desk repo and automated Makefile.',
+      analogyTitle: 'Shared repo & reproducible Makefile',
+      analogyBody: 'A shared Git remote keeps history off a single laptop, and a Makefile gives everyone the same one-line rebuild command.',
+      whyItMatters: 'Everything you ship in Kestrel lives in Git—staging, committing, and pushing keeps the whole team in sync.',
       steps: [
         { title: 'Create Remote Repository (kestrel-ai)', cmd: 'gh repo create kestrel-ai',
+          goal: 'Create the shared cloud repo for kestrel-ai first so we have an origin remote to push to.',
+          nudge: 'Hit Create New Repo (kestrel-ai) above, or run gh repo create with kestrel-ai as the repo name.',
+          why: 'Provisioning origin first gives your local repo somewhere safe to push.',
           detail: 'Click Create New Repo in the Git Host App above, or run gh repo create kestrel-ai to provision origin.',
           output: 'Created remote repository github.com/kestrel-ai/platform (origin ready).' },
         { title: 'Init Local Workspace & Folders', cmd: 'mkdir kestrel-ai && git init',
+          goal: 'Initialize Git here and scaffold our 5 workspace folders (apps, platform, bench, runbooks, notes).',
+          nudge: 'Run git init (or mkdir kestrel-ai && git init) to turn this folder into a tracked repo.',
+          why: 'Separates app code, platform manifests, benchmarks, and runbooks from day one.',
           detail: 'Initialize .git history and scaffold apps/, platform/, bench/, runbooks/, notes/.',
           output: 'Initialized empty Git repository in .git/ + created 5 workspace folders.' },
         { title: 'Configure Makefile Rebuild Recipe', cmd: 'set Makefile REBUILD_CMD make-down-up',
+          goal: 'Check the Makefile and switch REBUILD_CMD from manual to make-down-up.',
+          nudge: 'Run cat Makefile first to see what is in there, then use set Makefile REBUILD_CMD <value> with make-down-up.',
+          why: 'Gives everyone on the team a clean, repeatable one-command restart.',
           detail: 'Set REBUILD_CMD=make-down-up in Makefile so anyone can rebuild cleanly.',
           output: 'Makefile modified in working tree: REBUILD_CMD=make-down-up (unstaged).' },
         { title: 'Stage (git add) & Commit Snapshot', cmd: 'git add . && git commit -m "init base"',
+          goal: 'Stage your Makefile change and commit our baseline snapshot.',
+          nudge: 'Two quick commands: git add . to stage the file, then git commit -m "init base" to save the snapshot.',
+          why: 'Git lets you review and stage exact changes before sealing a commit.',
           detail: 'Run git add . to stage changes, then git commit -m "init base" to save snapshot.',
           output: '[main (root-commit) a1b2c3d] init base — 2 files changed' },
         { title: 'Push Branch to Origin Remote', cmd: 'git push -u origin main',
+          goal: 'Push your main branch up to origin so the team can pull it.',
+          nudge: 'Run git push (or git push -u origin main) to upload your commit to origin.',
+          why: 'Syncs your local commit to the shared remote so nothing stays trapped on one machine.',
           detail: 'Upload your local main branch commit to the remote repository.',
           output: 'Branch main set up to track origin/main. Pushed commit a1b2c3d!' }
       ]
@@ -178,29 +197,51 @@
     {
       id: 's0-docker', num: 2, lessonId: 'docker',
       label: '2. DOCKER ENGINE & REGISTRY', shortName: 'Docker & Registry', sub: 'Engine · Run · Push',
+      mapTitle: '2. Docker', mapRole: 'Container',
       parts: ['Docker Engine', 'Dockerfile', 'Image', 'Container :8000', 'Health OK', 'ghcr.io'],
-      x: 68, y: 312, w: 184, h: 112, standX: 160, standY: 280, prereq: 's0-git',
-      whatIsIt: 'Start the Docker Engine, author a real Dockerfile, build and run the container locally, verify /health, and push to ghcr.io Registry.',
-      analogyTitle: 'Everyday Analogy: Factory, Shipping Box & Warehouse',
-      analogyBody: 'Docker Desktop runs the packing machine (Engine), builds a sealed box (Image), tests it at the Desk (Container), and ships it to a warehouse (Registry) so cloud servers can pull it.',
-      whyItMatters: 'Cloud Kubernetes nodes cannot run images sitting only on your laptop — you must test locally and push to a Container Registry.',
+      x: 688, y: 320, w: 214, h: 152, standX: 658, standY: 396, prereq: 's0-git',
+      whatIsIt: 'Start Docker Engine, write a clean Dockerfile, test the container on :8000, and push it to ghcr.io.',
+      problemHook: "Code that runs fine on a laptop breaks in production as soon as Python versions or system libs differ.",
+      flowChain: ['Dockerfile', 'Image :8000', 'ghcr.io'],
+      era1Bridge: 'Carries straight into Era 1 as the container image your cluster pulls and rebuilds.',
+      analogyTitle: 'Portable container & registry',
+      analogyBody: 'Docker freezes your Python runtime and dependencies into one immutable image that runs identically locally and on Kubernetes.',
+      whyItMatters: 'Remote Kubernetes nodes cannot run images sitting on your laptop—you have to test locally and push to a registry.',
       steps: [
-        { title: 'Start Docker Engine Daemon', cmd: 'dockerd',
-          detail: 'Click Start Docker Engine in the Docker App above, or run dockerd / open -a Docker.',
+        { title: 'Start Docker Engine', cmd: 'dockerd',
+          goal: 'Unlike Git, Docker needs its background engine running before any build or run command works. Click Start Docker Engine or run systemctl start docker / dockerd.',
+          nudge: 'Click Start Docker Engine, or type systemctl start docker, docker start, or dockerd in the terminal.',
+          why: 'The Docker CLI talks to a background daemon (dockerd) over /var/run/docker.sock—if the engine is stopped, every docker build or run fails.',
+          detail: 'Click Start Docker Engine in the Docker App above, or run systemctl start docker / dockerd / open -a Docker.',
           output: 'Docker Engine daemon running (unix:///var/run/docker.sock ready).' },
         { title: 'Author Real Dockerfile (FROM & CMD)', cmd: 'set Dockerfile FROM python:3.12-slim',
+          goal: 'Inspect apps/proxy/Dockerfile (cat Dockerfile), pin python:3.12-slim, and set exec-form CMD to launch uvicorn main:app on port 8000.',
+          nudge: 'Run cat Dockerfile first, then set FROM to python:3.12-slim and CMD to ["uvicorn","main:app","--port","8000"].',
+          why: 'Locks down the exact base runtime and entrypoint so every build is predictable.',
           detail: 'Inspect apps/proxy/Dockerfile and set FROM python:3.12-slim and CMD ["uvicorn","main:app","--port","8000"].',
           output: 'Dockerfile saved with FROM python:3.12-slim and uvicorn CMD on port 8000.' },
         { title: 'Build Container Image', cmd: 'docker build -t kestrel/proxy:v1 .',
+          goal: 'Build and tag the container image as kestrel/proxy:v1.',
+          nudge: 'Run docker build -t <tag> . with kestrel/proxy:v1 as the tag.',
+          why: 'Packages Python, your dependencies, and the FastAPI proxy into a single runnable image.',
           detail: 'Pack runtime, requirements, and app into kestrel/proxy:v1.',
           output: 'Successfully built and tagged kestrel/proxy:v1 (sha256:9f2a).' },
         { title: 'Run Container Locally', cmd: 'docker run -d -p 8000:8000 kestrel/proxy:v1',
+          goal: 'Start kestrel/proxy:v1 in the background and publish port 8000.',
+          nudge: 'Use docker run -d -p 8000:8000 <image> with kestrel/proxy:v1.',
+          why: 'Smoke-tests the exact image locally before pushing it to the cluster.',
           detail: 'Start proxy-local container exposing port 8000.',
           output: 'Started container proxy-local (0.0.0.0:8000->8000/tcp).' },
         { title: 'Test Live Container Health', cmd: 'curl http://localhost:8000/health',
+          goal: 'Hit the /health endpoint on port 8000 to verify the proxy responds.',
+          nudge: 'Run curl http://localhost:8000/health to check the HTTP response.',
+          why: 'Proves the app boots and serves traffic before we push the image.',
           detail: 'Probe localhost:8000/health to confirm FastAPI/uvicorn responds 200 OK.',
           output: 'HTTP/1.1 200 OK {"status":"ok","app":"kestrel-proxy"}' },
         { title: 'Push Image to Container Registry', cmd: 'docker push ghcr.io/kestrel/proxy:v1',
+          goal: 'Push the tested image to ghcr.io so Kubernetes nodes can pull it.',
+          nudge: 'Run docker push ghcr.io/kestrel/proxy:v1 to upload it to the registry.',
+          why: 'Kubernetes worker nodes pull images from a shared registry, not your local disk.',
           detail: 'Push your tested image to ghcr.io so remote Kubernetes nodes can pull it.',
           output: 'Pushed ghcr.io/kestrel/proxy:v1 (digest sha256:9f2a) to Container Registry!' }
       ]
@@ -208,26 +249,45 @@
     {
       id: 's0-k8s-cp', num: 3, lessonId: 'kubernetes',
       label: '3. K8S CONTROL PLANE & CNI', shortName: 'K8s Control Plane', sub: 'kubeadm · kubeconfig · CNI',
+      mapTitle: '3. K8s Control', mapRole: 'Orchestrator',
       parts: ['kubeadm', 'kubeconfig', 'NotReady Check', 'Cilium CNI', 'Node Ready'],
-      x: 320, y: 84, w: 158, h: 124, standX: 399, standY: 238, prereq: 's0-docker',
-      whatIsIt: 'Bootstrap the Kubernetes Control Plane, wire ~/.kube/config auth, observe the real NotReady state, install Cilium CNI, and verify Ready.',
-      analogyTitle: 'Everyday Analogy: Control Tower + Radio Wiring',
-      analogyBody: 'A newly built harbor tower cannot talk to ships until you issue radio credentials (kubeconfig) and lay the port network cables (CNI).',
-      whyItMatters: 'Real Kubernetes clusters always boot in NotReady until a CNI network plugin (like Cilium) is installed.',
+      x: 326, y: 126, w: 150, h: 108, standX: 400, standY: 274, prereq: 's0-docker',
+      whatIsIt: 'Bootstrap the Kubernetes Control Plane, set up ~/.kube/config, inspect the NotReady state, and install Cilium CNI.',
+      problemHook: "A container image in a registry won't start itself, heal crashes, or reschedule at 3 a.m.",
+      flowChain: ['kubeadm init', 'kubeconfig', 'Cilium CNI'],
+      era1Bridge: 'Carries straight into Era 1 as the Control Plane scheduling and healing your live pods.',
+      analogyTitle: 'Control plane & pod networking',
+      analogyBody: 'The control plane schedules pods and restarts failures, and Cilium CNI gives every pod an addressable network.',
+      whyItMatters: 'Real Kubernetes clusters always boot NotReady until a CNI network plugin like Cilium is installed.',
       steps: [
         { title: 'Bootstrap Control Plane (kubeadm init)', cmd: 'kubeadm init',
+          goal: 'Initialize the Kubernetes Control Plane (etcd, API server, and scheduler).',
+          nudge: 'Run kubeadm init to stand up the control plane.',
+          why: 'Starts the API server and scheduler that keep desired cluster state running.',
           detail: 'Initialize etcd, kube-apiserver (:6443), scheduler, and controller-manager.',
           output: 'Kubernetes control-plane initialized! etcd + apiserver :6443 + scheduler running.' },
         { title: 'Configure kubeconfig Credentials', cmd: 'cp /etc/kubernetes/admin.conf ~/.kube/config',
+          goal: 'Copy the cluster admin config into ~/.kube/config so kubectl can authenticate.',
+          nudge: 'Run cp /etc/kubernetes/admin.conf ~/.kube/config.',
+          why: 'Without kubeconfig, kubectl has no credentials or API endpoint to talk to.',
           detail: 'Copy admin.conf into ~/.kube/config so kubectl can authenticate to :6443.',
           output: 'Configured ~/.kube/config (context: kubernetes-admin@kestrel).' },
         { title: 'Inspect Initial Node Status (NotReady)', cmd: 'kubectl get nodes',
+          goal: 'Check node status right after init—you should see why it is NotReady.',
+          nudge: 'Run kubectl get nodes to inspect the control-plane node.',
+          why: 'Nodes stay NotReady until a CNI plugin initializes pod networking.',
           detail: 'Check node health right after init — notice why it is NotReady without CNI.',
           output: 'control-plane   NotReady   control-plane   1m   (NetworkPluginNotReady: cni plugin not initialized)' },
         { title: 'Install Cilium CNI Network Plugin', cmd: 'cilium install',
+          goal: 'Install Cilium CNI so pods and nodes can route traffic.',
+          nudge: 'Run cilium install to deploy the pod network.',
+          why: 'Wires up pod-to-pod and node-to-pod networking across the cluster.',
           detail: 'Deploy Cilium CNI so pods and nodes can route network packets.',
           output: 'Cilium CNI ' + ERA0_VERSIONS.cilium + ' installed and DaemonSet pods Running.' },
         { title: 'Verify Control Plane Node Ready', cmd: 'kubectl get nodes',
+          goal: 'Re-check node status to confirm the control plane flipped to Ready.',
+          nudge: 'Run kubectl get nodes again to verify Ready.',
+          why: 'Confirms CNI is active and the node can accept workloads.',
           detail: 'Confirm control-plane flipped from NotReady to Ready!',
           output: 'control-plane   Ready   control-plane   2m   ' + ERA0_VERSIONS.kubernetes + ' (CNI active)' }
       ]
@@ -235,29 +295,51 @@
     {
       id: 's0-k8s-worker', num: 4, lessonId: 'kubernetes',
       label: '4. GPU WORKER, VLLM & SERVICE', shortName: 'GPU Worker & vLLM', sub: 'nvidia-smi · vLLM · Service',
+      mapTitle: '4. GPU & vLLM', mapRole: 'GPU Serving',
       parts: ['GPU VM', 'Worker Join', 'Device Plugin', 'vLLM + PVC', 'Proxy + Svc', 'Pod Logs'],
-      x: 504, y: 84, w: 158, h: 124, standX: 583, standY: 238, prereq: 's0-k8s-cp',
-      whatIsIt: 'Rent a full GPU VM, verify nvidia-smi, join worker-gpu-1, install NVIDIA Device Plugin, deploy vLLM + Proxy Service, and inspect logs.',
-      analogyTitle: 'Everyday Analogy: Heavy Crane + Engine + Front Desk',
-      analogyBody: 'Renting a crane (Full VM), checking its hydraulics (nvidia-smi), wiring it to the tower (kubeadm join + Device Plugin), then installing both the AI Engine (vLLM) and Proxy Service.',
-      whyItMatters: 'Without the NVIDIA Device Plugin, Kubernetes schedules zero GPUs; without a Service, the proxy cannot discover vLLM.',
+      x: 480, y: 126, w: 154, h: 108, standX: 556, standY: 274, prereq: 's0-k8s-cp',
+      whatIsIt: 'Provision a full GPU VM, verify nvidia-smi, join worker-gpu-1, install NVIDIA Device Plugin, and deploy vLLM + Proxy.',
+      problemHook: "The control plane only schedules work—regular CPUs are way too slow to serve an LLM.",
+      flowChain: ['H100 GPU VM', 'vLLM Pod', 'Proxy Service'],
+      era1Bridge: 'Carries straight into Era 1 as your live GPU Rack serving real beta users.',
+      analogyTitle: 'GPU node, device plugin & vLLM',
+      analogyBody: 'A full VM exposes the H100 kernel driver, the Device Plugin advertises nvidia.com/gpu to Kubernetes, and vLLM serves the model.',
+      whyItMatters: 'Without the NVIDIA Device Plugin, Kubernetes sees zero GPUs; without a Service, the proxy cannot reach vLLM.',
       steps: [
         { title: 'Rent Full GPU VM & Run nvidia-smi', cmd: 'set worker-vm.yaml cloud_vm full-vm && nvidia-smi',
+          goal: 'Switch worker-vm.yaml to a dedicated full-vm and verify the H100 driver with nvidia-smi.',
+          nudge: 'Run set worker-vm.yaml cloud_vm full-vm, then run nvidia-smi.',
+          why: 'Shared containers cannot load custom NVIDIA kernel drivers—you need a full VM.',
           detail: 'Set cloud_vm: full-vm in worker-vm.yaml, then verify host GPU driver with nvidia-smi.',
           output: NVSMI_LINE + ' healthy (CLOUD_VM=full-vm).' },
         { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
+          goal: 'Join this GPU worker node to the control plane API server.',
+          nudge: 'Use kubeadm join <address> with the cluster token and CA hash (or click Show Command to fill it in).',
+          why: 'Registers worker-gpu-1 with the control plane so pods can be scheduled onto it.',
           detail: 'Connect worker-gpu-1 to the Control Plane API server.',
           output: 'Node worker-gpu-1 joined cluster and reports Ready.' },
         { title: 'Install NVIDIA Device Plugin', cmd: 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
+          goal: 'Apply the NVIDIA Device Plugin manifest so Kubernetes advertises the H100.',
+          nudge: 'Run kubectl apply -f platform/k8s/nvidia-device-plugin.yaml.',
+          why: 'Without the device plugin, the scheduler sees 0 allocatable GPUs on the node.',
           detail: 'Advertise nvidia.com/gpu: 1 resource capacity to the Kubernetes scheduler.',
           output: 'daemonset/nvidia-device-plugin created — worker-gpu-1 now advertises nvidia.com/gpu: 1.' },
         { title: 'Deploy vLLM Model Server & Weights PVC', cmd: 'kubectl apply -f platform/k8s/vllm-server.yaml',
+          goal: 'Apply vllm-server.yaml to bind the weights volume and start vLLM.',
+          nudge: 'Run kubectl apply -f platform/k8s/vllm-server.yaml.',
+          why: 'Mounts model weights and starts the inference server on the H100.',
           detail: 'Provision model-weights PVC and launch vLLM GPU inference pod.',
           output: 'pvc/model-weights Bound | pod/vllm-0 1/1 Running (16 GiB weights loaded).' },
         { title: 'Deploy Proxy Pod & Kubernetes Service', cmd: 'kubectl apply -f platform/k8s/deployment.yaml',
+          goal: 'Apply deployment.yaml to launch the FastAPI proxy and its ClusterIP Service.',
+          nudge: 'Run kubectl apply -f platform/k8s/deployment.yaml.',
+          why: 'Pulls your proxy image from ghcr.io and exposes a stable internal Service.',
           detail: 'Pull ghcr.io/kestrel/proxy:v1 and expose service/llm-proxy (ClusterIP :8000).',
           output: 'deployment/llm-proxy + service/llm-proxy created -> Pod llm-proxy-0 Running!' },
         { title: 'Inspect Live Proxy Logs', cmd: 'kubectl logs deploy/llm-proxy',
+          goal: 'Tail the proxy logs to confirm it connected to vLLM.',
+          nudge: 'Run kubectl logs deploy/llm-proxy.',
+          why: 'Verifies uvicorn booted cleanly and found vllm-service:8001.',
           detail: 'Verify uvicorn started cleanly and connected to vllm-service:8001.',
           output: 'INFO: Uvicorn running on 0.0.0.0:8000 | Connected upstream: vllm-service:8001' }
       ]
@@ -265,23 +347,39 @@
     {
       id: 's0-gateway', num: 5, lessonId: 'ai-serving',
       label: '5. GATEWAY, CURL & METRICS', shortName: 'Gateway & Live Stream', sub: 'HTTPRoute · curl -N · /metrics',
+      mapTitle: '5. Gateway', mapRole: 'Edge Routing',
       parts: ['HTTPRoute', 'curl -N SSE', '/metrics', 'make verify'],
-      x: 364, y: 292, w: 256, h: 108, standX: 492, standY: 432, prereq: 's0-k8s-worker',
-      whatIsIt: 'Wire Gateway API + HTTPRoute, stream tokens with curl -N, check Prometheus /metrics, and run final end-to-end verification.',
-      analogyTitle: 'Everyday Analogy: Opening the Public Highway & Gauges',
-      analogyBody: 'Wire the front entrance (Gateway + HTTPRoute), send a real streaming request (curl -N), check dashboard gauges (/metrics), and sign off.',
-      whyItMatters: 'Verifying real streaming and metrics before users arrive catches routing and observability gaps early.',
+      x: 14, y: 350, w: 252, h: 206, standX: 296, standY: 424, prereq: 's0-k8s-worker',
+      whatIsIt: 'Wire Gateway API + HTTPRoute, stream tokens with curl -N, scrape /metrics, and run end-to-end verification.',
+      problemHook: "vLLM is running inside the cluster, but external traffic can't reach it and we have no telemetry yet.",
+      flowChain: ['HTTPRoute', 'curl -N SSE', '/metrics'],
+      era1Bridge: 'Carries straight into Era 1 as the public Gateway welcoming 500 live beta users.',
+      analogyTitle: 'Gateway routing & live telemetry',
+      analogyBody: 'Gateway API routes external /v1/chat requests to svc/llm-proxy, while /metrics exposes live TTFT and inflight counts.',
+      whyItMatters: 'Testing streaming and metrics before users arrive catches routing and observability gaps early.',
       steps: [
         { title: 'Configure Gateway & Apply HTTPRoute', cmd: 'kubectl apply -f platform/k8s/gateway.yaml',
+          goal: 'Update gateway.yaml to use gateway-api routing to llm-proxy, then apply it.',
+          nudge: 'Run set gateway.yaml ingress gateway-api, set gateway.yaml route_target llm-proxy, then kubectl apply -f platform/k8s/gateway.yaml.',
+          why: 'Opens the public ingress route and forwards /v1/chat traffic to our proxy.',
           detail: 'Set ingress: gateway-api & route_target: llm-proxy in gateway.yaml, then apply it.',
           output: 'Gateway kestrel-gw PROGRAMMED -> HTTPRoute forwarding /v1/* to svc/llm-proxy.' },
         { title: 'Stream Live AI Chat via curl -N', cmd: 'curl -N http://kestrel-gw/v1/chat/completions -d \'{"prompt":"Hello"}\'',
+          goal: 'Send an unbuffered streaming request through the Gateway to verify token delivery.',
+          nudge: 'Type chat Hello for a quick test, or run curl -N http://kestrel-gw/v1/chat/completions -d \'{"prompt":"Hello"}\'.',
+          why: 'Tests the full path from Gateway to Proxy to H100 and verifies SSE streaming.',
           detail: 'Send a live SSE streaming request through Gateway -> Proxy -> vLLM GPU.',
           output: 'data: {"token":"Hello!"} ... first token in 240 ms, stream [DONE].' },
         { title: 'Scrape Live Gateway /metrics', cmd: 'curl http://kestrel-gw/metrics',
+          goal: 'Scrape the Prometheus /metrics endpoint on the Gateway.',
+          nudge: 'Run curl http://kestrel-gw/metrics.',
+          why: 'Confirms TTFT and inflight request gauges are exported before users hit the cluster.',
           detail: 'Verify Prometheus telemetry endpoints report TTFT and inflight metrics.',
           output: 'kestrel_ttft_ms 240 | kestrel_inflight_requests 1 | up 1' },
         { title: 'Run End-to-End Base Sign-Off', cmd: 'make verify',
+          goal: 'Run the final verification sweep across all 5 Foundations before entering Era 1.',
+          nudge: 'Run make verify.',
+          why: 'Checks Git, registry, CNI, GPU worker, vLLM, and Gateway together.',
           detail: 'Verify Git remote, Registry, CNI, GPU node, vLLM, Proxy Service, and Gateway together.',
           output: 'All 5 Foundations (26 real-world steps) verified! Persistent Stack ready for Era 1.' }
       ]
@@ -292,58 +390,58 @@
   var STAGE0_STORY_DATA = {
     's0-git': {
       leadNpc: 'maya',
-      storyIntro: 'Alright {player}, let us set up our real engineering workflow from scratch: create a remote repo, init local Git + folders, write our Makefile, stage and commit, and push to origin.',
+      storyIntro: "Right now our code only lives on one laptop—one disk failure and it's gone. Let's create the shared kestrel-ai remote, initialize Git and our folders, wire the Makefile rebuild target, and push to origin.",
       reactions: [
-        'Maya: Remote kestrel-ai repository exists on origin! Now initialize your local workspace.',
-        'Maya: .git and our 5 clean folders are created on disk.',
-        'Maya: Makefile updated in your working tree. Notice it is unstaged until you run git add!',
+        'Maya: Remote kestrel-ai repo is up on origin. Now initialize your local workspace.',
+        'Maya: .git and our 5 workspace folders are on disk.',
+        'Maya: Makefile updated in your working tree—note that it stays unstaged until git add.',
         'Maya: Staged and committed cleanly to main.',
-        'Maya: Pushed to origin/main! Nothing we build can vanish now.'
+        'Maya: Pushed to origin/main. Nothing we build is trapped on one laptop now.'
       ]
     },
     's0-docker': {
       leadNpc: 'lukas',
-      storyIntro: 'Hi {player}. Lukas, security. To ship containers to cloud GPUs, we start Docker Engine, write a real Dockerfile, build and run locally, test /health, and push to ghcr.io.',
+      storyIntro: "Code that works locally breaks on cloud nodes as soon as Python versions or system libs drift. Let's start Docker Engine, write the Dockerfile, test the container on :8000, and push it to ghcr.io.",
       reactions: [
-        'Lukas: Docker Engine daemon is running. Now inspect and author apps/proxy/Dockerfile.',
-        'Lukas: Real Dockerfile saved with FROM python:3.12-slim and uvicorn CMD.',
-        'Lukas: Image kestrel/proxy:v1 built! Now run a container locally to test it.',
-        'Lukas: Container proxy-local is up on port 8000. Hit /health with curl.',
-        'Lukas: 200 OK from localhost:8000/health! Now push it to our Container Registry.',
-        'Lukas: Pushed ghcr.io/kestrel/proxy:v1! Remote Kubernetes nodes can pull it now.'
+        'Lukas: Docker Engine is up. Next, inspect and update apps/proxy/Dockerfile.',
+        'Lukas: Dockerfile saved with python:3.12-slim and the uvicorn entrypoint.',
+        'Lukas: Image kestrel/proxy:v1 built. Run it locally to smoke-test.',
+        'Lukas: Container is up on port 8000. Hit /health with curl.',
+        'Lukas: 200 OK from localhost:8000/health. Push it to ghcr.io so the cluster can pull it.',
+        'Lukas: Pushed ghcr.io/kestrel/proxy:v1 to the registry.'
       ]
     },
     's0-k8s-cp': {
       leadNpc: 'maya',
-      storyIntro: 'Now we build the Kubernetes Control Plane, {player}. Watch what happens in real life: kubeadm init, ~/.kube/config auth, NotReady before CNI, then Cilium flips it Ready.',
+      storyIntro: "An image sitting in a registry won't start itself or recover from a 3 a.m. crash. Let's boot the Kubernetes control plane, wire kubeconfig, see why it starts NotReady, and install Cilium CNI.",
       reactions: [
-        'Maya: Control plane booted! Next, copy admin.conf into ~/.kube/config so kubectl can talk to it.',
-        'Maya: kubeconfig is active. Run kubectl get nodes to inspect the cluster.',
-        'Maya: See that NotReady? Every real cluster starts NotReady until you install a CNI network plugin.',
-        'Maya: Cilium CNI installed! Check kubectl get nodes again.',
-        'Maya: control-plane is Ready! Ready for our GPU worker.'
+        'Maya: Control plane booted. Copy admin.conf into ~/.kube/config so kubectl can authenticate.',
+        'Maya: kubeconfig is active. Run kubectl get nodes to check node status.',
+        'Maya: See that NotReady? Every cluster stays NotReady until a CNI plugin is installed.',
+        'Maya: Cilium CNI is in. Check kubectl get nodes again.',
+        'Maya: control-plane is Ready. Time to attach a GPU worker.'
       ]
     },
     's0-k8s-worker': {
       leadNpc: 'devon',
-      storyIntro: 'Devon here, {player}. We need a Full GPU VM with nvidia-smi, kubeadm join, NVIDIA Device Plugin, our vLLM model server + PVC, Proxy + Service, and live pod logs.',
+      storyIntro: "The control plane only schedules pods—CPUs are way too slow for LLM inference. Let's provision a full GPU VM, verify nvidia-smi, join the cluster, install the NVIDIA Device Plugin, and deploy vLLM + Proxy.",
       reactions: [
-        'Devon: Full VM + NVIDIA H100 driver verified via nvidia-smi!',
-        'Devon: worker-gpu-1 joined Maya\'s tower. Next, install the NVIDIA Device Plugin.',
-        'Devon: NVIDIA Device Plugin active — scheduler now sees nvidia.com/gpu: 1.',
-        'Devon: vLLM model server and weights PVC are Running on H100!',
-        'Devon: Proxy deployment pulled from ghcr.io and wired to service/llm-proxy!',
-        'Devon: Logs confirm uvicorn is talking cleanly to vllm-service:8001.'
+        'Devon: Full VM and H100 driver look healthy in nvidia-smi.',
+        'Devon: worker-gpu-1 joined the cluster. Next, install the NVIDIA Device Plugin.',
+        'Devon: Device Plugin is active—the scheduler now sees nvidia.com/gpu: 1.',
+        'Devon: vLLM and the model-weights PVC are Running on the H100.',
+        'Devon: Proxy pulled from ghcr.io and wired to service/llm-proxy.',
+        'Devon: Logs show uvicorn is connected cleanly to vllm-service:8001.'
       ]
     },
     's0-gateway': {
       leadNpc: 'elena',
-      storyIntro: 'Elena and Priya here! Let us apply Gateway API + HTTPRoute, stream a live response with curl -N, verify /metrics, and run make verify.',
+      storyIntro: "The model is running inside the cluster, but external traffic can't reach it and we have no telemetry. Let's wire the Gateway HTTPRoute, stream a live response with curl -N, check /metrics, and run make verify.",
       reactions: [
-        'Elena: Gateway kestrel-gw is PROGRAMMED and routing to svc/llm-proxy!',
-        'Elena: Live curl -N SSE stream delivered first token in 240 ms!',
-        'Priya: /metrics endpoint is scraping TTFT and inflight requests.',
-        'Priya: All 26 real-world steps verified! Ready for Era 1 production traffic!'
+        'Elena: Gateway kestrel-gw is PROGRAMMED and routing to svc/llm-proxy.',
+        'Elena: Live curl -N stream delivered the first token in 240 ms.',
+        'Priya: /metrics is live and exporting TTFT and inflight counts.',
+        'Priya: All 26 checks passed. We are ready for Era 1 traffic.'
       ]
     }
   };
@@ -389,6 +487,7 @@
         hint: 'Run: set Makefile REBUILD_CMD make-down-up',
         starterText: [
           '# Kestrel AI Platform Makefile',
+          '# Options: REPO_FOLDERS=5-folders-notes | REBUILD_CMD=make-down-up',
           'REPO_FOLDERS=5-folders-notes',
           'REBUILD_CMD=manual'
         ].join('\n'),
@@ -427,15 +526,15 @@
     's0-docker': [
       {
         type: 'terminal',
-        pattern: 'dockerd  (or click Start Docker Engine)',
-        placeholder: 'dockerd',
+        pattern: 'systemctl start docker  (or dockerd / Start Docker Engine)',
+        placeholder: 'systemctl start docker',
         anatomy: [
-          { token: 'dockerd', role: 'start Docker daemon' },
-          { token: 'Docker App', role: 'click Start Engine' }
+          { token: 'systemctl start docker', role: 'start Docker daemon' },
+          { token: 'dockerd', role: 'run daemon directly' }
         ],
         prompt: 'Start the Docker Engine daemon before building or running containers.',
-        hint: 'Click "Start Docker Engine" in the Docker App above, or run: dockerd (or open -a Docker)',
-        matchIncludes: ['dockerd', 'open -a docker', 'systemctl start docker', 'docker start']
+        hint: 'Click "Start Docker Engine", or run: systemctl start docker (or dockerd / open -a Docker)',
+        matchIncludes: ['dockerd', 'open -a docker', 'systemctl start docker', 'service docker start', 'docker start', 'start docker', 'docker desktop', 'docker daemon']
       },
       {
         type: 'file',
@@ -452,7 +551,8 @@
         ],
         hint: 'Run: set Dockerfile FROM python:3.12-slim   then: set Dockerfile CMD ["uvicorn","main:app","--port","8000"]',
         starterText: [
-          '# apps/proxy/Dockerfile',
+          '# apps/proxy/Dockerfile — FastAPI proxy entrypoint is main.py (app = FastAPI()) on port 8000',
+          '# Set FROM python:3.12-slim and exec-form CMD ["uvicorn","main:app","--port","8000"]',
           'FROM none',
           'WORKDIR /app',
           'COPY requirements.txt .',
@@ -623,6 +723,7 @@
         hint: 'First run: set worker-vm.yaml cloud_vm full-vm   then run: nvidia-smi',
         starterText: [
           '# platform/k8s/worker-vm.yaml',
+          '# Options: cloud_vm: container-only | full-vm (required for NVIDIA kernel drivers)',
           'cloud_vm: container-only',
           'gpu_driver_enabled: false'
         ].join('\n'),
@@ -726,6 +827,7 @@
         hint: 'Run: set gateway.yaml ingress gateway-api, set gateway.yaml route_target llm-proxy, then kubectl apply -f platform/k8s/gateway.yaml',
         starterText: [
           '# platform/k8s/gateway.yaml',
+          '# Options: ingress: gateway-api | route_target: llm-proxy',
           'ingress: none',
           'route_target: none'
         ].join('\n'),
@@ -780,11 +882,11 @@
   };
 
   var STAGE0_MISSIONS = {
-    's0-git': { id: 'm-s0-git', scope: 'stage0', padId: 's0-git', targetStation: 's0-git', givenBy: 'maya', title: 'Set up Git & Makefile', summary: 'Start our team notebook and one-command rebuild recipe at Foundation 1.' },
-    's0-docker': { id: 'm-s0-docker', scope: 'stage0', padId: 's0-docker', targetStation: 's0-docker', givenBy: 'lukas', title: 'Pack the Docker Box', summary: 'Give our AI app Python 3.12, a start command, and build kestrel/proxy:v1 at Foundation 2.' },
-    's0-k8s-cp': { id: 'm-s0-k8s-cp', scope: 'stage0', padId: 's0-k8s-cp', targetStation: 's0-k8s-cp', givenBy: 'maya', title: 'Boot K8s Control Plane', summary: 'Initialize etcd, kube-apiserver (6443), and scheduler at Foundation 3.' },
-    's0-k8s-worker': { id: 'm-s0-k8s-worker', scope: 'stage0', padId: 's0-k8s-worker', targetStation: 's0-k8s-worker', givenBy: 'devon', title: 'Attach GPU Worker & Pod', summary: 'Rent a full GPU VM, join worker-gpu-1, and launch llm-proxy at Foundation 4.' },
-    's0-gateway': { id: 'm-s0-gateway', scope: 'stage0', padId: 's0-gateway', targetStation: 's0-gateway', givenBy: 'elena', title: 'Wire Gateway & Live Chat', summary: 'Connect Gateway API, send a live AI prompt, and verify your base at Foundation 5.' }
+    's0-git': { id: 'm-s0-git', scope: 'stage0', padId: 's0-git', targetStation: 's0-git', givenBy: 'maya', title: 'Set up Git & Makefile', summary: 'Get our code off one laptop: create the remote repo, init Git, and push.' },
+    's0-docker': { id: 'm-s0-docker', scope: 'stage0', padId: 's0-docker', targetStation: 's0-docker', givenBy: 'lukas', title: 'Build & Push Container', summary: 'Package the FastAPI proxy in Docker, test :8000, and push to ghcr.io.' },
+    's0-k8s-cp': { id: 'm-s0-k8s-cp', scope: 'stage0', padId: 's0-k8s-cp', targetStation: 's0-k8s-cp', givenBy: 'maya', title: 'Boot K8s Control Plane', summary: 'Initialize the Kubernetes control plane, kubeconfig, and Cilium CNI.' },
+    's0-k8s-worker': { id: 'm-s0-k8s-worker', scope: 'stage0', padId: 's0-k8s-worker', targetStation: 's0-k8s-worker', givenBy: 'devon', title: 'Attach GPU Worker & vLLM', summary: 'Connect an H100 worker, enable the NVIDIA Device Plugin, and start vLLM.' },
+    's0-gateway': { id: 'm-s0-gateway', scope: 'stage0', padId: 's0-gateway', targetStation: 's0-gateway', givenBy: 'elena', title: 'Wire Gateway & Live Stream', summary: 'Configure HTTPRoute, stream tokens with curl -N, and run make verify.' }
   };
 
   STAGE0_COMPONENTS.forEach(function (c) {
@@ -799,61 +901,61 @@
   });
 
   var STAGE0_NPC_SPOTS = {
-    maya: { x: 292, y: 470, unlockPad: null },
-    lukas: { x: 304, y: 360, unlockPad: 's0-git' },
-    devon: { x: 688, y: 152, unlockPad: 's0-k8s-cp' },
-    elena: { x: 568, y: 468, unlockPad: 's0-k8s-worker' },
-    priya: { x: 782, y: 456, unlockPad: 's0-k8s-worker' }
+    maya: { x: 290, y: 260, unlockPad: null },
+    lukas: { x: 642, y: 396, unlockPad: 's0-git' },
+    devon: { x: 662, y: 242, unlockPad: 's0-k8s-cp' },
+    elena: { x: 304, y: 430, unlockPad: 's0-k8s-worker' },
+    priya: { x: 480, y: 454, unlockPad: 's0-k8s-worker' }
   };
 
   var STAGE0_STORY_BEATS = {
     'arrival': {
-      id: 'arrival', title: 'Era 0 · Our New Base', nextPadId: 's0-git',
-      ctaLabel: 'Chalk Foundation 1', ctaAction: 'walk',
+      id: 'arrival', title: 'Era 0 · Bare Loft', nextPadId: 's0-git',
+      ctaLabel: 'Head to Foundation 1', ctaAction: 'walk',
       lines: [
-        { npc: 'maya', mood: 'calm', text: 'Okay, {player}. Look around. Bare concrete, echoing walls, zero servers. From now on, this is our base.' },
-        { npc: 'maya', mood: 'pleased', text: 'Most engineers walk into a giant black box nobody understands. Not us. We wire 5 clean Foundations from bare ground: Git, Docker, Kubernetes Control Plane, GPU Worker, and our front Gateway.' },
-        { npc: 'maya', mood: 'calm', text: 'No coding knowledge needed. Finish my brief and I will chalk Foundation 1 onto the floor for you.' }
+        { npc: 'maya', mood: 'calm', text: "Hey {player}, welcome to Kestrel AI Berlin. Right now the floor is bare—no repo, no cluster, no GPUs. We're going to stand up the whole stack from scratch." },
+        { npc: 'maya', mood: 'pleased', text: "We'll build five pieces in order: Git & Makefile, Docker + ghcr.io, Kubernetes + Cilium, an H100 worker running vLLM, and the public Gateway." },
+        { npc: 'maya', mood: 'calm', text: "First up: getting our code off a single laptop. Walk over to Foundation 1 and we'll wire up Git and origin." }
       ]
     },
     'after-s0-git': {
-      id: 'after-s0-git', title: 'Foundation 1/5 · Desk & Git Online', nextPadId: 's0-docker',
-      ctaLabel: 'Walk to Foundation 2 (Docker)', ctaAction: 'walk',
+      id: 'after-s0-git', title: 'Foundation 1/5 · Git & Origin Live', nextPadId: 's0-docker',
+      ctaLabel: 'Head to Foundation 2', ctaAction: 'walk',
       lines: [
-        { npc: 'maya', mood: 'pleased', text: 'Look at that, {player}. We have a desk, a Git notebook, and a rebuild recipe. Our base has its first living corner.' },
-        { npc: 'lukas', mood: 'calm', text: 'Lukas, security. I just walked in. Trying to run Python directly on a bare server fails cleanly. Let us pack our app inside a Docker container at Foundation 2.' }
+        { npc: 'maya', mood: 'pleased', text: "Nice—the repo is on origin/main and our Makefile rebuild target is ready." },
+        { npc: 'lukas', mood: 'calm', text: "Hey, I'm Lukas. Next problem: laptop Python environments drift from production nodes. Let's containerize the proxy with Docker at Foundation 2." }
       ]
     },
     'after-s0-docker': {
-      id: 'after-s0-docker', title: 'Foundation 2/5 · Container Running', nextPadId: 's0-k8s-cp',
-      ctaLabel: 'Walk to Foundation 3 (K8s Brain)', ctaAction: 'walk',
+      id: 'after-s0-docker', title: 'Foundation 2/5 · Image on ghcr.io', nextPadId: 's0-k8s-cp',
+      ctaLabel: 'Head to Foundation 3', ctaAction: 'walk',
       lines: [
-        { npc: 'lukas', mood: 'pleased', text: 'kestrel/proxy:v1 is packed and runs cleanly. Now it will work the same on any server.' },
-        { npc: 'maya', mood: 'calm', text: 'One box is easy. To schedule and restart containers automatically, we need the Kubernetes control tower at Foundation 3.' }
+        { npc: 'lukas', mood: 'pleased', text: "Clean build—the proxy passed /health locally and pushed to ghcr.io." },
+        { npc: 'maya', mood: 'calm', text: "An image in a registry won't restart itself at 3 a.m. Let's stand up the Kubernetes control plane and Cilium CNI at Foundation 3." }
       ]
     },
     'after-s0-k8s-cp': {
-      id: 'after-s0-k8s-cp', title: 'Foundation 3/5 · Control Tower Awake', nextPadId: 's0-k8s-worker',
+      id: 'after-s0-k8s-cp', title: 'Foundation 3/5 · Control Plane Ready', nextPadId: 's0-k8s-worker',
       ctaLabel: 'Meet Devon at Foundation 4', ctaAction: 'walk',
       lines: [
-        { npc: 'maya', mood: 'pleased', text: 'The control tower is awake. It remembers the plan, listens on port 6443, and runs the scheduler.' },
-        { npc: 'devon', mood: 'calm', text: 'Devon, ML. A tower needs a machine with real GPU silicon to lift containers. Meet me at Foundation 4 and let us join our GPU worker.' }
+        { npc: 'maya', mood: 'pleased', text: "Cilium is running and the control-plane node just flipped to Ready." },
+        { npc: 'devon', mood: 'calm', text: "Hey, I'm Devon. CPUs can't serve a 70B or 8B model at real latency—meet me at Foundation 4 to attach an H100 worker and launch vLLM." }
       ]
     },
     'after-s0-k8s-worker': {
-      id: 'after-s0-k8s-worker', title: 'Foundation 4/5 · First AI Pod Running', nextPadId: 's0-gateway',
+      id: 'after-s0-k8s-worker', title: 'Foundation 4/5 · vLLM & Proxy Up', nextPadId: 's0-gateway',
       ctaLabel: 'Meet Elena & Priya at Foundation 5', ctaAction: 'walk',
       lines: [
-        { npc: 'devon', mood: 'pleased', text: 'Our AI pod is Running on real GPU silicon, inside your Docker box, scheduled by your tower.' },
-        { npc: 'elena', mood: 'pleased', text: 'Elena, product — and Priya just arrived! Nobody can chat with the pod without a front Gateway. Let us wire Foundation 5 and run a live test.' }
+        { npc: 'devon', mood: 'pleased', text: "vLLM is running on the H100 and the proxy pod is talking to it cleanly." },
+        { npc: 'elena', mood: 'pleased', text: "Elena and Priya here. Last step: open the public Gateway route, test live SSE streaming, and verify /metrics at Foundation 5." }
       ]
     },
     'after-s0-gateway': {
-      id: 'after-s0-gateway', title: 'Era 0 Complete · Base Online', nextPadId: null,
-      ctaLabel: 'Open Kestrel AI: Enter Era 1 (+120 XP)', ctaAction: 'finish',
+      id: 'after-s0-gateway', title: 'Era 0 Complete · Stack Live', nextPadId: null,
+      ctaLabel: 'Enter Era 1 (+120 XP)', ctaAction: 'finish',
       lines: [
-        { npc: 'maya', mood: 'pleased', text: 'Look around, {player}. An hour ago this was bare concrete. Now every Foundation here is one you wired and tested yourself.' },
-        { npc: 'priya', mood: 'pleased', text: 'The whole team is here and your minimal base carries straight into our live repository. Now let us see what happens when 500 beta users hit it in Era 1!' }
+        { npc: 'maya', mood: 'pleased', text: "Look at the floor now, {player}. Git, Docker, Kubernetes, vLLM on H100, and Gateway routing—all wired by you." },
+        { npc: 'priya', mood: 'pleased', text: "Every config you wrote carries straight into Era 1 as our live repo. Ready to open the doors to beta traffic?" }
       ]
     }
   };
@@ -1167,8 +1269,18 @@
           return fail('nothing added to commit (working tree has unstaged Makefile). Run git add . first!', 'Stage your edits with git add . before committing.');
         }
       }
-      if (compId === 's0-docker' && !stNow[0] && (low.indexOf('docker ') === 0 || low.indexOf('curl') === 0)) {
-        return fail('Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Start Docker Engine first!', 'Click Start Docker Engine in the Docker App above or run dockerd.');
+      if (compId === 's0-docker' && !stNow[0]) {
+        if (/^docker\s+init\b/.test(low)) {
+          return {
+            ok: false,
+            infoOnly: true,
+            output: 'Note: "docker init" only generates starter Dockerfile templates—it does not start the Docker Engine daemon.',
+            reaction: 'Lukas: Unlike git init, Docker needs its background engine running first. Click Start Docker Engine, or run systemctl start docker (or dockerd).'
+          };
+        }
+        if (/^docker\s+(build|run|push|pull|ps|images|tag|exec|inspect|logs)\b/.test(low) || low.indexOf('curl') === 0) {
+          return fail('Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Start Docker Engine first!', 'Click Start Docker Engine or run systemctl start docker (or dockerd).');
+        }
       }
       if (compId === 's0-k8s-cp' && low.indexOf('kubectl get nodes') === 0 && !stNow[0]) {
         return fail('The connection to localhost:6443 was refused. Run kubeadm init first!', 'Bootstrap the Control Plane with kubeadm init.');
@@ -1209,7 +1321,7 @@
         matched = spec.matchIncludes.some(function (p) { return low.indexOf(p) !== -1; });
       }
       if (!matched) {
-        return fail('Unrecognized command "' + raw + '".', 'Follow the pattern "' + spec.pattern + '" (open Pattern Hint if stuck).');
+        return fail('Unrecognized command "' + raw + '".', 'Follow the pattern "' + spec.pattern + '" (click "Need a Nudge?" or "Show Command" above if stuck).');
       }
       if (compId === 's0-k8s-worker' && idx === 4) {
         var wEntry = world.academyBuild && world.academyBuild['s0-k8s-worker'];
@@ -1259,6 +1371,7 @@
     world.academyBuild = {};
     world.s0Files = {};
     world.s0ToolState = {};
+    world.s0IntroSeen = {};
     world.k8sInitStage = 0;
     world.bootcampLessons = {};
     world.stage0ActiveBeat = 'arrival';
@@ -1268,6 +1381,131 @@
     if (Array.isArray(world.missions)) {
       world.missions = world.missions.filter(function (m) { return m.scope !== 'stage0'; });
     }
+  }
+
+  function hasSeenStage0Intro(world, compId) {
+    if (!compId) return true;
+    if (world && world.s0IntroSeen && world.s0IntroSeen[compId]) return true;
+    var entry = world && world.academyBuild && world.academyBuild[compId];
+    if (entry && (entry.built || (Array.isArray(entry.steps) && entry.steps.some(Boolean)))) {
+      return true;
+    }
+    return false;
+  }
+
+  function markStage0IntroSeen(world, compId) {
+    if (!world || !compId) return;
+    if (!world.s0IntroSeen) world.s0IntroSeen = {};
+    world.s0IntroSeen[compId] = true;
+  }
+
+  function getStage0RecommendedCommand(world, compId, stepIdx) {
+    var comp = getStage0Component(compId);
+    if (!comp) return null;
+    var idx = Math.max(0, Math.min(comp.steps.length - 1, parseInt(stepIdx, 10) || 0));
+    var ts = (world && world.s0ToolState) || {};
+    var s0f = (world && world.s0Files) || {};
+
+    if (compId === 's0-git') {
+      if (idx === 0) return { cmd: 'gh repo create kestrel-ai', actionLabel: 'Create Cloud Repo', subHint: '' };
+      if (idx === 1) return { cmd: 'mkdir kestrel-ai && git init', actionLabel: 'Init Git Workspace', subHint: '' };
+      if (idx === 2) return { cmd: 'set Makefile REBUILD_CMD make-down-up', actionLabel: 'Update Makefile', subHint: '' };
+      if (idx === 3) {
+        return !ts.gitStaged
+          ? { cmd: 'git add .', actionLabel: 'Stage Edits', subHint: 'Part 1 of 2: stage your edited Makefile first' }
+          : { cmd: 'git commit -m "init base"', actionLabel: 'Commit Snapshot', subHint: 'Part 2 of 2: save the staged snapshot' };
+      }
+      return { cmd: 'git push -u origin main', actionLabel: 'Push to Cloud', subHint: '' };
+    }
+
+    if (compId === 's0-docker') {
+      if (idx === 0) return { cmd: 'dockerd', actionLabel: 'Start Docker Engine', subHint: '' };
+      if (idx === 1) {
+        var dfSpec = comp.steps[1] && comp.steps[1].interactive;
+        var dfTxt = typeof s0f['s0-docker:1'] === 'string' ? s0f['s0-docker:1'] : ((dfSpec && dfSpec.starterText) || '');
+        var dfKv = parseConfig(dfTxt);
+        return String(dfKv.FROM || dfKv.BASE_IMAGE || '').indexOf('python:3.12') === -1
+          ? { cmd: 'set Dockerfile FROM python:3.12-slim', actionLabel: 'Set Python Base', subHint: 'Part 1 of 2: choose Python 3.12 base image' }
+          : { cmd: 'set Dockerfile CMD ["uvicorn","main:app","--port","8000"]', actionLabel: 'Set Start Command', subHint: 'Part 2 of 2: tell the container how to start the app' };
+      }
+      if (idx === 2) return { cmd: 'docker build -t kestrel/proxy:v1 .', actionLabel: 'Build Docker Box', subHint: '' };
+      if (idx === 3) return { cmd: 'docker run -d -p 8000:8000 kestrel/proxy:v1', actionLabel: 'Run Locally', subHint: '' };
+      if (idx === 4) return { cmd: 'curl http://localhost:8000/health', actionLabel: 'Test /health', subHint: '' };
+      return { cmd: 'docker push ghcr.io/kestrel/proxy:v1', actionLabel: 'Push to Registry', subHint: '' };
+    }
+
+    if (compId === 's0-k8s-cp') {
+      if (idx === 0) return { cmd: 'kubeadm init', actionLabel: 'Boot Control Tower', subHint: '' };
+      if (idx === 1) return { cmd: 'cp /etc/kubernetes/admin.conf ~/.kube/config', actionLabel: 'Install Radio Key', subHint: '' };
+      if (idx === 2) return { cmd: 'kubectl get nodes', actionLabel: 'Check Node Status', subHint: '' };
+      if (idx === 3) return { cmd: 'cilium install', actionLabel: 'Wire Pod Network', subHint: '' };
+      return { cmd: 'kubectl get nodes', actionLabel: 'Confirm Ready', subHint: '' };
+    }
+
+    if (compId === 's0-k8s-worker') {
+      if (idx === 0) {
+        var vmSpec = comp.steps[0] && comp.steps[0].interactive;
+        var vmTxt = typeof s0f['s0-k8s-worker:0'] === 'string' ? s0f['s0-k8s-worker:0'] : ((vmSpec && vmSpec.starterText) || '');
+        var vmKv = parseConfig(vmTxt);
+        return vmKv.cloud_vm !== 'full-vm'
+          ? { cmd: 'set worker-vm.yaml cloud_vm full-vm', actionLabel: 'Select Full GPU VM', subHint: 'Part 1 of 2: request a dedicated Full VM so NVIDIA drivers work' }
+          : { cmd: 'nvidia-smi', actionLabel: 'Verify H100 GPU', subHint: 'Part 2 of 2: verify the H100 GPU driver is healthy' };
+      }
+      if (idx === 1) return { cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH', actionLabel: 'Join GPU Worker', subHint: '' };
+      if (idx === 2) return { cmd: 'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml', actionLabel: 'Enable GPU Plugin', subHint: '' };
+      if (idx === 3) return { cmd: 'kubectl apply -f platform/k8s/vllm-server.yaml', actionLabel: 'Start vLLM AI Brain', subHint: '' };
+      if (idx === 4) return { cmd: 'kubectl apply -f platform/k8s/deployment.yaml', actionLabel: 'Deploy Proxy Service', subHint: '' };
+      return { cmd: 'kubectl logs deploy/llm-proxy', actionLabel: 'Check Proxy Logs', subHint: '' };
+    }
+
+    if (compId === 's0-gateway') {
+      if (idx === 0) {
+        var gwSpec = comp.steps[0] && comp.steps[0].interactive;
+        var gwTxt = typeof s0f['s0-gateway:0'] === 'string' ? s0f['s0-gateway:0'] : ((gwSpec && gwSpec.starterText) || '');
+        var gwKv = parseConfig(gwTxt);
+        if (gwKv.ingress !== 'gateway-api') {
+          return { cmd: 'set gateway.yaml ingress gateway-api', actionLabel: 'Enable Gateway API', subHint: 'Part 1 of 3: enable Gateway API as the front door' };
+        }
+        if (String(gwKv.route_target || '').indexOf('proxy') === -1) {
+          return { cmd: 'set gateway.yaml route_target llm-proxy', actionLabel: 'Route to Proxy', subHint: 'Part 2 of 3: point incoming chat traffic to llm-proxy' };
+        }
+        return { cmd: 'kubectl apply -f platform/k8s/gateway.yaml', actionLabel: 'Apply Gateway', subHint: 'Part 3 of 3: apply the route live to the cluster' };
+      }
+      if (idx === 1) return { cmd: 'curl -N http://kestrel-gw/v1/chat/completions -d \'{"prompt":"Hello Kestrel!"}\'', actionLabel: 'Stream Live Chat', subHint: '' };
+      if (idx === 2) return { cmd: 'curl http://kestrel-gw/metrics', actionLabel: 'Check Speed Gauges', subHint: '' };
+      return { cmd: 'make verify', actionLabel: 'Run Final Sign-Off', subHint: '' };
+    }
+
+    var fallbackCmd = (comp.steps[idx] && comp.steps[idx].cmd) || 'help';
+    return { cmd: fallbackCmd, actionLabel: 'Run Step', subHint: '' };
+  }
+
+  function getStage0StepNextHint(world, compId, stepIdx) {
+    var comp = getStage0Component(compId);
+    if (!comp) return 'Try: ls · cat <file> · test · Tab autocomplete';
+    var idx = Math.max(0, Math.min(comp.steps.length - 1, parseInt(stepIdx, 10) || 0));
+    var step = comp.steps[idx];
+    var spec = step && step.interactive;
+    var ts = (world && world.s0ToolState) || {};
+    if (compId === 's0-git' && idx === 0) return 'Click "Create New Repo (kestrel-ai)" above, or run the GitHub CLI repo-create command.';
+    if (compId === 's0-git' && idx === 3) {
+      return !ts.gitStaged
+        ? 'Part 1 of 2: stage your Makefile first with git add, then commit.'
+        : 'Part 2 of 2: your Makefile is staged — now create your commit.';
+    }
+    if (compId === 's0-docker' && idx === 0) return 'Click Start Docker Engine, or run systemctl start docker / dockerd.';
+    if (spec && spec.type === 'file' && spec.fileName) {
+      var shortF = String(spec.fileName).split('/').pop();
+      return 'Inspect with cat ' + shortF + ', then update with set ' + shortF + ' <KEY> <VALUE>.';
+    }
+    if (spec && spec.type === 'prompt') {
+      return 'Send a live chat request (e.g. curl -N or chat Hello) through the Gateway.';
+    }
+    if (compId === 's0-git') return 'Tip: Uses a git command — click Need a Nudge? or Show Command if new to Git.';
+    if (compId === 's0-docker') return 'Tip: Uses a docker or curl command — click Need a Nudge? or Show Command for help.';
+    if (compId === 's0-k8s-cp' || compId === 's0-k8s-worker') return 'Tip: Uses kubeadm, kubectl, or cilium — click Need a Nudge? or Show Command for help.';
+    if (compId === 's0-gateway') return 'Tip: Uses curl or make — click Need a Nudge? or Show Command for help.';
+    return 'Try: ls · status · test · Tab autocomplete';
   }
 
   function getStage0FileSpecs(compId) {
@@ -1347,6 +1585,9 @@
     if (low.indexOf('mkdir ') === 0) {
       return formatStage0Result({ ok: false, infoOnly: true, output: 'Created directory: ' + raw.slice(6).trim(), reaction: '' });
     }
+    if (low === 'cd' || low.indexOf('cd ') === 0) {
+      return formatStage0Result({ ok: false, infoOnly: true, output: 'You are already inside the kestrel-ai workspace — run your next command right here!', reaction: '' });
+    }
     if (low === 'status') {
       var pr = getStage0Progress(world);
       return formatStage0Result({ ok: false, infoOnly: true, output: 'Era 0 Progress: ' + pr.builtCount + '/' + pr.totalCount + ' Foundations online.', reaction: '' });
@@ -1367,11 +1608,25 @@
       return formatStage0Result({ ok: false, infoOnly: true, output: '--- ' + matchCat.spec.fileName + ' ---\n' + curTxt, reaction: '' });
     }
 
+    if (compId === 's0-docker' && /^docker\s+init\b/.test(low)) {
+      if (!stArr[0]) {
+        return formatStage0Result({
+          ok: false, infoOnly: true,
+          output: 'Note: "docker init" only generates starter Dockerfile templates—it does not start the Docker Engine daemon.',
+          reaction: 'Lukas: Unlike git init, Docker needs its background engine running first. Click Start Docker Engine, or run systemctl start docker (or dockerd).'
+        });
+      }
+      return formatStage0Result({
+        ok: false, infoOnly: true,
+        output: 'apps/proxy/Dockerfile is already scaffolded in this repo—inspect it with "cat Dockerfile" and update FROM and CMD.',
+        reaction: 'Lukas: Your Dockerfile is already here. Run cat Dockerfile to inspect it.'
+      });
+    }
     if (compId === 's0-docker' && !stArr[0] && /^docker\s+(build|run|push|ps|images|tag)\b/.test(low)) {
       return formatStage0Result({
         ok: false,
         output: '[LIVE TEST] Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Start Docker Engine first!',
-        reaction: 'Lukas: Click Start Docker Engine in the Docker App above or run dockerd.'
+        reaction: 'Lukas: Click Start Docker Engine or run systemctl start docker (or dockerd).'
       });
     }
     if (compId === 's0-docker' && stArr[0] && low.indexOf('docker tag ') === 0) {
@@ -1530,10 +1785,40 @@
     return { ok: false, output: 'Unsupported tool action: ' + toolAction };
   }
 
+  var STAGE0_COMMANDS_BY_PAD = {
+    's0-git': [
+      'gh repo create kestrel-ai', 'mkdir kestrel-ai && git init', 'git init', 'git status',
+      'git add .', 'git commit -m "init base"', 'git push -u origin main'
+    ],
+    's0-docker': [
+      'systemctl start docker', 'dockerd', 'open -a Docker', 'docker build -t kestrel/proxy:v1 .',
+      'docker run -d -p 8000:8000 kestrel/proxy:v1',
+      'curl http://localhost:8000/health', 'docker push ghcr.io/kestrel/proxy:v1'
+    ],
+    's0-k8s-cp': [
+      'kubeadm init', 'cp /etc/kubernetes/admin.conf ~/.kube/config', 'kubectl get nodes',
+      'cilium install'
+    ],
+    's0-k8s-worker': [
+      'nvidia-smi', 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
+      'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
+      'kubectl apply -f platform/k8s/vllm-server.yaml',
+      'kubectl apply -f platform/k8s/deployment.yaml',
+      'kubectl logs deploy/llm-proxy'
+    ],
+    's0-gateway': [
+      'kubectl apply -f platform/k8s/gateway.yaml',
+      'curl -N http://kestrel-gw/v1/chat/completions -d \'{"prompt":"Hello"}\'',
+      'curl http://kestrel-gw/metrics', 'make verify'
+    ]
+  };
+
   function getStage0CompletionContext(world, compId) {
     var specs = getStage0FileSpecs(compId);
     var fileNames = specs.map(function (s) { return s.spec.fileName.split('/').pop(); });
     var uniqFiles = fileNames.filter(function (v, i) { return fileNames.indexOf(v) === i; });
+    var baseCmds = ['help', 'ls', 'pwd', 'cat', 'set', 'echo', 'test', 'clear'];
+    var padCmds = STAGE0_COMMANDS_BY_PAD[compId] || [];
     return {
       files: uniqFiles,
       resolveFileText: function (fToken) {
@@ -1541,21 +1826,7 @@
         if (!resolved) return '';
         return (world && world.s0Files && world.s0Files[resolved.key]) || resolved.spec.starterText || '';
       },
-      commands: [
-        'help', 'ls', 'pwd', 'cat', 'set', 'echo', 'test', 'clear',
-        'gh repo create kestrel-ai', 'mkdir kestrel-ai && git init', 'git init', 'git status',
-        'git add .', 'git commit -m "init base"', 'git push -u origin main',
-        'dockerd', 'docker build -t kestrel/proxy:v1 .', 'docker run -d -p 8000:8000 kestrel/proxy:v1',
-        'curl http://localhost:8000/health', 'docker push ghcr.io/kestrel/proxy:v1',
-        'kubeadm init', 'cp /etc/kubernetes/admin.conf ~/.kube/config', 'kubectl get nodes',
-        'cilium install', 'nvidia-smi', 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
-        'kubectl apply -f platform/k8s/nvidia-device-plugin.yaml',
-        'kubectl apply -f platform/k8s/vllm-server.yaml',
-        'kubectl apply -f platform/k8s/deployment.yaml',
-        'kubectl logs deploy/llm-proxy', 'kubectl apply -f platform/k8s/gateway.yaml',
-        'curl -N http://kestrel-gw/v1/chat/completions -d \'{"prompt":"Hello"}\'',
-        'curl http://kestrel-gw/metrics', 'make verify'
-      ]
+      commands: padCmds.concat(baseCmds)
     };
   }
 
@@ -1581,9 +1852,22 @@
     initStage0Step: initStage0Step,
     evaluateStage0Interaction: evaluateStage0Interaction,
     resetStage0Build: resetStage0Build,
+    hasSeenStage0Intro: hasSeenStage0Intro,
+    markStage0IntroSeen: markStage0IntroSeen,
+    getStage0RecommendedCommand: getStage0RecommendedCommand,
+    getStage0StepNextHint: getStage0StepNextHint,
+    getStage0FileSpecs: getStage0FileSpecs,
     ERA_INTEGRATION: ERA_INTEGRATION,
     getIntegrationForEra: getIntegrationForEra,
     getEraQuestStatus: getEraQuestStatus,
+    getDeployNextStep: function (world, preferredFile) {
+      var sim = getWorldSim();
+      return sim && sim.getDeployNextStep ? sim.getDeployNextStep(world, preferredFile) : null;
+    },
+    getNextActionForIssue: function (world, issue) {
+      var sim = getWorldSim();
+      return sim && sim.getNextActionForIssue ? sim.getNextActionForIssue(world, issue) : null;
+    },
     getGuidedFix: function (issueId) {
       var sim = getWorldSim();
       return sim && sim.getGuidedFix ? sim.getGuidedFix(issueId) : null;

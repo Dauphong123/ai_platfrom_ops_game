@@ -141,11 +141,11 @@
       ctx.fill();
 
       ctx.fillStyle = '#f0ede6';
-      ctx.font = '600 11px Archivo, sans-serif';
+      ctx.font = "600 11px 'IBM Plex Sans', sans-serif";
       ctx.fillText(n.title, n.x + 21, n.y + 18);
 
       ctx.fillStyle = '#9aa6ba';
-      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.font = "10px 'IBM Plex Mono', monospace";
       ctx.fillText(st === 'err' ? 'FAULT/CRIT' : st === 'warn' ? 'DEBT/WARN' : 'NOMINAL', n.x + 10, n.y + 36);
     });
   }

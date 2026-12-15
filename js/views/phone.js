@@ -211,7 +211,8 @@
     if (!host) return;
     var st = AIPE.State.get();
     var world = st.world;
-    if (!world || !world.started) {
+    var onTitle = AIPE.WorldView && AIPE.WorldView.isOnTitle && AIPE.WorldView.isOnTitle();
+    if (!world || !world.started || onTitle) {
       phoneUi.wasOpen = false;
       phoneUi.lastRenderedTab = null;
       phoneUi.lastClosedHtml = '';

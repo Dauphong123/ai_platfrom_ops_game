@@ -49,6 +49,21 @@
         'Build & push any Dockerfile fix and bump the digest in platform/k8s/deployment.yaml, then visit Maya or Boardroom to ship Era 1.'
       ],
       targetSummary: 'Zero EMFILE/SIGTERM Crashes · Reproducible Lab · Billing Guarded',
+      chapterIntro: {
+        headline: 'Harden the proxy before real beta traffic hits',
+        whatChanged: "Our Era 0 base is live and the first beta users are connecting. A few day-1 Linux and container defaults—shell PID 1, a 1024 FD cap, and running as root—will drop active streams under load.",
+        newPieces: [
+          { name: 'PID 1 & Graceful Shutdown', everyday: 'Clean shutdowns', plain: 'Run uvicorn directly as PID 1 (exec form) so SIGTERM drains active SSE streams instead of cutting them mid-response.' },
+          { name: 'File Descriptors (ulimit -n)', everyday: 'Higher socket limit', plain: 'Linux defaults to 1024 open files per process; raising the soft limit prevents EMFILE crashes when hundreds of streams stay open.' },
+          { name: 'Non-Root & Billing Guard', everyday: 'Least privilege & cost cap', plain: 'Drop root inside the container, pin the base image by SHA256 digest, and set a cloud billing alert before renting GPUs.' }
+        ],
+        flowChain: ['Era 0 Base Live', 'Harden Linux & Container', 'Rebuild & Ship Era 1'],
+        firstLook: 'Open the Desk shell and run status or cat Makefile / apps/proxy/Dockerfile to see what needs fixing.',
+        arrivalLines: [
+          { npc: 'maya', mood: 'pleased', text: 'Welcome to the live floor, {player}. Our Era 0 stack is up and our first beta users are connecting.' },
+          { npc: 'maya', mood: 'calm', text: 'Before we scale, let us fix a few day-1 Linux and container traps—PID 1 signals, file descriptor limits, and billing guards. Meet me at the Desk.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         files: {
@@ -75,6 +90,21 @@
         'Watch your Error Budget and Rack Topology, then visit Maya or Boardroom to ship Era 2.'
       ],
       targetSummary: 'TTFT <= 450ms · Zero 502s · 100% GitOps Parity · Terraform Clean',
+      chapterIntro: {
+        headline: '500 beta users are hitting Kubernetes and Terraform',
+        whatChanged: "The proxy container is solid, and now 500 beta users are hitting the cluster. Without real startup probes, preStop drains, and GitOps sync, every rollout drops requests with 502s.",
+        newPieces: [
+          { name: 'Probes, Drains & PDB', everyday: 'Zero-drop rollouts', plain: 'Give pods enough startupProbe time to load, sleep in preStop before SIGTERM, and enforce a PodDisruptionBudget during upgrades.' },
+          { name: 'CPU Cgroups & KEDA Scaling', everyday: 'Queue-based autoscaling', plain: 'Match container CPU limits to your worker count so CFS throttling does not spike latency, and autoscale with KEDA on in-flight requests.' },
+          { name: 'Cilium, Argo CD & Terraform', everyday: 'Isolation, GitOps & IaC', plain: 'Default-deny pod traffic with Cilium, reconcile manifests from Git via Argo CD, and keep cloud infra declared in Terraform.' }
+        ],
+        flowChain: ['500 Beta Users', 'Probes + Scaling + GitOps', 'Zero-Drop Production'],
+        firstLook: 'Inspect platform/k8s/deployment.yaml and platform/terraform/main.tf from the Desk shell, and keep an eye on the Rack topology.',
+        arrivalLines: [
+          { npc: 'maya', mood: 'calm', text: '500 beta users are hitting the cluster now, {player}—and every deploy is dropping requests with 502s.' },
+          { npc: 'lukas', mood: 'calm', text: 'Let us wire real startup probes, preStop drains, KEDA autoscaling, Cilium isolation, Argo CD GitOps, and Terraform so rollouts stop breaking live chats.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         // CPU limit 4 + workers 2 clears e1-cgroup; leaves optional hardening open for later faults.
@@ -108,6 +138,21 @@
         'Watch for recurring Era 1–2/GPU faults—check nvidia-smi, dcgmi dmon, and the Whiteboard sticky notes.'
       ],
       targetSummary: 'TTFT <= 750ms · ITL <= 48ms · Cold Start <= 40s · Hardware MIG Isolated',
+      chapterIntro: {
+        headline: 'H100 and L4 GPU racks are now on the cluster',
+        whatChanged: "We just bolted 24 GB L4 and 80 GB H100 racks onto the live Era 2 cluster. Now we need to size VRAM and KV cache on paper, isolate multi-tenant GPUs cleanly, and bring down TTFT and cold starts.",
+        newPieces: [
+          { name: 'VRAM & KV Cache Math', everyday: 'Memory capacity sizing', plain: 'Model weights sit permanently in VRAM while each active session consumes KV cache; INT4 weights and FP8 KV cache fit far more concurrent users.' },
+          { name: 'MIG Isolation & XID 79', everyday: 'Hardware fault isolation', plain: 'Partition H100s with hardware MIG slices instead of time-slicing tenants, and auto-taint any GPU that throws an XID 79 bus error.' },
+          { name: 'llm-d KV Routing & ModelCar', everyday: 'Prefix cache & fast boot', plain: 'Route repeat prefixes to the worker that already holds their KV cache, and stream weights via ModelCar to keep cold starts under 40s.' }
+        ],
+        flowChain: ['GPU Racks Online', 'Size VRAM + Isolate MIG', 'Fast Low-Latency vLLM'],
+        firstLook: 'Run nvidia-smi and dcgmi dmon in the Desk shell, then check platform/gpu/fleet.yaml and the Whiteboard sticky notes.',
+        arrivalLines: [
+          { npc: 'devon', mood: 'pleased', text: 'Big milestone, {player}—we just bolted 24 GB L4 and 80 GB H100 racks onto the cluster.' },
+          { npc: 'devon', mood: 'calm', text: 'GPUs are expensive and unforgiving: let us size VRAM and KV cache, isolate tenants with MIG, handle XID 79 faults, and cut vLLM cold starts.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         // GPU-2 is never cordoned, so the XID 79 fault can still return.
@@ -150,6 +195,21 @@
         'All earlier Era 1–3 layers stay live and can fail if stressed!'
       ],
       targetSummary: '0 Training Deadlocks · Atomic 54m Checkpoints · Template Parity Locked',
+      chapterIntro: {
+        headline: 'Sharing the GPU aisle with distributed LoRA training',
+        whatChanged: "I'm launching distributed LoRA fine-tuning jobs on the same GPU aisle serving live beta traffic. Best-effort scheduling deadlocks NCCL, spot pre-emptions wipe progress, and template skew breaks serving.",
+        newPieces: [
+          { name: 'Kueue Gang Scheduling', everyday: 'All-or-nothing GPU alloc', plain: 'Distributed training requires all GPUs at once—holding partial GPUs while waiting for the rest deadlocks the entire queue.' },
+          { name: 'QLoRA & Young Checkpoints', everyday: 'Spot-safe checkpointing', plain: "Train compact LoRA adapters with FSDP + QLoRA, and write atomic checkpoints on Young's ~54-minute cadence so spot reclaims never corrupt state." },
+          { name: 'MLflow Chat Template Pin', everyday: 'Tokenizer parity', plain: 'Pin the exact chat_template SHA from training in MLflow so vLLM never emits garbled tokens or misses stop markers.' }
+        ],
+        flowChain: ['Shared GPU Aisle', 'Gang Schedule + Atomic Saves', 'Clean Tuned Model'],
+        firstLook: 'Run kubectl get workloads and mlflow inspect in the Desk shell, then open platform/train/kueue-mlflow.yaml.',
+        arrivalLines: [
+          { npc: 'devon', mood: 'calm', text: 'We are launching shared LoRA fine-tuning jobs on the same GPU aisle that serves live beta chat, {player}.' },
+          { npc: 'devon', mood: 'calm', text: 'Let us configure Kueue gang scheduling to avoid deadlocks, Young ~54m atomic checkpoints for spot reclaims, and MLflow template pins.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         // Young checkpointing left at defaults, so the spot-preemption fault can still return.
@@ -186,6 +246,21 @@
         'All earlier Era 1–4 layers stay live and can fail if stressed!'
       ],
       targetSummary: 'TTFT <= 900ms (inc. rails) · >= 686 Paired Eval · MCP Capped · Hybrid RAG',
+      chapterIntro: {
+        headline: '30 product teams, MCP agents, and hybrid RAG',
+        whatChanged: "I just onboarded 30 product teams onto our shared AI Gateway with tool-calling MCP agents and company-wide RAG. Unbounded agent loops, full-buffer rails, and uncalibrated evals break fast at this scale.",
+        newPieces: [
+          { name: 'AI Gateway & Paired Evals', everyday: 'Async metering & CI gates', plain: 'Buffer usage writes asynchronously so threads never block, and gate prompt changes with ~690 paired eval cases calibrated against human labels.' },
+          { name: 'Streaming Rails & OTel Traces', everyday: 'Low-latency safety & tracing', plain: 'Evaluate output guardrails in fast 400ms chunks to protect TTFT, and propagate W3C traceparent headers across every hop.' },
+          { name: 'MCP Guardrails & Hybrid RAG', everyday: 'Scoped tools & tenant ACLs', plain: 'Bound agent step counts with per-user OAuth scopes and human approval on risky tools, and pair BM25 + vector search with pre-filtered tenant ACLs.' }
+        ],
+        flowChain: ['30 Teams + Agents', 'Gateway + Evals + Hybrid RAG', 'Safe Multi-Team AI'],
+        firstLook: 'Check platform/llmops/gateway.yaml and platform/rag/retrieval.yaml in the Desk shell, and ask Elena or Lukas if any rule is unfamiliar.',
+        arrivalLines: [
+          { npc: 'elena', mood: 'pleased', text: '30 product teams just joined our shared AI Gateway, {player}—with tool-calling MCP agents and company-wide RAG search.' },
+          { npc: 'lukas', mood: 'calm', text: 'At this scale we need paired CI eval gates, fast 400ms streaming guardrails, scoped MCP permissions, OTel traces, and tenant-safe hybrid RAG.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         files: {
@@ -248,6 +323,21 @@
         'Watch your Phone closely—any unfixed earlier tech debt compounds Spend and Audit Risk fast.'
       ],
       targetSummary: 'Monthly <= 18,000 EUR · Security 100 · EU AI Act >= 6m Logs · Correct Burn Rules',
+      chapterIntro: {
+        headline: 'A 34,560 EUR/mo GPU bill and EU AI Act auditors',
+        whatChanged: "Priya flagged a 34,560 EUR/mo run rate from idle overnight GPUs, and external EU AI Act auditors are reviewing our high-risk gateway traffic. We need FinOps controls, multi-window burn alerts, signed weights, and 6-month audit logs.",
+        newPieces: [
+          { name: 'OpenCost & Night Scaling', everyday: 'Idle GPU scale-down', plain: 'Attribute spend by namespace and scale down idle overnight replicas instead of burning 34k EUR/mo on empty shifts.' },
+          { name: 'Multi-Window SRE Burn Alerts', everyday: 'Signal-to-noise paging', plain: 'Page on-call only when error budget burns fast across both short and long windows (14.4x/6x); route slow leaks (3x/1x) to tickets.' },
+          { name: 'Supply Chain & EU AI Act', everyday: 'Signed weights & 6m logs', plain: 'Reject executable pickle weights in favor of safetensors, enforce Cosign signatures via Kyverno, and retain >= 6 months of Annex III audit logs.' }
+        ],
+        flowChain: ['High Bill + Audit', 'FinOps + Burn Rules + Compliance', 'Enterprise-Ready Platform'],
+        firstLook: 'Run kubectl cost namespace and audit-log query in the Desk shell, then inspect platform/ops/governance.yaml.',
+        arrivalLines: [
+          { npc: 'priya', mood: 'urgent', text: 'Heads up, {player}—our overnight GPU bill just hit 34,560 EUR/mo, and external EU AI Act auditors are reviewing our logs.' },
+          { npc: 'lukas', mood: 'calm', text: 'Let us wire OpenCost night scaling, multi-window SRE burn alerts, safetensors with Cosign signing, and 6-month high-risk audit retention.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         // Cilium default-deny left undone, so the pickle-weight fault can still return.
@@ -293,6 +383,21 @@
         'Then verify 70B @ 500 concurrent users (16 H100s) and run make rebuild-fresh before meeting the Board.'
       ],
       targetSummary: '0% ECONNRESET · Evidence Intact · 16 H100 Sizing · Fresh Rebuild Verified',
+      chapterIntro: {
+        headline: '03:14 UTC SEV-1: 0.9% ECONNRESET & Staff Board',
+        whatChanged: "A SEV-1 alert just fired at 03:14 UTC: 0.9% of gateway requests are failing with ECONNRESET. Capture tcpdump and OTel evidence BEFORE restarting any pod, fix the keepalive race, and defend our 70B @ 500 sizing.",
+        newPieces: [
+          { name: 'Evidence-First 6-Step Triage', everyday: 'Preserve forensic state', plain: 'Restarting pods wipes socket state—always capture tcpdump and inspect logs before mutating the cluster.' },
+          { name: 'Keepalive Timeout Race', everyday: 'Pool timeout ordering', plain: 'When the Gateway holds idle connections longer than Uvicorn (30s vs 5s), new requests hit half-closed sockets; keep Gateway idle strictly below Uvicorn (4s < 5s).' },
+          { name: '70B @ 500 Staff Defense', everyday: 'Capacity & clean rebuild', plain: 'Verify the 16-H100 sizing math for 500 concurrent users and prove the repo bootstraps cleanly with make rebuild-fresh.' }
+        ],
+        flowChain: ['03:14 SEV-1 Alert', 'Capture Evidence + Fix Race', 'Staff Board Sign-Off'],
+        firstLook: 'Run tcpdump FIRST in the Desk shell to capture packet evidence, then inspect platform/gateway/timeouts.yaml.',
+        arrivalLines: [
+          { npc: 'maya', mood: 'urgent', text: '03:14 UTC page, {player}: 0.9% of live gateway traffic is failing randomly with ECONNRESET.' },
+          { npc: 'maya', mood: 'calm', text: 'Rule number one: capture tcpdump evidence before restarting anything, fix the keepalive timeout race, verify 70B at 500 sizing, and meet the Staff Board.' }
+        ]
+      },
       // Canonical Stack delta (ADR-0009): key patches applied on top of the previous Era's Canonical Stack.
       canonicalStack: {
         files: {
@@ -746,11 +851,11 @@
   };
 
   var WORLD_STATIONS = [
-    { id: 'desk', label: 'DESK', sub: 'Shell & Git Repo', phoneName: 'Desk (Shell & Repo)', icon: 'terminal', overlayTitle: 'alex@kestrel:~/repo', x: 75, y: 118, w: 175, h: 108, standX: 205, standY: 268 },
-    { id: 'rack', label: 'GPU SERVER AISLE', sub: 'Live Topology & Nodes', phoneName: 'GPU Server Aisle (Topology)', icon: 'cpu', overlayTitle: 'GPU Server Aisle — Live Animated Topology', x: 345, y: 62, w: 270, h: 132, standX: 480, standY: 232 },
-    { id: 'whiteboard', label: 'GLASS WHITEBOARD', sub: 'Formulas & 45m Design', phoneName: 'Glass Whiteboard (Math)', icon: 'calculator', overlayTitle: 'Glass Whiteboard — Formulas, Blueprints & Simulators', x: 355, y: 274, w: 230, h: 94, standX: 470, standY: 400 },
-    { id: 'warroom', label: 'SEV-1 WAR ROOM', sub: 'Incident Labs & Chaos Drills', phoneName: 'SEV-1 War Room (Drills)', icon: 'pager', overlayTitle: 'SEV-1 War Room — Incident Labs & Fault Containment', x: 58, y: 318, w: 195, h: 112, standX: 282, standY: 368 },
-    { id: 'boardroom', label: 'BOARDROOM', sub: 'Era Sign-Off & Staff', phoneName: 'Boardroom (Ship Era)', icon: 'layers', overlayTitle: 'Boardroom — Era Sign-Off & Career Review', x: 702, y: 262, w: 205, h: 126, standX: 665, standY: 328 }
+    { id: 'desk', label: 'DESK', sub: 'Shell & Git Repo', phoneName: 'Desk (Shell & Repo)', icon: 'terminal', overlayTitle: 'alex@kestrel:~/repo', x: 36, y: 124, w: 206, h: 146, standX: 266, standY: 252, floorBox: { x: 36, y: 126, w: 206, h: 146 } },
+    { id: 'rack', label: 'GPU SERVER AISLE', sub: 'Live Topology & Nodes', phoneName: 'GPU Server Aisle (Topology)', icon: 'cpu', overlayTitle: 'GPU Server Aisle — Live Animated Topology', x: 330, y: 74, w: 300, h: 128, standX: 480, standY: 224, floorBox: { x: 326, y: 126, w: 308, h: 78 } },
+    { id: 'whiteboard', label: 'GLASS WHITEBOARD', sub: 'Formulas & 45m Design', phoneName: 'Glass Whiteboard (Math)', icon: 'calculator', overlayTitle: 'Glass Whiteboard — Formulas, Blueprints & Simulators', x: 526, y: 248, w: 100, h: 82, standX: 576, standY: 362, floorBox: { x: 524, y: 298, w: 104, h: 36 } },
+    { id: 'warroom', label: 'SEV-1 WAR ROOM', sub: 'Incident Labs & Chaos Drills', phoneName: 'SEV-1 War Room (Drills)', icon: 'pager', overlayTitle: 'SEV-1 War Room — Incident Labs & Fault Containment', x: 14, y: 350, w: 252, h: 206, standX: 296, standY: 424, floorBox: { x: 16, y: 422, w: 240, h: 134 } },
+    { id: 'boardroom', label: 'BOARDROOM', sub: 'Era Sign-Off & Staff', phoneName: 'Boardroom (Ship Era)', icon: 'layers', overlayTitle: 'Boardroom — Era Sign-Off & Career Review', x: 688, y: 320, w: 214, h: 152, standX: 658, standY: 396, floorBox: { x: 688, y: 320, w: 214, h: 152 } }
   ];
 
   AIPE.WORLD_STATIONS = WORLD_STATIONS;

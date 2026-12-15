@@ -14,6 +14,21 @@
     return typeof document !== 'undefined' ? document.getElementById(id) : null;
   }
 
+  function renderStationRoleBanner(title, body, eraNum) {
+    var eNum = parseInt(eraNum, 10) || 1;
+    var eras = AIPE.WORLD_ERAS || [];
+    var hasBrief = !!(eras[eNum] && eras[eNum].chapterIntro);
+    return (
+      '<div class="station-role-banner mb-12">' +
+      '<div class="station-role-copy">' +
+      '<strong>' + esc(title) + '</strong>' +
+      '<div class="muted">' + esc(body) + '</div>' +
+      '</div>' +
+      (hasBrief ? '<button type="button" class="btn btn-ghost btn-xs" data-action="world-era-open-brief">Era ' + eNum + ' briefing</button>' : '') +
+      '</div>'
+    );
+  }
+
   function renderRack(world) {
     var sel = AIPE.WorldTopology ? AIPE.WorldTopology.getSelectedNode() : 'proxy';
     var visible = AIPE.WorldTopology ? AIPE.WorldTopology.getVisibleNodes(world.eraIdx || 0) : [];
@@ -21,6 +36,11 @@
     var m = world.metrics || {};
 
     return (
+      renderStationRoleBanner(
+        'Live Cluster Map (Server Rack)',
+        'Watch live traffic flow across your Gateway, Proxy, and GPUs. Click any box below to inspect why it is healthy or overloaded.',
+        world.eraIdx || 1
+      ) +
       '<div class="summary-top">' +
       '<span class="pill mono">TTFT: ' + m.ttftMs + 'ms | ITL: ' + m.itlMs + 'ms</span>' +
       '<span class="pill mono">Throughput: ' + m.rps + ' req/s | Err: ' + m.errorRatePct + '%</span>' +
@@ -42,6 +62,11 @@
     var qst = ctx.getQuestStatus(world);
     var notes = (AIPE.WHITEBOARD_NOTES || [])[Math.max(0, (world.eraIdx || 0) - 1)] || (AIPE.WHITEBOARD_NOTES || [])[0] || []; // notes start at Era 1
     return (
+      renderStationRoleBanner(
+        'Blueprints & Capacity Math (Whiteboard)',
+        'Practice architecture diagrams (-10% cloud spend) and capacity formulas (+3% Error Budget) safely without breaking live traffic.',
+        world.eraIdx || 1
+      ) +
       '<div class="station-quest-grid mb-12">' +
       '<div class="station-quest-card">' +
       '<div class="summary-top"><strong>Integrated Era Blueprint: ' + esc(qst.spec.blueprintTitle) + '</strong>' +
@@ -92,6 +117,11 @@
     }).join('');
 
     return (
+      renderStationRoleBanner(
+        'Incident Response & Drills (War Room)',
+        'Diagnose live chaos faults, lift SEV-1 lockdowns after fixing critical issues, or run Incident Labs (+15% Error Budget).',
+        world.eraIdx || 1
+      ) +
       '<div class="summary-top">' +
       '<span class="pill mono">Error Budget: ' + st.errorBudget.toFixed(1) + '%</span>' +
       '<span class="pill ' + (m.burnRate >= 6 ? 'pill-err' : 'pill-ok') + ' mono">Burn Rate: ' + m.burnRate + 'x</span>' +
@@ -146,6 +176,11 @@
     }
 
     return (
+      renderStationRoleBanner(
+        'Era ' + (world.eraIdx || 1) + ' Sign-Off & Promotion (Boardroom)',
+        'When your live checks are green, present your work here to ship this Era cleanly and unlock the next Era of Kestrel AI.',
+        world.eraIdx || 1
+      ) +
       '<p class="muted">Ship cleanly for maximum career rank, or strengthen this Era across all integrated rooms before sign-off.</p>' +
       '<div class="station-quest-grid mt-12">' +
       '<div class="station-quest-card"><div class="summary-top"><strong>Whiteboard Blueprint</strong><span class="pill ' + (qst.blueprintDone ? 'pill-ok' : 'pill-muted') + ' mono">' + (qst.blueprintDone ? 'APPROVED' : 'OPEN') + '</span></div>' +
@@ -418,6 +453,9 @@
           AIPE.toast('Promoted to ' + AIPE.State.getCareerTitle(), 'accent');
         }
         AIPE.WorldSim.setActiveStation(world, shipRes.endingId ? 'boardroom' : null);
+        if (!shipRes.endingId && AIPE.WorldView && AIPE.WorldView.triggerEraArrivalBeat) {
+          AIPE.WorldView.triggerEraArrivalBeat(world);
+        }
         if (AIPE.App && AIPE.App.syncFloorViews) AIPE.App.syncFloorViews({ save: false });
         else { ctx.renderStationOnly(); AIPE.PhoneView && AIPE.PhoneView.render(); }
       } else {
@@ -427,6 +465,8 @@
       return true;
     }
     if (action === 'world-goto-issue') {
+      var targetIssue = el ? (el.getAttribute('data-issue') || '') : '';
+      if (targetIssue && ctx && ctx.selectIssue) ctx.selectIssue(targetIssue);
       var targetFile = el ? (el.getAttribute('data-file') || '') : '';
       var targetStation = (el && el.getAttribute('data-station')) || (targetFile ? 'desk' : 'boardroom');
       ctx.walkToTarget(targetStation);
