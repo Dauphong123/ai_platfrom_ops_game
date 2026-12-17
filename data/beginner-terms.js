@@ -1,0 +1,77 @@
+(function (root) {
+  'use strict';
+  var AIPE = (root.AIPE = root.AIPE || {});
+
+  // F25 beginner dictionary: the one shared source of plain-words definitions for the
+  // technical words underlined in Primers and the Era 0 Mission Panel (see js/beginner-terms.js).
+  // `word` is how the definition card titles it; `aliases` are other spellings that link to it.
+  var BEGINNER_TERMS = [
+    { id: 'terminal', word: 'terminal', aliases: ['shell', 'command line'],
+      plain: 'A window where you control the computer by typing commands instead of clicking. You type, press Enter, and it answers in text.' },
+    { id: 'command', word: 'command', aliases: ['commands'],
+      plain: 'One short typed instruction for the computer, like ls (list files) or cd (change folder). You press Enter to run it.' },
+    { id: 'folder', word: 'folder', aliases: ['folders', 'directory', 'directories'],
+      plain: 'A container for files, like a drawer. Folders can hold files and other folders inside them.' },
+    { id: 'path', word: 'path', aliases: ['paths'],
+      plain: 'The address of a file or folder, for example /home/you/kestrel/README.txt. Each slash is one step deeper.' },
+    { id: 'yaml', word: 'YAML',
+      plain: 'A simple text format for settings files. Each line is a name, a colon and a value, and indentation (spaces at the start) shows what belongs to what.' },
+    { id: 'config', word: 'config file', aliases: ['config files', 'configuration'],
+      plain: 'A text file full of settings that tells a program how to behave, so you change behaviour by editing text instead of code.' },
+    { id: 'git', word: 'Git',
+      plain: 'A tool that remembers every saved version of your project, so you can see who changed what and go back if something breaks.' },
+    { id: 'repository', word: 'repository', aliases: ['repo', 'repos', 'repositories'],
+      plain: 'A project folder that Git is tracking, together with its full history of saved versions.' },
+    { id: 'commit', word: 'commit', aliases: ['commits'],
+      plain: 'One saved snapshot of your project in Git, with a short message saying what changed.' },
+    { id: 'push', word: 'push',
+      plain: 'Uploading your new commits from your computer to the shared copy online, so teammates can get them.' },
+    { id: 'remote', word: 'remote', aliases: ['origin'],
+      plain: 'The shared online copy of a repository (often called origin) that everyone pushes to and pulls from.' },
+    { id: 'makefile', word: 'Makefile',
+      plain: 'A file of named shortcuts, so a long list of commands can be run by typing one short word like make up.' },
+    { id: 'container', word: 'container', aliases: ['containers'],
+      plain: 'A program packed in a sealed box together with everything it needs, so it runs the same on any computer.' },
+    { id: 'image', word: 'image', aliases: ['images'],
+      plain: 'The frozen recipe-box a container is started from. You build an image once and can start many containers from it.' },
+    { id: 'dockerfile', word: 'Dockerfile',
+      plain: 'The written recipe that says how to build an image: which base to start from, which files to copy in and which command to run.' },
+    { id: 'docker', word: 'Docker',
+      plain: 'The most common tool for building images and running containers on one computer.' },
+    { id: 'registry', word: 'registry',
+      plain: 'An online shelf where images are stored, so other machines can download (pull) them.' },
+    { id: 'kubernetes', word: 'Kubernetes', aliases: ['k8s'],
+      plain: 'A system that runs containers across many computers for you, restarts them when they crash and keeps the number you asked for.' },
+    { id: 'cluster', word: 'cluster', aliases: ['clusters'],
+      plain: 'A group of computers that Kubernetes manages together as if they were one big machine.' },
+    { id: 'control-plane', word: 'control plane',
+      plain: 'The brain of a Kubernetes cluster: it stores what you asked for and decides which computer runs what.' },
+    { id: 'node', word: 'node', aliases: ['nodes', 'worker node', 'worker nodes'],
+      plain: 'One computer inside a Kubernetes cluster. Worker nodes are the ones that actually run your containers.' },
+    { id: 'pod', word: 'pod', aliases: ['pods'],
+      plain: 'The smallest thing Kubernetes runs: one or a few containers that live and die together.' },
+    { id: 'deployment', word: 'Deployment', aliases: ['deployments'],
+      plain: 'A Kubernetes instruction that says which image to run and how many copies (replicas) to keep alive.' },
+    { id: 'replicas', word: 'replicas', aliases: ['replica'],
+      plain: 'The number of identical copies of a pod Kubernetes keeps running, so one crash does not take the service down.' },
+    { id: 'gpu', word: 'GPU', aliases: ['GPUs'],
+      plain: 'A graphics chip with thousands of small calculators working at once. AI models need it because answering is billions of small multiplications.' },
+    { id: 'driver', word: 'driver', aliases: ['drivers'],
+      plain: 'Software that lets the computer talk to a piece of hardware, such as a GPU.' },
+    { id: 'device-plugin', word: 'device plugin',
+      plain: 'A small helper that tells Kubernetes how many GPUs each node has, so GPU work is placed on the right computer.' },
+    { id: 'model', word: 'model', aliases: ['models', 'LLM', 'LLMs'],
+      plain: 'The trained AI itself: a very large file of numbers that turns your text into an answer.' },
+    { id: 'vllm', word: 'vLLM',
+      plain: 'A program that loads a model onto a GPU and answers requests quickly, many at the same time.' },
+    { id: 'gateway', word: 'gateway',
+      plain: 'The front door for requests: every request arrives here first and is checked and forwarded to the right model.' },
+    { id: 'api', word: 'API', aliases: ['APIs'],
+      plain: 'An agreed way for one program to ask another for something, like a menu of requests it will answer.' },
+    { id: 'server', word: 'server', aliases: ['servers'],
+      plain: 'A computer (or program) that waits for requests and answers them, usually without a screen or keyboard.' }
+  ];
+
+  AIPE.BEGINNER_TERMS = BEGINNER_TERMS;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { BEGINNER_TERMS: BEGINNER_TERMS };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

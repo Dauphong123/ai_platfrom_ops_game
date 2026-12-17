@@ -455,6 +455,13 @@
         }
       }
 
+      // F25: a click on an underlined dictionary word shows or hides its plain-words definition.
+      var termBtn = e.target.closest('[data-term-id]');
+      if (termBtn && AIPE.BeginnerTerms) {
+        AIPE.BeginnerTerms.toggleDefinition(termBtn);
+        return;
+      }
+
       var toolBtn = e.target.closest('[data-tool-btn]');
       if (toolBtn) {
         AIPE.Sound && AIPE.Sound.click();

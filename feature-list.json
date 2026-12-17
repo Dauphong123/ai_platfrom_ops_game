@@ -2357,9 +2357,22 @@
         {
           "n": 2,
           "title": "Beginner dictionary and term underlining",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 2: the beginner dictionary defines every basic word the Primers teach, in plain words",
+            "F25 step 2: linkify underlines the first mention of each known word and leaves markup and code alone",
+            "F25 step 2: the Era 0 Mission Panel underlines dictionary words and the app opens their definitions"
+          ],
+          "commit": null,
+          "date": "2026-12-17",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 217 checks)"
+            ],
+            "why_sufficient": "Two new scripts added to index.html and a shared click handler in app.js; the VM boot check covers load order, so the full suite ran.",
+            "result": "217 passed, 0 failed"
+          }
         },
         {
           "n": 3,

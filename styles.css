@@ -8691,3 +8691,39 @@ html[data-theme='light'] .term-file-preview {
     max-height: 300px;
   }
 }
+
+/* F25: beginner dictionary words (clickable underline + plain-words definition card) */
+.term-link {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.term-link:hover,
+.term-link[aria-expanded='true'] {
+  color: var(--accent);
+}
+.term-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.term-def {
+  display: block;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}

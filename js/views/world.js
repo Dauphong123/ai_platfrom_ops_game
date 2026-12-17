@@ -1662,6 +1662,11 @@
         if (nowIdx === -1 && comp) nowIdx = comp.steps.length - 1;
         var nowStep = comp && comp.steps[nowIdx];
         var nowSpec = nowStep && nowStep.interactive;
+        // F25: underline beginner-dictionary words once per panel render.
+        var termSeen = {};
+        var lk = function (text) {
+          return AIPE.BeginnerTerms ? AIPE.BeginnerTerms.linkify(esc(text), termSeen) : esc(text);
+        };
         var npcMeta = AIPE.WorldNpcs ? AIPE.WorldNpcs.getStoryNpcMeta(activeM.givenBy || 'maya') : { name: 'Maya' };
         var giver = npcMeta.name.split(' ')[0];
         var hintKey = fId + ':' + nowIdx;
@@ -1691,7 +1696,7 @@
         if (hintLvl === 1) {
           var nudgeCopy = (nowStep && nowStep.nudge) || (nowSpec && nowSpec.hint) || '';
           if (nudgeCopy) {
-            railHintBox = '<div class="s0-hint-box mt-8"><strong>Nudge:</strong> ' + esc(nudgeCopy) + '</div>';
+            railHintBox = '<div class="s0-hint-box mt-8"><strong>Nudge:</strong> ' + lk(nudgeCopy) + '</div>';
           }
         } else if (hintLvl >= 2) {
           var solCopy = (railRec && railRec.cmd) || (nowSpec && nowSpec.hint) || (nowStep && nowStep.cmd) || '';
@@ -1711,9 +1716,9 @@
         var hintBtnLbl = hintLvl === 0 ? 'Need a Nudge?' : (hintLvl === 1 ? 'Show Solution' : 'Hide Hint');
         var nowBoxHtml = (nowStep && nowSpec && !fEntry.built) ? (
           '<div class="mission-now-box mt-8">' +
-          '<div><span class="dialogue-speaker-tag">' + esc(giver) + ':</span>' + esc(nowStep.goal || nowStep.detail) + '</div>' +
+          '<div><span class="dialogue-speaker-tag">' + esc(giver) + ':</span>' + lk(nowStep.goal || nowStep.detail) + '</div>' +
           railSubHint +
-          (nowStep.why ? '<div class="s0-mission-why muted mt-4">' + esc(nowStep.why) + '</div>' : '') +
+          (nowStep.why ? '<div class="s0-mission-why muted mt-4">' + lk(nowStep.why) + '</div>' : '') +
           railHintBox +
           '<div class="pane-actions mt-8">' +
           railDockerInitBtn +
@@ -1745,7 +1750,7 @@
           '<div class="mission-focus-card">' +
           '<div class="summary-top"><strong>' + esc(activeM.title) + '</strong>' +
           '<span class="pill ' + (fEntry.built ? 'pill-ok' : 'pill-accent') + ' mono">' + stepsDone + '/' + (comp ? comp.steps.length : 5) + '</span></div>' +
-          '<div class="muted mt-4">' + esc(giver) + ' &middot; ' + esc(activeM.summary || '') + '</div>' +
+          '<div class="muted mt-4">' + esc(giver) + ' &middot; ' + lk(activeM.summary || '') + '</div>' +
           stepsListHtml + nowBoxHtml +
           '</div>' + otherHtml;
       }

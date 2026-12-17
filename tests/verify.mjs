@@ -245,6 +245,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/views/world.js',
     'js/pager-labs.js',
     'js/beginner-guide.js',
+    'js/beginner-terms.js',
+    'data/beginner-terms.js',
     'js/simulated-clis.js',
     'js/terraform-sim.js'
   ];
@@ -286,8 +288,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 42 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 42, `Expected 42 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 44 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 44, `Expected 44 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -6523,7 +6525,7 @@ check('FileEditorSchema, value autocomplete, Live File Card, anatomy strip, and 
 
 // F25: beginner Primers (checks live in their own file to keep this one navigable)
 const { runF25Checks } = await import('./f25-primers.mjs');
-runF25Checks({ check, ROOT, require, BeginnerGuide, State, makeEl, bootAppVm });
+runF25Checks({ check, ROOT, require, BeginnerGuide, State, makeEl, bootAppVm, scriptMatches });
 
 console.log(`PASS: ${checksPassed} verification suites passed.`);
 console.log(
