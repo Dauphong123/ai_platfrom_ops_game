@@ -3445,7 +3445,7 @@ html[data-theme='light'] .btn-ghost {
 .ts-seg.is-accent { background: var(--accent); }
 .ts-seg.is-ok { background: var(--ok); }
 .ts-seg.is-cyan { background: var(--cyan); }
-.ts-seg.is-warn { background: #a78bfa; }
+.ts-seg.is-warn { background: #e8c15a; }
 
 .time-split-legend {
   display: flex;
@@ -3470,7 +3470,7 @@ html[data-theme='light'] .btn-ghost {
 .ts-dot.is-accent { background: var(--accent); }
 .ts-dot.is-ok { background: var(--ok); }
 .ts-dot.is-cyan { background: var(--cyan); }
-.ts-dot.is-warn { background: #a78bfa; }
+.ts-dot.is-warn { background: #e8c15a; }
 
 .codex-two-col {
   display: grid;
@@ -4123,8 +4123,7 @@ html[data-theme='light'] .phone-screen {
 }
 
 .phone-status-led.is-crit {
-  background: #ef4444;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  background: var(--err);
 }
 
 .phone-status-right {
@@ -4397,8 +4396,8 @@ html[data-theme='light'] .phone-notif-banner.is-crit {
 .app-timeline { background: linear-gradient(145deg, #f59e0b, #d97706); }
 .app-evidence { background: linear-gradient(145deg, #0ea5e9, #0369a1); }
 .app-map      { background: linear-gradient(145deg, #10b981, #047857); }
-.app-watch    { background: linear-gradient(145deg, #6366f1, #4338ca); }
-.app-codex    { background: linear-gradient(145deg, #8b5cf6, #6d28d9); }
+.app-watch    { background: linear-gradient(145deg, #c2703d, #8a4520); }
+.app-codex    { background: linear-gradient(145deg, #b4505e, #7a2b3a); }
 .app-saves    { background: linear-gradient(145deg, #14b8a6, #0f766e); }
 .app-drills   { background: linear-gradient(145deg, #ec4899, #be185d); }
 .app-desk     { background: linear-gradient(145deg, #475569, #1e293b); border: 1px solid rgba(148, 163, 184, 0.45); }
@@ -6068,12 +6067,11 @@ html[data-theme='light'][data-panic-tier='panic'] {
 }
 
 .hud-val {
-  transition: color 0.25s ease, transform 0.25s ease, text-shadow 0.25s ease;
+  transition: color 0.25s ease, transform 0.25s ease;
 }
 
 .hud-val.is-metric-flash {
   color: var(--ok);
-  text-shadow: 0 0 12px rgba(62, 196, 131, 0.45);
   transform: scale(1.06);
 }
 
