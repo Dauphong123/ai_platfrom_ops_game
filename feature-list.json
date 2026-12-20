@@ -2328,10 +2328,12 @@
       "id": "F25",
       "title": "Beginner basics Primers before Era 0",
       "category": "content",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-15",
       "description": "Optional Primers before Era 0 that teach basic concepts (terminal, files, YAML, Git, containers, Kubernetes, GPUs and model serving) with pictures and a practice terminal.",
-      "passes": false,
+      "passes": true,
+      "completed": "2026-12-20",
+      "commit": "2cc7e13",
       "branch": "feature/F25-basics-primers",
       "stepStatus": [
         {
@@ -2343,7 +2345,7 @@
             "F25 step 1: every task explains its command in plain words and game-only commands are tagged simulated",
             "F25 step 1: the YAML Primer explains the GPU driver file and every Era 0 Foundation links to a Primer"
           ],
-          "commit": null,
+          "commit": "45a6e13",
           "date": "2026-12-15",
           "verification": {
             "escalation": "none",
@@ -2363,7 +2365,7 @@
             "F25 step 2: linkify underlines the first mention of each known word and leaves markup and code alone",
             "F25 step 2: the Era 0 Mission Panel underlines dictionary words and the app opens their definitions"
           ],
-          "commit": null,
+          "commit": "ea5ffad",
           "date": "2026-12-17",
           "verification": {
             "escalation": "full",
@@ -2385,7 +2387,7 @@
             "F25 step 3: the Hint glows after 2 misses, types the command, and resets on the next task",
             "F25 step 3: a saved task number that is out of range or damaged is clamped"
           ],
-          "commit": null,
+          "commit": "fca866b",
           "date": "2026-12-20",
           "verification": {
             "escalation": "full",
@@ -2405,7 +2407,7 @@
             "F25 step 4: finishing a Primer gives XP and its Codex entry once, and never touches Rank or the Floor",
             "F25 step 4: old and damaged saves load with safe Primer progress"
           ],
-          "commit": null,
+          "commit": "0a695ad",
           "date": "2026-12-20",
           "verification": {
             "escalation": "full",
@@ -2424,7 +2426,7 @@
             "F25 step 5: every Primer has a described picture that changes after each task",
             "F25 step 5: the pictures show the same facts the practice terminal prints"
           ],
-          "commit": null,
+          "commit": "13fe0e7",
           "date": "2026-12-20",
           "verification": {
             "escalation": "full",
@@ -2444,7 +2446,7 @@
             "F25 step 6: a player can read, practice, answer and finish a whole Primer",
             "F25 step 6: the screen resumes where the player stopped, and simulated commands are tagged"
           ],
-          "commit": null,
+          "commit": "ef3d131",
           "date": "2026-12-20",
           "verification": {
             "escalation": "full",
@@ -2463,7 +2465,7 @@
             "F25 step 7: the title menu has Learn the Basics, and New Game offers it before Era 0",
             "F25 step 7: the Phone has a Basics app and each Era 0 Foundation links to its Primer"
           ],
-          "commit": null,
+          "commit": "1fdcee3",
           "date": "2026-12-20",
           "verification": {
             "escalation": "full",
@@ -2482,7 +2484,7 @@
             "F25 step 8: the Career Codex keeps the recap of every finished Primer",
             "F25 step 8: README explains the Primers and how a new player starts"
           ],
-          "commit": null,
+          "commit": "2cc7e13",
           "date": "2026-12-20",
           "verification": {
             "escalation": "full",
