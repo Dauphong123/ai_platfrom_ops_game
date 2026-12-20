@@ -236,6 +236,13 @@
     var lv = (AIPE.State && AIPE.State.getLevel) ? AIPE.State.getLevel(s.xp || 0).num : 1;
     var trust = (AIPE.State && AIPE.State.getTeamTrust) ? AIPE.State.getTeamTrust(s) : 58;
 
+    var basicsDone = (AIPE.PRIMERS || []).filter(function (p) { return AIPE.State.getPrimerProgress(p.id).done; }).length;
+    var basicsBtnHtml =
+      '<button type="button" class="btn title-menu-btn" data-tool-btn="basics">' +
+        '<span class="title-menu-btn-left">' + AIPE.Icons.svg('terminal', 17) + '<span>Learn the Basics</span></span>' +
+        '<span class="title-menu-tag mono">' + (basicsDone ? basicsDone + ' OF ' + AIPE.PRIMERS.length + ' DONE' : 'NEW TO THIS? START HERE') + '</span>' +
+      '</button>';
+
     var menuHtml;
     if (started) {
       menuHtml =
@@ -247,6 +254,7 @@
           '<span class="title-menu-btn-left">' + AIPE.Icons.svg('refresh', 17) + '<span>New Game</span></span>' +
           '<span class="title-menu-tag mono">FRESH RUN &middot; ERA 0</span>' +
         '</button>' +
+        basicsBtnHtml +
         '<div class="title-menu-row">' +
           '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="saves">' +
             AIPE.Icons.svg('download', 16) +
@@ -270,7 +278,7 @@
         '</div>';
     } else {
       menuHtml =
-        '<button type="button" class="btn btn-primary title-menu-btn is-primary" data-action="world-start-beginner">' +
+        '<button type="button" class="btn btn-primary title-menu-btn is-primary" data-action="world-offer-basics">' +
           '<span class="title-menu-btn-left">' + AIPE.Icons.svg('play', 18) + '<span>New Game</span></span>' +
           '<span class="title-menu-tag mono">ERA 0 &middot; GROUND ZERO</span>' +
         '</button>' +
@@ -278,6 +286,7 @@
           '<span class="title-menu-btn-left">' + AIPE.Icons.svg('zap', 17) + '<span>Jump to Era 1: Day 1 Loft</span></span>' +
           '<span class="title-menu-tag mono">PRE-BUILT BASE</span>' +
         '</button>' +
+        basicsBtnHtml +
         '<div class="title-menu-row">' +
           '<button type="button" class="btn title-menu-btn is-half" data-action="world-title-page" data-page="briefing" data-tab="guide">' +
             AIPE.Icons.svg('book', 16) +
@@ -698,7 +707,7 @@
                     '<span class="title-spec-chip">Guided &amp; Safe</span>' +
                     '<span class="title-spec-chip">Top Ending Eligible</span>' +
                   '</div>' +
-                  '<button type="button" class="btn btn-primary title-path-btn" data-action="world-start-beginner">' +
+                  '<button type="button" class="btn btn-primary title-path-btn" data-action="world-offer-basics">' +
                     '<span>Start From Bare Concrete</span>' +
                     AIPE.Icons.svg('arrowRight', 16) +
                   '</button>' +
@@ -1081,7 +1090,7 @@
             '<button type="button" role="tab" aria-selected="' + (activeTab === 'math' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'math' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="math">Math (' + c.math.rev + '/' + c.math.total + ')</button>' +
             '<button type="button" role="tab" aria-selected="' + (activeTab === 'world' ? 'true' : 'false') + '" class="title-briefing-tab' + (activeTab === 'world' ? ' is-active' : '') + '" data-action="world-title-tab" data-tab="world">Crew &amp; Eras (' + c.world.rev + '/' + c.world.total + ')</button>' +
           '</div>' +
-          '<button type="button" class="btn btn-primary btn-sm" data-action="' + ((st && st.world && st.world.started) ? 'world-resume-floor' : 'world-start-beginner') + '">' +
+          '<button type="button" class="btn btn-primary btn-sm" data-action="' + ((st && st.world && st.world.started) ? 'world-resume-floor' : 'world-offer-basics') + '">' +
             AIPE.Icons.svg('play', 14) +
             '<span>' + ((st && st.world && st.world.started) ? 'Continue Career' : 'New Game') + '</span>' +
           '</button>' +
@@ -1120,7 +1129,7 @@
           '<button type="button" role="tab" aria-selected="' + (activePage === 'settings' ? 'true' : 'false') + '" class="title-briefing-tab' + (activePage === 'settings' ? ' is-active' : '') + '" data-action="world-title-page" data-page="settings">Settings</button>' +
           '<button type="button" role="tab" aria-selected="' + (activePage === 'briefing' ? 'true' : 'false') + '" class="title-briefing-tab' + (activePage === 'briefing' ? ' is-active' : '') + '" data-action="world-title-page" data-page="briefing" data-tab="guide">Help &amp; Wiki</button>' +
         '</div>' +
-        '<button type="button" class="btn btn-primary btn-sm" data-action="' + (started ? 'world-resume-floor' : 'world-start-beginner') + '">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="' + (started ? 'world-resume-floor' : 'world-offer-basics') + '">' +
           AIPE.Icons.svg('play', 14) +
           '<span>' + (started ? 'Continue Career' : 'New Game') + '</span>' +
         '</button>' +
@@ -1734,6 +1743,12 @@
           '<div class="mission-now-box mt-8"><strong style="color:var(--ok);">Foundation complete!</strong> Step back to the Floor to continue.</div>'
         );
 
+        var primer = AIPE.PrimerEngine && AIPE.PrimerEngine.getPrimer((AIPE.ERA0_PRIMER_LINKS || {})[fId]);
+        var primerLinkHtml = primer
+          ? '<div class="mission-primer-link muted mt-8">New to this? <button type="button" class="btn btn-ghost btn-xs" data-action="world-open-primer" data-primer="' + esc(primer.id) + '">' +
+            'Learn the basics: ' + esc(primer.title) + '</button></div>'
+          : '';
+
         var otherMissions = list.filter(function (m) { return m.id !== activeM.id; });
         var otherHtml = otherMissions.length
           ? '<div class="mission-list mt-8">' + otherMissions.map(function (m) {
@@ -1751,7 +1766,7 @@
           '<div class="summary-top"><strong>' + esc(activeM.title) + '</strong>' +
           '<span class="pill ' + (fEntry.built ? 'pill-ok' : 'pill-accent') + ' mono">' + stepsDone + '/' + (comp ? comp.steps.length : 5) + '</span></div>' +
           '<div class="muted mt-4">' + esc(giver) + ' &middot; ' + lk(activeM.summary || '') + '</div>' +
-          stepsListHtml + nowBoxHtml +
+          stepsListHtml + nowBoxHtml + primerLinkHtml +
           '</div>' + otherHtml;
       }
 
@@ -2814,6 +2829,19 @@
       AIPE.Sound && AIPE.Sound.click();
       render();
       focusNoScroll(byId('wiki-search-input'));
+      return true;
+    }
+    // F25: the beginner path shows the Primers first (that screen has "Skip to Era 0").
+    if (action === 'world-offer-basics') {
+      var primersLeft = (AIPE.PRIMERS || []).some(function (p) { return !AIPE.State.getPrimerProgress(p.id).done; });
+      if (world.started || !primersLeft) return handleAction('world-start-beginner', el);
+      AIPE.Sound && AIPE.Sound.click();
+      AIPE.App.openTool('basics');
+      return true;
+    }
+    if (action === 'world-open-primer') {
+      AIPE.Sound && AIPE.Sound.click();
+      AIPE.App.openTool('basics', { primerId: el.getAttribute('data-primer') });
       return true;
     }
     if (action === 'world-start' || action === 'world-start-beginner') {

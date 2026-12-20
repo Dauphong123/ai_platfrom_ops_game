@@ -386,4 +386,62 @@ export function runF25Checks(ctx) {
     b.open({ primerId: 'nope' });
     assert.ok(b.html().includes('0 of 6 done') || b.html().includes('1 of 6 done'), 'an unknown Primer falls back to the list');
   });
+
+  // Step 7: ways into the Basics screen
+  const recordTools = (A) => {
+    const opened = [];
+    A.App.openTool = (id, opts) => opened.push([id, (opts && opts.primerId) || null]);
+    return opened;
+  };
+  const btn = (data) => makeEl('btn', data);
+
+  check('F25 step 7: the title menu has Learn the Basics, and New Game offers it before Era 0', () => {
+    const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+    const A = ctx.AIPE;
+    const title = () => els['view-world'].innerHTML;
+    A.State.resetAll();
+    A.WorldView.render();
+    assert.ok(/data-tool-btn="basics"[\s\S]*?Learn the Basics/.test(title()), 'fresh title menu');
+    assert.ok(/data-action="world-offer-basics"[\s\S]{0,400}New Game/.test(title()), 'New Game goes through the offer');
+
+    const opened = recordTools(A);
+    A.WorldView.handleAction('world-offer-basics', btn());
+    assert.deepEqual(opened, [['basics', null]], 'a new player sees the Primers first');
+    assert.equal(A.State.get().world.started, false, 'nothing starts behind their back');
+
+    for (const id of PRIMER_IDS) A.State.completePrimer(id);
+    A.WorldView.handleAction('world-offer-basics', btn());
+    assert.equal(opened.length, 1, 'with every Primer done the offer is skipped');
+    assert.equal(A.State.get().world.started, true);
+    assert.equal(A.State.get().world.eraIdx, 0);
+
+    A.WorldView.openTitleMenu('menu');
+    assert.ok(/data-tool-btn="basics"[\s\S]*?Learn the Basics/.test(title()), 'title menu of a running career');
+  });
+
+  check('F25 step 7: the Phone has a Basics app and each Era 0 Foundation links to its Primer', () => {
+    const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+    const A = ctx.AIPE;
+    A.State.resetAll();
+    A.WorldView.handleAction('world-start-beginner');
+    A.PhoneView.handleAction('phone-toggle');
+    assert.ok(/data-action="phone-open-tool" data-tool="basics"[\s\S]*?Basics/.test(els['phone-root'].innerHTML));
+
+    const opened = recordTools(A);
+    const w = A.State.get().world;
+    els['world-mission-rail'] = makeEl('world-mission-rail');
+    for (const [pad, primerId] of Object.entries(ERA0_PRIMER_LINKS)) {
+      w.missions = [];
+      A.WorldSim.grantMission(w, A.BeginnerGuide.STAGE0_MISSIONS[pad]);
+      w.activeStation = pad;
+      A.WorldView.renderMissionRail();
+      const primer = PRIMERS.find((p) => p.id === primerId);
+      const html = els['world-mission-rail'].innerHTML;
+      assert.ok(html.includes(`data-action="world-open-primer" data-primer="${primerId}"`), pad);
+      assert.ok(html.includes(A.esc(primer.title)), `${pad} names the Primer`);
+    }
+    A.WorldView.handleAction('world-open-primer', btn({ 'data-primer': 'p3-git' }));
+    assert.deepEqual(opened, [['basics', 'p3-git']]);
+    A.State.resetAll();
+  });
 }

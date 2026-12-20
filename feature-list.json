@@ -2458,9 +2458,21 @@
         {
           "n": 7,
           "title": "Entry points (title, New Game, Phone, Era 0 Mission Panel)",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 7: the title menu has Learn the Basics, and New Game offers it before Era 0",
+            "F25 step 7: the Phone has a Basics app and each Era 0 Foundation links to its Primer"
+          ],
+          "commit": null,
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 232 checks)"
+            ],
+            "why_sufficient": "Touches the title menu, Phone and Mission Panel, so the full suite ran. Also clicked New Game, Skip to Era 0, the Mission Panel link and the Phone app in headless Chrome: no console errors.",
+            "result": "232 passed, 0 failed"
+          }
         },
         {
           "n": 8,

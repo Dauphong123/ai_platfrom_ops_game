@@ -179,6 +179,13 @@
         attrs: 'data-action="phone-open-tool" data-tool="campaign"'
       },
       {
+        label: 'Basics',
+        cls: 'app-basics',
+        ico: 'book',
+        badge: '',
+        attrs: 'data-action="phone-open-tool" data-tool="basics"'
+      },
+      {
         label: 'Desk',
         cls: 'app-desk',
         ico: 'terminal',

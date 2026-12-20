@@ -4399,6 +4399,7 @@ html[data-theme='light'] .phone-notif-banner.is-crit {
 .app-watch    { background: linear-gradient(145deg, #c2703d, #8a4520); }
 .app-codex    { background: linear-gradient(145deg, #b4505e, #7a2b3a); }
 .app-saves    { background: linear-gradient(145deg, #14b8a6, #0f766e); }
+.app-basics   { background: linear-gradient(145deg, #2f8f6b, #1d5c46); }
 .app-drills   { background: linear-gradient(145deg, #ec4899, #be185d); }
 .app-desk     { background: linear-gradient(145deg, #475569, #1e293b); border: 1px solid rgba(148, 163, 184, 0.45); }
 
@@ -9061,4 +9062,10 @@ html[data-theme='light'] .term-file-preview {
   #view-basics .is-glowing {
     animation: none;
   }
+}
+
+.mission-primer-link .btn {
+  height: auto;
+  white-space: normal;
+  text-align: left;
 }
