@@ -115,5 +115,91 @@ export function runF25Checks(ctx) {
     assert.ok(appSrc.includes("closest('[data-term-id]')") && appSrc.includes('BeginnerTerms.toggleDefinition'), 'app click handler opens definitions');
     A.State.resetAll();
   });
-}
 
+  // Step 3: the pretend terminal. submit() judges one typed line against the current task.
+  const loadEngine = () => require(path.join(ROOT, 'js/primer-engine.js'));
+
+  check('F25 step 3: every Primer can be finished by typing its commands, and every listed spelling counts', () => {
+    const E = loadEngine();
+    for (const p of PRIMERS) {
+      let s = E.createSession(p.id);
+      for (const t of p.tasks) {
+        assert.equal(E.currentTask(s).id, t.id, `${p.id} task order`);
+        for (const line of [t.command].concat(t.accept || [])) {
+          const r = E.submit(s, line);
+          assert.equal(r.kind, 'correct', `${p.id}/${t.id} accepts "${line}"`);
+          assert.deepEqual(r.output, t.output);
+          assert.equal(r.message, t.explain, 'a right answer is explained in plain words');
+          assert.equal(r.simulated, !t.real, 'game-only commands are tagged');
+        }
+        s = E.submit(s, t.command).session;
+      }
+      assert.equal(E.currentTask(s), null);
+      assert.equal(E.isFinished(s), true, `${p.id} finished`);
+      assert.equal(E.submit(s, 'ls').kind, 'finished');
+    }
+    assert.equal(E.createSession('nope'), null, 'unknown Primer gives no session');
+  });
+
+  check('F25 step 3: small typing differences a beginner makes still count', () => {
+    const E = loadEngine();
+    const p1 = E.createSession('p1-terminal');
+    for (const line of ['  pwd  ', '$ pwd', 'pwd\n']) assert.equal(E.submit(p1, line).kind, 'correct', line);
+    const commit = E.createSession('p3-git', { taskIdx: 3 });
+    assert.equal(E.submit(commit, 'git  commit   -m  \u201cfirst commit\u201d').kind, 'correct', 'curly quotes and extra spaces');
+  });
+
+  check('F25 step 3: a wrong command is explained in plain words, stays on the task and costs nothing', () => {
+    const E = loadEngine();
+    const at = (id, taskIdx) => E.createSession(id, { taskIdx });
+    const cases = [
+      [at('p1-terminal', 3), 'cat readme.txt', /capital/i],
+      [at('p1-terminal', 2), 'cdkestrel', /space/i],
+      [at('p1-terminal', 2), 'cd', /needs more/i],
+      [at('p1-terminal', 1), 'sl', /did you mean "ls"/i],
+      [at('p1-terminal', 1), 'pwd', /already/i],
+      [at('p1-terminal', 0), 'ls', /later/i],
+      [at('p1-terminal', 3), 'cat notes.txt', /"cat" is right/i],
+      [at('p3-git', 3), 'git commit -m "my message"', /message/i],
+      [at('p1-terminal', 0), 'vim', /real command/i],
+      [at('p1-terminal', 0), 'flibbertigibbet', /does not know/i]
+    ];
+    for (const [s, line, re] of cases) {
+      const before = JSON.stringify(s);
+      const r = E.submit(s, line);
+      assert.equal(r.kind, 'wrong', line);
+      assert.match(r.message, re, line);
+      assert.equal(r.session.taskIdx, s.taskIdx, 'still on the same task');
+      assert.equal(r.session.misses, s.misses + 1);
+      assert.equal(JSON.stringify(s), before, 'submit does not mutate its input');
+    }
+    const inherited = E.submit(at('p1-terminal', 0), 'constructor');
+    assert.equal(inherited.kind, 'wrong', 'object property names are just unknown commands');
+    assert.match(inherited.message, /does not know/i);
+  });
+
+  check('F25 step 3: the Hint glows after 2 misses, types the command, and resets on the next task', () => {
+    const E = loadEngine();
+    let s = E.createSession('p1-terminal');
+    assert.equal(E.hintGlows(s), false);
+    s = E.submit(s, 'nope').session;
+    assert.equal(E.hintGlows(s), false, 'one miss is not enough');
+    for (const free of ['', '   ', 'help', 'clear']) s = E.submit(s, free).session;
+    assert.equal(E.hintGlows(s), false, 'empty lines, help and clear are never misses');
+    s = E.submit(s, 'nope').session;
+    assert.equal(E.hintGlows(s), true);
+    assert.equal(E.hint(s), 'pwd', 'the Hint is the exact command');
+    s = E.submit(s, E.hint(s)).session;
+    assert.equal(s.taskIdx, 1);
+    assert.equal(E.hintGlows(s), false, 'misses reset');
+    assert.match(E.submit(s, 'help').message, /List what is inside/, 'help repeats the goal');
+  });
+
+  check('F25 step 3: a saved task number that is out of range or damaged is clamped', () => {
+    const E = loadEngine();
+    const n = PRIMERS[0].tasks.length;
+    for (const [raw, want] of [[99, n], [-3, 0], ['2', 0], [NaN, 0], [1.7, 1], [null, 0]]) {
+      assert.equal(E.createSession('p1-terminal', { taskIdx: raw }).taskIdx, want, String(raw));
+    }
+  });
+}

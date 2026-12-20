@@ -2377,9 +2377,24 @@
         {
           "n": 3,
           "title": "Primer engine (pretend terminal)",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 3: every Primer can be finished by typing its commands, and every listed spelling counts",
+            "F25 step 3: small typing differences a beginner makes still count",
+            "F25 step 3: a wrong command is explained in plain words, stays on the task and costs nothing",
+            "F25 step 3: the Hint glows after 2 misses, types the command, and resets on the next task",
+            "F25 step 3: a saved task number that is out of range or damaged is clamped"
+          ],
+          "commit": null,
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 222 checks)"
+            ],
+            "why_sufficient": "New engine file is only reached by the F25 checks; the project has one test command, so the full suite ran.",
+            "result": "222 passed, 0 failed"
+          }
         },
         {
           "n": 4,
