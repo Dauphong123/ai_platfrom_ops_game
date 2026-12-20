@@ -296,4 +296,94 @@ export function runF25Checks(ctx) {
     assert.ok(healed.includes('proxy-4'), 'Kubernetes replaced the deleted pod');
     assert.equal(labels('p5-kubernetes', 5).filter((t) => /^proxy-\d$/.test(t)).length, 5, 'scaled to 5');
   });
+
+  // Step 6: the Basics screen
+  const bootBasics = () => {
+    const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+    const A = ctx.AIPE;
+    els['view-basics'] = makeEl('view-basics');
+    els['basics-cmd'] = makeEl('basics-cmd');
+    const attrs = (data) => ({ getAttribute: (k) => (k.slice(5) in data ? String(data[k.slice(5)]) : null) });
+    return {
+      A,
+      html: () => els['view-basics'].innerHTML,
+      input: els['basics-cmd'],
+      open: (opts) => A.App.openTool('basics', opts),
+      act: (action, data = {}) => A.BasicsView.handleAction(action, attrs(data)),
+      type(line) {
+        els['basics-cmd'].value = line;
+        return A.BasicsView.handleKey({ key: 'Enter', target: { id: 'basics-cmd' }, preventDefault() {} });
+      }
+    };
+  };
+
+  check('F25 step 6: the Basics screen lists six Primers and offers to skip to Era 0', () => {
+    const b = bootBasics();
+    b.open();
+    for (const p of PRIMERS) assert.ok(b.html().includes(`data-primer="${p.id}"`), p.id);
+    assert.ok(b.html().includes('0 of 6 done'));
+    assert.ok(b.html().includes('data-action="basics-start-era0"'), 'nobody has to do the Primers');
+    b.act('basics-start-era0');
+    assert.equal(b.A.State.get().world.started, true);
+    assert.equal(b.A.State.get().world.eraIdx, 0);
+    b.open();
+    assert.ok(!b.html().includes('basics-start-era0'), 'no second start once the career runs');
+  });
+
+  check('F25 step 6: a player can read, practice, answer and finish a whole Primer', () => {
+    const b = bootBasics();
+    const p = PRIMERS[0];
+    b.open({ primerId: p.id });
+    for (let i = 0; i < p.pages.length; i++) {
+      assert.ok(b.html().includes(`Page ${i + 1} of ${p.pages.length}`));
+      assert.ok(b.html().includes('primer-picture'), 'every page has the picture');
+      if (i < p.pages.length - 1) b.act('basics-open-page', { page: i + 1 });
+    }
+    assert.ok(/class="term-link"/.test(b.html()), 'hard words are clickable');
+    b.act('basics-tab', { phase: 'quiz' });
+    assert.ok(b.html().includes('Page '), 'the quick check is locked until the practice is done');
+
+    b.act('basics-tab', { phase: 'practice' });
+    b.type('<b>oops</b>');
+    assert.ok(b.html().includes('&lt;b&gt;oops') && !b.html().includes('<b>oops'), 'typed text is escaped');
+    assert.ok(!b.html().includes('is-glowing'));
+    b.type('nope');
+    assert.ok(b.html().includes('is-glowing'), 'the Hint glows after 2 misses');
+    b.act('basics-hint');
+    assert.equal(b.input.value, p.tasks[0].command, 'the Hint types the command, the player presses Enter');
+    assert.equal(b.A.State.getPrimerProgress(p.id).taskIdx, 0);
+    for (const t of p.tasks) b.type(t.command);
+    assert.equal(b.A.State.getPrimerProgress(p.id).taskIdx, p.tasks.length);
+
+    b.act('basics-tab', { phase: 'quiz' });
+    const wrong = (p.quiz[0].answer + 1) % p.quiz[0].choices.length;
+    b.act('basics-answer', { q: 0, choice: wrong });
+    assert.ok(b.html().includes(`data-action="basics-open-page" data-page="${p.quiz[0].page}"`), 'a wrong answer links the page to read again');
+    assert.ok(!b.html().includes('basics-open-recap'), 'finish waits for every answer');
+    p.quiz.slice(1).forEach((q, i) => b.act('basics-answer', { q: i + 1, choice: q.answer }));
+    b.act('basics-open-recap');
+    assert.equal(b.A.State.getPrimerProgress(p.id).done, true, 'wrong answers do not block finishing');
+    assert.equal(b.A.State.get().xp, 60);
+    for (const pt of p.recap.points) assert.ok(b.html().includes(b.A.esc(pt).slice(0, 12)));
+    assert.ok(b.html().includes(`data-primer="${PRIMERS[1].id}"`), 'the next Primer is one click away');
+    b.act('basics-list');
+    assert.ok(b.html().includes('1 of 6 done'));
+  });
+
+  check('F25 step 6: the screen resumes where the player stopped, and simulated commands are tagged', () => {
+    const b = bootBasics();
+    b.A.State.savePrimerProgress('p2-yaml', { phase: 'practice', page: 2, taskIdx: 1 });
+    b.open();
+    assert.ok(/data-primer="p2-yaml"[\s\S]*?Continue/.test(b.html()), 'the card says Continue');
+    b.open({ primerId: 'p2-yaml' });
+    assert.ok(b.html().includes('Task 2 of 4'));
+    b.type('set deployment.yaml replicas 3');
+    assert.ok(/simulated/i.test(b.html()));
+
+    b.A.State.savePrimerProgress('p2-yaml', { phase: 'recap', done: true });
+    b.open({ primerId: 'p2-yaml' });
+    assert.ok(b.html().includes('Page 1 of'), 'a finished Primer replays from the first page');
+    b.open({ primerId: 'nope' });
+    assert.ok(b.html().includes('0 of 6 done') || b.html().includes('1 of 6 done'), 'an unknown Primer falls back to the list');
+  });
 }

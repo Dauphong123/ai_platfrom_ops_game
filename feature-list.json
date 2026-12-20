@@ -2438,9 +2438,22 @@
         {
           "n": 6,
           "title": "Basics screen view",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 6: the Basics screen lists six Primers and offers to skip to Era 0",
+            "F25 step 6: a player can read, practice, answer and finish a whole Primer",
+            "F25 step 6: the screen resumes where the player stopped, and simulated commands are tagged"
+          ],
+          "commit": null,
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 230 checks)"
+            ],
+            "why_sufficient": "New tool-drawer view wired into app.js and index.html, so the full suite ran. Also played Primer 1 end to end in headless Chrome at 1280px and opened Primer 2 at 390px: no console errors, no sideways scroll.",
+            "result": "230 passed, 0 failed"
+          }
         },
         {
           "n": 7,

@@ -77,6 +77,10 @@
     codex: {
       title: 'Career Codex, Dossier & Field Manual',
       getMod: function () { return AIPE.CodexView; }
+    },
+    basics: {
+      title: 'Learn the Basics',
+      getMod: function () { return AIPE.BasicsView; }
     }
   };
 
@@ -398,6 +402,8 @@
       mod.openTab(opts.tab);
     } else if (toolId === 'codex' && mod && mod.openTab && opts.tab) {
       mod.openTab(opts.tab);
+    } else if (toolId === 'basics' && mod && mod.openPrimer && opts.primerId) {
+      mod.openPrimer(opts.primerId);
     } else if (mod && mod.render) {
       mod.render();
     }
