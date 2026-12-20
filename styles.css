@@ -8725,3 +8725,96 @@ html[data-theme='light'] .term-file-preview {
   font-size: var(--text-sm);
   line-height: 1.45;
 }
+
+/* F25 Primer pictures (js/primer-pictures.js) */
+.primer-picture {
+  display: block;
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+}
+
+.pp-text {
+  fill: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.pp-mid {
+  text-anchor: middle;
+}
+
+.pp-strong {
+  font-weight: 700;
+}
+
+.pp-small {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.pp-code {
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+
+.pp-here {
+  fill: var(--accent);
+  font-weight: 700;
+}
+
+.pp-box {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.pp-box.is-off {
+  fill: transparent;
+  stroke-dasharray: 5 5;
+}
+
+.pp-box.is-now {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.pp-box.is-bad {
+  fill: var(--err-soft);
+  stroke: var(--err);
+  stroke-width: 2.5;
+}
+
+.pp-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.pp-line.is-off {
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 5;
+}
+
+.pp-line.is-now {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.pp-line.is-bad {
+  stroke: var(--err);
+}
+
+.pp-mark {
+  fill: transparent;
+}
+
+.pp-mark.is-now {
+  fill: var(--accent-soft);
+}
+
+.pp-mark.is-bad {
+  fill: var(--err-soft);
+  stroke: var(--err);
+}

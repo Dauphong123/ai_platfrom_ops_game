@@ -2419,9 +2419,21 @@
         {
           "n": 5,
           "title": "Primer pictures (SVG)",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 5: every Primer has a described picture that changes after each task",
+            "F25 step 5: the pictures show the same facts the practice terminal prints"
+          ],
+          "commit": null,
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 227 checks)"
+            ],
+            "why_sufficient": "New picture module, styles and one more boot script, so the full suite ran. All 37 pictures were also looked at in Chrome.",
+            "result": "227 passed, 0 failed"
+          }
         },
         {
           "n": 6,

@@ -262,4 +262,38 @@ export function runF25Checks(ctx) {
     assert.equal(State.get().primers.ghost, undefined, 'unknown Primers are dropped');
     State.resetAll();
   });
+
+  // Step 5: pictures that change as the tasks are done
+  check('F25 step 5: every Primer has a described picture that changes after each task', () => {
+    const { picture } = require(path.join(ROOT, 'js/primer-pictures.js'));
+    for (const p of PRIMERS) {
+      const seen = new Set();
+      const captions = new Set();
+      for (let done = 0; done <= p.tasks.length; done++) {
+        const pic = picture(p.id, done);
+        assert.ok(pic.caption.length > 20, `${p.id}@${done} caption`);
+        assert.ok(pic.svg.startsWith('<svg') && pic.svg.endsWith('</svg>'), `${p.id}@${done} svg`);
+        assert.ok(pic.svg.includes('role="img"') && pic.svg.includes('aria-label="'), `${p.id}@${done} is described for screen readers`);
+        assert.ok(!/undefined|NaN|<image|href=|url\(/.test(pic.svg), `${p.id}@${done} is self-contained`);
+        seen.add(pic.svg);
+        captions.add(pic.caption);
+      }
+      assert.equal(seen.size, p.tasks.length + 1, `${p.id}: each task changes the picture`);
+      assert.equal(captions.size, p.tasks.length + 1, `${p.id}: each change is put into words`);
+      assert.equal(picture(p.id, 99).svg, picture(p.id, p.tasks.length).svg, 'past the end shows the finished picture');
+      assert.equal(picture(p.id, -1).svg, picture(p.id, 0).svg);
+    }
+    assert.equal(picture('nope', 0), null);
+  });
+
+  check('F25 step 5: the pictures show the same facts the practice terminal prints', () => {
+    const { picture } = require(path.join(ROOT, 'js/primer-pictures.js'));
+    const labels = (id, done) => [...picture(id, done).svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    assert.ok(!labels('p1-terminal', 1).includes('notes.txt') && labels('p1-terminal', 2).includes('notes.txt'), 'ls reveals the files');
+    assert.ok(labels('p2-yaml', 1).some((t) => t.includes('replicas:3')) && labels('p2-yaml', 2).some((t) => t.includes('replicas: 3')), 'the broken line is fixed');
+    assert.ok(labels('p5-kubernetes', 3).includes('proxy-1'));
+    const healed = labels('p5-kubernetes', 4);
+    assert.ok(healed.includes('proxy-4'), 'Kubernetes replaced the deleted pod');
+    assert.equal(labels('p5-kubernetes', 5).filter((t) => /^proxy-\d$/.test(t)).length, 5, 'scaled to 5');
+  });
 }
