@@ -147,6 +147,7 @@
       moduleStats: {},
       incidentScores: {},
       codeLabs: {},
+      primers: {},
       mathSolved: {},
       blueprintScores: {},
       interviewScores: {},
@@ -242,6 +243,7 @@
     base.moduleStats = raw.moduleStats && typeof raw.moduleStats === 'object' ? raw.moduleStats : {};
     base.incidentScores = raw.incidentScores && typeof raw.incidentScores === 'object' ? raw.incidentScores : {};
     base.codeLabs = sanitizeCodeLabs(raw.codeLabs);
+    base.primers = sanitizePrimers(raw.primers);
     base.mathSolved = raw.mathSolved && typeof raw.mathSolved === 'object' ? raw.mathSolved : {};
     base.blueprintScores = raw.blueprintScores && typeof raw.blueprintScores === 'object' ? raw.blueprintScores : {};
     base.interviewScores = raw.interviewScores && typeof raw.interviewScores === 'object' ? raw.interviewScores : {};
@@ -798,6 +800,77 @@
     return { rec: rec, xpGain: xpGain, levelRes: levelRes };
   }
 
+  // Primers (F25): optional lessons before Era 0. They give XP (Level) and a Codex entry once,
+  // and never touch the world, Rank or Carry-Over State.
+  var PRIMER_PHASES = ['lesson', 'practice', 'quiz', 'recap'];
+  var PRIMER_XP = 60;
+
+  function getPrimerList() {
+    if (AIPE.PRIMERS) return AIPE.PRIMERS;
+    if (typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+      return require('../data/primers.js').PRIMERS;
+    }
+    return [];
+  }
+
+  function clampIndex(raw, max) {
+    return typeof raw === 'number' && isFinite(raw) ? Math.max(0, Math.min(max, Math.floor(raw))) : 0;
+  }
+
+  // One valid progress record from anything found in a save file.
+  function sanitizePrimerRecord(primer, raw) {
+    var rec = raw && typeof raw === 'object' ? raw : {};
+    var answers = Array.isArray(rec.quiz) ? rec.quiz.slice(0, primer.quiz.length) : [];
+    return {
+      phase: PRIMER_PHASES.indexOf(rec.phase) !== -1 ? rec.phase : PRIMER_PHASES[0],
+      page: clampIndex(rec.page, primer.pages.length - 1),
+      taskIdx: clampIndex(rec.taskIdx, primer.tasks.length),
+      quiz: answers.map(function (choice, i) {
+        return Number.isInteger(choice) && choice >= 0 && choice < primer.quiz[i].choices.length ? choice : null;
+      }),
+      done: rec.done === true
+    };
+  }
+
+  function sanitizePrimers(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    getPrimerList().forEach(function (primer) {
+      if (raw[primer.id]) out[primer.id] = sanitizePrimerRecord(primer, raw[primer.id]);
+    });
+    return out;
+  }
+
+  function findPrimer(id) {
+    return getPrimerList().find(function (p) { return p.id === id; }) || null;
+  }
+
+  function getPrimerProgress(id) {
+    var primer = findPrimer(id);
+    return primer ? sanitizePrimerRecord(primer, get().primers[id]) : null;
+  }
+
+  // Merge `patch` into one Primer's progress. Finishing goes through completePrimer.
+  function savePrimerProgress(id, patch) {
+    var primer = findPrimer(id);
+    if (!primer) return null;
+    var s = get();
+    s.primers[id] = sanitizePrimerRecord(primer, Object.assign(getPrimerProgress(id), patch));
+    save();
+    return getPrimerProgress(id);
+  }
+
+  function completePrimer(id) {
+    var before = getPrimerProgress(id);
+    if (!before) return null;
+    if (before.done) return { xpGain: 0, levelRes: null };
+    var s = get();
+    var codexId = 'primer-' + id;
+    if (s.profile.unlockedCodex.indexOf(codexId) === -1) s.profile.unlockedCodex.push(codexId);
+    savePrimerProgress(id, { done: true });
+    return { xpGain: PRIMER_XP, levelRes: addXp(PRIMER_XP) };
+  }
+
   function recordLightningScore(score) {
     var s = get();
     if (score > s.lightningHighScore) {
@@ -980,6 +1053,9 @@
     recordModuleCheckpoint: recordModuleCheckpoint,
     recordIncidentResult: recordIncidentResult,
     recordCodeLabResult: recordCodeLabResult,
+    getPrimerProgress: getPrimerProgress,
+    savePrimerProgress: savePrimerProgress,
+    completePrimer: completePrimer,
     recordMathResult: recordMathResult,
     recordBlueprintResult: recordBlueprintResult,
     recordInterviewScore: recordInterviewScore,

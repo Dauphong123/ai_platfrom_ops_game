@@ -2399,9 +2399,22 @@
         {
           "n": 4,
           "title": "Primer progress in State",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 4: Primer progress is saved and resumes at the exact page, task and quick-check answers",
+            "F25 step 4: finishing a Primer gives XP and its Codex entry once, and never touches Rank or the Floor",
+            "F25 step 4: old and damaged saves load with safe Primer progress"
+          ],
+          "commit": null,
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 225 checks)"
+            ],
+            "why_sufficient": "Changes the shared save file and adds two scripts to index.html (boot/load order), so the full suite ran.",
+            "result": "225 passed, 0 failed"
+          }
         },
         {
           "n": 5,

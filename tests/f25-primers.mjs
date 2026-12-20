@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 export const PRIMER_IDS = ['p1-terminal', 'p2-yaml', 'p3-git', 'p4-containers', 'p5-kubernetes', 'p6-gpu-serving'];
 
 export function runF25Checks(ctx) {
-  const { check, ROOT, require, BeginnerGuide, makeEl, bootAppVm, scriptMatches } = ctx;
+  const { check, ROOT, require, BeginnerGuide, State, makeEl, bootAppVm, scriptMatches } = ctx;
   const { PRIMERS, ERA0_PRIMER_LINKS } = require(path.join(ROOT, 'data/primers.js'));
 
   // Step 1: content data
@@ -201,5 +201,65 @@ export function runF25Checks(ctx) {
     for (const [raw, want] of [[99, n], [-3, 0], ['2', 0], [NaN, 0], [1.7, 1], [null, 0]]) {
       assert.equal(E.createSession('p1-terminal', { taskIdx: raw }).taskIdx, want, String(raw));
     }
+  });
+
+  // Step 4: progress in the save file
+  check('F25 step 4: Primer progress is saved and resumes at the exact page, task and quick-check answers', () => {
+    State.resetAll();
+    const fresh = { phase: 'lesson', page: 0, taskIdx: 0, quiz: [], done: false };
+    assert.deepEqual(State.getPrimerProgress('p2-yaml'), fresh);
+    State.savePrimerProgress('p2-yaml', { page: 2 });
+    State.savePrimerProgress('p2-yaml', { phase: 'practice', taskIdx: 3 });
+    State.savePrimerProgress('p2-yaml', { quiz: [1, null] });
+    State.importSave(State.exportSave());
+    assert.deepEqual(State.getPrimerProgress('p2-yaml'), { phase: 'practice', page: 2, taskIdx: 3, quiz: [1, null], done: false });
+    assert.deepEqual(State.getPrimerProgress('p3-git'), fresh, 'other Primers are untouched');
+    State.getPrimerProgress('p2-yaml').quiz.push(9);
+    assert.equal(State.getPrimerProgress('p2-yaml').quiz.length, 2, 'callers get a copy');
+    assert.equal(State.savePrimerProgress('nope', { page: 1 }), null);
+    assert.equal(State.getPrimerProgress('nope'), null);
+    State.resetAll();
+  });
+
+  check('F25 step 4: finishing a Primer gives XP and its Codex entry once, and never touches Rank or the Floor', () => {
+    State.resetAll();
+    const before = JSON.stringify(State.get().world);
+    const title = State.getCareerTitle();
+    const first = State.completePrimer('p1-terminal');
+    assert.ok(first.xpGain > 0 && first.levelRes);
+    assert.equal(State.get().xp, first.xpGain);
+    assert.ok(State.get().profile.unlockedCodex.includes('primer-p1-terminal'));
+    assert.equal(State.getPrimerProgress('p1-terminal').done, true);
+
+    State.savePrimerProgress('p1-terminal', { phase: 'lesson', page: 0, taskIdx: 0, quiz: [] });
+    assert.equal(State.getPrimerProgress('p1-terminal').done, true, 'a replay keeps the checkmark');
+    assert.equal(State.completePrimer('p1-terminal').xpGain, 0, 'no XP for a replay');
+    assert.equal(State.get().xp, first.xpGain);
+    assert.equal(State.get().profile.unlockedCodex.filter((id) => id === 'primer-p1-terminal').length, 1);
+
+    assert.equal(JSON.stringify(State.get().world), before, 'the world is untouched');
+    assert.equal(State.getCareerTitle(), title, 'Rank is untouched');
+    assert.equal(State.completePrimer('nope'), null);
+    State.resetAll();
+  });
+
+  check('F25 step 4: old and damaged saves load with safe Primer progress', () => {
+    const load = (primers) => {
+      const raw = JSON.parse(State.exportSave());
+      if (primers === undefined) delete raw.primers; else raw.primers = primers;
+      State.importSave(JSON.stringify(raw));
+      return State.getPrimerProgress('p1-terminal');
+    };
+    const fresh = { phase: 'lesson', page: 0, taskIdx: 0, quiz: [], done: false };
+    State.resetAll();
+    for (const bad of [undefined, null, 'x', [], { 'p1-terminal': 7 }, { 'p1-terminal': { phase: 'x', page: 'a', taskIdx: -4, quiz: 'no', done: 'yes' } }]) {
+      assert.deepEqual(load(bad), fresh, JSON.stringify(bad));
+    }
+    const wild = load({ 'p1-terminal': { phase: 'quiz', page: 999, taskIdx: 999, quiz: [0, 99, 'a', 1, 1, 1], done: true }, ghost: { done: true } });
+    assert.equal(wild.page, PRIMERS[0].pages.length - 1);
+    assert.equal(wild.taskIdx, PRIMERS[0].tasks.length);
+    assert.deepEqual(wild.quiz, [0, null, null]);
+    assert.equal(State.get().primers.ghost, undefined, 'unknown Primers are dropped');
+    State.resetAll();
   });
 }
