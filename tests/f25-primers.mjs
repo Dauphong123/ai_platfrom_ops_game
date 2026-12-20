@@ -444,4 +444,29 @@ export function runF25Checks(ctx) {
     assert.deepEqual(opened, [['basics', 'p3-git']]);
     A.State.resetAll();
   });
+
+  // Step 8: Codex recaps and README
+  check('F25 step 8: the Career Codex keeps the recap of every finished Primer', () => {
+    const { ctx, els } = bootAppVm(ROOT, scriptMatches);
+    const A = ctx.AIPE;
+    A.State.resetAll();
+    A.State.completePrimer('p3-git');
+    A.App.openTool('codex', { tab: 'artifacts' });
+    const html = els['view-codex'].innerHTML;
+    assert.ok(html.includes(A.esc(PRIMERS[2].recap.oneLine)), 'finished: recap shown');
+    for (const pt of PRIMERS[2].recap.points) assert.ok(html.includes(A.esc(pt)));
+    assert.ok(!html.includes(A.esc(PRIMERS[3].recap.oneLine)), 'unfinished: recap hidden');
+    assert.ok(html.includes('1 / 6 Done'));
+
+    A.CodexView.handleAction('codex-open-primer', makeEl('b', { 'data-primer': 'p4-containers' }));
+    assert.equal(A.App.getActiveTool(), 'basics', 'an unfinished one opens from here');
+    A.State.resetAll();
+  });
+
+  check('F25 step 8: README explains the Primers and how a new player starts', () => {
+    const readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+    assert.ok(/^## Learn the Basics/m.test(readme));
+    for (const word of ['Primer', 'New Game', 'Skip to Era 0', '**Basics**']) assert.ok(readme.includes(word), word);
+    assert.ok(!readme.includes('Choose **Start Era 0: Ground Zero**'), 'names the real button');
+  });
 }

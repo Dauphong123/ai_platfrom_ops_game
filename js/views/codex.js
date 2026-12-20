@@ -309,6 +309,23 @@
       '</section>';
   }
 
+  // F25: recaps of finished Primers, so the basics stay easy to look up.
+  function renderPrimerRecaps(st) {
+    var unlocked = (st.profile && st.profile.unlockedCodex) || [];
+    var primers = AIPE.PRIMERS || [];
+    var isDone = function (p) { return unlocked.indexOf('primer-' + p.id) !== -1; };
+    var rows = primers.map(function (p) {
+      var body = isDone(p)
+        ? '<p class="mt-4"><strong>' + AIPE.esc(p.recap.oneLine) + '</strong></p><ul class="bullet-list mt-4">' +
+          p.recap.points.map(function (pt) { return '<li>' + AIPE.esc(pt) + '</li>'; }).join('') + '</ul>'
+        : '<p class="muted mt-4">Finish this lesson to keep its recap here. ' +
+          '<button type="button" class="btn btn-secondary btn-xs" data-action="codex-open-primer" data-primer="' + AIPE.esc(p.id) + '">Open the lesson</button></p>';
+      return '<div class="resp-item"><strong>' + p.num + '. ' + AIPE.esc(p.title) + '</strong>' + body + '</div>';
+    }).join('');
+    return '<section class="panel mb-12"><div class="summary-top"><h3>Basics Recaps</h3><span class="mono muted">' +
+      primers.filter(isDone).length + ' / ' + primers.length + ' Done</span></div><div class="resp-list mt-12">' + rows + '</div></section>';
+  }
+
   function renderArtifactsTab(container, st) {
     if (AIPE.State && AIPE.State.syncEraCodexUnlocks) AIPE.State.syncEraCodexUnlocks(st, true);
     var codex = AIPE.CAREER_CODEX || { badges: [], entries: [] };
@@ -367,6 +384,7 @@
       '<div class="summary-top"><h3>Architecture &amp; Mastery Badges</h3><span class="mono muted">' + unlockedBadges.length + ' / ' + (codex.badges || []).length + ' Earned</span></div>' +
       '<div class="badges-grid mt-12">' + badgesHtml + '</div>' +
       '</section>' +
+      renderPrimerRecaps(st) +
       entriesHtml;
   }
 
@@ -678,6 +696,8 @@
       cState.tab = el.getAttribute('data-tab') || 'role';
       AIPE.Sound && AIPE.Sound.click();
       render();
+    } else if (action === 'codex-open-primer') {
+      AIPE.App.openTool('basics', { primerId: el.getAttribute('data-primer') });
     } else if (action === 'codex-mod') {
       cState.modFilter = el.getAttribute('data-mod');
       AIPE.Sound && AIPE.Sound.click();

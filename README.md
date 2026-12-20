@@ -10,7 +10,15 @@ Open `index.html` directly in any browser (works cleanly from `file:///` with ze
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000`. Choose **Start Era 0: Ground Zero** to build from scratch, or **Skip to Era 1** to start on a pre-built base (a Jumped Career).
+Then open `http://localhost:8000`. Choose **New Game** to build from scratch in Era 0, or **Jump to Era 1** to start on a pre-built base (a Jumped Career).
+
+## Learn the Basics
+
+New to terminals, Git or Kubernetes? Six short, optional **Primers** explain the ideas from zero before Era 0: the terminal and files, config files and YAML, Git, containers, Kubernetes, and GPUs with AI models and the gateway.
+
+Each Primer has a few pages to read, a picture that changes as you work, a pretend terminal where nothing can break, a quick check and a recap. Underlined words show a plain explanation when you click them. A wrong command is explained and costs nothing; **Hint** types the right one for you.
+
+**New Game** shows the Primers first, with **Skip to Era 0** if you already know this. You can also open them from the title menu, the Phone's **Basics** app and the link in each Era 0 Mission. Your place is saved. Finishing a Primer the first time gives XP toward Level and keeps its recap in the Career Codex; it never changes Rank or the Persistent Stack.
 
 ## Controls
 
@@ -58,7 +66,7 @@ From Era 1 you work at **Stations** on the Floor:
 
 ### The Phone
 
-The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox of teammate briefs), **Pager** (live production alerts), **Timeline** (the Timeline Tree), **Evidence**, **Floor Map** (quick Station navigation), **Watch & AI** (simulation speed, key bindings and the optional NPC LLM), **Codex**, **Saves** (Checkpoints), **Practice Drills** and **Desk**.
+The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox of teammate briefs), **Pager** (live production alerts), **Timeline** (the Timeline Tree), **Evidence**, **Floor Map** (quick Station navigation), **Watch & AI** (simulation speed, key bindings and the optional NPC LLM), **Codex**, **Saves** (Checkpoints), **Practice Drills**, **Basics** (the Primers) and **Desk**.
 
 ### Timeline Tree, Rank, Level & Career Endings
 

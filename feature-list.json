@@ -2477,9 +2477,21 @@
         {
           "n": 8,
           "title": "Codex recaps, README and finish",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F25 step 8: the Career Codex keeps the recap of every finished Primer",
+            "F25 step 8: README explains the Primers and how a new player starts"
+          ],
+          "commit": null,
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 234 checks)"
+            ],
+            "why_sufficient": "Last step, so the full suite ran. Also typed through all six Primers in headless Chrome (light theme): 360 XP, 6 of 6 done, no console errors.",
+            "result": "234 passed, 0 failed"
+          }
         }
       ],
       "notes": "Grilling round 1 (2026-12-15, all accepted): Q1 commit the cozy visual/audio work on its own branch first, then branch feature/F25-basics-primers off it. Q2 new glossary term Primer (not an Era, no stack/Rank/Carry-Over effect, no save migration). Q3 six Primers: 1 Terminal & files, 2 Config files & YAML, 3 Git, 4 Containers, 5 Kubernetes, 6 GPUs, models & gateway. Q4 each = inline SVG diagram that changes per step + practice terminal (3-5 tasks, plain-sentence explanation, Hint types it) + recap card; no new image files. Q5 separate Basics screen from title menu + Phone, list with checkmarks; Floor unchanged. Q6 optional, beginner path offers it first with Skip to Era 0, progress saved, replayable. Q7 first-time XP (Level only) + Codex entry. Q8 Era 0 Foundation Mission Panel links to its Primer; Era 0 text not rewritten. User: explain like to a complete beginner, in detail. Grilling round 2 (2026-12-15, all accepted): Q9 the six detailed Primer outlines (lesson pages with everyday analogies, SVG picture, terminal tasks: P1 pwd/ls/cd kestrel/cat README.txt/cd ..; P2 cat/set deployment.yaml replicas 3/fix indentation, explains nvidia-device-plugin.yaml; P3 git init/status/add/commit/log/push; P4 cat Dockerfile/docker build/images/run/push; P5 kubectl get nodes/apply/get pods/delete pod self-heal/scale to 5; P6 get nodes GPU label/apply device plugin/vllm/gateway/curl -N stream; recap sentence each). Q10 clickable beginner dictionary for technical words in Primers and Era 0 Mission Panel, one shared source. Q11 wrong commands explained in plain words, no penalty, Hint glows after 2 misses and types the command (player presses Enter). Q12 real commands labelled real, game-only (set) tagged simulated. Q13 2-3 multiple-choice quick-check questions per Primer, wrong answer explains + links lesson page, finishing counts either way. Q14 English only. Q15 resume exact page/task, Basics card shows Continue."
