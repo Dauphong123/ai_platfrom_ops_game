@@ -463,6 +463,38 @@ export function runF25Checks(ctx) {
     A.State.resetAll();
   });
 
+  // Review fixes for PR #7
+  check('F25 review: New Game resets the career but keeps finished Primers and their Codex recaps', () => {
+    const { ctx } = bootAppVm(ROOT, scriptMatches);
+    const A = ctx.AIPE;
+    A.State.resetAll();
+    for (const id of PRIMER_IDS) A.State.completePrimer(id);
+    A.WorldView.handleAction('world-start-beginner');
+    A.State.get().profile.unlockedCodex.push('some-career-entry');
+    if (ctx.window) ctx.window.confirm = () => true;
+    A.WorldView.handleAction('world-new-game', btn());
+    const st = A.State.get();
+    for (const id of PRIMER_IDS) {
+      assert.equal(A.State.getPrimerProgress(id).done, true, `${id} stays done`);
+      assert.ok(st.profile.unlockedCodex.includes('primer-' + id), `${id} recap stays unlocked`);
+    }
+    assert.ok(!st.profile.unlockedCodex.includes('some-career-entry'), 'career Codex entries are still reset');
+    A.State.resetAll();
+  });
+
+  check('F25 review: opening a Primer from the Mission List closes the pause menu so its terminal gets keys', () => {
+    const { ctx } = bootAppVm(ROOT, scriptMatches);
+    const A = ctx.AIPE;
+    A.State.resetAll();
+    A.WorldView.handleAction('world-start-beginner');
+    A.WorldView.openPauseMenu();
+    assert.equal(A.WorldView.isPauseMenuOpen(), true);
+    A.WorldView.handleAction('world-open-primer', btn({ 'data-primer': 'p3-git' }));
+    assert.equal(A.WorldView.isPauseMenuOpen(), false, 'pause menu closed');
+    assert.equal(A.App.getActiveTool(), 'basics');
+    A.State.resetAll();
+  });
+
   check('F25 step 8: README explains the Primers and how a new player starts', () => {
     const readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     assert.ok(/^## Learn the Basics/m.test(readme));

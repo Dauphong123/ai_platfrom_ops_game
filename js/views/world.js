@@ -2628,10 +2628,20 @@
       var curBeforeReset = AIPE.State.get();
       var savedName = (curBeforeReset && curBeforeReset.profile && curBeforeReset.profile.playerName) || 'Alex';
       var savedPrefs = curBeforeReset && curBeforeReset.prefs ? JSON.parse(JSON.stringify(curBeforeReset.prefs)) : null;
+      // Primers sit outside the career (GLOSSARY: Primer), so a New Game keeps them and their Codex recaps.
+      var savedPrimers = curBeforeReset && curBeforeReset.primers ? JSON.parse(JSON.stringify(curBeforeReset.primers)) : null;
+      var savedPrimerCodex = ((curBeforeReset && curBeforeReset.profile && curBeforeReset.profile.unlockedCodex) || [])
+        .filter(function (id) { return typeof id === 'string' && id.indexOf('primer-') === 0; });
       AIPE.State.resetAll();
       var freshSt = AIPE.State.get();
       if (freshSt && freshSt.profile) freshSt.profile.playerName = savedName;
       if (freshSt && savedPrefs) freshSt.prefs = savedPrefs;
+      if (freshSt && savedPrimers) freshSt.primers = savedPrimers;
+      if (freshSt && freshSt.profile) {
+        savedPrimerCodex.forEach(function (id) {
+          if (freshSt.profile.unlockedCodex.indexOf(id) === -1) freshSt.profile.unlockedCodex.push(id);
+        });
+      }
       AIPE.WorldTerminalView && AIPE.WorldTerminalView.resetStage0 && AIPE.WorldTerminalView.resetStage0();
       ui.pauseMenuOpen = false;
       ui.returnToTitle = false;
@@ -2840,6 +2850,8 @@
       return true;
     }
     if (action === 'world-open-primer') {
+      // The app skips tool key handling while paused, so the Primer terminal needs the pause menu closed.
+      closePauseMenu(true);
       AIPE.Sound && AIPE.Sound.click();
       AIPE.App.openTool('basics', { primerId: el.getAttribute('data-primer') });
       return true;
