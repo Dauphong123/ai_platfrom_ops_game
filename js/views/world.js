@@ -1572,6 +1572,13 @@
     }
   }
 
+  // Fades the last visible line of a long text while there is more to scroll to.
+  function markMoreText(dialog) {
+    var copy = dialog.querySelector('.s0-story-copy');
+    var hiddenBelow = copy.scrollHeight - copy.clientHeight - copy.scrollTop;
+    copy.classList.toggle('has-more', hiddenBelow > 1);
+  }
+
   // A dialog below the Floor makes the Floor shorter, so its room can only be measured again on the
   // Floor. That happens when something that affects the room has changed, not on every frame.
   function dialogRoomKey() {
@@ -1589,7 +1596,10 @@
     var current = host.getAttribute('data-side');
     var roomKey = dialogRoomKey();
     if (current === 'below') {
-      if (roomKey === ui.dialogRoomKey) return;
+      if (roomKey === ui.dialogRoomKey) {
+        markMoreText(dialog);
+        return;
+      }
       current = 'bottom';
       host.setAttribute('data-side', current);
     }

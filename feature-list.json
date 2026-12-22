@@ -2865,8 +2865,8 @@
           "check": "dialog.spec.mjs arrival and teammate test"
         },
         {
-          "criterion": "When the Floor is too short for both, the full dialog is visible below the Floor and above Missions, clear of the Phone button",
-          "check": "dialog.spec.mjs whole dialog tests at 390x844, 900x700 and 1280x500; resize and closing tests"
+          "criterion": "When the Floor is too short for both, the whole dialog box is below the Floor and above Missions, clear of the Phone button. Era 0 lines (390x844, 900x700, 1280x500) and Era arrival lines (390x844) show in full; longer text scrolls, fades while there is more, and the buttons stay visible",
+          "check": "dialog.spec.mjs whole dialog, arrival line, too long alert, resize and closing tests"
         },
         {
           "criterion": "Skip and Next work wherever the dialog is",
@@ -2882,6 +2882,11 @@
           "where": "styles.css (.topbar, #world-brief-host)",
           "what": "At 390x844 the top bar and Era banner take about half the screen, so the Floor is only about 122 px tall.",
           "pattern": "small-window-layout"
+        },
+        {
+          "where": "js/world-npcs.js (buildProactiveMessage)",
+          "what": "Teammate alerts can be very long (up to 922 characters for the governance.yaml regression), so they scroll even at 1366x768.",
+          "pattern": "alert-text-too-long"
         }
       ]
     }

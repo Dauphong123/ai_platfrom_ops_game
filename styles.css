@@ -8185,6 +8185,11 @@ html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-copy {
   overflow-y: auto;
 }
 
+html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-copy.has-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+}
+
 html[data-started='true'] .s0-story-beat {
   max-width: 720px;
   margin: 0 auto;
@@ -8285,6 +8290,9 @@ html[data-started='true'] .station-overlay.terminal-popup {
   }
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-copy {
     max-height: none;
+  }
+  html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-head > .muted:not(.mono) {
+    display: none; /* the job title; leaves room for the text */
   }
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-actions {
     grid-column: 1 / -1;

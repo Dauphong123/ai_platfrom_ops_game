@@ -176,3 +176,48 @@ test('closing a dialog below the Floor gives Missions its space back', async ({ 
   await expect(dialog(game)).toBeHidden();
   await expect.poll(missionsHeight).toBeGreaterThan(before);
 });
+
+test('every Era arrival line can be read in full in a phone-sized window', async ({ game }) => {
+  await game.setViewportSize({ width: 390, height: 844 });
+  await startEra0(game);
+  await game.getByRole('button', { name: 'Skip to Era 1' }).first().click();
+  await expect(dialog(game)).toContainText('ERA 1');
+
+  const cutOff = await game.evaluate(async () => {
+    const { AIPE } = window;
+    const { world } = AIPE.State.get();
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const found = [];
+    for (const [eraIdx, era] of AIPE.WORLD_ERAS.entries()) {
+      for (const line of (eraIdx && era.chapterIntro?.arrivalLines || []).keys()) {
+        Object.assign(world, { eraIdx, eraArrivalBeat: eraIdx, eraArrivalLine: line });
+        AIPE.WorldView.renderStage0StoryBeat();
+        for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+        const copy = document.querySelector('.s0-story-copy');
+        const hidden = copy.scrollHeight - copy.clientHeight;
+        if (hidden > 1) found.push(`Era ${eraIdx} line ${line + 1}: ${hidden}px`);
+      }
+    }
+    return found;
+  });
+  expect(cutOff).toEqual([]);
+});
+
+test('an alert too long for the window scrolls, shows that there is more, and keeps its buttons', async ({ game }) => {
+  await game.setViewportSize({ width: 390, height: 844 });
+  await startEra0(game);
+  await game.getByRole('button', { name: 'Skip to Era 1' }).first().click();
+  await game.evaluate(() => {
+    window.AIPE.State.get().world.proactiveDialog = { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(27) };
+    window.AIPE.WorldView.renderStage0StoryBeat();
+  });
+  await expectDialogBelowFloor(game);
+  for (const button of await dialog(game).getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+
+  const copy = dialog(game).locator('.s0-story-copy');
+  const moreBelow = () => copy.evaluate((element) => element.classList.contains('has-more'));
+  await expect.poll(moreBelow, 'shows that there is more text').toBe(true);
+  await copy.hover();
+  await game.mouse.wheel(0, 5000);
+  await expect.poll(moreBelow, 'the hint goes away at the end').toBe(false);
+});
