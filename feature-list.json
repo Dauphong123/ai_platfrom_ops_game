@@ -2502,12 +2502,12 @@
       "id": "F26",
       "title": "Run the verification suite on every pull request",
       "category": "tooling",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-22",
       "description": "GitHub Actions runs node tests/verify.mjs on every pull request and every push to main; a failing run names the failed check and blocks the merge.",
-      "passes": false,
-      "completed": null,
-      "commit": null,
+      "passes": true,
+      "completed": "2026-12-22",
+      "commit": "752d76e",
       "branch": "feature/F26-pr-ci",
       "stepStatus": [
         {
@@ -2517,7 +2517,7 @@
           "tests": [
             "F26 step 1: a failing check is named, stops the run and exits with an error"
           ],
-          "commit": null,
+          "commit": "cf96316",
           "date": "2026-12-22",
           "verification": {
             "escalation": "full",
@@ -2535,7 +2535,7 @@
           "tests": [
             "F26 step 2: GitHub runs the suite on every pull request and on pushes to main"
           ],
-          "commit": null,
+          "commit": "6131842",
           "date": "2026-12-22",
           "verification": {
             "escalation": "full",
@@ -2553,7 +2553,7 @@
           "tests": [
             "existing F07 README checks"
           ],
-          "commit": null,
+          "commit": "752d76e",
           "date": "2026-12-22",
           "verification": {
             "escalation": "full",
@@ -2567,16 +2567,23 @@
         {
           "n": 4,
           "title": "Prove green and red runs on GitHub",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "PR 8 verify run 51166906400: success",
+            "Throwaway PR 9 verify run 51166910993: failure, named the check"
+          ],
+          "commit": null,
+          "date": "2026-12-22"
         },
         {
           "n": 5,
           "title": "Require the check on main",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "Ruleset 30262616 active on main; PR 9 was BLOCKED, PR 8 CLEAN"
+          ],
+          "commit": null,
+          "date": "2026-12-22"
         }
       ],
       "contract": [
@@ -2602,7 +2609,23 @@
         }
       ],
       "findings": [],
-      "notes": "Grilled 2026-12-22 (all recommendations accepted): Q1 every pull_request (any base, stacked branches) + push to main. Q2 required check on main, admin can override, enabled only after a green run. Q3 Node 24 only. Q4 check() prints FAIL: <name>, still stops at the first failure. Q5 contents: read, no secrets, 5-minute limit, checkout v7.0.1 and setup-node v7.2.0 pinned by commit SHA. Q6 no lint, browser tests, deploy or badge. No ADR (easy to reverse)."
+      "notes": "Grilled 2026-12-22 (all recommendations accepted): Q1 every pull_request (any base, stacked branches) + push to main. Q2 required check on main, admin can override, enabled only after a green run. Q3 Node 24 only. Q4 check() prints FAIL: <name>, still stops at the first failure. Q5 contents: read, no secrets, 5-minute limit, checkout v7.0.1 and setup-node v7.2.0 pinned by commit SHA. Q6 no lint, browser tests, deploy or badge. No ADR (easy to reverse). Ruleset 'main requires verify' (id 30262616) lives in GitHub settings: PR required (0 approvals), verify required, admins bypass on PRs only, branch need not be up to date with main. If the workflow job is renamed or removed, change the ruleset too.",
+      "files": [
+        ".github/workflows/verify.yml",
+        "tests/check.mjs",
+        "tests/f26-ci.mjs",
+        "tests/verify.mjs",
+        "README.md"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (full run, 238 checks)"
+        ],
+        "why_sufficient": "Single entry point, about 4 seconds; also ran on GitHub.",
+        "result": "238 passed, 0 failed",
+        "verifier": "PASS (rounds: 1)"
+      }
     }
   ]
 }
