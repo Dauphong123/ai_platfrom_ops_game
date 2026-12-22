@@ -715,7 +715,7 @@
 
     if (keysDown[kb.moveUp] || keysDown.ArrowUp) vy -= 1;
     if (keysDown[kb.moveDown] || keysDown.ArrowDown) vy += 1;
-    if (keysDown[kb.moveLeft] || keysDown.ArrowLeft) vx -= 1;
+    
     if (keysDown[kb.moveRight] || keysDown.ArrowRight) vx += 1;
 
     var speed = 215;
