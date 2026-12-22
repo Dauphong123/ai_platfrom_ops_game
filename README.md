@@ -102,3 +102,7 @@ Run the automated verification suite (data integrity, simulation physics, state 
 ```bash
 node tests/verify.mjs
 ```
+
+If a check fails, the run stops and prints `FAIL:` with the name of that check.
+
+GitHub runs the same command on every pull request and on every push to `main` (`.github/workflows/verify.yml`).
