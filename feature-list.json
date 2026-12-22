@@ -2497,6 +2497,135 @@
         }
       ],
       "notes": "Grilling round 1 (2026-12-15, all accepted): Q1 commit the cozy visual/audio work on its own branch first, then branch feature/F25-basics-primers off it. Q2 new glossary term Primer (not an Era, no stack/Rank/Carry-Over effect, no save migration). Q3 six Primers: 1 Terminal & files, 2 Config files & YAML, 3 Git, 4 Containers, 5 Kubernetes, 6 GPUs, models & gateway. Q4 each = inline SVG diagram that changes per step + practice terminal (3-5 tasks, plain-sentence explanation, Hint types it) + recap card; no new image files. Q5 separate Basics screen from title menu + Phone, list with checkmarks; Floor unchanged. Q6 optional, beginner path offers it first with Skip to Era 0, progress saved, replayable. Q7 first-time XP (Level only) + Codex entry. Q8 Era 0 Foundation Mission Panel links to its Primer; Era 0 text not rewritten. User: explain like to a complete beginner, in detail. Grilling round 2 (2026-12-15, all accepted): Q9 the six detailed Primer outlines (lesson pages with everyday analogies, SVG picture, terminal tasks: P1 pwd/ls/cd kestrel/cat README.txt/cd ..; P2 cat/set deployment.yaml replicas 3/fix indentation, explains nvidia-device-plugin.yaml; P3 git init/status/add/commit/log/push; P4 cat Dockerfile/docker build/images/run/push; P5 kubectl get nodes/apply/get pods/delete pod self-heal/scale to 5; P6 get nodes GPU label/apply device plugin/vllm/gateway/curl -N stream; recap sentence each). Q10 clickable beginner dictionary for technical words in Primers and Era 0 Mission Panel, one shared source. Q11 wrong commands explained in plain words, no penalty, Hint glows after 2 misses and types the command (player presses Enter). Q12 real commands labelled real, game-only (set) tagged simulated. Q13 2-3 multiple-choice quick-check questions per Primer, wrong answer explains + links lesson page, finishing counts either way. Q14 English only. Q15 resume exact page/task, Basics card shows Continue."
+    },
+    {
+      "id": "F26",
+      "title": "Run the verification suite on every pull request",
+      "category": "tooling",
+      "status": "done",
+      "created": "2026-12-22",
+      "description": "GitHub Actions runs node tests/verify.mjs on every pull request and every push to main; a failing run names the failed check and blocks the merge.",
+      "passes": true,
+      "completed": "2026-12-22",
+      "commit": "752d76e",
+      "branch": "feature/F26-pr-ci",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "A failing check is named",
+          "status": "done",
+          "tests": [
+            "F26 step 1: a failing check is named, stops the run and exits with an error"
+          ],
+          "commit": "cf96316",
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 237 checks)"
+            ],
+            "why_sufficient": "check() is used by every check, so the full suite ran.",
+            "result": "237 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Verify workflow",
+          "status": "done",
+          "tests": [
+            "F26 step 2: GitHub runs the suite on every pull request and on pushes to main"
+          ],
+          "commit": "6131842",
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 238 checks)"
+            ],
+            "why_sufficient": "The suite has one entry point and takes about 4 seconds, so the full suite ran.",
+            "result": "238 passed, 0 failed"
+          }
+        },
+        {
+          "n": 3,
+          "title": "Docs",
+          "status": "done",
+          "tests": [
+            "existing F07 README checks"
+          ],
+          "commit": "752d76e",
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 238 checks)"
+            ],
+            "why_sufficient": "Docs only; the F07 checks read the README.",
+            "result": "238 passed, 0 failed"
+          }
+        },
+        {
+          "n": 4,
+          "title": "Prove green and red runs on GitHub",
+          "status": "done",
+          "tests": [
+            "PR 8 verify run 51166906400: success",
+            "Throwaway PR 9 verify run 51166910993: failure, named the check"
+          ],
+          "commit": null,
+          "date": "2026-12-22"
+        },
+        {
+          "n": 5,
+          "title": "Require the check on main",
+          "status": "done",
+          "tests": [
+            "Ruleset 30262616 active on main; PR 9 was BLOCKED, PR 8 CLEAN"
+          ],
+          "commit": null,
+          "date": "2026-12-22"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A failing check prints FAIL: <name> and exits non-zero",
+          "check": "F26 step 1 check in tests/f26-ci.mjs"
+        },
+        {
+          "criterion": "The workflow runs on every PR and on pushes to main, read-only, pinned actions, Node 24, 5-minute limit",
+          "check": "F26 step 2 check in tests/f26-ci.mjs"
+        },
+        {
+          "criterion": "The check passes on the F26 PR",
+          "check": "gh pr checks"
+        },
+        {
+          "criterion": "A deliberately broken commit turns the check red",
+          "check": "gh run view on a throwaway draft PR"
+        },
+        {
+          "criterion": "main requires the check",
+          "check": "gh api repos/{owner}/{repo}/rules/branches/main"
+        }
+      ],
+      "findings": [],
+      "notes": "Grilled 2026-12-22 (all recommendations accepted): Q1 every pull_request (any base, stacked branches) + push to main. Q2 required check on main, admin can override, enabled only after a green run. Q3 Node 24 only. Q4 check() prints FAIL: <name>, still stops at the first failure. Q5 contents: read, no secrets, 5-minute limit, checkout v7.0.1 and setup-node v7.2.0 pinned by commit SHA. Q6 no lint, browser tests, deploy or badge. No ADR (easy to reverse). Ruleset 'main requires verify' (id 30262616) lives in GitHub settings: PR required (0 approvals), verify required, admins bypass on PRs only, branch need not be up to date with main. If the workflow job is renamed or removed, change the ruleset too.",
+      "files": [
+        ".github/workflows/verify.yml",
+        "tests/check.mjs",
+        "tests/f26-ci.mjs",
+        "tests/verify.mjs",
+        "README.md"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (full run, 238 checks)"
+        ],
+        "why_sufficient": "Single entry point, about 4 seconds; also ran on GitHub.",
+        "result": "238 passed, 0 failed",
+        "verifier": "PASS (rounds: 1)"
+      }
     }
   ]
 }

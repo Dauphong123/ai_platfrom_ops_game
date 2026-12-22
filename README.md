@@ -87,7 +87,7 @@ The **Phone** is always in your hand. Its apps are **Inbox** (the Dialog Inbox o
 - **System Design Studio**: 4 system-design blueprints with repo trade-offs.
 - **Mock Interviewer & 60s Blitz**: 48 mock interview prompts and 52 Lightning Triage cards.
 
-The **Career Codex** (Phone **Codex** app, or `/` to search) holds the Career Dossier, badges and earned artifacts, the Weak Spots queue and the searchable Field Manual.
+The **Career Codex** (Phone **Codex** app, or `/` to search) holds the Career Dossier, badges and earned artifacts, the Weak Spots queue and the searchable Field Manual. The Dossier's role skills are tuned to the 2026 market (gateway and provider routing, MCP and agents, Terraform and coding rounds), and it includes a **2026 Market Snapshot (Germany)**: role titles to search, where to look and hiring tips, plus one dated salary data point that is indicative only, not a market average.
 
 ## Checkpoints, Audio & Optional NPC LLM
 
@@ -102,3 +102,7 @@ Run the automated verification suite (data integrity, simulation physics, state 
 ```bash
 node tests/verify.mjs
 ```
+
+If a check fails, the run stops and prints `FAIL:` with the name of that check.
+
+GitHub runs the same command on every pull request and on every push to `main` (`.github/workflows/verify.yml`).

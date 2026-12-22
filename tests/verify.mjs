@@ -4,15 +4,12 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { makeEl, createScriptVm, bootAppVm } from './vm-harness.mjs';
+import { createChecker } from './check.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 
-let checksPassed = 0;
-function check(label, fn) {
-  fn();
-  checksPassed += 1;
-}
+const { check, passedCount } = createChecker();
 
 // 1. Verify index.html script refs, CSS ref, and file:/// compatibility
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -6527,7 +6524,11 @@ check('FileEditorSchema, value autocomplete, Live File Card, anatomy strip, and 
 const { runF25Checks } = await import('./f25-primers.mjs');
 runF25Checks({ check, ROOT, require, BeginnerGuide, State, makeEl, bootAppVm, scriptMatches });
 
-console.log(`PASS: ${checksPassed} verification suites passed.`);
+// F26: the suite runs on GitHub for every pull request
+const { runF26Checks } = await import('./f26-ci.mjs');
+runF26Checks({ check, ROOT });
+
+console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
 );
