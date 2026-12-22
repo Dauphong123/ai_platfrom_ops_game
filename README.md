@@ -106,3 +106,15 @@ node tests/verify.mjs
 If a check fails, the run stops and prints `FAIL:` with the name of that check.
 
 GitHub runs the same command on every pull request and on every push to `main` (`.github/workflows/verify.yml`).
+
+### Browser smoke test
+
+A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It also fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
+
+```bash
+cd tests/smoke
+npm ci
+npm test
+```
+
+Set `SMOKE_CHROME` to a browser's full path to use another Chromium-based browser. GitHub runs this test on the same pull requests and pushes (`.github/workflows/smoke.yml`) and keeps a screenshot and a trace of each failed test for 7 days.

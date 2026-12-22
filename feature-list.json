@@ -2700,9 +2700,22 @@
         {
           "n": 4,
           "title": "README",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "existing F07 README checks",
+            "README commands run in a clean copy"
+          ],
+          "commit": null,
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (240 checks)",
+              "npm ci && npm test in a clean git clone"
+            ],
+            "why_sufficient": "Docs only; the F07 checks read the README and the documented commands were run.",
+            "result": "240 passed; 9 passed"
+          }
         },
         {
           "n": 5,
