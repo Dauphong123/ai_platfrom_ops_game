@@ -110,3 +110,69 @@ test('an Era arrival dialog and a teammate dialog do not hide the player', async
   await movePlayerTo(game, 296, 150);
   await expect.poll(() => coversPlayer(game)).toBe(false);
 });
+
+async function screenBox(locator) {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { left: x, top: y, right: x + width, bottom: y + height };
+}
+
+// The dialog, the Floor and everything the dialog must not touch, on a Floor too short for both.
+async function expectDialogBelowFloor(game) {
+  await expect.poll(async () => {
+    const { dialog: d, floor: f } = await layout(game);
+    return d.top >= f.bottom;
+  }, 'the dialog is below the Floor').toBe(true);
+  await expect(dialog(game)).toBeInViewport({ ratio: 1 });
+  const { dialog: d, floor: f } = await layout(game);
+  expect(f.bottom - f.top, 'the Floor is still usable').toBeGreaterThanOrEqual(90);
+  const missions = game.getByLabel('Mission List');
+  const phoneButton = await screenBox(game.locator('.phone-fab'));
+  expect(overlaps(d, await screenBox(missions)), 'Missions is clear of the dialog').toBe(false);
+  expect(overlaps(d, phoneButton), 'the Phone button is clear of the dialog').toBe(false);
+  for (const button of await missions.locator('.mission-rail-head').getByRole('button').all()) {
+    expect(overlaps(phoneButton, await screenBox(button)), 'the Phone button is clear of the Missions buttons').toBe(false);
+  }
+}
+
+for (const [width, height] of [[390, 844], [900, 700], [1280, 500]]) {
+  test.describe(`${width} x ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test('the whole dialog is below the Floor, and every line can be read', async ({ game }) => {
+      await startEra0(game);
+      for (const count of ['(1/3)', '(2/3)', '(3/3)']) {
+        await expect(dialog(game)).toContainText(count);
+        await expectDialogBelowFloor(game);
+        await game.waitForTimeout(200); // about 12 frames in which it must not move
+        await expectDialogBelowFloor(game);
+        const hiddenText = await dialog(game).locator('.s0-story-copy').evaluate((copy) => copy.scrollHeight - copy.clientHeight);
+        expect(hiddenText, 'no text is cut off').toBeLessThanOrEqual(1);
+        if (count !== '(3/3)') await nextButton(game).click();
+      }
+    });
+  });
+}
+
+test('the dialog goes below the Floor when the window shrinks, and back when it grows', async ({ game }) => {
+  await startEra0(game);
+  await expect.poll(() => side(game)).toBe('top');
+  await game.setViewportSize({ width: 390, height: 844 });
+  await expectDialogBelowFloor(game);
+  await game.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(async () => {
+    const { dialog: d, floor: f } = await layout(game);
+    return d.top >= f.top && d.bottom <= f.bottom;
+  }, 'the dialog is on the Floor again').toBe(true);
+  await expect.poll(() => coversPlayer(game)).toBe(false);
+});
+
+test('closing a dialog below the Floor gives Missions its space back', async ({ game }) => {
+  await game.setViewportSize({ width: 390, height: 844 });
+  await startEra0(game);
+  await expectDialogBelowFloor(game);
+  const missionsHeight = async () => (await game.getByLabel('Mission List').boundingBox()).height;
+  const before = await missionsHeight();
+  await dialog(game).getByRole('button', { name: 'Skip' }).click();
+  await expect(dialog(game)).toBeHidden();
+  await expect.poll(missionsHeight).toBeGreaterThan(before);
+});

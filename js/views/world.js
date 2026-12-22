@@ -1572,6 +1572,13 @@
     }
   }
 
+  // A dialog below the Floor makes the Floor shorter, so its room can only be measured again on the
+  // Floor. That happens when something that affects the room has changed, not on every frame.
+  function dialogRoomKey() {
+    var grid = byId('world-play-grid');
+    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, !!ui.missionRailCollapsed].join('|');
+  }
+
   // Keeps the open story dialog off the player. Runs after every Floor frame.
   function placeStoryDialog() {
     var host = byId('world-story-beat');
@@ -1579,6 +1586,14 @@
     var dialog = host && !host.hidden && host.firstElementChild;
     var player = AIPE.WorldCanvas.getPlayerBounds();
     if (!dialog || !canvas || !player) return;
+    var current = host.getAttribute('data-side');
+    var roomKey = dialogRoomKey();
+    if (current === 'below') {
+      if (roomKey === ui.dialogRoomKey) return;
+      current = 'bottom';
+      host.setAttribute('data-side', current);
+    }
+    ui.dialogRoomKey = roomKey;
     var floor = canvas.getBoundingClientRect();
     var box = dialog.getBoundingClientRect();
     var scaleX = floor.width / AIPE.WorldCanvas.WIDTH;
@@ -1588,7 +1603,6 @@
       topGap += byId('world-mission-rail').getBoundingClientRect().bottom - floor.top;
     }
     host.style.setProperty('--dialog-top-gap', topGap + 'px');
-    var current = host.getAttribute('data-side');
     var side = AIPE.DialogPlacement.chooseSide(current, {
       floor: floor,
       dialog: box,
@@ -1689,7 +1703,7 @@
       if (!activeM) activeM = list.find(function (m) { return !m.done; }) || list[0] || null;
 
       if (!activeM) {
-        bodyHtml = '<div class="mission-empty muted">No missions yet. Read Maya&apos;s brief below to chalk Foundation 1 onto the floor.</div>';
+        bodyHtml = '<div class="mission-empty muted">No missions yet. Read Maya&apos;s brief to chalk Foundation 1 onto the floor.</div>';
       } else {
         var fId = activeM.padId;
         var comp = AIPE.BeginnerGuide.getStage0Component(fId);
@@ -1998,7 +2012,7 @@
         '<div class="walkthrough-next"><div class="walkthrough-next-text">' +
         '<span class="pill pill-accent mono">AWAITING BRIEF</span>' +
         '<strong>Maya is waiting to brief you.</strong>' +
-        '<span class="muted">&mdash; Check the dialogue below or your Inbox anytime.</span></div></div>';
+        '<span class="muted">&mdash; Check the dialogue or your Inbox anytime.</span></div></div>';
     } else if (next) {
       var askNpc = (next.leadNpc && activeNpcs.indexOf(next.leadNpc) !== -1) ? next.leadNpc : 'maya';
       var askName = askNpc.charAt(0).toUpperCase() + askNpc.slice(1);

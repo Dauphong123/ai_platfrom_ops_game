@@ -1,6 +1,7 @@
 // F28: story dialogs never hide the player. Called from tests/verify.mjs.
 // The same behavior in a real browser is in tests/smoke/dialog.spec.mjs.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 
 export function runF28Checks({ check, ROOT, require }) {
@@ -42,5 +43,12 @@ export function runF28Checks({ check, ROOT, require }) {
     assert.equal(choose('top', { player: null }), 'top');
     assert.equal(choose(null, { player: null }), 'bottom');
     assert.equal(choose('top', { floor: { ...floor, height: 0 } }), 'top');
+  });
+
+  check('F28 step 2: no hint says the brief is below, because the dialog can be anywhere', () => {
+    const view = fs.readFileSync(path.join(ROOT, 'js/views/world.js'), 'utf8');
+    assert.doesNotMatch(view, /(brief|dialogue) below/i);
+    assert.match(view, /Read Maya&apos;s brief to chalk Foundation 1/);
+    assert.match(view, /Check the dialogue or your Inbox anytime/);
   });
 }

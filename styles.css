@@ -8154,6 +8154,37 @@ html[data-started='true'] #world-story-beat[data-side='top'] {
   bottom: auto;
 }
 
+/* The Floor is too short for the dialog and the player: the dialog gets its own row below it. */
+html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='below']:not([hidden])) {
+  flex-direction: column;
+}
+
+html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='below']:not([hidden])) > #floor-canvas {
+  flex: 1 0 96px;
+  min-height: 0;
+  height: auto;
+}
+
+html[data-started='true'] #world-story-beat[data-side='below']:not([hidden]) {
+  position: static;
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 8px 224px 12px 16px; /* the Phone button is on the right */
+  display: flex;
+}
+
+html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-beat {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-copy {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
 html[data-started='true'] .s0-story-beat {
   max-width: 720px;
   margin: 0 auto;
@@ -8227,6 +8258,37 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat {
     left: 12px;
     right: 12px;
+  }
+  html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) 72px;
+  }
+  html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) > .mission-rail:not(.is-collapsed) {
+    padding-right: 224px; /* the Phone button is on the right */
+    padding-bottom: 0;
+  }
+  html[data-started='true'] #world-story-beat[data-side='below']:not([hidden]) {
+    padding: 8px 12px;
+  }
+}
+
+@media (max-width: 780px) {
+  /* Missions is already at its smallest, and there is no room for this button beside the Phone. */
+  html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) > .mission-rail:not(.is-collapsed) .hud-collapse-btn {
+    display: none;
+  }
+  html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-beat {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, auto) auto;
+    gap: 8px 12px;
+    padding: 10px 14px;
+  }
+  html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-copy {
+    max-height: none;
+  }
+  html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
 }
 
