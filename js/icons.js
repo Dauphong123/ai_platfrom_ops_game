@@ -113,3 +113,5 @@
     module.exports = { esc: esc, Icons: AIPE.Icons };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
+
+this is not valid javascript(
