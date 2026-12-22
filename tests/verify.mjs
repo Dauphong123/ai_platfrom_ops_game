@@ -6528,6 +6528,10 @@ runF25Checks({ check, ROOT, require, BeginnerGuide, State, makeEl, bootAppVm, sc
 const { runF26Checks } = await import('./f26-ci.mjs');
 runF26Checks({ check, ROOT });
 
+// F27: the real-browser smoke test runs on GitHub too
+const { runF27Checks } = await import('./f27-smoke.mjs');
+runF27Checks({ check, ROOT });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

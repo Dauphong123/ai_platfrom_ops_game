@@ -2665,7 +2665,7 @@
           "tests": [
             "game.spec.mjs: New Game, Primer, Floor, Phone"
           ],
-          "commit": null,
+          "commit": "6eb834c",
           "date": "2026-12-22",
           "verification": {
             "escalation": "none",
@@ -2681,9 +2681,21 @@
         {
           "n": 3,
           "title": "GitHub workflow",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "F27 step 3: GitHub runs the browser smoke test on every pull request and on pushes to main",
+            "F27 step 3: the browser tests never retry, and the game stays free of npm files"
+          ],
+          "commit": null,
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (240 checks)"
+            ],
+            "why_sufficient": "verify.mjs itself changed, so the full suite ran.",
+            "result": "240 passed, 0 failed"
+          }
         },
         {
           "n": 4,
