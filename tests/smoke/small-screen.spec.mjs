@@ -298,6 +298,24 @@ for (const viewport of [SMALL_PHONE, PHONE, { width: 412, height: 915 }]) {
   });
 }
 
+for (const viewport of [PHONE, PHONE_SIDEWAYS, NARROW_DESKTOP, { width: 820, height: 1180 }]) {
+  test.describe(`Era banner and dialog at ${sizeName(viewport)}`, () => {
+    test.use({ viewport });
+
+    test('can both be used while both are open', async ({ game }) => {
+      await showAlert(game, 3);
+      if (await openBanner(game).isVisible()) await openBanner(game).click();
+      await banner(game).getByRole('button', { name: /Steps Checklist/ }).click();
+      for (const button of await game.locator('.s0-story-actions').getByRole('button').all()) {
+        const { width, height } = await button.boundingBox();
+        for (const y of [3, height - 3]) await button.click({ trial: true, position: { x: width / 2, y } });
+      }
+      await closeBanner(game).click();
+      await expect(openBanner(game)).toBeVisible();
+    });
+  });
+}
+
 test.describe('a desktop window', () => {
   test.use({ viewport: DESKTOP });
 

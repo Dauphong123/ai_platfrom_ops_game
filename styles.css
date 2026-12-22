@@ -8255,7 +8255,8 @@ html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='
 }
 
 html[data-started='true'] #world-story-beat[data-side='below']:not([hidden]) {
-  position: static;
+  position: relative;
+  inset: auto;
   flex: 0 1 auto;
   min-height: 0;
   width: 100%;
@@ -8397,6 +8398,7 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat {
     left: 12px;
     right: 12px;
+    z-index: 31; /* above the open Era banner, so its buttons always work */
   }
   html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) {
     grid-template-rows: minmax(0, auto) minmax(72px, 1fr);
