@@ -2626,6 +2626,109 @@
         "result": "238 passed, 0 failed",
         "verifier": "PASS (rounds: 1)"
       }
+    },
+    {
+      "id": "F27",
+      "title": "Real-browser smoke test",
+      "category": "tooling",
+      "status": "in_progress",
+      "created": "2026-12-22",
+      "description": "Drive the game in a real browser on every pull request: New Game, a Primer task, walking the Floor and opening the Phone.",
+      "passes": false,
+      "completed": null,
+      "commit": null,
+      "branch": "feature/F27-browser-smoke-test",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Test setup and error detection",
+          "status": "done",
+          "tests": [
+            "watch-page.spec.mjs: page error, console error, missing local file, blocked internet request, Google Fonts ignored"
+          ],
+          "commit": null,
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "tests/smoke (5 tests)",
+              "node tests/verify.mjs (238 checks)"
+            ],
+            "why_sufficient": "New folder that no game code loads; both suites ran.",
+            "result": "5 passed; 238 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "The four player tests",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "GitHub workflow",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "README",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 5,
+          "title": "Prove it on GitHub and make it required",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "New Game leads to the Primers, then Skip to Era 0 shows the Floor",
+          "check": "game.spec.mjs New Game test"
+        },
+        {
+          "criterion": "A wrong command is explained; pwd completes task 1 and survives a reload",
+          "check": "game.spec.mjs Primer test"
+        },
+        {
+          "criterion": "The canvas is not blank and W/A/S/D each move the player the right way",
+          "check": "game.spec.mjs Floor test"
+        },
+        {
+          "criterion": "P opens and closes the Phone and an app opens from it",
+          "check": "game.spec.mjs Phone test"
+        },
+        {
+          "criterion": "Page errors, console errors and missing local files fail the run; the internet is blocked",
+          "check": "watch-page.spec.mjs"
+        },
+        {
+          "criterion": "Runs on every PR and push to main, read-only, pinned actions, no secrets, no retries",
+          "check": "F27 check in tests/f27-smoke.mjs"
+        },
+        {
+          "criterion": "A broken game turns smoke red on GitHub",
+          "check": "gh run view on a throwaway PR"
+        },
+        {
+          "criterion": "main requires smoke",
+          "check": "gh api repos/{owner}/{repo}/rules/branches/main"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/views/world.js (Era 0 opening dialog)",
+          "what": "At 1280x800 Maya's opening dialog covers the player's character at the start position.",
+          "pattern": "overlay-hides-player"
+        }
+      ],
+      "notes": "Baseline 2026-12-22 on main 0b92c49, throwaway Playwright 1.66.1 + Chromium 159 probe over file://: New Game, Primer 1 'pwd', Skip to Era 0, W/A/S/D movement and P for the Phone all work with no page errors, about 5 s in total. The only failed request was Google Fonts, which the probe blocked. Grilled 2026-12-22 (all recommendations accepted): Q1 @playwright/test 1.66.1 (Apache-2.0, https://registry.npmjs.org/@playwright/test), exact pin, dev-only, first npm dependency. Q2 test and package.json live in tests/smoke/; project root stays npm-free. Q3 installed Chrome only, no browser download. Q4 open index.html over file://. Q5 four independent parallel tests: New Game, Primer, Floor, Phone; later Eras out of scope. Q6 also fail on page errors, console errors and missing local files; Google Fonts blocked; no screenshot comparison. Q7 no retries; screenshot and trace kept 7 days on failure. Q8 separate workflow file and smoke check on every PR and push to main, required on main after a green run. Q9 the dialog covering the player stays a logged finding."
     }
   ]
 }
