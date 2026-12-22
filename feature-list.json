@@ -2631,12 +2631,12 @@
       "id": "F27",
       "title": "Real-browser smoke test",
       "category": "tooling",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-22",
       "description": "Drive the game in a real browser on every pull request: New Game, a Primer task, walking the Floor and opening the Phone.",
-      "passes": false,
-      "completed": null,
-      "commit": null,
+      "passes": true,
+      "completed": "2026-12-22",
+      "commit": "4002e94",
       "branch": "feature/F27-browser-smoke-test",
       "stepStatus": [
         {
@@ -2686,7 +2686,7 @@
             "F27 step 3: GitHub runs the browser smoke test on every pull request and on pushes to main",
             "F27 step 3: the browser tests never retry, and the game stays free of npm files"
           ],
-          "commit": null,
+          "commit": "e97d546",
           "date": "2026-12-22",
           "verification": {
             "escalation": "full",
@@ -2705,7 +2705,7 @@
             "existing F07 README checks",
             "README commands run in a clean copy"
           ],
-          "commit": null,
+          "commit": "7f53630",
           "date": "2026-12-22",
           "verification": {
             "escalation": "full",
@@ -2720,9 +2720,14 @@
         {
           "n": 5,
           "title": "Prove it on GitHub and make it required",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "PR 10 smoke run 51173056558: success",
+            "Throwaway PR 11 smoke run 51173073540: failure on \"A moves the player\" while verify passed",
+            "Ruleset 30262616 requires verify and smoke; PR 11 was BLOCKED, PR 10 CLEAN"
+          ],
+          "commit": null,
+          "date": "2026-12-22"
         }
       ],
       "contract": [
@@ -2766,7 +2771,26 @@
           "pattern": "overlay-hides-player"
         }
       ],
-      "notes": "Baseline 2026-12-22 on main 0b92c49, throwaway Playwright 1.66.1 + Chromium 159 probe over file://: New Game, Primer 1 'pwd', Skip to Era 0, W/A/S/D movement and P for the Phone all work with no page errors, about 5 s in total. The only failed request was Google Fonts, which the probe blocked. Grilled 2026-12-22 (all recommendations accepted): Q1 @playwright/test 1.66.1 (Apache-2.0, https://registry.npmjs.org/@playwright/test), exact pin, dev-only, first npm dependency. Q2 test and package.json live in tests/smoke/; project root stays npm-free. Q3 installed Chrome only, no browser download. Q4 open index.html over file://. Q5 four independent parallel tests: New Game, Primer, Floor, Phone; later Eras out of scope. Q6 also fail on page errors, console errors and missing local files; Google Fonts blocked; no screenshot comparison. Q7 no retries; screenshot and trace kept 7 days on failure. Q8 separate workflow file and smoke check on every PR and push to main, required on main after a green run. Q9 the dialog covering the player stays a logged finding."
+      "notes": "Baseline 2026-12-22 on main 0b92c49, throwaway Playwright 1.66.1 + Chromium 159 probe over file://: New Game, Primer 1 'pwd', Skip to Era 0, W/A/S/D movement and P for the Phone all work with no page errors, about 5 s in total. The only failed request was Google Fonts, which the probe blocked. Grilled 2026-12-22 (all recommendations accepted): Q1 @playwright/test 1.66.1 (Apache-2.0, https://registry.npmjs.org/@playwright/test), exact pin, dev-only, first npm dependency. Q2 test and package.json live in tests/smoke/; project root stays npm-free. Q3 installed Chrome only, no browser download. Q4 open index.html over file://. Q5 four independent parallel tests: New Game, Primer, Floor, Phone; later Eras out of scope. Q6 also fail on page errors, console errors and missing local files; Google Fonts blocked; no screenshot comparison. Q7 no retries; screenshot and trace kept 7 days on failure. Q8 separate workflow file and smoke check on every PR and push to main, required on main after a green run. Q9 the dialog covering the player stays a logged finding. The ruleset is still named 'main requires verify' but now requires verify and smoke; if either job is renamed, change the ruleset too. On the Windows mount inside the sandbox, install with npm ci --no-bin-links and pass --output outside the mount, or tests run several times slower. A canvas that shows image files can't be read back over file://, so the Floor test counts colours in a screenshot.",
+      "files": [
+        ".github/workflows/smoke.yml",
+        ".gitignore",
+        "README.md",
+        "tests/f27-smoke.mjs",
+        "tests/verify.mjs",
+        "tests/smoke/"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (240 checks)",
+          "tests/smoke (10 tests, repeated)",
+          "deliberate breaks in throwaway copies"
+        ],
+        "why_sufficient": "Both suites ran over the whole branch, locally and on GitHub in Google Chrome.",
+        "result": "240 passed; 10 passed; every break caught",
+        "verifier": "PASS (rounds: 2; round 1 found unblocked WebSockets and two loose assertions, fixed in 4002e94)"
+      }
     }
   ]
 }
