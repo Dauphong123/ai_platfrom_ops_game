@@ -5,8 +5,9 @@
   var ui = {
     mountedFloor: false,
     briefExpanded: false,
-    missionRailCollapsed: false,
-    hudBriefMinimized: null, // null: follow the window size until the player chooses
+    // null: follow the window size until the player chooses
+    missionRailCollapsed: null,
+    hudBriefMinimized: null,
     pauseMenuOpen: false,
     returnToTitle: false,
     titlePage: 'menu',
@@ -1583,7 +1584,7 @@
   // Floor. That happens when something that affects the room has changed, not on every frame.
   function dialogRoomKey() {
     var grid = byId('world-play-grid');
-    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, !!ui.missionRailCollapsed].join('|');
+    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed()].join('|');
   }
 
   // Keeps the open story dialog off the player. Runs after every Floor frame.
@@ -1609,7 +1610,7 @@
     var scaleX = floor.width / AIPE.WorldCanvas.WIDTH;
     var scaleY = floor.height / AIPE.WorldCanvas.HEIGHT;
     var topGap = AIPE.DialogPlacement.EDGE_GAP;
-    if (ui.missionRailCollapsed) {
+    if (isMissionRailCollapsed()) {
       topGap += byId('world-mission-rail').getBoundingClientRect().bottom - floor.top;
     }
     host.style.setProperty('--dialog-top-gap', topGap + 'px');
@@ -1673,8 +1674,9 @@
     }
   }
 
-  // F29: the same width as the small-window rules in styles.css.
+  // F29: the same sizes as the small-window rules in styles.css. A short one is a phone held sideways.
   var SMALL_WINDOW = '(max-width: 960px)';
+  var SHORT_WINDOW = '(max-width: 960px) and (max-height: 500px)';
 
   function windowMatches(query) {
     return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches;
@@ -1684,10 +1686,16 @@
     return ui.hudBriefMinimized === null ? windowMatches(SMALL_WINDOW) : ui.hudBriefMinimized;
   }
 
+  function isMissionRailCollapsed() {
+    return ui.missionRailCollapsed === null ? windowMatches(SHORT_WINDOW) : ui.missionRailCollapsed;
+  }
+
   function init() {
     render();
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    window.matchMedia(SMALL_WINDOW).addEventListener('change', render);
+    [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
+      window.matchMedia(query).addEventListener('change', render);
+    });
   }
 
   function getFocusIssue(world) {
@@ -1699,11 +1707,11 @@
 
   function syncMissionRailCollapsed(host) {
     if (host && host.classList && typeof host.classList.toggle === 'function') {
-      host.classList.toggle('is-collapsed', !!ui.missionRailCollapsed);
+      host.classList.toggle('is-collapsed', isMissionRailCollapsed());
     }
     var grid = byId('world-play-grid') || (host && host.parentNode);
     if (grid && grid.classList && typeof grid.classList.toggle === 'function') {
-      grid.classList.toggle('is-rail-collapsed', !!ui.missionRailCollapsed);
+      grid.classList.toggle('is-rail-collapsed', isMissionRailCollapsed());
     }
   }
 
@@ -1850,7 +1858,7 @@
         '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
         AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
         '</button>' +
-        '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!ui.missionRailCollapsed) + '" title="' + (ui.missionRailCollapsed ? 'Expand Missions' : 'Minimize Missions') + '">' + (ui.missionRailCollapsed ? '+' : '&minus;') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!isMissionRailCollapsed()) + '" title="' + (isMissionRailCollapsed() ? 'Expand Missions' : 'Minimize Missions') + '">' + (isMissionRailCollapsed() ? '+' : '&minus;') + '</button>' +
         '</div></div>' +
         '<div class="mission-rail-body mt-8">' + bodyHtml + '</div>';
 
@@ -1986,7 +1994,7 @@
       '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
       AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
       '</button>' +
-      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!ui.missionRailCollapsed) + '" title="' + (ui.missionRailCollapsed ? 'Expand Missions' : 'Minimize Missions') + '">' + (ui.missionRailCollapsed ? '+' : '&minus;') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!isMissionRailCollapsed()) + '" title="' + (isMissionRailCollapsed() ? 'Expand Missions' : 'Minimize Missions') + '">' + (isMissionRailCollapsed() ? '+' : '&minus;') + '</button>' +
       '</div></div>' +
       '<div class="mission-rail-body mt-8">' + jumpBanner + eraContextHtml + focusHtml + issueListHtml +
       '<div class="pane-actions mt-8">' +
@@ -3129,7 +3137,7 @@
       return true;
     }
     if (action === 'world-toggle-mission-rail') {
-      ui.missionRailCollapsed = !ui.missionRailCollapsed;
+      ui.missionRailCollapsed = !isMissionRailCollapsed();
       ui.lastMissionHtml = '';
       AIPE.Sound && AIPE.Sound.click();
       renderMissionRail();

@@ -2972,12 +2972,40 @@
         {
           "n": 3,
           "title": "Floor and Missions: true shape upright and sideways",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs Floor, turning a phone and desktop tests"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "styles.css and world.js are shared by every screen, so both suites ran in full. Boxes at 4 window sizes over 960 px wide are identical to main.",
+            "result": "246 passed; 48 passed",
+            "verifier": "covered by the branch verifier"
+          }
         },
         {
           "n": 4,
           "title": "Round Phone button",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs Phone button tests (4)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "styles.css and world.js are shared by every screen, so both suites ran in full. Boxes at 4 window sizes over 960 px wide are identical to main. Committed together with step 3 because both change the same rules.",
+            "result": "246 passed; 48 passed",
+            "verifier": "covered by the branch verifier"
+          }
         },
         {
           "n": 5,

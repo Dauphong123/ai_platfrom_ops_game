@@ -1,4 +1,4 @@
-import { expect, floor, startEra0, test } from './game-page.mjs';
+import { expect, floor, playerPosition, startEra0, test } from './game-page.mjs';
 
 const topBar = (game) => game.getByRole('banner');
 const moreButton = (game) => topBar(game).getByRole('button', { name: 'More' });
@@ -136,6 +136,134 @@ test('the Era banner follows the window size until the player chooses', async ({
   await expect(openBanner(game), 'the choice is kept').toBeVisible();
 });
 
+const missions = (game) => game.getByLabel('Mission List');
+const NARROW_DESKTOP = { width: 900, height: 700 };
+const FLOOR_SHAPE = 960 / 580;
+
+async function expectFloorInTrueShape(game) {
+  await expect.poll(async () => {
+    const { width, height } = await floor(game).boundingBox();
+    return Math.abs(width / height / FLOOR_SHAPE - 1);
+  }, 'the Floor is not squashed or stretched').toBeLessThanOrEqual(0.02);
+  await expect(floor(game)).toBeInViewport({ ratio: 0.99 });
+}
+
+async function overlap(first, second) {
+  const a = await first.boundingBox();
+  const b = await second.boundingBox();
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+const scrollsSideways = (game) => game.evaluate(() => {
+  const page = document.scrollingElement;
+  return page.scrollWidth > page.clientWidth;
+});
+
+for (const viewport of [PHONE, SMALL_PHONE, TABLET]) {
+  test.describe(`Floor at ${sizeName(viewport)}`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    test('is full width in its true shape, with Missions below it', async ({ game }) => {
+      await startEra0(game);
+      await expectFloorInTrueShape(game); // with a dialog open
+      await skipDialog(game);
+      await expectFloorInTrueShape(game);
+      const floorBox = await floor(game).boundingBox();
+      expect(floorBox.width).toBeGreaterThanOrEqual(viewport.width - 1);
+      const missionsBox = await missions(game).boundingBox();
+      expect(missionsBox.y).toBeGreaterThanOrEqual(floorBox.y + floorBox.height - 1);
+      expect(missionsBox.y + missionsBox.height, 'Missions uses the rest of the window').toBeGreaterThanOrEqual(viewport.height - 1);
+      expect(await scrollsSideways(game)).toBe(false);
+    });
+
+    test('walks to where the player taps', async ({ game }) => {
+      await startEra0(game);
+      await skipDialog(game);
+      const { x, y, width, height } = await floor(game).boundingBox();
+      const before = await playerPosition(game);
+      await game.touchscreen.tap(x + width / 2, y + height * 0.8);
+      await expect.poll(async () => (await playerPosition(game)).x - before.x).toBeGreaterThan(100);
+    });
+  });
+}
+
+test.describe(`Floor at ${sizeName(PHONE_SIDEWAYS)}`, () => {
+  test.use({ viewport: PHONE_SIDEWAYS });
+
+  test('fills the height in its true shape, with Missions collapsed', async ({ game }) => {
+    await startEra0(game);
+    await skipDialog(game);
+    await expectFloorInTrueShape(game);
+    const { y, height } = await floor(game).boundingBox();
+    expect(y + height, 'reaches the bottom of the window').toBeGreaterThanOrEqual(PHONE_SIDEWAYS.height - 1);
+    expect(height).toBeGreaterThanOrEqual(290);
+    expect(await overlap(missions(game), floor(game)), 'Missions is beside the Floor').toBe(false);
+    expect(await scrollsSideways(game)).toBe(false);
+
+    const card = missions(game).getByText('Set up Git & Makefile');
+    await expect(card).toBeHidden();
+    await missions(game).getByTitle('Expand Missions').click();
+    await expect(card).toBeInViewport();
+    await expectFloorInTrueShape(game);
+  });
+});
+
+test.describe('turning a phone', () => {
+  test.use({ viewport: PHONE });
+
+  test('collapses Missions sideways and opens it again upright', async ({ game }) => {
+    await startEra0(game);
+    await skipDialog(game);
+    await expect(missions(game).getByTitle('Minimize Missions')).toBeVisible();
+    await game.setViewportSize(PHONE_SIDEWAYS);
+    await expect(missions(game).getByTitle('Expand Missions')).toBeVisible();
+    await game.setViewportSize(PHONE);
+    await expect(missions(game).getByTitle('Minimize Missions')).toBeVisible();
+  });
+});
+
+test.describe(`Floor at ${sizeName(NARROW_DESKTOP)}`, () => {
+  test.use({ viewport: NARROW_DESKTOP });
+
+  test('leaves room for Missions when the window is wide but not tall', async ({ game }) => {
+    await startEra0(game);
+    await skipDialog(game);
+    await expectFloorInTrueShape(game);
+    expect((await missions(game).boundingBox()).height).toBeGreaterThanOrEqual(150);
+  });
+});
+
+const phoneButton = (game) => game.getByRole('button', { name: 'Toggle Engineer Phone' });
+
+for (const viewport of [PHONE, SMALL_PHONE, PHONE_SIDEWAYS, TABLET]) {
+  test.describe(`Phone button at ${sizeName(viewport)}`, () => {
+    test.use({ viewport });
+
+    test('is round, shows the alert count and covers no buttons', async ({ game }) => {
+      await startEra0(game);
+      for (const button of await game.locator('.s0-story-actions').getByRole('button').all()) {
+        await expect.poll(() => overlap(phoneButton(game), button), 'clear of the dialog buttons').toBe(false);
+      }
+      await skipDialog(game);
+      const { width, height } = await phoneButton(game).boundingBox();
+      expect(width).toBe(height);
+      expect(width, 'big enough to tap').toBeGreaterThanOrEqual(44);
+      expect(width).toBeLessThanOrEqual(60);
+      await expect(phoneButton(game).locator('.phone-badge')).toHaveText('1');
+      await expect(phoneButton(game).locator('.phone-badge')).toBeInViewport({ ratio: 1 });
+
+      if (viewport === PHONE_SIDEWAYS) await missions(game).getByTitle('Expand Missions').click();
+      const lastButton = missions(game).getByRole('button').last();
+      await missions(game).evaluate((list) => list.scrollTo(0, list.scrollHeight));
+      await expect(lastButton).toBeInViewport({ ratio: 1 });
+      expect(await overlap(phoneButton(game), missions(game).locator('.mission-rail-body')), 'the last Mission scrolls clear of it').toBe(false);
+
+      await phoneButton(game).click();
+      await expect(game.getByLabel('Phone Apps')).toBeVisible();
+    });
+  });
+}
+
 test.describe('a desktop window', () => {
   test.use({ viewport: DESKTOP });
 
@@ -143,5 +271,15 @@ test.describe('a desktop window', () => {
     await startEra0(game);
     await expect(game.locator('#btn-hud-more')).toBeHidden();
     for (const id of [...ALWAYS_SHOWN, ...BEHIND_MORE]) await expect(game.locator(id)).toBeInViewport({ ratio: 1 });
+  });
+
+  test('Missions is beside the Floor, and the Floor fills the rest', async ({ game }) => {
+    await startEra0(game);
+    const floorBox = await floor(game).boundingBox();
+    const missionsBox = await missions(game).boundingBox();
+    expect(missionsBox.x).toBe(0);
+    expect(Math.abs(missionsBox.x + missionsBox.width - floorBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(floorBox.x + floorBox.width - DESKTOP.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(floorBox.y + floorBox.height - DESKTOP.height)).toBeLessThanOrEqual(1);
   });
 });

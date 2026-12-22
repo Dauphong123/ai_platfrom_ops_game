@@ -8359,13 +8359,22 @@ html[data-started='true'] .station-overlay.terminal-popup {
     position: absolute; /* a tap anywhere on the line opens it */
     inset: 0;
   }
+  /* F29: the Floor is as wide as the window in its true shape, or smaller if Missions needs the room. */
   html[data-started='true'] .world-play-grid {
+    --floor-height: calc(100vw * 580 / 960);
+    --floor-row: minmax(0, calc(var(--floor-height) + 1px)); /* 1px for the line above the Floor */
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) minmax(150px, 34vh);
+    grid-template-rows: var(--floor-row) minmax(150px, 1fr);
+  }
+  html[data-started='true'] #floor-canvas {
+    width: auto;
+    max-width: none;
+    aspect-ratio: 960 / 580;
   }
   html[data-started='true'] .world-play-grid.is-rail-collapsed,
   html[data-started='true'] .world-play-grid:has(> .mission-rail.is-collapsed) {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--floor-row);
   }
   html[data-started='true'] .floor-canvas-wrap {
     order: 1;
@@ -8390,22 +8399,46 @@ html[data-started='true'] .station-overlay.terminal-popup {
     right: 12px;
   }
   html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) {
-    grid-template-rows: minmax(0, 1fr) 72px;
+    grid-template-rows: minmax(0, auto) minmax(72px, 1fr);
+  }
+  html[data-started='true'] .world-play-grid.is-rail-collapsed:has(#world-story-beat[data-side='below']:not([hidden])) {
+    grid-template-rows: minmax(0, auto);
+  }
+  /* The Floor gives up its height before the dialog does. */
+  html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='below']:not([hidden])) > #floor-canvas {
+    flex: 0 1000 var(--floor-height);
+    min-height: 96px;
   }
   html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) > .mission-rail:not(.is-collapsed) {
-    padding-right: 224px; /* the Phone button is on the right */
+    padding-right: 76px; /* the Phone button is on the right */
     padding-bottom: 0;
   }
   html[data-started='true'] #world-story-beat[data-side='below']:not([hidden]) {
     padding: 8px 12px;
   }
+  html[data-started='true'] .is-rail-collapsed #world-story-beat[data-side='below']:not([hidden]) {
+    padding-right: 76px;
+  }
+  /* F29: the Phone button is a small circle with the alert count. */
+  html[data-started='true'] .phone-fab {
+    right: 12px;
+    bottom: 12px;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  html[data-started='true'] .phone-fab > span:not(.phone-badge) {
+    display: none;
+  }
+  html[data-started='true'] .phone-fab > .phone-badge {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+  }
 }
 
 @media (max-width: 780px) {
-  /* Missions is already at its smallest, and there is no room for this button beside the Phone. */
-  html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) > .mission-rail:not(.is-collapsed) .hud-collapse-btn {
-    display: none;
-  }
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-beat {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -8422,6 +8455,18 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
+  }
+}
+
+/* F29: a phone held sideways. The collapsed Missions bar fits beside the Floor. */
+@media (max-width: 960px) and (max-height: 500px) {
+  html[data-started='true'] .mission-rail.is-collapsed {
+    left: 4px;
+    padding: 7px 8px;
+  }
+  html[data-started='true'] .mission-rail.is-collapsed .mission-rail-head {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
