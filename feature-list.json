@@ -2646,7 +2646,7 @@
           "tests": [
             "watch-page.spec.mjs: page error, console error, missing local file, blocked internet request, Google Fonts ignored"
           ],
-          "commit": null,
+          "commit": "855c5ad",
           "date": "2026-12-22",
           "verification": {
             "escalation": "none",
@@ -2661,9 +2661,22 @@
         {
           "n": 2,
           "title": "The four player tests",
-          "status": "todo",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "game.spec.mjs: New Game, Primer, Floor, Phone"
+          ],
+          "commit": null,
+          "date": "2026-12-22",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "tests/smoke (9 tests, each repeated 5 times)",
+              "13 deliberate breaks in throwaway copies of the game",
+              "node tests/verify.mjs (238 checks)"
+            ],
+            "why_sufficient": "Tests only, no game code changed. Every break was caught by the matching test.",
+            "result": "45 passed; 13 of 13 breaks caught; 238 passed, 0 failed"
+          }
         },
         {
           "n": 3,
