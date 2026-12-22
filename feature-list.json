@@ -2796,12 +2796,12 @@
       "id": "F28",
       "title": "Story dialogs never hide the player",
       "category": "ui",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-22",
       "description": "A story dialog on the Floor must not cover the player's character, starting with Maya's opening dialog in Era 0.",
-      "passes": false,
-      "completed": null,
-      "commit": null,
+      "passes": true,
+      "completed": "2026-12-22",
+      "commit": "e9ed51c",
       "branch": "feature/F28-dialog-hides-player",
       "stepStatus": [
         {
@@ -2822,7 +2822,8 @@
             "why_sufficient": "app.js and world.js are shared by every screen, so both suites ran in full.",
             "result": "245 passed; 16 passed; switching off the Missions bar gap turned its test red",
             "verifier": "covered by the branch verifier"
-          }
+          },
+          "commit": "66b9e74"
         },
         {
           "n": 2,
@@ -2842,12 +2843,15 @@
             "why_sufficient": "styles.css and world.js are shared by every screen, so both suites ran in full.",
             "result": "246 passed; 21 passed",
             "verifier": "covered by the branch verifier"
-          }
+          },
+          "commit": "00b3e0b"
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-22",
+          "commit": "e9ed51c"
         }
       ],
       "notes": "Reproduced 2026-12-22 on main 5366b58 in Chromium: the Era 0 dialog covers the start position (196,470 on the 960x580 Floor) at 1280x720, 1280x800, 1366x768 and 1440x900, and touches the name tag at 1920x1080. With each arrival dialog forced open, it reaches the player or name tag at (296,424) in Eras 1-7. At 390x844 the dialog (285 px) is taller than the Floor (122 px) and its top is cut off. Grilled 2026-12-22 (all recommendations accepted): Q1 all three dialogs that share #world-story-beat (Era 0 story, Era arrival, teammate). Q2 move the dialog, not the player: bottom by default, top of the Floor when it would cover the player. Q3 re-check while walking; move only when the current side covers the character or name tag, instantly. Q4 teammates may be covered. Q5 when the Floor is too short for both, show the dialog in full below the Floor, above the Missions list. Q6 drop 'below' from the two hints about Maya's brief. Q7 real-browser tests: Era 0 start at 1280x800, 1366x768 and 390x844, walking under an open dialog, one Era arrival dialog and one teammate dialog. No new dependency.",
@@ -2888,7 +2892,32 @@
           "what": "Teammate alerts can be very long (up to 922 characters for the governance.yaml regression), so they scroll even at 1366x768.",
           "pattern": "alert-text-too-long"
         }
-      ]
+      ],
+      "files": [
+        "index.html",
+        "js/app.js",
+        "js/dialog-placement.js",
+        "js/views/world.js",
+        "js/world-canvas.js",
+        "styles.css",
+        "README.md",
+        "tests/f28-dialog.mjs",
+        "tests/verify.mjs",
+        "tests/smoke/dialog.spec.mjs",
+        "tests/smoke/game-page.mjs",
+        "tests/smoke/game.spec.mjs"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (246 checks)",
+          "tests/smoke (23 tests)",
+          "deliberate breaks in throwaway copies"
+        ],
+        "why_sufficient": "Both suites ran over the whole branch in Chromium; GitHub runs them again in Google Chrome on the pull request.",
+        "result": "246 passed; 23 passed; every break caught",
+        "verifier": "PASS (rounds: 2; round 1 found long texts cut off without a cue, fixed in e9ed51c)"
+      }
     }
   ]
 }
