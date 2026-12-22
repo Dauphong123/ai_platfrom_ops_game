@@ -875,6 +875,7 @@
                   AIPE.WorldView && AIPE.WorldView.renderStage0StoryBeat && AIPE.WorldView.renderStage0StoryBeat();
                 }
               });
+              AIPE.WorldView && AIPE.WorldView.placeStoryDialog && AIPE.WorldView.placeStoryDialog();
             }
           } else if (w.activeStation.indexOf('s0-') === 0) {
             previewAccum += dt;

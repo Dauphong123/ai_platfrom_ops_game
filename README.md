@@ -109,7 +109,7 @@ GitHub runs the same command on every pull request and on every push to `main` (
 
 ### Browser smoke test
 
-A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It also fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
+A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character. It also fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
 
 ```bash
 cd tests/smoke
