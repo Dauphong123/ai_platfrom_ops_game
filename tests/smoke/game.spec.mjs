@@ -64,7 +64,7 @@ test('a Primer explains a wrong command, accepts the right one and keeps the pro
   await command.fill('make me a sandwich');
   await command.press('Enter');
   await expect(game.locator('#basics-log')).toContainText('make me a sandwich');
-  await expect(game.locator('#basics-log p')).not.toBeEmpty();
+  await expect(game.locator('#basics-log p')).toContainText(/(\w+\W+){5}/); // a sentence, not just some text
   await expect(doneTasks).toHaveCount(0);
 
   await command.fill('pwd');
@@ -85,6 +85,7 @@ test('the Floor is drawn, and W, A, S and D walk the right way', async ({ game }
 
   // From the start position: right and down first, so there is room to walk back.
   for (const [key, axis, direction] of [['d', 'x', 1], ['s', 'y', 1], ['a', 'x', -1], ['w', 'y', -1]]) {
+    const otherAxis = axis === 'x' ? 'y' : 'x';
     const before = await playerPosition(game);
     await game.keyboard.down(key);
     await expect.poll(
@@ -92,6 +93,8 @@ test('the Floor is drawn, and W, A, S and D walk the right way', async ({ game }
       `${key.toUpperCase()} moves the player`
     ).toBeGreaterThan(20);
     await game.keyboard.up(key);
+    const after = await playerPosition(game);
+    expect(after[otherAxis], `${key.toUpperCase()} walks in a straight line`).toBeCloseTo(before[otherAxis]);
   }
 });
 

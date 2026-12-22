@@ -18,5 +18,9 @@ export async function watchPage(page) {
       ? route.fulfill({ contentType: 'text/css', body: '' })
       : route.abort()
   ));
+  await page.routeWebSocket(/.*/, (socket) => {
+    problems.push(`Blocked WebSocket: ${socket.url()}`);
+    socket.close();
+  });
   return problems;
 }
