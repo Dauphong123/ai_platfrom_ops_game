@@ -125,8 +125,8 @@
       '<g class="arch-node">' +
       '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="9" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.8"/>' +
       '<circle cx="' + (x + 13) + '" cy="' + (y + 15) + '" r="4" fill="' + stroke + '"/>' +
-      '<text x="' + (x + 24) + '" y="' + (y + 19) + '" fill="#f0ede6" font-size="11.5" font-weight="700" font-family="Archivo, sans-serif">' + esc(title) + '</text>' +
-      '<text x="' + (x + 12) + '" y="' + (y + 39) + '" fill="#b7c0d0" font-size="10" font-family="JetBrains Mono, monospace">' + esc(sub) + '</text>' +
+      '<text x="' + (x + 24) + '" y="' + (y + 19) + '" fill="#f0ede6" font-size="11.5" font-weight="600" font-family="\'IBM Plex Sans\', sans-serif">' + esc(title) + '</text>' +
+      '<text x="' + (x + 12) + '" y="' + (y + 39) + '" fill="#b7c0d0" font-size="10" font-family="\'IBM Plex Mono\', monospace">' + esc(sub) + '</text>' +
       '</g>'
     );
   }
@@ -149,7 +149,7 @@
       '</defs>' +
       '<rect x="1" y="1" width="638" height="218" rx="12" fill="#0d1118" stroke="#2c3240" stroke-width="1.2"/>' +
       inner +
-      '<text x="18" y="202" fill="#9fa7b8" font-size="10.5" font-family="JetBrains Mono, monospace">' + esc(footerText) + '</text>' +
+      '<text x="18" y="202" fill="#9fa7b8" font-size="10.5" font-family="\'IBM Plex Mono\', monospace">' + esc(footerText) + '</text>' +
       '</svg>'
     );
   }

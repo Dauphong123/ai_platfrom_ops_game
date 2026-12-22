@@ -122,6 +122,7 @@
         AIPE.Sound && AIPE.Sound.pass();
         if (AIPE.toast) AIPE.toast('Restored checkpoint: ' + restored.label, 'accent');
         if (AIPE.App && AIPE.App.closeCheckpoints) AIPE.App.closeCheckpoints();
+        if (AIPE.WorldView && AIPE.WorldView.setReturnToTitle) AIPE.WorldView.setReturnToTitle(false);
         if (AIPE.WorldView) AIPE.WorldView.render();
         if (AIPE.PhoneView) AIPE.PhoneView.render();
         if (AIPE.App && AIPE.App.updateHud) AIPE.App.updateHud();
@@ -151,6 +152,7 @@
       }
       AIPE.Sound && AIPE.Sound.click();
       if (AIPE.App && AIPE.App.closeCheckpoints) AIPE.App.closeCheckpoints();
+      if (AIPE.WorldView && AIPE.WorldView.setReturnToTitle) AIPE.WorldView.setReturnToTitle(false);
       if (AIPE.App && AIPE.App.syncFloorViews) {
         AIPE.App.syncFloorViews({ fullFloor: true });
       } else {

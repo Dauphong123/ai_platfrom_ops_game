@@ -9,6 +9,34 @@
   var lastHudTheme = null;
   var lastHudSoundIcon = null;
   var kbBtnRendered = false;
+  var titleBtnRendered = false;
+  var lastHudTtft = null;
+  var lastHudBudget = null;
+  var hudElCache = {};
+
+  function getHudEl(id) {
+    var el = hudElCache[id];
+    if (el && (typeof el.isConnected !== 'boolean' || el.isConnected)) return el;
+    el = document.getElementById(id);
+    if (el) hudElCache[id] = el;
+    return el;
+  }
+
+  function setTextIfChanged(el, next) {
+    if (el && el.textContent !== next) el.textContent = next;
+  }
+
+  function flashMetricEl(el) {
+    if (!el || !el.classList || typeof el.classList.add !== 'function') return;
+    el.classList.add('is-metric-flash');
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () {
+        if (el.classList && typeof el.classList.remove === 'function') {
+          el.classList.remove('is-metric-flash');
+        }
+      }, 450);
+    }
+  }
 
   var KEYBIND_META = [
     { id: 'moveUp', label: 'Walk Up (Arrow Up always works too)' },
@@ -49,6 +77,10 @@
     codex: {
       title: 'Career Codex, Dossier & Field Manual',
       getMod: function () { return AIPE.CodexView; }
+    },
+    basics: {
+      title: 'Learn the Basics',
+      getMod: function () { return AIPE.BasicsView; }
     }
   };
 
@@ -68,7 +100,11 @@
   }
 
   function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+    var next = theme === 'light' ? 'light' : 'dark';
+    var rootEl = document.documentElement;
+    if (rootEl && (!rootEl.getAttribute || rootEl.getAttribute('data-theme') !== next)) {
+      rootEl.setAttribute('data-theme', next);
+    }
   }
 
   function isIncidentActive(st) {
@@ -89,75 +125,86 @@
     var eraList = AIPE.WORLD_ERAS || [];
     var curEra = eraList[world.eraIdx || 0] || { num: 1, name: 'Day 1 Loft' };
 
-    var eraEl = document.getElementById('hud-era');
-    var ttftEl = document.getElementById('hud-ttft');
-    var spendEl = document.getElementById('hud-spend');
-    var clockEl = document.getElementById('hud-clock');
-    var rankEl = document.getElementById('hud-rank');
-    var xpEl = document.getElementById('hud-xp');
-    var trustEl = document.getElementById('hud-trust');
-    var budgetEl = document.getElementById('hud-budget');
-    var burnEl = document.getElementById('hud-burn-badge');
-    var themeBtn = document.getElementById('btn-theme');
-    var kbBtn = document.getElementById('btn-keybinds');
-    var soundBtn = document.getElementById('btn-sound');
-    var muteBtn = document.getElementById('btn-audio-mute');
-    var volSlider = document.getElementById('audio-volume-slider');
-    var volLbl = document.getElementById('audio-vol-label');
-    var ambBtn = document.getElementById('btn-ambient-toggle');
+    var eraEl = getHudEl('hud-era');
+    var ttftEl = getHudEl('hud-ttft');
+    var spendEl = getHudEl('hud-spend');
+    var clockEl = getHudEl('hud-clock');
+    var rankEl = getHudEl('hud-rank');
+    var xpEl = getHudEl('hud-xp');
+    var trustEl = getHudEl('hud-trust');
+    var budgetEl = getHudEl('hud-budget');
+    var burnEl = getHudEl('hud-burn-badge');
+    var themeBtn = getHudEl('btn-theme');
+    var kbBtn = getHudEl('btn-keybinds');
+    var soundBtn = getHudEl('btn-sound');
+    var muteBtn = getHudEl('btn-audio-mute');
+    var volSlider = getHudEl('audio-volume-slider');
+    var volLbl = getHudEl('audio-vol-label');
+    var ambBtn = getHudEl('btn-ambient-toggle');
 
     var s0 = world.started && world.eraIdx === 0 && AIPE.BeginnerGuide ? AIPE.BeginnerGuide.getStage0Progress(world) : null;
     if (eraEl) {
-      eraEl.textContent = s0
+      setTextIfChanged(eraEl, s0
         ? 'ERA 0 / ' + ((eraList.length || 8) - 1) + ' · GROUND ZERO'
-        : 'ERA ' + curEra.num + ' / ' + ((eraList.length || 8) - 1) + ' · ' + curEra.name.toUpperCase();
+        : 'ERA ' + curEra.num + ' / ' + ((eraList.length || 8) - 1) + ' · ' + curEra.name.toUpperCase());
     }
     if (ttftEl) {
       if (s0) {
         var gwOn = world.academyBuild && world.academyBuild['s0-gateway'] && world.academyBuild['s0-gateway'].built;
-        ttftEl.textContent = gwOn ? '240 ms' : '-- ms';
+        setTextIfChanged(ttftEl, gwOn ? '240 ms' : '-- ms');
       } else if (typeof wm.ttftMs === 'number') {
-        ttftEl.textContent = wm.ttftMs + ' ms';
+        if (lastHudTtft !== null && wm.ttftMs < lastHudTtft) flashMetricEl(ttftEl);
+        lastHudTtft = wm.ttftMs;
+        setTextIfChanged(ttftEl, wm.ttftMs + ' ms');
       }
     }
     if (spendEl) {
       if (s0) {
         var wkOn = world.academyBuild && world.academyBuild['s0-k8s-worker'] && world.academyBuild['s0-k8s-worker'].built;
-        spendEl.textContent = wkOn ? '50 EUR cap' : '0 EUR/mo';
+        setTextIfChanged(spendEl, wkOn ? '50 EUR cap' : '0 EUR/mo');
       } else if (typeof wm.monthlyBurnEur === 'number') {
-        spendEl.textContent = wm.monthlyBurnEur + ' EUR/mo';
+        setTextIfChanged(spendEl, wm.monthlyBurnEur + ' EUR/mo');
       }
     }
     if (clockEl) {
-      clockEl.textContent = world.simSpeed === 0 ? 'PAUSED' : (world.simSpeed || 1) + 'x LIVE';
-      clockEl.className = 'pill pill-btn mono ' + (world.simSpeed === 0 ? 'pill-warn' : '');
+      setTextIfChanged(clockEl, world.simSpeed === 0 ? 'PAUSED' : (world.simSpeed || 1) + 'x LIVE');
+      var nextClockCls = 'pill pill-btn mono ' + (world.simSpeed === 0 ? 'pill-warn' : '');
+      if (clockEl.className !== nextClockCls) clockEl.className = nextClockCls;
     }
 
     if (rankEl) {
-      rankEl.textContent = AIPE.State.getCareerTitle(st);
+      setTextIfChanged(rankEl, AIPE.State.getCareerTitle(st));
     }
-    if (xpEl) xpEl.textContent = 'Lv ' + AIPE.State.getLevel(st.xp).num + ' · ' + st.xp + ' XP';
-    if (trustEl) trustEl.textContent = AIPE.State.getTeamTrust(st) + '%';
-    if (budgetEl) budgetEl.textContent = st.errorBudget.toFixed(1) + '%';
+    setTextIfChanged(xpEl, 'Lv ' + AIPE.State.getLevel(st.xp).num + ' · ' + st.xp + ' XP');
+    setTextIfChanged(trustEl, AIPE.State.getTeamTrust(st) + '%');
+    if (budgetEl) {
+      if (lastHudBudget !== null && st.errorBudget > lastHudBudget) flashMetricEl(budgetEl);
+      lastHudBudget = st.errorBudget;
+      setTextIfChanged(budgetEl, st.errorBudget.toFixed(1) + '%');
+    }
 
     if (burnEl) {
       var burnRate = wm.burnRate || 0;
+      var nextBurnText = '';
+      var nextBurnCls = '';
       if (s0) {
-        burnEl.textContent = 'ERA 0 · ' + s0.builtCount + '/' + s0.totalCount + ' BUILT';
-        burnEl.className = 'pill pill-ok mono';
+        nextBurnText = 'ERA 0 · ' + s0.builtCount + '/' + s0.totalCount + ' BUILT';
+        nextBurnCls = 'pill pill-ok mono';
       } else if (world.started && world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone) {
-        burnEl.textContent = 'SAFE ORIENTATION';
-        burnEl.className = 'pill pill-ok mono';
+        nextBurnText = 'SAFE ORIENTATION';
+        nextBurnCls = 'pill pill-ok mono';
       } else if (world.lockdown || st.burnAlert === 'FAST_BURN' || burnRate >= 14.4) {
-        burnEl.textContent = world.lockdown ? 'LOCKDOWN 0%' : '14.4x FAST BURN';
-        burnEl.className = 'pill pill-err mono';
+        nextBurnText = world.lockdown ? 'LOCKDOWN 0%' : '14.4x FAST BURN';
+        nextBurnCls = 'pill pill-err mono';
       } else if (st.burnAlert === 'SLOW_BURN' || burnRate >= 6) {
-        burnEl.textContent = '6x BURN PAGE';
-        burnEl.className = 'pill pill-warn mono';
+        nextBurnText = '6x BURN PAGE';
+        nextBurnCls = 'pill pill-warn mono';
       } else {
-        burnEl.textContent = 'SLO NOMINAL';
-        burnEl.className = 'pill pill-ok mono';
+        nextBurnText = 'SLO NOMINAL';
+        nextBurnCls = 'pill pill-ok mono';
       }
+      setTextIfChanged(burnEl, nextBurnText);
+      if (burnEl.className !== nextBurnCls) burnEl.className = nextBurnCls;
     }
 
     var curTheme = st.prefs.theme === 'light' ? 'light' : 'dark';
@@ -173,6 +220,11 @@
       kbBtnRendered = true;
       kbBtn.innerHTML = AIPE.Icons.svg('keyboard', 15) + ' <span>Keys</span>';
     }
+    var titleBtn = getHudEl('btn-title-menu');
+    if (titleBtn && !titleBtnRendered) {
+      titleBtnRendered = true;
+      titleBtn.innerHTML = AIPE.Icons.svg('home', 15) + ' <span>Title</span>';
+    }
 
     var soundOn = st.prefs.sound !== false;
     var volPct = Math.round((typeof st.prefs.volume === 'number' ? st.prefs.volume : 0.7) * 100);
@@ -182,18 +234,45 @@
       soundBtn.innerHTML = AIPE.Icons.svg(curSoundState === 'on' ? 'volume' : 'volumeOff', 15);
       soundBtn.setAttribute('aria-label', soundOn ? 'Audio controls (Sound On)' : 'Audio controls (Muted)');
     }
-    if (muteBtn) muteBtn.textContent = soundOn ? 'Mute Audio' : 'Unmute Audio';
-    if (volSlider) volSlider.value = String(volPct);
-    if (volLbl) volLbl.textContent = volPct + '%';
+    if (muteBtn) setTextIfChanged(muteBtn, soundOn ? 'Mute Audio' : 'Unmute Audio');
+    if (volSlider && volSlider.value !== String(volPct)) volSlider.value = String(volPct);
+    if (volLbl) setTextIfChanged(volLbl, volPct + '%');
+    var titleVolSlider = document.getElementById('title-audio-volume-slider');
+    var titleVolLbl = document.getElementById('title-audio-vol-label');
+    if (titleVolSlider && titleVolSlider.value !== String(volPct)) titleVolSlider.value = String(volPct);
+    if (titleVolLbl) setTextIfChanged(titleVolLbl, volPct + '%');
     if (ambBtn) {
-      ambBtn.textContent = 'Ambient: ' + (st.prefs.ambient ? 'ON' : 'OFF');
+      setTextIfChanged(ambBtn, 'Ambient: ' + (st.prefs.ambient ? 'ON' : 'OFF'));
       ambBtn.classList.toggle('is-active', !!st.prefs.ambient);
     }
 
-    var incActive = isIncidentActive(st);
-    document.documentElement.setAttribute('data-incident', incActive ? 'true' : 'false');
+    var onTitle = (AIPE.WorldView && AIPE.WorldView.isOnTitle)
+      ? AIPE.WorldView.isOnTitle()
+      : !world.started;
+    var incActive = onTitle ? false : isIncidentActive(st);
+    var panicLevel = onTitle
+      ? 0
+      : ((AIPE.WorldCanvas && AIPE.WorldCanvas.computePanicLevel)
+        ? AIPE.WorldCanvas.computePanicLevel(world, st)
+        : (incActive ? 1 : 0));
+    var panicTier = (AIPE.WorldCanvas && AIPE.WorldCanvas.getPanicTier)
+      ? AIPE.WorldCanvas.getPanicTier(panicLevel)
+      : (incActive ? 'panic' : 'calm');
+    var rootEl = document.documentElement;
+    var startedVal = onTitle ? 'false' : 'true';
+    var incVal = incActive ? 'true' : 'false';
+    if (!rootEl.getAttribute || rootEl.getAttribute('data-started') !== startedVal) {
+      rootEl.setAttribute('data-started', startedVal);
+    }
+    if (!rootEl.getAttribute || rootEl.getAttribute('data-incident') !== incVal) {
+      rootEl.setAttribute('data-incident', incVal);
+    }
+    rootEl.setAttribute('data-panic-tier', panicTier);
     if (AIPE.Sound && AIPE.Sound.setAmbientMode) {
       AIPE.Sound.setAmbientMode(incActive ? 'incident' : 'normal');
+    }
+    if (AIPE.Sound && AIPE.Sound.setUrgency) {
+      AIPE.Sound.setUrgency(panicLevel);
     }
 
     applyTheme(st.prefs.theme);
@@ -323,6 +402,8 @@
       mod.openTab(opts.tab);
     } else if (toolId === 'codex' && mod && mod.openTab && opts.tab) {
       mod.openTab(opts.tab);
+    } else if (toolId === 'basics' && mod && mod.openPrimer && opts.primerId) {
+      mod.openPrimer(opts.primerId);
     } else if (mod && mod.render) {
       mod.render();
     }
@@ -380,6 +461,13 @@
         }
       }
 
+      // F25: a click on an underlined dictionary word shows or hides its plain-words definition.
+      var termBtn = e.target.closest('[data-term-id]');
+      if (termBtn && AIPE.BeginnerTerms) {
+        AIPE.BeginnerTerms.toggleDefinition(termBtn);
+        return;
+      }
+
       var toolBtn = e.target.closest('[data-tool-btn]');
       if (toolBtn) {
         AIPE.Sound && AIPE.Sound.click();
@@ -391,12 +479,24 @@
 
       var actEl = e.target.closest('[data-action]');
       if (!actEl) return;
+      if (actEl.tagName === 'SELECT' || (actEl.tagName === 'INPUT' && ['checkbox', 'radio', 'button', 'submit'].indexOf(actEl.type) === -1)) {
+        return;
+      }
       var saveMenu = actEl.closest ? actEl.closest('details.save-menu') : null;
       if (saveMenu && !saveMenu.classList.contains('audio-menu')) saveMenu.removeAttribute('open');
       var action = actEl.getAttribute('data-action');
 
       if (action === 'close-tool-drawer') {
         closeTool();
+        return;
+      }
+      if (action === 'open-title-menu') {
+        if (activeTool) closeTool();
+        if (checkpointsOpen) closeCheckpoints();
+        if (keybindsOpen) closeKeybinds();
+        if (AIPE.PhoneView && AIPE.PhoneView.isOpen && AIPE.PhoneView.isOpen()) AIPE.PhoneView.close();
+        AIPE.Sound && AIPE.Sound.click();
+        AIPE.WorldView && AIPE.WorldView.openTitleMenu && AIPE.WorldView.openTitleMenu('menu');
         return;
       }
       if (action === 'open-checkpoints') {
@@ -432,7 +532,10 @@
         AIPE.WorldCanvas && AIPE.WorldCanvas.clearKeys && AIPE.WorldCanvas.clearKeys();
         AIPE.Sound && AIPE.Sound.pass();
         renderKeybindsModal();
-        if (AIPE.WorldView) AIPE.WorldView.renderFloorHudPill();
+        if (AIPE.WorldView) {
+          AIPE.WorldView.renderFloorHudPill();
+          AIPE.WorldView.refreshTitleSettings && AIPE.WorldView.refreshTitleSettings();
+        }
         if (AIPE.PhoneView) AIPE.PhoneView.render();
         toast('Applied ' + String(pre || '').toUpperCase() + ' movement preset.', 'success');
         return;
@@ -443,7 +546,10 @@
         AIPE.WorldCanvas && AIPE.WorldCanvas.clearKeys && AIPE.WorldCanvas.clearKeys();
         AIPE.Sound && AIPE.Sound.click();
         renderKeybindsModal();
-        if (AIPE.WorldView) AIPE.WorldView.renderFloorHudPill();
+        if (AIPE.WorldView) {
+          AIPE.WorldView.renderFloorHudPill();
+          AIPE.WorldView.refreshTitleSettings && AIPE.WorldView.refreshTitleSettings();
+        }
         if (AIPE.PhoneView) AIPE.PhoneView.render();
         toast('Restored default keybinds.', 'info');
         return;
@@ -458,12 +564,14 @@
         var nextTheme = AIPE.State.get().prefs.theme === 'light' ? 'dark' : 'light';
         AIPE.State.setPref('theme', nextTheme);
         AIPE.Sound && AIPE.Sound.click();
+        AIPE.WorldView && AIPE.WorldView.refreshTitleSettings && AIPE.WorldView.refreshTitleSettings();
         return;
       }
       if (action === 'toggle-sound') {
         var nextSound = !AIPE.State.get().prefs.sound;
         AIPE.State.setPref('sound', nextSound);
         if (AIPE.Sound && AIPE.Sound.syncWithPrefs) AIPE.Sound.syncWithPrefs();
+        AIPE.WorldView && AIPE.WorldView.refreshTitleSettings && AIPE.WorldView.refreshTitleSettings();
         return;
       }
       if (action === 'toggle-ambient') {
@@ -474,6 +582,7 @@
           AIPE.State.setPref('ambient', !curAmb);
         }
         updateHud();
+        AIPE.WorldView && AIPE.WorldView.refreshTitleSettings && AIPE.WorldView.refreshTitleSettings();
         return;
       }
       if (action === 'export-save') {
@@ -490,8 +599,10 @@
           AIPE.State.resetAll();
           closeTool();
           closeCheckpoints();
+          if (AIPE.WorldView && AIPE.WorldView.resetTitleUi) AIPE.WorldView.resetTitleUi();
           if (AIPE.WorldView) AIPE.WorldView.render();
           if (AIPE.PhoneView) AIPE.PhoneView.render();
+          updateHud();
           toast('All career progress and live workspace reset.', 'info');
         }
         return;
@@ -544,9 +655,17 @@
     document.addEventListener('input', function (e) {
       if (e.target.id === 'player-name-input') {
         AIPE.State.setPlayerName(e.target.value);
+        var badgeNameEl = document.getElementById('title-badge-name');
+        if (badgeNameEl) {
+          badgeNameEl.textContent = (e.target.value || '').trim() || 'Alex';
+        }
         return;
       }
-      if (e.target.id === 'audio-volume-slider' && AIPE.Sound && AIPE.Sound.setVolume) {
+      if (e.target.id === 'wiki-search-input' && AIPE.WorldView && AIPE.WorldView.handleWikiSearch) {
+        AIPE.WorldView.handleWikiSearch(e.target.value);
+        return;
+      }
+      if ((e.target.id === 'audio-volume-slider' || e.target.id === 'title-audio-volume-slider') && AIPE.Sound && AIPE.Sound.setVolume) {
         AIPE.Sound.setVolume(parseInt(e.target.value, 10) / 100);
         return;
       }
@@ -572,6 +691,7 @@
             closeCheckpoints();
             if (AIPE.WorldView) AIPE.WorldView.render();
             if (AIPE.PhoneView) AIPE.PhoneView.render();
+            updateHud();
             toast('Save file imported.', 'success');
           } catch (err) {
             toast('Invalid JSON save file.', 'err');
@@ -655,6 +775,8 @@
         return;
       }
 
+      if (AIPE.WorldView && AIPE.WorldView.isPauseMenuOpen && AIPE.WorldView.isPauseMenuOpen()) return;
+
       var tag = document.activeElement && document.activeElement.tagName;
       var inText = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       var kb = AIPE.State.getKeybinds ? AIPE.State.getKeybinds() : { codex: 'Slash', phone: 'KeyP' };
@@ -688,16 +810,34 @@
     if (AIPE.PhoneView) AIPE.PhoneView.render();
     updateHud();
 
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && AIPE.State && AIPE.State.save) AIPE.State.save({ silent: true });
+      });
+    }
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('beforeunload', function () {
+        if (AIPE.State && AIPE.State.save) AIPE.State.save({ silent: true });
+      });
+    }
+
     if (typeof requestAnimationFrame === 'function') {
       var lastTs = 0;
       var uiAccum = 0;
       var saveAccum = 0;
+      var previewAccum = 0;
+      var topoAccum = 0;
+      var lastLoopHudSig = '';
+      var lastSavePosX = null;
+      var lastSavePosY = null;
       var loop = function (ts) {
         var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
         var curSt = AIPE.State.get();
         var w = curSt && curSt.world;
-        if (w && w.started && !activeTool && !checkpointsOpen && !keybindsOpen) {
+        var onTitleLoop = AIPE.WorldView && AIPE.WorldView.isOnTitle && AIPE.WorldView.isOnTitle();
+        var pauseOpenLoop = AIPE.WorldView && AIPE.WorldView.isPauseMenuOpen && AIPE.WorldView.isPauseMenuOpen();
+        if (w && w.started && !onTitleLoop && !pauseOpenLoop && !activeTool && !checkpointsOpen && !keybindsOpen) {
           var tickRes = AIPE.WorldSim && AIPE.WorldSim.tick(w, dt, {
             stateApi: AIPE.State,
             onAlert: function (sev, item) {
@@ -721,42 +861,93 @@
               toast('Resolved: ' + f.title, 'success');
             }
           });
-          var floorEl = document.getElementById('floor-canvas');
-          if (floorEl && AIPE.WorldCanvas) {
-            AIPE.WorldCanvas.frame(floorEl, w, dt, {
-              onOpenTarget: function (targetId) {
-                AIPE.WorldView && AIPE.WorldView.openStation(targetId);
-              },
-              onNpcProactiveTalk: function (inc) {
-                AIPE.WorldView && AIPE.WorldView.handleNpcProactiveTalk && AIPE.WorldView.handleNpcProactiveTalk(inc);
-              },
-              onStage0NpcArrived: function () {
-                AIPE.WorldView && AIPE.WorldView.renderStage0StoryBeat && AIPE.WorldView.renderStage0StoryBeat();
-              }
-            });
-          }
-          if (w.activeStation && w.activeStation.indexOf('s0-') === 0) {
-            var prevEl = document.getElementById('s0-build-preview');
-            if (prevEl && AIPE.WorldCanvas && AIPE.WorldCanvas.drawFoundationPreview) {
-              AIPE.WorldCanvas.drawFoundationPreview(prevEl, w.activeStation, w);
+          if (!w.activeStation) {
+            var floorEl = document.getElementById('floor-canvas');
+            if (floorEl && AIPE.WorldCanvas) {
+              AIPE.WorldCanvas.frame(floorEl, w, dt, {
+                onOpenTarget: function (targetId) {
+                  AIPE.WorldView && AIPE.WorldView.openStation(targetId);
+                },
+                onNpcProactiveTalk: function (inc) {
+                  AIPE.WorldView && AIPE.WorldView.handleNpcProactiveTalk && AIPE.WorldView.handleNpcProactiveTalk(inc);
+                },
+                onStage0NpcArrived: function () {
+                  AIPE.WorldView && AIPE.WorldView.renderStage0StoryBeat && AIPE.WorldView.renderStage0StoryBeat();
+                }
+              });
             }
-          }
-          if (w.activeStation === 'rack') {
-            var topoEl = document.getElementById('topology-canvas');
-            if (topoEl && AIPE.WorldTopology) {
-              AIPE.WorldTopology.frame(topoEl, w, dt);
+          } else if (w.activeStation.indexOf('s0-') === 0) {
+            previewAccum += dt;
+            if (previewAccum >= 0.066) {
+              previewAccum = 0;
+              var prevEl = document.getElementById('s0-build-preview');
+              if (prevEl && AIPE.WorldCanvas && AIPE.WorldCanvas.drawFoundationPreview) {
+                AIPE.WorldCanvas.drawFoundationPreview(prevEl, w.activeStation, w);
+              }
+            }
+          } else if (w.activeStation === 'desk') {
+            previewAccum += dt;
+            if (previewAccum >= 0.066) {
+              previewAccum = 0;
+              var eraPrevEl = document.getElementById('era-component-preview');
+              if (eraPrevEl && AIPE.WorldCanvas && AIPE.WorldCanvas.drawEraComponentPreview) {
+                var eraFile = (AIPE.WorldTerminalView && AIPE.WorldTerminalView.getActiveEraFile)
+                  ? AIPE.WorldTerminalView.getActiveEraFile(w, AIPE.WorldView && AIPE.WorldView.getFocusIssue && AIPE.WorldView.getFocusIssue(w))
+                  : null;
+                AIPE.WorldCanvas.drawEraComponentPreview(eraPrevEl, w, eraFile);
+              }
+            }
+          } else if (w.activeStation === 'rack') {
+            topoAccum += dt;
+            if (topoAccum >= 0.033) {
+              var tDt = topoAccum;
+              topoAccum = 0;
+              var topoEl = document.getElementById('topology-canvas');
+              if (topoEl && AIPE.WorldTopology) {
+                AIPE.WorldTopology.frame(topoEl, w, tDt);
+              }
             }
           }
           uiAccum += dt;
           if (uiAccum >= 0.25 || (tickRes && tickRes.changed)) {
             uiAccum = 0;
-            updateHud();
-            AIPE.WorldView && AIPE.WorldView.renderFloorHudPill();
+            var wmLoop = w.metrics || {};
+            var s0Sig = '';
+            if (w.eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress) {
+              var s0P = AIPE.BeginnerGuide.getStage0Progress(w);
+              s0Sig = s0P.builtCount + ':' + (s0P.nextPad ? s0P.nextPad.id : '');
+            }
+            var hudSig = [
+              w.eraIdx,
+              wmLoop.ttftMs,
+              wmLoop.monthlyBurnEur,
+              w.simSpeed,
+              curSt.xp,
+              Math.round((curSt.errorBudget || 0) * 10),
+              curSt.burnAlert,
+              w.lockdown ? 1 : 0,
+              wmLoop.burnRate,
+              (w.activeFaults || []).length,
+              w.activeStation || '',
+              w.unreadInboxCount || 0,
+              s0Sig
+            ].join('|');
+            if ((tickRes && tickRes.changed) || hudSig !== lastLoopHudSig) {
+              lastLoopHudSig = hudSig;
+              updateHud();
+              AIPE.WorldView && AIPE.WorldView.renderFloorHudPill();
+            }
           }
           saveAccum += dt;
-          if (saveAccum >= 2.0) {
+          if (saveAccum >= 10.0) {
             saveAccum = 0;
-            AIPE.State.save();
+            var posX = w.playerPos ? Math.round(w.playerPos.x) : 0;
+            var posY = w.playerPos ? Math.round(w.playerPos.y) : 0;
+            if ((w.simSpeed || 0) > 0 || posX !== lastSavePosX || posY !== lastSavePosY) {
+              lastSavePosX = posX;
+              lastSavePosY = posY;
+              AIPE.State.save({ silent: true });
+            }
           }
         }
         requestAnimationFrame(loop);
@@ -788,6 +979,7 @@
     closeTool: closeTool,
     openCheckpoints: openCheckpoints,
     closeCheckpoints: closeCheckpoints,
+    openKeybinds: openKeybinds,
     switchView: switchView,
     updateHud: updateHud,
     syncFloorViews: syncFloorViews,

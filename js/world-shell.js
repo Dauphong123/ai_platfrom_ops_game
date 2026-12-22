@@ -8,6 +8,7 @@
     var defaults = AIPE.WORLD_REPO_DEFAULTS;
     var sim = AIPE.WorldSim;
     var bg = AIPE.BeginnerGuide;
+    var schema = AIPE.FileEditorSchema;
     if ((!eras || !runbooks) && typeof require === 'function') {
       try {
         var ed = require('../data/world-eras.js');
@@ -22,7 +23,10 @@
     if (!bg && typeof require === 'function') {
       try { bg = require('./beginner-guide.js'); } catch (e) {}
     }
-    return { ERAS: eras || [], RUNBOOKS: runbooks || {}, DEFAULTS: defaults || {}, Sim: sim, BG: bg };
+    if (!schema && typeof require === 'function') {
+      try { schema = require('./file-editor-schema.js'); } catch (e) {}
+    }
+    return { ERAS: eras || [], RUNBOOKS: runbooks || {}, DEFAULTS: defaults || {}, Sim: sim, BG: bg, Schema: schema };
   }
 
   function terraformSim() {
@@ -156,10 +160,27 @@
           .map(function (c) { return 'set ' + c; });
       }
       var fToken = rest.slice(0, spIdx);
-      var imageArg = rest.slice(spIdx + 1).match(/^image\s+(\S*)$/i);
-      var pushedRef = world && world.deployState && world.deployState.lastPushedRef;
-      if (!s0Ctx && imageArg && pushedRef && pushedRef.indexOf(imageArg[1]) === 0) {
-        return ['set ' + fToken + ' image ' + pushedRef];
+      var afterFile = rest.slice(spIdx + 1);
+      var keySpIdx = afterFile.indexOf(' ');
+      if (keySpIdx !== -1) {
+        var kToken = afterFile.slice(0, keySpIdx).trim();
+        var vTail = afterFile.slice(keySpIdx + 1).replace(/^\s+/, '');
+        var vTailLow = vTail.toLowerCase();
+        var targetPath = s0Ctx ? fToken : (resolveRepoFile(fToken, files) || fToken);
+        if (kToken.toLowerCase() === 'image' && !s0Ctx) {
+          var pushedRef = world && world.deployState && world.deployState.lastPushedRef;
+          if (pushedRef && pushedRef.toLowerCase().indexOf(vTailLow) === 0) {
+            return ['set ' + fToken + ' image ' + pushedRef];
+          }
+        }
+        if (d.Schema && d.Schema.getValueSuggestions) {
+          var suggestions = d.Schema.getValueSuggestions(targetPath, kToken, world, s0Ctx ? ctx : null);
+          var valMatches = suggestions
+            .filter(function (s) { return !vTailLow || String(s).toLowerCase().indexOf(vTailLow) === 0; })
+            .map(function (s) { return 'set ' + fToken + ' ' + kToken + ' ' + s; });
+          if (valMatches.length) return valMatches;
+        }
+        return [];
       }
       var fSrc = '';
       if (s0Ctx) {
@@ -170,7 +191,7 @@
       }
       if (fSrc && d.Sim && d.Sim.parseKeyValues) {
         var kv = d.Sim.parseKeyValues(fSrc);
-        var kTail = rest.slice(spIdx + 1).toLowerCase();
+        var kTail = afterFile.toLowerCase();
         return Object.keys(kv)
           .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0; })
           .map(function (k) { return 'set ' + fToken + ' ' + k; });

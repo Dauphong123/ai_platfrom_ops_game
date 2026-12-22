@@ -2323,6 +2323,180 @@
         { "n": 5, "title": "Sync README.md, run final cleanup and full verification, and finalize bookkeeping", "status": "done", "tests": [], "date": "2026-12-10", "commit": null, "verification": { "escalation": "full branch verification; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran over whole branch diff; 0 secrets/debug leftovers.", "result": "194 passed, 0 failed" } }
       ],
       "notes": "Agreed Q1-Q7: branch off feature/F23-runtime-bugs-and-pacing-main (4352819); 8 Eras (0 Ground Zero, 1 Day 1 Loft, 2 Cluster & GitOps, 3 The GPU Aisle, 4 Distributed Training, 5 30-Team AI Gateway, 6 Enterprise Reckoning, 7 03:14 War Room & Staff Board); deployment.yaml stays in Era 1 unlockedFiles for image digest bumps while its 7 rules + main.tf unlock in Era 2; retrieval.yaml stays in Era 5; rule IDs e1-*..e5-* stay stable; rankCapFor scales to 2/4/6 across era-1..era-7 (jump cap 2); WORLD_SCHEMA_VERSION 3->4 lossless migration {0->0,1->1,2->3,3->4,4->6,5->7} with split outcomes; ADR-0012 supersedes ADR-0004."
+    },
+    {
+      "id": "F25",
+      "title": "Beginner basics Primers before Era 0",
+      "category": "content",
+      "status": "done",
+      "created": "2026-12-15",
+      "description": "Optional Primers before Era 0 that teach basic concepts (terminal, files, YAML, Git, containers, Kubernetes, GPUs and model serving) with pictures and a practice terminal.",
+      "passes": true,
+      "completed": "2026-12-20",
+      "commit": "2cc7e13",
+      "branch": "feature/F25-basics-primers",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Primer content data",
+          "status": "done",
+          "tests": [
+            "F25 step 1: six Primers in the agreed order with lesson pages, tasks, recap and quiz",
+            "F25 step 1: every task explains its command in plain words and game-only commands are tagged simulated",
+            "F25 step 1: the YAML Primer explains the GPU driver file and every Era 0 Foundation links to a Primer"
+          ],
+          "commit": "45a6e13",
+          "date": "2026-12-15",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (full run, 214 checks)"
+            ],
+            "why_sufficient": "New data file not yet loaded by index.html; only consumer is the F25 checks. Full suite ran anyway.",
+            "result": "214 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Beginner dictionary and term underlining",
+          "status": "done",
+          "tests": [
+            "F25 step 2: the beginner dictionary defines every basic word the Primers teach, in plain words",
+            "F25 step 2: linkify underlines the first mention of each known word and leaves markup and code alone",
+            "F25 step 2: the Era 0 Mission Panel underlines dictionary words and the app opens their definitions"
+          ],
+          "commit": "ea5ffad",
+          "date": "2026-12-17",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 217 checks)"
+            ],
+            "why_sufficient": "Two new scripts added to index.html and a shared click handler in app.js; the VM boot check covers load order, so the full suite ran.",
+            "result": "217 passed, 0 failed"
+          }
+        },
+        {
+          "n": 3,
+          "title": "Primer engine (pretend terminal)",
+          "status": "done",
+          "tests": [
+            "F25 step 3: every Primer can be finished by typing its commands, and every listed spelling counts",
+            "F25 step 3: small typing differences a beginner makes still count",
+            "F25 step 3: a wrong command is explained in plain words, stays on the task and costs nothing",
+            "F25 step 3: the Hint glows after 2 misses, types the command, and resets on the next task",
+            "F25 step 3: a saved task number that is out of range or damaged is clamped"
+          ],
+          "commit": "fca866b",
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 222 checks)"
+            ],
+            "why_sufficient": "New engine file is only reached by the F25 checks; the project has one test command, so the full suite ran.",
+            "result": "222 passed, 0 failed"
+          }
+        },
+        {
+          "n": 4,
+          "title": "Primer progress in State",
+          "status": "done",
+          "tests": [
+            "F25 step 4: Primer progress is saved and resumes at the exact page, task and quick-check answers",
+            "F25 step 4: finishing a Primer gives XP and its Codex entry once, and never touches Rank or the Floor",
+            "F25 step 4: old and damaged saves load with safe Primer progress"
+          ],
+          "commit": "0a695ad",
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 225 checks)"
+            ],
+            "why_sufficient": "Changes the shared save file and adds two scripts to index.html (boot/load order), so the full suite ran.",
+            "result": "225 passed, 0 failed"
+          }
+        },
+        {
+          "n": 5,
+          "title": "Primer pictures (SVG)",
+          "status": "done",
+          "tests": [
+            "F25 step 5: every Primer has a described picture that changes after each task",
+            "F25 step 5: the pictures show the same facts the practice terminal prints"
+          ],
+          "commit": "13fe0e7",
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 227 checks)"
+            ],
+            "why_sufficient": "New picture module, styles and one more boot script, so the full suite ran. All 37 pictures were also looked at in Chrome.",
+            "result": "227 passed, 0 failed"
+          }
+        },
+        {
+          "n": 6,
+          "title": "Basics screen view",
+          "status": "done",
+          "tests": [
+            "F25 step 6: the Basics screen lists six Primers and offers to skip to Era 0",
+            "F25 step 6: a player can read, practice, answer and finish a whole Primer",
+            "F25 step 6: the screen resumes where the player stopped, and simulated commands are tagged"
+          ],
+          "commit": "ef3d131",
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 230 checks)"
+            ],
+            "why_sufficient": "New tool-drawer view wired into app.js and index.html, so the full suite ran. Also played Primer 1 end to end in headless Chrome at 1280px and opened Primer 2 at 390px: no console errors, no sideways scroll.",
+            "result": "230 passed, 0 failed"
+          }
+        },
+        {
+          "n": 7,
+          "title": "Entry points (title, New Game, Phone, Era 0 Mission Panel)",
+          "status": "done",
+          "tests": [
+            "F25 step 7: the title menu has Learn the Basics, and New Game offers it before Era 0",
+            "F25 step 7: the Phone has a Basics app and each Era 0 Foundation links to its Primer"
+          ],
+          "commit": "1fdcee3",
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 232 checks)"
+            ],
+            "why_sufficient": "Touches the title menu, Phone and Mission Panel, so the full suite ran. Also clicked New Game, Skip to Era 0, the Mission Panel link and the Phone app in headless Chrome: no console errors.",
+            "result": "232 passed, 0 failed"
+          }
+        },
+        {
+          "n": 8,
+          "title": "Codex recaps, README and finish",
+          "status": "done",
+          "tests": [
+            "F25 step 8: the Career Codex keeps the recap of every finished Primer",
+            "F25 step 8: README explains the Primers and how a new player starts"
+          ],
+          "commit": "2cc7e13",
+          "date": "2026-12-20",
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs (full run, 234 checks)"
+            ],
+            "why_sufficient": "Last step, so the full suite ran. Also typed through all six Primers in headless Chrome (light theme): 360 XP, 6 of 6 done, no console errors.",
+            "result": "234 passed, 0 failed"
+          }
+        }
+      ],
+      "notes": "Grilling round 1 (2026-12-15, all accepted): Q1 commit the cozy visual/audio work on its own branch first, then branch feature/F25-basics-primers off it. Q2 new glossary term Primer (not an Era, no stack/Rank/Carry-Over effect, no save migration). Q3 six Primers: 1 Terminal & files, 2 Config files & YAML, 3 Git, 4 Containers, 5 Kubernetes, 6 GPUs, models & gateway. Q4 each = inline SVG diagram that changes per step + practice terminal (3-5 tasks, plain-sentence explanation, Hint types it) + recap card; no new image files. Q5 separate Basics screen from title menu + Phone, list with checkmarks; Floor unchanged. Q6 optional, beginner path offers it first with Skip to Era 0, progress saved, replayable. Q7 first-time XP (Level only) + Codex entry. Q8 Era 0 Foundation Mission Panel links to its Primer; Era 0 text not rewritten. User: explain like to a complete beginner, in detail. Grilling round 2 (2026-12-15, all accepted): Q9 the six detailed Primer outlines (lesson pages with everyday analogies, SVG picture, terminal tasks: P1 pwd/ls/cd kestrel/cat README.txt/cd ..; P2 cat/set deployment.yaml replicas 3/fix indentation, explains nvidia-device-plugin.yaml; P3 git init/status/add/commit/log/push; P4 cat Dockerfile/docker build/images/run/push; P5 kubectl get nodes/apply/get pods/delete pod self-heal/scale to 5; P6 get nodes GPU label/apply device plugin/vllm/gateway/curl -N stream; recap sentence each). Q10 clickable beginner dictionary for technical words in Primers and Era 0 Mission Panel, one shared source. Q11 wrong commands explained in plain words, no penalty, Hint glows after 2 misses and types the command (player presses Enter). Q12 real commands labelled real, game-only (set) tagged simulated. Q13 2-3 multiple-choice quick-check questions per Primer, wrong answer explains + links lesson page, finishing counts either way. Q14 English only. Q15 resume exact page/task, Basics card shows Continue."
     }
   ]
 }

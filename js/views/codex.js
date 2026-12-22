@@ -3,10 +3,100 @@
   var AIPE = (root.AIPE = root.AIPE || {});
 
   var cState = {
-    tab: 'role', // 'role' | 'artifacts' | 'weak' | 'manual'
+    tab: 'role', // 'role' | 'commands' | 'artifacts' | 'weak' | 'manual'
     search: '',
     modFilter: 'all'
   };
+
+  var SHELL_QUICK_REF = [
+    { cmd: 'status', desc: 'List open Live Cluster checks and any unapplied Working Tree edits' },
+    { cmd: 'ls', desc: 'List unlocked repo config files and runbooks in the current Era' },
+    { cmd: 'cat <file>', desc: 'Inspect any config file or runbook (e.g. cat deployment.yaml)' },
+    { cmd: 'set <file> <KEY> <VALUE>', desc: 'Edit a key in your Working Tree (e.g. set Makefile REBUILD_CMD make-down-up)' },
+    { cmd: 'docker build -t ghcr.io/kestrel/proxy:v2 .', desc: 'Build proxy container image after editing apps/proxy/Dockerfile' },
+    { cmd: 'docker push ghcr.io/kestrel/proxy:v2', desc: 'Push built image to registry and print its @sha256 digest' },
+    { cmd: 'kubectl apply -f <file|.>', desc: 'Apply Working Tree YAML manifests to the Live Cluster (not Dockerfile)' },
+    { cmd: 'git add . && git commit -m "fix" && git push', desc: 'Commit and push to origin/main (Argo CD auto-syncs when active)' },
+    { cmd: 'terraform init | plan | apply', desc: 'Manage cloud infra in platform/terraform/main.tf (Era 2+)' }
+  ];
+
+  function getLiveNextStepSummary(st) {
+    var world = st && st.world;
+    if (!world || !world.started) return null;
+    var eraIdx = world.eraIdx || 0;
+    if (eraIdx === 0 && AIPE.BeginnerGuide && AIPE.BeginnerGuide.getStage0Progress) {
+      var prog = AIPE.BeginnerGuide.getStage0Progress(world);
+      if (prog.allBuilt) {
+        return {
+          eraLabel: 'ERA 0 · GROUND ZERO',
+          title: 'All 5 Foundations Built — Ready for Era 1',
+          detail: 'Graduate from Ground Zero to open Kestrel AI to live beta traffic.',
+          cmd: 'make verify',
+          target: 's0-gateway'
+        };
+      }
+      var nextPad = prog.nextPad;
+      if (nextPad) {
+        var entry = (world.academyBuild && world.academyBuild[nextPad.id]) || { steps: [] };
+        var sIdx = nextPad.steps.findIndex(function (_, i) { return !(entry.steps && entry.steps[i]); });
+        if (sIdx < 0) sIdx = 0;
+        var stObj = nextPad.steps[sIdx];
+        var rec = AIPE.BeginnerGuide.getStage0RecommendedCommand
+          ? AIPE.BeginnerGuide.getStage0RecommendedCommand(world, nextPad.id, sIdx)
+          : null;
+        return {
+          eraLabel: 'ERA 0 · FOUNDATION ' + nextPad.num + '/5',
+          title: nextPad.shortName + ' — Step ' + (sIdx + 1) + '/' + nextPad.steps.length + ': ' + (stObj ? stObj.title : ''),
+          detail: (stObj && (stObj.goal || stObj.detail)) || nextPad.whatIsIt || '',
+          cmd: (rec && rec.cmd) || (stObj && stObj.cmd) || 'help',
+          target: nextPad.id
+        };
+      }
+    }
+
+    var focus = (AIPE.WorldView && AIPE.WorldView.getFocusIssue)
+      ? AIPE.WorldView.getFocusIssue(world)
+      : ((world.metrics && world.metrics.issues && world.metrics.issues[0]) || null);
+    if (!focus) {
+      return {
+        eraLabel: 'ERA ' + eraIdx + ' · ALL CLEAR',
+        title: 'All Era ' + eraIdx + ' checks pass — Walk to the Boardroom',
+        detail: 'Present your work in the Boardroom to ship Era ' + eraIdx + ' cleanly.',
+        cmd: 'status',
+        target: 'boardroom'
+      };
+    }
+    var nextAct = (AIPE.WorldSim && AIPE.WorldSim.getNextActionForIssue)
+      ? AIPE.WorldSim.getNextActionForIssue(world, focus)
+      : null;
+    return {
+      eraLabel: 'ERA ' + eraIdx + ' · ' + String(focus.file || 'DESK'),
+      title: focus.title,
+      detail: (nextAct && nextAct.headline) || focus.symptom || focus.detail || '',
+      cmd: (nextAct && nextAct.cmd) || ('cat ' + String(focus.file || '').split('/').pop()),
+      target: 'desk'
+    };
+  }
+
+  function renderLiveNextBanner(st) {
+    var live = getLiveNextStepSummary(st);
+    if (!live) return '';
+    return (
+      '<section class="codex-live-banner mb-12">' +
+      '<div class="codex-live-banner-copy">' +
+      '<div class="summary-top">' +
+      '<span class="pill pill-accent mono">' + AIPE.esc(live.eraLabel) + '</span>' +
+      '<strong>Next Step: ' + AIPE.esc(live.title) + '</strong>' +
+      '</div>' +
+      '<div class="muted mt-4">' + AIPE.esc(live.detail) + ' &mdash; <code class="inline-code">' + AIPE.esc(live.cmd) + '</code></div>' +
+      '</div>' +
+      '<div class="pane-actions">' +
+      '<button type="button" class="btn btn-secondary btn-xs" data-action="codex-tab" data-tab="commands">Commands &amp; Next Steps</button>' +
+      '<button type="button" class="btn btn-primary btn-xs" data-action="codex-go-next" data-target="' + AIPE.esc(live.target) + '">Go There &rarr;</button>' +
+      '</div>' +
+      '</section>'
+    );
+  }
 
   function rich(text) {
     return AIPE.Visuals && AIPE.Visuals.formatRich ? AIPE.Visuals.formatRich(text) : AIPE.esc(text);
@@ -22,6 +112,7 @@
   function renderCodexTabs(spotsCount, unlockedCount, totalEntries) {
     var tabs = [
       { id: 'role', label: 'Career Dossier' },
+      { id: 'commands', label: 'Commands & Next Steps' },
       { id: 'artifacts', label: 'Unlocked Badges & Artifacts (' + unlockedCount + '/' + totalEntries + ')' },
       { id: 'weak', label: 'Weak Spots Queue (' + spotsCount + ')' },
       { id: 'manual', label: 'Searchable Field Manual' }
@@ -174,6 +265,7 @@
       '</div>' +
       '</div>' +
       renderCodexTabs(spots, unlockedEntries, totalEntries) +
+      renderLiveNextBanner(st) +
       '<section class="panel mb-12">' +
       '<h2>' + AIPE.esc(role.title) + '</h2>' +
       '<p class="mt-8"><strong>Mission:</strong> ' + rich(role.mission) + '</p>' +
@@ -215,6 +307,23 @@
       stackRows +
       '</tbody></table>' +
       '</section>';
+  }
+
+  // F25: recaps of finished Primers, so the basics stay easy to look up.
+  function renderPrimerRecaps(st) {
+    var unlocked = (st.profile && st.profile.unlockedCodex) || [];
+    var primers = AIPE.PRIMERS || [];
+    var isDone = function (p) { return unlocked.indexOf('primer-' + p.id) !== -1; };
+    var rows = primers.map(function (p) {
+      var body = isDone(p)
+        ? '<p class="mt-4"><strong>' + AIPE.esc(p.recap.oneLine) + '</strong></p><ul class="bullet-list mt-4">' +
+          p.recap.points.map(function (pt) { return '<li>' + AIPE.esc(pt) + '</li>'; }).join('') + '</ul>'
+        : '<p class="muted mt-4">Finish this lesson to keep its recap here. ' +
+          '<button type="button" class="btn btn-secondary btn-xs" data-action="codex-open-primer" data-primer="' + AIPE.esc(p.id) + '">Open the lesson</button></p>';
+      return '<div class="resp-item"><strong>' + p.num + '. ' + AIPE.esc(p.title) + '</strong>' + body + '</div>';
+    }).join('');
+    return '<section class="panel mb-12"><div class="summary-top"><h3>Basics Recaps</h3><span class="mono muted">' +
+      primers.filter(isDone).length + ' / ' + primers.length + ' Done</span></div><div class="resp-list mt-12">' + rows + '</div></section>';
   }
 
   function renderArtifactsTab(container, st) {
@@ -275,6 +384,7 @@
       '<div class="summary-top"><h3>Architecture &amp; Mastery Badges</h3><span class="mono muted">' + unlockedBadges.length + ' / ' + (codex.badges || []).length + ' Earned</span></div>' +
       '<div class="badges-grid mt-12">' + badgesHtml + '</div>' +
       '</section>' +
+      renderPrimerRecaps(st) +
       entriesHtml;
   }
 
@@ -345,6 +455,108 @@
       '</div>';
   }
 
+  function renderCommandsTab(container, st) {
+    var codex = AIPE.CAREER_CODEX || { entries: [] };
+    var spots = Object.keys(st.weakSpots || {}).length;
+    var unlockedEntriesCount = ((st.profile && st.profile.unlockedCodex) || []).filter(function (id) {
+      return id.indexOf('entry-') === 0;
+    }).length;
+    var world = st.world || {};
+    var eraIdx = Math.max(0, Math.min(7, world.eraIdx || 0));
+    var live = getLiveNextStepSummary(st);
+    var eraHints = (AIPE.WorldShell && AIPE.WorldShell.getEraCommandHints && eraIdx >= 1)
+      ? AIPE.WorldShell.getEraCommandHints(eraIdx)
+      : ['ls', 'status', 'cat Makefile', 'test', 'help'];
+
+    var workflows = [
+      {
+        title: '1. Standard YAML / Makefile Fix',
+        when: 'Makefile, deployment.yaml, fleet.yaml, kueue-mlflow.yaml, gateway.yaml, retrieval.yaml, governance.yaml, timeouts.yaml',
+        steps: [
+          'cat <file>  (inspect current keys)',
+          'set <file> <KEY> <VALUE>  (edits Working Tree)',
+          'kubectl apply -f <file>  (ships edit to Live Cluster)'
+        ]
+      },
+      {
+        title: '2. Dockerfile Container Fix (5 Steps)',
+        when: 'Any edit to apps/proxy/Dockerfile',
+        steps: [
+          'set apps/proxy/Dockerfile <KEY> <VALUE>',
+          'docker build -t ghcr.io/kestrel/proxy:v2 .',
+          'docker push ghcr.io/kestrel/proxy:v2  (prints @sha256 ref)',
+          'set platform/k8s/deployment.yaml image <printed @sha256 ref>',
+          'kubectl apply -f platform/k8s/deployment.yaml'
+        ]
+      },
+      {
+        title: '3. GitOps with Argo CD Active',
+        when: 'When gitops_sync: argocd is live in deployment.yaml',
+        steps: [
+          'set <file> <KEY> <VALUE>  (edits Working Tree)',
+          'git add .',
+          'git commit -m "platform fix"',
+          'git push  (Argo CD syncs origin/main automatically)'
+        ]
+      },
+      {
+        title: '4. Cloud Infrastructure (Terraform)',
+        when: 'Edits to platform/terraform/main.tf (Era 2+)',
+        steps: [
+          'terraform init  (once per workspace)',
+          'set platform/terraform/main.tf <KEY> <VALUE>',
+          'terraform plan  (inspect diff & drift)',
+          'terraform apply  (apply reviewed plan)'
+        ]
+      }
+    ];
+
+    container.innerHTML =
+      '<div class="view-header">' +
+      '<div>' +
+      '<h1>Commands &amp; Next Steps</h1>' +
+      '<p class="lead">Your live next action right now, the 4 Desk deploy workflows, and essential shell commands.</p>' +
+      '</div></div>' +
+      renderCodexTabs(spots, unlockedEntriesCount, (codex.entries || []).length || 11) +
+      (live
+        ? '<section class="panel mb-12">' +
+          '<div class="summary-top"><h3>Your Live Next Step Right Now</h3><span class="pill pill-accent mono">' + AIPE.esc(live.eraLabel) + '</span></div>' +
+          '<p class="mt-8"><strong>' + AIPE.esc(live.title) + '</strong></p>' +
+          '<p class="muted mt-4">' + AIPE.esc(live.detail) + '</p>' +
+          '<pre class="term-block mt-8">' + AIPE.esc(live.cmd) + '</pre>' +
+          '<div class="pane-actions mt-8">' +
+          '<button type="button" class="btn btn-primary btn-sm" data-action="codex-go-next" data-target="' + AIPE.esc(live.target) + '">Close Codex &amp; Go There &rarr;</button>' +
+          '</div></section>'
+        : '<section class="panel mb-12"><h3>Start a Career to See Live Next Steps</h3><p class="muted mt-4">Start Era 0 or Era 1 from the Title Menu to see your live next step here.</p></section>') +
+      '<section class="panel mb-12">' +
+      '<h3>How the Desk Deploy Loop Works</h3>' +
+      '<p class="muted mt-4">Editing a file with <code>set</code> only updates your Working Tree. Follow the matching workflow below to make it live:</p>' +
+      '<div class="codex-workflow-grid mt-12">' +
+      workflows.map(function (wf) {
+        return (
+          '<article class="codex-workflow-card">' +
+          '<strong>' + AIPE.esc(wf.title) + '</strong>' +
+          '<div class="muted mt-4">' + AIPE.esc(wf.when) + '</div>' +
+          '<ol class="bullet-list mt-8">' +
+          wf.steps.map(function (s) { return '<li><code class="inline-code">' + AIPE.esc(s) + '</code></li>'; }).join('') +
+          '</ol></article>'
+        );
+      }).join('') +
+      '</div></section>' +
+      '<section class="panel mb-12">' +
+      '<h3>Current Era Diagnostic Commands (Era ' + eraIdx + ')</h3>' +
+      '<div class="codex-cmd-chips mt-8">' +
+      eraHints.map(function (c) { return '<code class="inline-code">' + AIPE.esc(c) + '</code>'; }).join('') +
+      '</div></section>' +
+      '<section class="panel">' +
+      '<h3>Essential Desk Shell Commands</h3>' +
+      '<table class="data-table mt-12"><thead><tr><th>Command</th><th>What It Does</th></tr></thead><tbody>' +
+      SHELL_QUICK_REF.map(function (r) {
+        return '<tr><td class="mono">' + AIPE.esc(r.cmd) + '</td><td>' + AIPE.esc(r.desc) + '</td></tr>';
+      }).join('') +
+      '</tbody></table></section>';
+  }
+
   function renderManualTab(container, st) {
     var mods = AIPE.MODULES || [];
     var codex = AIPE.CAREER_CODEX || { entries: [] };
@@ -353,10 +565,30 @@
       return id.indexOf('entry-') === 0;
     }).length;
     var qText = cState.search.trim().toLowerCase();
+    var eraIdx = (st && st.world && typeof st.world.eraIdx === 'number') ? st.world.eraIdx : 1;
+    var eraSpec = (AIPE.BeginnerGuide && AIPE.BeginnerGuide.getIntegrationForEra)
+      ? AIPE.BeginnerGuide.getIntegrationForEra(eraIdx)
+      : { moduleIds: ['m0', 'm1'] };
+    var eraModIds = (eraIdx === 0) ? ['m0'] : (eraSpec.moduleIds || ['m0', 'm1']);
+
+    var quickRefRows = SHELL_QUICK_REF.filter(function (r) {
+      if (!qText) return true;
+      return (r.cmd + ' ' + r.desc).toLowerCase().indexOf(qText) !== -1;
+    });
+    var quickRefHtml = (cState.modFilter === 'all' || cState.modFilter === 'current-era') && quickRefRows.length
+      ? '<article class="panel mb-12"><div class="summary-top"><h3>Desk Shell Quick Reference</h3>' +
+        '<button type="button" class="btn btn-secondary btn-xs" data-action="codex-tab" data-tab="commands">Full Workflows &rarr;</button></div>' +
+        '<table class="data-table mt-8"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>' +
+        quickRefRows.map(function (r) {
+          return '<tr><td class="mono">' + AIPE.esc(r.cmd) + '</td><td>' + AIPE.esc(r.desc) + '</td></tr>';
+        }).join('') +
+        '</tbody></table></article>'
+      : '';
 
     var modCards = mods
       .filter(function (m) {
-        if (cState.modFilter !== 'all' && m.id !== cState.modFilter) return false;
+        if (cState.modFilter === 'current-era' && eraModIds.indexOf(m.id) === -1) return false;
+        if (cState.modFilter !== 'all' && cState.modFilter !== 'current-era' && m.id !== cState.modFilter) return false;
         if (!qText) return true;
         var blob = [m.title, m.goal, m.capstonePiece, m.keyTakeaways.join(' '), m.formulasOrCommands.join(' ')]
           .join(' ')
@@ -420,6 +652,7 @@
       '<p class="lead">Instant search across every module, formula, command, 12+1 debugging drill, EU AI Act rule, and capstone spec. Press <code>/</code> to search.</p>' +
       '</div></div>' +
       renderCodexTabs(spots, unlockedEntriesCount, (codex.entries || []).length || 11) +
+      renderLiveNextBanner(st) +
       '<div class="toolbar">' +
       '<div class="search-wrap">' +
       AIPE.Icons.svg('search', 15) +
@@ -428,6 +661,9 @@
       '" />' +
       '</div>' +
       '<div class="filter-group">' +
+      '<button type="button" class="chip ' +
+      (cState.modFilter === 'current-era' ? 'is-active' : '') +
+      '" data-action="codex-mod" data-mod="current-era">Current Era (E' + eraIdx + ')</button>' +
       '<button type="button" class="chip ' +
       (cState.modFilter === 'all' ? 'is-active' : '') +
       '" data-action="codex-mod" data-mod="all">All</button>' +
@@ -445,6 +681,7 @@
         })
         .join('') +
       '</div></div>' +
+      quickRefHtml +
       modCards +
       (drillRows
         ? '<div class="panel mt-16"><h3>Debugging Drills &amp; Case Files Reference Table</h3>' +
@@ -459,6 +696,8 @@
       cState.tab = el.getAttribute('data-tab') || 'role';
       AIPE.Sound && AIPE.Sound.click();
       render();
+    } else if (action === 'codex-open-primer') {
+      AIPE.App.openTool('basics', { primerId: el.getAttribute('data-primer') });
     } else if (action === 'codex-mod') {
       cState.modFilter = el.getAttribute('data-mod');
       AIPE.Sound && AIPE.Sound.click();
@@ -478,6 +717,13 @@
         AIPE.App.switchView('mathlab');
         AIPE.MathLabView.openDrillById(ref);
       }
+    } else if (action === 'codex-go-next') {
+      var target = el.getAttribute('data-target') || 'desk';
+      AIPE.Sound && AIPE.Sound.click();
+      if (AIPE.App && AIPE.App.closeTool) AIPE.App.closeTool();
+      if (AIPE.WorldView && AIPE.WorldView.walkToTarget) {
+        AIPE.WorldView.walkToTarget(target);
+      }
     }
   }
 
@@ -485,7 +731,9 @@
     var container = document.getElementById('view-codex');
     if (!container) return;
     var st = AIPE.State ? AIPE.State.get() : {};
-    if (cState.tab === 'manual') {
+    if (cState.tab === 'commands') {
+      renderCommandsTab(container, st);
+    } else if (cState.tab === 'manual') {
       renderManualTab(container, st);
       var sInp = document.getElementById('codex-search-input');
       if (sInp) {
@@ -517,7 +765,7 @@
     render: render,
     handleAction: handleAction,
     openTab: function (tab) {
-      if (['role', 'artifacts', 'weak', 'manual'].indexOf(tab) !== -1) {
+      if (['role', 'commands', 'artifacts', 'weak', 'manual'].indexOf(tab) !== -1) {
         cState.tab = tab;
       } else {
         cState.tab = 'role';

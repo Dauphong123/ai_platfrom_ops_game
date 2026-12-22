@@ -179,6 +179,13 @@
         attrs: 'data-action="phone-open-tool" data-tool="campaign"'
       },
       {
+        label: 'Basics',
+        cls: 'app-basics',
+        ico: 'book',
+        badge: '',
+        attrs: 'data-action="phone-open-tool" data-tool="basics"'
+      },
+      {
         label: 'Desk',
         cls: 'app-desk',
         ico: 'terminal',
@@ -211,7 +218,8 @@
     if (!host) return;
     var st = AIPE.State.get();
     var world = st.world;
-    if (!world || !world.started) {
+    var onTitle = AIPE.WorldView && AIPE.WorldView.isOnTitle && AIPE.WorldView.isOnTitle();
+    if (!world || !world.started || onTitle) {
       phoneUi.wasOpen = false;
       phoneUi.lastRenderedTab = null;
       phoneUi.lastClosedHtml = '';
