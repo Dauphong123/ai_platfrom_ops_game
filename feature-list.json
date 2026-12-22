@@ -2918,6 +2918,91 @@
         "result": "246 passed; 23 passed; every break caught",
         "verifier": "PASS (rounds: 2; round 1 found long texts cut off without a cue, fixed in e9ed51c)"
       }
+    },
+    {
+      "id": "F29",
+      "title": "Phone-size layout",
+      "category": "ui",
+      "status": "in_progress",
+      "created": "2026-12-22",
+      "description": "On phones and tablets the Floor is large, keeps its true shape and is not crowded out by the top bar, Era banner and Missions.",
+      "passes": false,
+      "completed": null,
+      "commit": null,
+      "branch": "feature/F29-phone-size-layout",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Top bar: one row plus More",
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs top bar tests (7)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "index.html, app.js and styles.css are shared by every screen, so both suites ran in full. dialog.spec.mjs: 900x700 moved from the 'below the Floor' test to the 'does not hide the player' test, because the shorter top bar leaves room for both.",
+            "result": "246 passed; 30 passed; boxes at 4 wide window sizes identical to main",
+            "verifier": "covered by the branch verifier"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Era banner: one line that opens over the Floor",
+          "status": "todo"
+        },
+        {
+          "n": 3,
+          "title": "Floor and Missions: true shape upright and sideways",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Round Phone button",
+          "status": "todo"
+        },
+        {
+          "n": 5,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "At 390x844, 360x640 and 768x1024 the Floor is full width and within 2% of its true shape",
+          "check": "small-screen.spec.mjs Floor tests"
+        },
+        {
+          "criterion": "At 844x390 the Floor is visible in its true shape and fills the height under the bars; Missions starts collapsed",
+          "check": "small-screen.spec.mjs sideways test"
+        },
+        {
+          "criterion": "The top bar is one row with the Era, error budget, burn badge and pause; More opens everything else and every control in it works",
+          "check": "small-screen.spec.mjs top bar tests"
+        },
+        {
+          "criterion": "The Era banner starts as one line; opening it does not resize the Floor; the choice survives screen updates",
+          "check": "small-screen.spec.mjs banner tests"
+        },
+        {
+          "criterion": "The Phone button is round, shows the alert count, and the last Mission can scroll clear of it",
+          "check": "small-screen.spec.mjs Phone button tests"
+        },
+        {
+          "criterion": "Nothing scrolls sideways, tapping the Floor still walks, F28 dialog tests still pass",
+          "check": "small-screen.spec.mjs and dialog.spec.mjs"
+        },
+        {
+          "criterion": "At 1280x800 the top bar, banner, Floor and Missions keep their sizes and positions",
+          "check": "small-screen.spec.mjs desktop test; box-by-box comparison with main"
+        }
+      ],
+      "findings": [],
+      "notes": "Baseline 2026-12-22 on the F28 code, Chromium, dialog closed (top bar / Era banner / Floor / Missions height): 390x844 249/186/122/287, 360x640 249/141/32/218, 768x1024 167/225/283/348; at 844x390 the Floor is not visible. Tapping the Floor to walk already works. Grilled 2026-12-22 (all recommendations accepted): Q1 phones upright and sideways and tablets; desktop unchanged. Q2 upright the Floor is full width in its true 960x580 shape; sideways it fills the height under the bars. Q3 the top bar keeps the Era, error budget, burn badge and pause in one row; More opens the rest. Q4 the Era banner starts as one line and opens over the Floor. Q5 Missions stays below the Floor and scrolls; sideways it starts collapsed. Q6 round Phone button with the alert count, and space after the last Mission. Q7 no on-screen button for E; check that tapping a teammate or Station opens it and log it if not. Q8 only the main Floor screen; log problems elsewhere. The layout applies to any window up to 960 px wide, including a narrow desktop window. No new dependency."
     }
   ]
 }

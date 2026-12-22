@@ -44,7 +44,7 @@ const movePlayerTo = (game, x, y) => game.evaluate((position) => {
   Object.assign(window.AIPE.State.get().world.playerPos, position);
 }, { x, y });
 
-for (const [width, height] of [[1280, 800], [1366, 768]]) {
+for (const [width, height] of [[1280, 800], [1366, 768], [900, 700]]) {
   test.describe(`${width} x ${height}`, () => {
     test.use({ viewport: { width, height } });
 
@@ -134,7 +134,7 @@ async function expectDialogBelowFloor(game) {
   }
 }
 
-for (const [width, height] of [[390, 844], [900, 700], [1280, 500]]) {
+for (const [width, height] of [[390, 844], [1280, 500]]) {
   test.describe(`${width} x ${height}`, () => {
     test.use({ viewport: { width, height } });
 

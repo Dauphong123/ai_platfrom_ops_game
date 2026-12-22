@@ -7991,6 +7991,95 @@ html[data-started='true'][data-incident='true'] .topbar {
   border-bottom-color: rgba(232, 89, 80, 0.45);
 }
 
+/* F29: in a small window the top bar is one row. More opens the rest over the game. */
+.hud-extra {
+  display: contents;
+}
+
+#btn-hud-more {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  html[data-started='true'] .topbar {
+    padding: 4px 10px;
+    flex-wrap: nowrap;
+  }
+  html[data-started='true'] .topbar .brand,
+  html[data-started='true'] .topbar .hud-controls,
+  html[data-started='true'] .topbar .hud-extra {
+    display: none;
+  }
+  html[data-started='true'] .hud-telemetry {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+  html[data-started='true'] .hud-telemetry > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  html[data-started='true'] .hud-telemetry > .hud-item:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  html[data-started='true'] #hud-era {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-started='true'] #btn-hud-more {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  html[data-hud-more='open'] .topbar .hud-controls,
+  html[data-hud-more='open'] .topbar .hud-extra {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--surface);
+  }
+  html[data-hud-more='open'] .topbar .hud-controls {
+    top: 100%;
+    z-index: 2; /* the sound menu opens over the numbers below */
+    height: 48px;
+  }
+  html[data-hud-more='open'] .topbar .hud-extra {
+    top: calc(100% + 48px);
+    z-index: 1;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 520px) {
+  html[data-started='true'] .hud-telemetry {
+    gap: 5px;
+  }
+  html[data-started='true'] .hud-telemetry > .hud-item .hud-lbl {
+    font-size: 0.56rem;
+    line-height: 1;
+    letter-spacing: 0;
+    width: min-content;
+    white-space: normal;
+  }
+  html[data-started='true'] .hud-telemetry > .hud-item .hud-val,
+  html[data-started='true'] .hud-telemetry > .pill,
+  html[data-started='true'] #btn-hud-more {
+    font-size: 0.66rem;
+  }
+  html[data-started='true'] .hud-telemetry > .pill,
+  html[data-started='true'] #btn-hud-more {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
 /* Docked Left Mission Tracker (never covers the gameview) */
 html[data-started='true'] .mission-rail {
   position: relative;
