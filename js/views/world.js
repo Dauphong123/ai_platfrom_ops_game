@@ -1572,6 +1572,37 @@
     }
   }
 
+  // Keeps the open story dialog off the player. Runs after every Floor frame.
+  function placeStoryDialog() {
+    var host = byId('world-story-beat');
+    var canvas = byId('floor-canvas');
+    var dialog = host && !host.hidden && host.firstElementChild;
+    var player = AIPE.WorldCanvas.getPlayerBounds();
+    if (!dialog || !canvas || !player) return;
+    var floor = canvas.getBoundingClientRect();
+    var box = dialog.getBoundingClientRect();
+    var scaleX = floor.width / AIPE.WorldCanvas.WIDTH;
+    var scaleY = floor.height / AIPE.WorldCanvas.HEIGHT;
+    var topGap = AIPE.DialogPlacement.EDGE_GAP;
+    if (ui.missionRailCollapsed) {
+      topGap += byId('world-mission-rail').getBoundingClientRect().bottom - floor.top;
+    }
+    host.style.setProperty('--dialog-top-gap', topGap + 'px');
+    var current = host.getAttribute('data-side');
+    var side = AIPE.DialogPlacement.chooseSide(current, {
+      floor: floor,
+      dialog: box,
+      topGap: topGap,
+      player: {
+        left: floor.left + player.left * scaleX,
+        right: floor.left + player.right * scaleX,
+        top: floor.top + player.top * scaleY,
+        bottom: floor.top + player.bottom * scaleY
+      }
+    });
+    if (side !== current) host.setAttribute('data-side', side);
+  }
+
   function handleNpcProactiveTalk(intercept) {
     var world = getWorld();
     if (!world || !AIPE.WorldNpcs || !AIPE.WorldNpcs.buildProactiveMessage) return;
@@ -3161,6 +3192,7 @@
     getFocusIssue: getFocusIssue,
     triggerEraArrivalBeat: triggerEraArrivalBeat,
     renderStage0StoryBeat: renderStage0StoryBeat,
+    placeStoryDialog: placeStoryDialog,
     handleNpcProactiveTalk: handleNpcProactiveTalk,
     openStation: openStation,
     walkToTarget: walkToTarget,

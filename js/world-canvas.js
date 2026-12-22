@@ -2272,6 +2272,9 @@
     }
   }
 
+  // The player's character and name tag as last drawn, in Floor units.
+  var playerBounds = null;
+
   function drawHumanCharacter(ctx, id, label, x, y, anim, badgeText, badgeSeverity, isPlayer, pal) {
     var ap = CHAR_APPEARANCE[id] || CHAR_APPEARANCE.player;
     var facing = (anim && anim.facing) || 'down';
@@ -2396,6 +2399,7 @@
 
     ctx.font = '700 12px "IBM Plex Sans", sans-serif';
     var nameW = Math.max(46, measureTextCached(ctx, label) + 20);
+    if (isPlayer) playerBounds = { left: x - nameW / 2, right: x + nameW / 2, top: y - 38, bottom: y + 35 };
     ctx.fillStyle = 'rgba(20, 14, 20, 0.88)';
     drawRoundRect(ctx, x - nameW / 2, y + 17, nameW, 18, 9);
     ctx.fill();
@@ -2804,6 +2808,7 @@
     drawFoundationPreview: drawFoundationPreview,
     drawEraComponentPreview: drawEraComponentPreview,
     frame: frame,
+    getPlayerBounds: function () { return playerBounds; },
     handleClick: function (lx, ly, world, hooks) { var n = getNav(); if (n) n.handleClick(lx, ly, world, hooks); },
     walkToTarget: function (targetId, world, hooks) { var n = getNav(); if (n) n.walkToTarget(targetId, world, hooks); },
     interactNearest: function (world, hooks) { var n = getNav(); return n ? n.interactNearest(world, hooks) : null; },

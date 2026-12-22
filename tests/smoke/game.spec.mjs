@@ -1,29 +1,8 @@
-import { expect, test as base } from '@playwright/test';
-import { watchPage } from './watch-page.mjs';
+import { expect, floor, newGameButton, playerPosition, startEra0, test } from './game-page.mjs';
 
-const GAME_URL = new URL('../../index.html', import.meta.url).href;
 const MIN_FLOOR_COLOURS = 5000; // about 39,000 when drawn
 
-// Opens the game with an empty save, and fails the test if anything went wrong on the page.
-const test = base.extend({
-  game: async ({ page }, use) => {
-    const problems = await watchPage(page);
-    await page.goto(GAME_URL);
-    await use(page);
-    expect(problems, 'problems on the page').toEqual([]);
-  }
-});
-
-const newGameButton = (game) => game.getByRole('button', { name: 'New Game' });
-const floor = (game) => game.getByLabel('Interactive Kestrel AI Office Floor');
 const phone = (game) => game.getByRole('dialog', { name: 'Engineer Smartphone' });
-const playerPosition = (game) => game.evaluate(() => ({ ...window.AIPE.State.get().world.playerPos }));
-
-async function startEra0(game) {
-  await newGameButton(game).click();
-  await game.getByRole('button', { name: 'Skip to Era 0' }).click();
-  await expect(floor(game)).toBeVisible();
-}
 
 // Counts the colours in the top half of the Floor, where no dialog covers it. This uses a screenshot
 // because Chrome does not let a page opened from disk read back a canvas that shows image files.

@@ -8149,6 +8149,11 @@ html[data-started='true'] #world-story-beat {
   pointer-events: none;
 }
 
+html[data-started='true'] #world-story-beat[data-side='top'] {
+  top: var(--dialog-top-gap, 16px);
+  bottom: auto;
+}
+
 html[data-started='true'] .s0-story-beat {
   max-width: 720px;
   margin: 0 auto;
@@ -8222,7 +8227,6 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat {
     left: 12px;
     right: 12px;
-    bottom: 12px;
   }
 }
 
