@@ -8320,8 +8320,44 @@ html[data-started='true'] .station-overlay.terminal-popup {
 }
 
 @media (max-width: 960px) {
+  /* F29: the Era banner is one line. Open, it covers the Floor instead of making it smaller. */
   html[data-started='true'] #world-brief-host {
-    max-height: 22vh;
+    height: 44px;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    z-index: 30;
+  }
+  html[data-started='true'] #world-brief-host .floor-hud-pill {
+    position: relative;
+    max-height: 60vh;
+    margin: 0;
+    padding: 4px 10px;
+    overflow-y: auto;
+    border-radius: 0;
+    border-width: 0 0 1px;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-strip,
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-title-group {
+    flex-wrap: nowrap;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-title-group > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-title-group > .pill ~ .pill,
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-actions > :not(.hud-collapse-btn) {
+    display: none;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .hud-collapse-btn {
+    transform: none; /* a pressed button moves, which would shrink the area below */
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .hud-collapse-btn::after {
+    content: '';
+    position: absolute; /* a tap anywhere on the line opens it */
+    inset: 0;
   }
   html[data-started='true'] .world-play-grid {
     grid-template-columns: 1fr;

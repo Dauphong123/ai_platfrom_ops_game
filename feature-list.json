@@ -2953,7 +2953,21 @@
         {
           "n": 2,
           "title": "Era banner: one line that opens over the Floor",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs Era banner tests (4)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "world.js and styles.css are shared by every screen, so both suites ran in full. The F28 tests that press Skip to Era 1 in a phone-sized window now open the banner first.",
+            "result": "246 passed; 34 passed",
+            "verifier": "covered by the branch verifier"
+          }
         },
         {
           "n": 3,

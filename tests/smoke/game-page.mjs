@@ -19,6 +19,13 @@ export const newGameButton = (game) => game.getByRole('button', { name: 'New Gam
 export const floor = (game) => game.getByLabel('Interactive Kestrel AI Office Floor');
 export const playerPosition = (game) => game.evaluate(() => ({ ...window.AIPE.State.get().world.playerPos }));
 
+// In a small window the button is inside the Era banner, which starts closed.
+export async function skipToEra1(game) {
+  const openBanner = game.getByTitle('Expand Objective Panel');
+  if (await openBanner.isVisible()) await openBanner.click();
+  await game.getByRole('button', { name: 'Skip to Era 1' }).first().click();
+}
+
 export async function startEra0(game) {
   await newGameButton(game).click();
   await game.getByRole('button', { name: 'Skip to Era 0' }).click();

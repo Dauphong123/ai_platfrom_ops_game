@@ -1,4 +1,4 @@
-import { expect, startEra0, test } from './game-page.mjs';
+import { expect, floor, startEra0, test } from './game-page.mjs';
 
 const topBar = (game) => game.getByRole('banner');
 const moreButton = (game) => topBar(game).getByRole('button', { name: 'More' });
@@ -83,6 +83,57 @@ test.describe('More on a phone', () => {
     await game.getByLabel('Mission List').getByText('MISSIONS', { exact: true }).click();
     await expect(moreButton(game)).toHaveAttribute('aria-expanded', 'false');
   });
+});
+
+const banner = (game) => game.locator('#world-brief-host');
+const openBanner = (game) => banner(game).getByTitle('Expand Objective Panel');
+const closeBanner = (game) => banner(game).getByTitle('Minimize Objective Panel');
+const skipDialog = (game) => game.locator('.s0-story-beat').getByRole('button', { name: 'Skip' }).click();
+const redrawScreen = (game) => game.evaluate(() => {
+  window.AIPE.WorldView.render();
+  window.AIPE.WorldView.renderFloorHudPill();
+});
+
+for (const viewport of [PHONE, SMALL_PHONE, TABLET]) {
+  test.describe(`Era banner at ${sizeName(viewport)}`, () => {
+    test.use({ viewport });
+
+    test('is one line, and opens over the Floor', async ({ game }) => {
+      await startEra0(game);
+      await skipDialog(game);
+      await expect(banner(game)).toContainText('GROUND ZERO');
+      expect((await banner(game).boundingBox()).height, 'one line').toBeLessThanOrEqual(48);
+      const mission = banner(game).getByText('Type real commands');
+      await expect(mission).toBeHidden();
+      const floorBefore = await floor(game).boundingBox();
+
+      await banner(game).getByText('GROUND ZERO').click({ force: true }); // anywhere on the line opens it
+      await expect(mission).toBeInViewport({ ratio: 1 });
+      await expect(banner(game).getByRole('button', { name: 'Skip to Era 1' })).toBeInViewport({ ratio: 1 });
+      expect(await floor(game).boundingBox(), 'the Floor keeps its size and place').toEqual(floorBefore);
+
+      await redrawScreen(game);
+      await expect(mission, 'stays open when the screen updates').toBeVisible();
+      await closeBanner(game).click();
+      await expect(mission).toBeHidden();
+      await redrawScreen(game);
+      await expect(mission, 'stays closed when the screen updates').toBeHidden();
+    });
+  });
+}
+
+test('the Era banner follows the window size until the player chooses', async ({ game }) => {
+  await startEra0(game);
+  await expect(closeBanner(game), 'open in a desktop window').toBeVisible();
+  await game.setViewportSize(PHONE);
+  await expect(openBanner(game), 'one line in a phone-sized window').toBeVisible();
+  await game.setViewportSize(DESKTOP);
+  await expect(closeBanner(game)).toBeVisible();
+
+  await closeBanner(game).click();
+  await game.setViewportSize(PHONE);
+  await game.setViewportSize(DESKTOP);
+  await expect(openBanner(game), 'the choice is kept').toBeVisible();
 });
 
 test.describe('a desktop window', () => {

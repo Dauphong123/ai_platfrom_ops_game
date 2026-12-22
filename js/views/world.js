@@ -6,7 +6,7 @@
     mountedFloor: false,
     briefExpanded: false,
     missionRailCollapsed: false,
-    hudBriefMinimized: false,
+    hudBriefMinimized: null, // null: follow the window size until the player chooses
     pauseMenuOpen: false,
     returnToTitle: false,
     titlePage: 'menu',
@@ -1673,6 +1673,23 @@
     }
   }
 
+  // F29: the same width as the small-window rules in styles.css.
+  var SMALL_WINDOW = '(max-width: 960px)';
+
+  function windowMatches(query) {
+    return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches;
+  }
+
+  function isBriefMinimized() {
+    return ui.hudBriefMinimized === null ? windowMatches(SMALL_WINDOW) : ui.hudBriefMinimized;
+  }
+
+  function init() {
+    render();
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    window.matchMedia(SMALL_WINDOW).addEventListener('change', render);
+  }
+
   function getFocusIssue(world) {
     var issues = getSortedIssues((world && world.metrics) || {});
     var found = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;
@@ -2069,7 +2086,7 @@
     }
 
     var html =
-      '<div class="floor-hud-pill' + (ui.hudBriefMinimized ? ' is-minimized' : '') + '">' +
+      '<div class="floor-hud-pill' + (isBriefMinimized() ? ' is-minimized' : '') + '">' +
       '<div class="walkthrough-strip"><div class="walkthrough-title-group">' +
       '<strong class="mono">ERA 0 · GROUND ZERO</strong>' +
       '<span class="pill pill-ok mono">Foundations: ' + prog.builtCount + ' / ' + prog.totalCount + '</span>' +
@@ -2080,7 +2097,7 @@
       (prog.allBuilt
         ? '<button type="button" class="btn btn-accent btn-xs" data-action="world-academy-finish">Enter Era 1 Live Floor (+120 XP)</button>'
         : '<button type="button" class="btn btn-secondary btn-xs" data-action="world-academy-skip">Skip to Era 1</button>') +
-      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!ui.hudBriefMinimized) + '" title="' + (ui.hudBriefMinimized ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (ui.hudBriefMinimized ? '+' : '&minus;') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!isBriefMinimized()) + '" title="' + (isBriefMinimized() ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (isBriefMinimized() ? '+' : '&minus;') + '</button>' +
       '</div></div>' +
       '<div class="floor-hud-body">' +
       '<div class="walkthrough-mission"><span class="dialogue-speaker-tag">Maya:</span>' + esc(storyLine) + '</div>' +
@@ -2231,7 +2248,7 @@
     var hudLeadId = era.leadNpc || 'maya';
     var hudLeadName = hudLeadId.charAt(0).toUpperCase() + hudLeadId.slice(1);
     var nextHtml =
-      '<div class="floor-hud-pill' + (ui.hudBriefMinimized ? ' is-minimized' : '') + '">' +
+      '<div class="floor-hud-pill' + (isBriefMinimized() ? ' is-minimized' : '') + '">' +
       '<div class="walkthrough-strip">' +
       '<div class="walkthrough-title-group">' +
       '<strong class="mono">ERA ' + era.num + ': ' + esc(era.name) + '</strong>' +
@@ -2244,7 +2261,7 @@
       '<div class="walkthrough-actions">' +
       '<button type="button" class="btn btn-secondary btn-xs" data-action="world-toggle-pause">' + (isPaused ? 'Resume' : 'Pause') + '</button>' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="world-toggle-brief">' + (ui.briefExpanded ? 'Hide Checklist' : 'Steps Checklist (' + issues.length + ')') + '</button>' +
-      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!ui.hudBriefMinimized) + '" title="' + (ui.hudBriefMinimized ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (ui.hudBriefMinimized ? '+' : '&minus;') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!isBriefMinimized()) + '" title="' + (isBriefMinimized() ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (isBriefMinimized() ? '+' : '&minus;') + '</button>' +
       '</div>' +
       '</div>' +
       '<div class="floor-hud-body">' +
@@ -3119,7 +3136,7 @@
       return true;
     }
     if (action === 'world-toggle-hud-brief') {
-      ui.hudBriefMinimized = !ui.hudBriefMinimized;
+      ui.hudBriefMinimized = !isBriefMinimized();
       ui.lastBriefHtml = '';
       AIPE.Sound && AIPE.Sound.click();
       renderFloorHudPill();
@@ -3199,7 +3216,7 @@
   }
 
   AIPE.WorldView = {
-    init: function () { render(); },
+    init: init,
     render: render,
     isOnTitle: isOnTitle,
     isPauseMenuOpen: isPauseMenuOpen,

@@ -1,4 +1,4 @@
-import { expect, floor, startEra0, test } from './game-page.mjs';
+import { expect, floor, skipToEra1, startEra0, test } from './game-page.mjs';
 
 const dialog = (game) => game.locator('.s0-story-beat');
 const nextButton = (game) => dialog(game).getByRole('button', { name: 'Next' });
@@ -98,7 +98,7 @@ test('Next and Skip work while the dialog is at the top', async ({ game }) => {
 
 test('an Era arrival dialog and a teammate dialog do not hide the player', async ({ game }) => {
   await startEra0(game);
-  await game.getByRole('button', { name: 'Skip to Era 1' }).first().click();
+  await skipToEra1(game);
   await expect(floor(game)).toBeVisible();
   await expect(dialog(game)).toContainText('ERA 1');
   await movePlayerTo(game, 296, 470);
@@ -180,7 +180,7 @@ test('closing a dialog below the Floor gives Missions its space back', async ({ 
 test('every Era arrival line can be read in full in a phone-sized window', async ({ game }) => {
   await game.setViewportSize({ width: 390, height: 844 });
   await startEra0(game);
-  await game.getByRole('button', { name: 'Skip to Era 1' }).first().click();
+  await skipToEra1(game);
   await expect(dialog(game)).toContainText('ERA 1');
 
   const cutOff = await game.evaluate(async () => {
@@ -206,7 +206,7 @@ test('every Era arrival line can be read in full in a phone-sized window', async
 test('an alert too long for the window scrolls, shows that there is more, and keeps its buttons', async ({ game }) => {
   await game.setViewportSize({ width: 390, height: 844 });
   await startEra0(game);
-  await game.getByRole('button', { name: 'Skip to Era 1' }).first().click();
+  await skipToEra1(game);
   await game.evaluate(() => {
     window.AIPE.State.get().world.proactiveDialog = { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(27) };
     window.AIPE.WorldView.renderStage0StoryBeat();
