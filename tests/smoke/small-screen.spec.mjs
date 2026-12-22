@@ -1,4 +1,4 @@
-import { expect, floor, playerPosition, startEra0, test } from './game-page.mjs';
+import { expect, floor, playerPosition, skipToEra1, startEra0, test } from './game-page.mjs';
 
 const topBar = (game) => game.getByRole('banner');
 const moreButton = (game) => topBar(game).getByRole('button', { name: 'More' });
@@ -260,6 +260,40 @@ for (const viewport of [PHONE, SMALL_PHONE, PHONE_SIDEWAYS, TABLET]) {
 
       await phoneButton(game).click();
       await expect(game.getByLabel('Phone Apps')).toBeVisible();
+    });
+  });
+}
+
+async function showAlert(game, sentences) {
+  await startEra0(game);
+  await skipToEra1(game);
+  await game.evaluate((count) => {
+    window.AIPE.State.get().world.proactiveDialog = { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(count) };
+    window.AIPE.WorldView.renderStage0StoryBeat();
+  }, sentences);
+  await expect(game.locator('.s0-story-copy')).toContainText('dropping requests');
+}
+
+for (const viewport of [SMALL_PHONE, PHONE, { width: 412, height: 915 }]) {
+  test.describe(`a teammate alert at ${sizeName(viewport)}`, () => {
+    test.use({ viewport });
+
+    test('leaves the Floor full width, however long it is', async ({ game }) => {
+      await showAlert(game, 15);
+      await expectFloorInTrueShape(game);
+      await expect.poll(async () => (await floor(game).boundingBox()).width).toBeGreaterThanOrEqual(viewport.width - 1);
+    });
+
+    test('keeps its buttons clear of the open Era banner', async ({ game }) => {
+      await showAlert(game, 5);
+      if (await openBanner(game).isVisible()) await openBanner(game).click();
+      await banner(game).getByRole('button', { name: /Steps Checklist/ }).click();
+      const buttons = await game.locator('.s0-story-actions').getByRole('button').all();
+      expect(buttons.length).toBeGreaterThan(0);
+      for (const button of buttons) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await overlap(banner(game).locator('.floor-hud-pill'), button)).toBe(false);
+      }
     });
   });
 }

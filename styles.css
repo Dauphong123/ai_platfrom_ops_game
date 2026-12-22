@@ -8330,7 +8330,7 @@ html[data-started='true'] .station-overlay.terminal-popup {
   }
   html[data-started='true'] #world-brief-host .floor-hud-pill {
     position: relative;
-    max-height: 60vh;
+    max-height: min(60vh, calc(44px + 100vw * 580 / 960)); /* no lower than the Floor, so a dialog below stays clear */
     margin: 0;
     padding: 4px 10px;
     overflow-y: auto;
@@ -8455,6 +8455,13 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
+  }
+}
+
+/* F29: an upright phone has room for the whole Floor, so a long dialog scrolls instead. */
+@media (max-width: 960px) and (max-aspect-ratio: 3/5) {
+  html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='below']:not([hidden])) > #floor-canvas {
+    flex-shrink: 0;
   }
 }
 
