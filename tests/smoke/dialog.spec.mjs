@@ -308,3 +308,130 @@ for (const [width, height, ruleId] of [[390, 844, 'e4-euai'], [844, 390, 'e1-fd'
     await staysInView('while typing');
   });
 }
+
+// Everything a teammate dialog covers in Eras 1-7 with the Era banner open, wherever the player stands.
+function coveredByDialog(game, { checklist = false } = {}) {
+  return game.evaluate(async (openChecklist) => {
+    const { AIPE } = window;
+    const { world } = AIPE.State.get();
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const overlap = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const found = [];
+    for (let eraIdx = 1; eraIdx <= 7; eraIdx += 1) {
+      Object.assign(world, { eraIdx, eraArrivalBeat: null, proactiveDialog: { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(3) } });
+      AIPE.WorldView.render();
+      document.querySelector('[title="Expand Objective Panel"]')?.click();
+      if (openChecklist && !document.querySelector('#world-brief-host').textContent.includes('Hide Checklist')) {
+        document.querySelector('[data-action="world-toggle-brief"]').click();
+      }
+      for (const y of [470, 150, 300]) { // the player at the bottom, top and middle of the Floor
+        Object.assign(world.playerPos, { x: 296, y });
+        for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+        const floorBox = box('#floor-canvas');
+        const scale = floorBox.width / 960;
+        const player = {
+          left: floorBox.left + (296 - 23) * scale,
+          right: floorBox.left + (296 + 23) * scale,
+          top: floorBox.top + (y - 32) * scale,
+          bottom: floorBox.top + (y + 35) * scale
+        };
+        if (overlap(box('.s0-story-beat'), box('#world-brief-host .floor-hud-pill'))) found.push(`Era ${eraIdx}, player at ${y}: banner`);
+        if (overlap(box('.s0-story-beat'), player)) found.push(`Era ${eraIdx}, player at ${y}: player`);
+      }
+    }
+    return found;
+  }, checklist);
+}
+
+// F32: in a small window the open Era banner covers the top of the Floor, where a dialog can be too.
+for (const [width, height] of [[790, 900], [820, 1180], [850, 900], [900, 700]]) {
+  test(`a dialog stays clear of the open Era banner and the player at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    const banner = game.locator('#world-brief-host');
+    expect(await coveredByDialog(game)).toEqual([]);
+    for (const button of await banner.getByRole('button').all()) await button.click({ trial: true });
+    await movePlayerTo(game, 296, 470);
+    await banner.getByTitle('Minimize Objective Panel').click();
+    await expect.poll(async () => (await layout(game)).dialog.top - (await layout(game)).floor.top, 'back to its usual place').toBeLessThanOrEqual(20);
+    expect(await coversPlayer(game)).toBe(false);
+  });
+}
+
+for (const [width, height] of [[667, 375], [844, 390], [700, 520], [900, 560], [960, 700]]) {
+  test(`a dialog stays clear of the Era banner with its checklist open at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    expect(await coveredByDialog(game, { checklist: true })).toEqual([]);
+
+    const banner = game.locator('#world-brief-host .floor-hud-pill');
+    await banner.getByRole('button').last().click({ trial: true }); // the end of the checklist scrolls into reach
+    const openHeight = (await banner.boundingBox()).height;
+    await dialog(game).getByRole('button', { name: 'I am On It' }).click();
+    await expect(dialog(game)).toBeHidden();
+    await expect.poll(async () => (await banner.boundingBox()).height, 'the banner gets its room back').toBeGreaterThanOrEqual(openHeight);
+  });
+}
+
+for (const [width, height] of [[790, 900], [900, 700], [960, 1000]]) {
+  test(`opening the checklist while the player is at the top keeps it clear of the dialog at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    const banner = game.locator('#world-brief-host .floor-hud-pill');
+    const openBanner = game.getByTitle('Expand Objective Panel');
+    if (await openBanner.isVisible()) await openBanner.click();
+    await movePlayerTo(game, 296, 130);
+    await expect.poll(() => side(game)).toBe('bottom');
+
+    await banner.getByRole('button', { name: /Steps Checklist/ }).click();
+    const overlap = async () => overlaps((await layout(game)).dialog, await screenBox(banner));
+    await expect.poll(overlap).toBe(false);
+    await game.waitForTimeout(200); // about 12 frames in which it must stay that way
+    expect(await overlap()).toBe(false);
+    await banner.getByRole('button').last().click({ trial: true });
+
+    await movePlayerTo(game, 296, 470);
+    await expect.poll(async () => (await overlap()) || (await coversPlayer(game)), 'also after the player walks down').toBe(false);
+  });
+}
+
+test('the Era banner gets its room back when a Station opens', async ({ game }) => {
+  await game.setViewportSize({ width: 844, height: 390 });
+  await startEra0(game);
+  await skipToEra1(game);
+  await game.getByRole('button', { name: /Steps Checklist/ }).click();
+  const height = async () => (await game.locator('#world-brief-host .floor-hud-pill').boundingBox()).height;
+  const overlap = async () => overlaps((await layout(game)).dialog, await screenBox(game.locator('#world-brief-host .floor-hud-pill')));
+  await breakSomething(game, 'e4-euai'); // a long alert leaves the banner little room
+  await expect.poll(overlap).toBe(false);
+  const besideDialog = await height();
+  await game.evaluate(() => {
+    window.AIPE.State.get().world.activeStation = 'rack';
+    window.AIPE.WorldView.renderStationOnly();
+  });
+  await expect.poll(height).toBeGreaterThan(besideDialog + 20);
+});
+
+for (const [width, height] of [[1280, 800], [1366, 768], [1920, 1080]]) {
+  test(`opening the checklist leaves the dialog on the Floor in a desktop window, ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await game.evaluate(() => {
+      window.AIPE.State.get().world.proactiveDialog = { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(3) };
+      window.AIPE.WorldView.renderStage0StoryBeat();
+    });
+    await movePlayerTo(game, 296, 470);
+    await expect.poll(() => side(game)).toBe('top');
+    await game.locator('#world-brief-host').getByRole('button', { name: /Steps Checklist/ }).click();
+    await game.waitForTimeout(200); // about 12 frames in which it must not move away
+    const { dialog: d, floor: f } = await layout(game);
+    expect(d.top - f.top, 'at its usual place at the top').toBeLessThanOrEqual(20);
+    expect(d.bottom).toBeLessThan(f.bottom);
+    expect(await coversPlayer(game)).toBe(false);
+  });
+}

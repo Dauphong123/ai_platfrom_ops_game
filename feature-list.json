@@ -3367,6 +3367,137 @@
       },
       "completed": "2026-12-23",
       "commit": "33b1251"
+    },
+    {
+      "id": "F32",
+      "title": "Covered controls",
+      "category": "ui",
+      "status": "done",
+      "created": "2026-12-23",
+      "description": "The top bar, dialogs and Missions bar no longer cover controls or the Floor, and turning a phone keeps what the player is typing.",
+      "passes": true,
+      "branch": "feature/F32-covered-controls",
+      "notes": "From the F29 and F30 findings. Baseline 2026-12-23 on main d2c27e0, Chromium: (1) the top bar overlaps every Station and teammate chat window at 1024x768, 1280x720, 1280x800 and 1366x768; at 961x700 and 1024x768 the bar is 167 px tall and Back to Floor cannot be clicked at all. At 1440x900 and 1536x864 it still covers the top of the Desk. (2) Turning a phone with the chat open drops the focus and deletes the typed text. (3) A dialog at the top covers buttons of the open Era banner at 790x900, 820x1180 and 850x900 (up to 4 buttons in Eras 4-7). (4) The collapsed Missions bar covers 66-70 px of the Floor at 667x375, 640x360 and 568x320, and 17 px at 740x360. Grilled 2026-12-23 (all recommendations accepted): Q1 Station and chat windows always open just below the top bar, whatever its height. Q2 a window size change keeps the text, cursor and focus of the open chat or terminal; sending still clears the box. Q3 a dialog keeps clear of the open Era banner and the player, and returns to its usual place when the banner closes. Q4 the collapsed Missions bar is narrow enough to fit beside the Floor on small sideways phones. Q5 out of scope: the three-row top bar at 961-1024 px wide. No new dependency, save change or ADR. Added after the verifier: the open banner ends above a dialog at the bottom of the Floor or below it, and the terminal window scrolls and opens at its command line. At 1366x768 the Desk terminal text area is about 47 px shorter than before, because the window no longer starts behind the top bar.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Windows open below the top bar",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/station-window.spec.mjs (9 tests)"
+          ],
+          "commit": "31e5949"
+        },
+        {
+          "n": 2,
+          "title": "Typing survives a size change",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/typing.spec.mjs (6 tests)"
+          ],
+          "commit": "8acef0e"
+        },
+        {
+          "n": 3,
+          "title": "Dialog stays off the open Era banner",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/dialog.spec.mjs: stays clear of the open Era banner (4 tests)"
+          ],
+          "commit": "a2e0bab"
+        },
+        {
+          "n": 4,
+          "title": "Narrow Missions bar on sideways phones",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/small-screen.spec.mjs: fits beside the Floor (4 tests)"
+          ],
+          "commit": "2ba7c4f"
+        },
+        {
+          "n": 5,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/dialog.spec.mjs and station-window.spec.mjs (checks added after the verifier rounds)"
+          ],
+          "commit": "e26ef97"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "Every Station and the chat open below the top bar with Back to Floor fully clickable, also after a resize",
+          "check": "tests/smoke/station-window.spec.mjs"
+        },
+        {
+          "criterion": "Turning a phone keeps the text, cursor and focus in the chat and terminal; sending clears the box",
+          "check": "tests/smoke/typing.spec.mjs"
+        },
+        {
+          "criterion": "A dialog covers neither the open Era banner, with or without its checklist, nor the player in Eras 1-7",
+          "check": "tests/smoke/dialog.spec.mjs: stays clear of the open Era banner / of the Era banner with its checklist open"
+        },
+        {
+          "criterion": "The collapsed Missions bar does not cover the Floor at 740x360, 667x375, 640x360 and 568x320, and still opens",
+          "check": "tests/smoke/small-screen.spec.mjs: fits beside the Floor"
+        },
+        {
+          "criterion": "The terminal command line is in view when it opens, and the rest of the window scrolls",
+          "check": "tests/smoke/station-window.spec.mjs: command line is in view"
+        },
+        {
+          "criterion": "The chat box stays usable with a real on-screen keyboard",
+          "check": "manual: the user, on a phone"
+        },
+        {
+          "criterion": "Desktop dialog layout is the same as before F32",
+          "check": "tests/smoke/dialog.spec.mjs: leaves the dialog on the Floor in a desktop window"
+        }
+      ],
+      "findings": [
+        {
+          "where": "styles.css (.topbar)",
+          "what": "At 961-1024 px wide the top bar takes three rows (167 px).",
+          "pattern": "small-window-layout"
+        },
+        {
+          "where": "styles.css (.phone-fab)",
+          "what": "The Phone button covers the AI Settings button in the teammate chat at 1024x768.",
+          "pattern": "overlay-covers-control"
+        },
+        {
+          "where": "styles.css (html[data-hud-more])",
+          "what": "In a small window, opening More in the top bar covers the title and Back to Floor button of an open Station window until More is closed.",
+          "pattern": "overlay-covers-control"
+        }
+      ],
+      "completed": "2026-12-23",
+      "commit": "e26ef97",
+      "files": [
+        "js/views/world.js",
+        "styles.css",
+        "README.md",
+        "tests/smoke/station-window.spec.mjs",
+        "tests/smoke/typing.spec.mjs",
+        "tests/smoke/dialog.spec.mjs",
+        "tests/smoke/small-screen.spec.mjs"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (265 checks)",
+          "tests/smoke (113 tests)"
+        ],
+        "why_sufficient": "world.js and styles.css are shared by every screen, so both suites ran in full on the final code. 36 desktop dialog layouts were also compared with main: no differences.",
+        "result": "265 passed; 113 passed",
+        "verifier": "3 rounds. Rounds 1 and 2 found banner overlaps and a hidden terminal command line, all fixed. Round 3 found one desktop regression, fixed in e26ef97 and checked with new tests and the comparison with main, but not by a fourth round."
+      }
     }
   ]
 }

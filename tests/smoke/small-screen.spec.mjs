@@ -335,3 +335,30 @@ test.describe('a desktop window', () => {
     expect(Math.abs(floorBox.y + floorBox.height - DESKTOP.height)).toBeLessThanOrEqual(1);
   });
 });
+
+for (const viewport of [{ width: 740, height: 360 }, { width: 667, height: 375 }, { width: 640, height: 360 }, { width: 568, height: 320 }]) {
+  test.describe(`Missions on a small sideways phone, ${sizeName(viewport)}`, () => {
+    test.use({ viewport });
+
+    test('the collapsed bar fits beside the Floor and still opens', async ({ game }) => {
+      await startEra0(game);
+      await skipDialog(game);
+      await game.evaluate(() => { // the longest numbers the bar can show
+        const { world } = window.AIPE.State.get();
+        world.eraIdx = 7;
+        world.eraArrivalBeat = null;
+        window.AIPE.WorldView.render();
+      });
+      await expectFloorInTrueShape(game);
+      expect(await overlap(missions(game), floor(game)), 'Missions is beside the Floor').toBe(false);
+      await expect(missions(game)).toBeInViewport({ ratio: 1 });
+      await expect(missions(game).getByText('MISSIONS', { exact: true })).toBeInViewport({ ratio: 1 });
+      const contentFits = await missions(game).evaluate((bar) => bar.scrollWidth <= bar.clientWidth);
+      expect(contentFits, 'nothing sticks out of the bar').toBe(true);
+      for (const button of await missions(game).locator('.mission-rail-head').getByRole('button').all()) await button.click({ trial: true });
+
+      await missions(game).getByTitle('Expand Missions').click();
+      await expect(missions(game).getByTitle('Minimize Missions')).toBeVisible();
+    });
+  });
+}

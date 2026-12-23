@@ -1443,15 +1443,19 @@
     world.eraArrivalLine = 0;
   }
 
+  function hideStoryDialog(host) {
+    if (!ui.lastBeatHtml && (typeof host.hasAttribute !== 'function' || host.hasAttribute('hidden'))) return;
+    ui.lastBeatHtml = '';
+    host.innerHTML = '';
+    host.setAttribute('hidden', '');
+    setBannerRoom(null);
+  }
+
   function renderStage0StoryBeat() {
     var host = byId('world-story-beat');
     var world = getWorld();
     if (!host || !world || !world.started || world.activeStation) {
-      if (host && (ui.lastBeatHtml || (typeof host.hasAttribute === 'function' && !host.hasAttribute('hidden')))) {
-        ui.lastBeatHtml = '';
-        host.innerHTML = '';
-        host.setAttribute('hidden', '');
-      }
+      if (host) hideStoryDialog(host);
       return;
     }
 
@@ -1566,11 +1570,7 @@
       }
     }
 
-    if (ui.lastBeatHtml || (typeof host.hasAttribute === 'function' && !host.hasAttribute('hidden'))) {
-      ui.lastBeatHtml = '';
-      host.innerHTML = '';
-      host.setAttribute('hidden', '');
-    }
+    hideStoryDialog(host);
   }
 
   // Fades the last visible line of a long text while there is more to scroll to.
@@ -1580,11 +1580,31 @@
     copy.classList.toggle('has-more', hiddenBelow > 1);
   }
 
+  // In a small window the open Era banner covers the top of the Floor. In a larger one it is above it.
+  function openBanner() {
+    if (isBriefMinimized() || !windowMatches(SMALL_WINDOW)) return null;
+    return byId('world-brief-host').firstElementChild;
+  }
+
+  // A dialog at the bottom of the Floor or below it can be under a long banner, so the banner ends above
+  // the dialog and scrolls.
+  function setBannerRoom(dialog) {
+    var host = byId('world-brief-host');
+    if (!host || !host.style || !host.style.setProperty) return;
+    if (dialog) {
+      host.style.setProperty('--banner-room', dialog.getBoundingClientRect().top - host.getBoundingClientRect().top + 'px');
+    } else {
+      host.style.removeProperty('--banner-room');
+    }
+  }
+
   // A dialog below the Floor makes the Floor shorter, so its room can only be measured again on the
   // Floor. That happens when something that affects the room has changed, not on every frame.
   function dialogRoomKey() {
     var grid = byId('world-play-grid');
-    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed()].join('|');
+    var banner = openBanner();
+    var bannerLength = banner ? banner.scrollHeight : 0; // the same with and without --banner-room
+    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed(), bannerLength].join('|');
   }
 
   // Keeps the open story dialog off the player. Runs after every Floor frame.
@@ -1599,8 +1619,10 @@
     if (current === 'below') {
       if (roomKey === ui.dialogRoomKey) {
         markMoreText(dialog);
+        setBannerRoom(dialog);
         return;
       }
+      setBannerRoom(null);
       current = 'bottom';
       host.setAttribute('data-side', current);
     }
@@ -1613,8 +1635,7 @@
     if (isMissionRailCollapsed()) {
       topGap += byId('world-mission-rail').getBoundingClientRect().bottom - floor.top;
     }
-    host.style.setProperty('--dialog-top-gap', topGap + 'px');
-    var side = AIPE.DialogPlacement.chooseSide(current, {
+    var boxes = {
       floor: floor,
       dialog: box,
       topGap: topGap,
@@ -1624,8 +1645,18 @@
         top: floor.top + player.top * scaleY,
         bottom: floor.top + player.bottom * scaleY
       }
-    });
+    };
+    var side = AIPE.DialogPlacement.chooseSide(current, boxes);
+    var banner = openBanner();
+    if (side === 'top' && banner) {
+      setBannerRoom(null); // measure the banner in full
+      var gapBelowBanner = banner.getBoundingClientRect().bottom - floor.top + AIPE.DialogPlacement.EDGE_GAP;
+      boxes.topGap = Math.max(topGap, gapBelowBanner);
+      side = AIPE.DialogPlacement.chooseSide('top', boxes);
+    }
+    host.style.setProperty('--dialog-top-gap', boxes.topGap + 'px');
     if (side !== current) host.setAttribute('data-side', side);
+    setBannerRoom(side === 'top' ? null : dialog);
   }
 
   function handleNpcProactiveTalk(intercept) {
@@ -1690,11 +1721,33 @@
     return ui.missionRailCollapsed === null ? windowMatches(SHORT_WINDOW) : ui.missionRailCollapsed;
   }
 
+  // F32: Station windows open below the top bar, which is taller in a narrower window.
+  function watchTopBarHeight() {
+    var bar = document.querySelector('.topbar');
+    if (!bar || typeof ResizeObserver !== 'function') return;
+    new ResizeObserver(function () {
+      document.documentElement.style.setProperty('--top-bar-height', Math.ceil(bar.getBoundingClientRect().height) + 'px');
+    }).observe(bar);
+  }
+
+  // Only the Era banner and Missions depend on the window size. An open Station window or title page is
+  // not drawn again, because that would lose what the player is typing.
+  function fitWindowSize() {
+    renderFloorHudPill();
+    renderMissionRail();
+    var stationHost = byId('world-station-host');
+    var field = document.activeElement;
+    if (stationHost && stationHost.contains(field)) {
+      preserveWindowScroll(function () { field.scrollIntoView({ block: 'center' }); });
+    }
+  }
+
   function init() {
     render();
+    if (typeof document !== 'undefined') watchTopBarHeight();
     if (typeof window === 'undefined' || !window.matchMedia) return;
     [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
-      window.matchMedia(query).addEventListener('change', render);
+      window.matchMedia(query).addEventListener('change', fitWindowSize);
     });
   }
 
@@ -2325,6 +2378,7 @@
       chatScrollBoxes().forEach(function (box) { scrollToShow(box, null); });
     } else if (e.target.id === 'world-shell-input') {
       scrollDialogToLatest('shell');
+      preserveWindowScroll(function () { e.target.scrollIntoView({ block: 'nearest' }); });
     }
   }
 
@@ -2407,7 +2461,7 @@
       '</div>';
     ui.lastRenderedStation = active;
 
-    if (sameStation && active.indexOf('npc:') !== 0 && !isTermPopup) {
+    if (sameStation && active.indexOf('npc:') !== 0) {
       var newBody = host.querySelector ? host.querySelector('.station-body') : null;
       if (newBody) newBody.scrollTop = prevBodyScroll;
     }

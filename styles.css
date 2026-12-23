@@ -5749,7 +5749,6 @@ html[data-theme='light'] .timeline-node {
 
 .term-station-body {
   margin-top: 8px;
-  overflow: hidden;
 }
 
 .term-popup-inner {
@@ -5805,6 +5804,7 @@ html[data-theme='light'] .timeline-node {
 }
 
 .term-cmd-input {
+  scroll-margin: 10px; /* shows the border of its bar too */
   flex: 1;
   min-width: 0;
   background: transparent;
@@ -8303,9 +8303,10 @@ html[data-started='true'][data-theme='light'] .phone-fab {
 html[data-started='true'] #world-station-host,
 html[data-started='true'] #world-station-host.is-terminal-popup {
   position: fixed;
-  inset: 0;
+  inset: var(--top-bar-height, 48px) 0 0; /* F32: always below the top bar, which can be several rows */
   z-index: 35;
-  padding: 70px 24px 24px;
+  min-height: 0;
+  padding: 8px 24px 24px;
   background: rgba(10, 8, 14, 0.64);
 }
 
@@ -8332,7 +8333,7 @@ html[data-started='true'] .station-overlay.terminal-popup {
   }
   html[data-started='true'] #world-brief-host .floor-hud-pill {
     position: relative;
-    max-height: min(60vh, calc(44px + 100vw * 580 / 960)); /* no lower than the Floor, so a dialog below stays clear */
+    max-height: min(60vh, calc(44px + 100vw * 580 / 960), var(--banner-room, 100vh)); /* no lower than the Floor, so a dialog below stays clear */
     margin: 0;
     padding: 4px 10px;
     overflow-y: auto;
@@ -8472,11 +8473,20 @@ html[data-started='true'] .station-overlay.terminal-popup {
 @media (max-width: 960px) and (max-height: 500px) {
   html[data-started='true'] .mission-rail.is-collapsed {
     left: 4px;
-    padding: 7px 8px;
+    width: 84px; /* F32: the room beside the Floor on the smallest phones */
+    padding: 7px 5px;
   }
-  html[data-started='true'] .mission-rail.is-collapsed .mission-rail-head {
+  html[data-started='true'] .mission-rail.is-collapsed .mission-rail-head,
+  html[data-started='true'] .mission-rail.is-collapsed .mission-rail-head-actions {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 4px;
+    text-align: center;
+  }
+  html[data-started='true'] .mission-rail.is-collapsed .mission-rail-head .btn {
+    padding: 4px 2px;
+    font-size: 0.7rem;
+    white-space: nowrap;
   }
 }
 
@@ -8777,7 +8787,7 @@ html[data-theme='light'] .dialogue-bubble {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 0 140px; /* F32: never too short to use. In a short window the terminal window scrolls instead. */
 }
 
 .term-split-pane.has-file-editor {
@@ -8939,6 +8949,8 @@ html[data-theme='light'] .term-file-preview {
 @media (max-width: 900px) {
   .term-split-pane.has-file-editor {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(140px, 1fr) auto;
+    flex-basis: 450px; /* the terminal, the gap and the file card at its full 300px */
   }
   .term-file-card {
     max-height: 300px;
