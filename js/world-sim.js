@@ -3359,6 +3359,24 @@
     return !!world && Array.isArray(world.jumpedEras) && world.jumpedEras.length > 0;
   }
 
+  // A jump or rewind starts the Era with no alerts. A ready-to-ship visit the player has not seen is raised again.
+  function resetFloorAlerts(world) {
+    if (world.proactiveDialog) dismissProactiveDialog(world); // an open dialog counts as seen
+    var visit = world.interceptNpc;
+    if (visit && !visit.spoken && visit.kind === 'celebrate') delete world.proactiveEraCleanNotified[visit.eraIdx];
+    world.endingId = null;
+    world.lockdown = false;
+    world.activeFaults = [];
+    world.issueTimers = {};
+    world.lastGlobalBuzzAt = world.simTimeSec || 0;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
+    world.penalties = {};
+    world.interceptNpc = null;
+    world.postponedVisits = [];
+    world.proactiveDialog = null;
+    world.activeStation = null;
+  }
+
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
@@ -3373,17 +3391,7 @@
     }
     world.started = true;
     world.eraIdx = target;
-    world.endingId = null;
-    world.lockdown = false;
-    world.activeFaults = [];
-    world.issueTimers = {};
-    world.lastGlobalBuzzAt = world.simTimeSec || 0;
-    world.lastGlobalInterceptAt = world.simTimeSec || 0;
-    world.penalties = {};
-    world.interceptNpc = null;
-    world.postponedVisits = [];
-    world.proactiveDialog = null;
-    world.activeStation = null;
+    resetFloorAlerts(world);
     world.metrics = evaluateWorld(world);
     return world.metrics;
   }
@@ -3489,17 +3497,7 @@
     forkBranch(world, { forkEraIdx: target, profile: opts && opts.profile });
     world.started = true;
     world.eraIdx = target;
-    world.endingId = null;
-    world.lockdown = false;
-    world.activeFaults = [];
-    world.issueTimers = {};
-    world.lastGlobalBuzzAt = world.simTimeSec || 0;
-    world.lastGlobalInterceptAt = world.simTimeSec || 0;
-    world.penalties = {};
-    world.interceptNpc = null;
-    world.postponedVisits = [];
-    world.proactiveDialog = null;
-    world.activeStation = null;
+    resetFloorAlerts(world);
     if (node && node.snapshot) {
       world.files = clone(node.snapshot.files);
       world.workingFiles = clone(node.snapshot.workingFiles || node.snapshot.files);

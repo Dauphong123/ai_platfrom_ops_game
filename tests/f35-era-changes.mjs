@@ -5,6 +5,15 @@ import assert from 'node:assert/strict';
 const FIRST_VISIT_SEC = 95;
 const PENALTY_TTFT_MS = 90;
 const FLEET = 'platform/gpu/fleet.yaml';
+// What the working Era 1 stack still lacks to be ready to ship.
+const READY_ERA_1 = {
+  Makefile: { BILLING_ALERT_EUR: '50' },
+  'apps/proxy/Dockerfile': {
+    BASE_IMAGE: `python:3.12-slim@sha256:${'4c7f1a2e9b3d58f0'.repeat(4)}`,
+    RUN_USER: '10001',
+    SSE_KEEPALIVE_SEC: '15'
+  }
+};
 
 export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGuide, State }) {
   // An Era with a fully working stack. A tick is at most 0.1 s, so simSpeed 10 makes it 1 s.
@@ -117,5 +126,68 @@ export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGu
     WorldSim.graduateEra0(world, { beginnerGuide: BeginnerGuide });
     tick(world, 1);
     assert.deepEqual(world.penalties, {});
+  });
+
+  // Era 1 is ready to ship and Maya is on her way to say so.
+  const readyWorld = () => {
+    const world = healthyWorld(1);
+    for (const [file, settings] of Object.entries(READY_ERA_1)) {
+      for (const [key, value] of Object.entries(settings)) setQuietly(world, file, key, value);
+    }
+    tick(world, 1);
+    assert.equal(world.interceptNpc.kind, 'celebrate');
+    return world;
+  };
+  // The teammate reaches the player and their dialog opens, as in the view.
+  const arrive = (world) => {
+    world.interceptNpc.spoken = true;
+    world.proactiveDialog = WorldNpcs.buildProactiveMessage(world, world.interceptNpc);
+  };
+  const isReadyVisitComing = ({ interceptNpc }) => interceptNpc?.kind === 'celebrate';
+  // Each way to leave Era 1 and come back to the same ready stack.
+  const jumpAwayAndBack = (world) => {
+    WorldSim.jumpToEra(world, 2);
+    WorldSim.jumpToEra(world, 1);
+  };
+  const rewind = (world) => {
+    WorldSim.saveEraSnapshot(world);
+    WorldSim.rewindToTimeline(world, 1);
+  };
+
+  check('F35 step 3: a ready-to-ship visit on the way at a jump or rewind comes again', () => {
+    for (const change of [jumpAwayAndBack, rewind]) {
+      const world = readyWorld();
+      change(world);
+      assert.equal(world.interceptNpc, null);
+      tick(world, 1);
+      assert.ok(isReadyVisitComing(world), change.name);
+      assert.equal(world.interceptNpc.eraIdx, 1);
+    }
+  });
+
+  check('F35 step 3: a ready-to-ship visit the player has seen does not come again', () => {
+    for (const change of [jumpAwayAndBack, rewind]) {
+      for (const dismissed of [true, false]) {
+        const world = readyWorld();
+        arrive(world);
+        if (dismissed) WorldSim.dismissProactiveDialog(world);
+        change(world);
+        tick(world, FIRST_VISIT_SEC);
+        assert.equal(isReadyVisitComing(world), false, change.name);
+      }
+    }
+  });
+
+  check('F35 step 3: a postponed ready-to-ship dialog that is open at a jump counts as seen', () => {
+    const world = readyWorld();
+    arrive(world);
+    const setRebuild = (value) =>
+      WorldSim.applyConfigEdit(world, 'Makefile', WorldSim.setKeyInFile(world.files.Makefile, 'REBUILD_CMD', value), {});
+    setRebuild('manual'); // a more urgent visit replaces it while its dialog is still open
+    setRebuild('make-down-up');
+    assert.equal(world.proactiveDialog.kind, 'celebrate');
+    rewind(world);
+    tick(world, FIRST_VISIT_SEC);
+    assert.equal(isReadyVisitComing(world), false);
   });
 }
