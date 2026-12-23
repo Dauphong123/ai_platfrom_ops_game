@@ -288,3 +288,23 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
     await expect(sender).toBeInViewport({ ratio: 1 });
   });
 }
+
+for (const [width, height, ruleId] of [[390, 844, 'e4-euai'], [844, 390, 'e1-fd']]) {
+  test(`the chat box stays in view while it is used at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await breakSomething(game, ruleId);
+    await dialog(game).getByRole('button', { name: 'Why? / Reply' }).click();
+
+    const box = game.getByPlaceholder(/^Ask .* about any bug/);
+    const staysInView = async (when) => {
+      await game.waitForTimeout(200); // about 12 frames in which it must not scroll away
+      await expect(box, when).toBeInViewport({ ratio: 1 });
+    };
+    await box.click();
+    await staysInView('after a tap');
+    await box.pressSequentially('why');
+    await staysInView('while typing');
+  });
+}

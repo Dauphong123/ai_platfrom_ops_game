@@ -2300,14 +2300,16 @@
     if (hiddenAbove > 0) box.scrollTop -= hiddenAbove;
   }
 
+  function chatScrollBoxes() {
+    var host = byId('world-station-host');
+    var body = host && host.querySelector ? host.querySelector('.station-body') : null;
+    return [byId('world-npc-thread'), body].filter(Boolean);
+  }
+
   function scrollDialogToLatest(kind) {
     if (kind === 'npc') {
-      var thr = byId('world-npc-thread');
-      var latest = thr && thr.lastElementChild;
-      if (thr) scrollToShow(thr, latest);
-      var host = byId('world-station-host');
-      var body = host && host.querySelector ? host.querySelector('.station-body') : null;
-      if (body) scrollToShow(body, latest);
+      var latest = byId('world-npc-thread') && byId('world-npc-thread').lastElementChild;
+      chatScrollBoxes().forEach(function (box) { scrollToShow(box, latest); });
       return;
     }
     if (kind === 'shell') {
@@ -2319,7 +2321,8 @@
   function handleInputOrFocusScroll(e) {
     if (!e || !e.target) return;
     if (e.target.id === 'world-npc-input') {
-      scrollDialogToLatest('npc');
+      // The message box is at the end of the chat, so this keeps it in view while it is used.
+      chatScrollBoxes().forEach(function (box) { scrollToShow(box, null); });
     } else if (e.target.id === 'world-shell-input') {
       scrollDialogToLatest('shell');
     }
