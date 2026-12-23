@@ -6544,6 +6544,10 @@ runF30Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State, makeEl, bootAppVm,
 const { runF31Checks } = await import('./f31-fair-alerts.mjs');
 runF31Checks({ check, WorldSim, State });
 
+// F33: alerts name the right problem and no waiting visit is lost
+const { runF33Checks } = await import('./f33-right-alerts.mjs');
+runF33Checks({ check, WorldSim, WorldNpcs, State, bootAppVm, ROOT, scriptMatches });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

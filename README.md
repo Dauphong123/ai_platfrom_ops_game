@@ -56,7 +56,7 @@ The career runs through eight cumulative **Eras**:
 
 Era 0 is a full Era, not a prologue: the Floor is bare concrete and you build five **Foundations** (Git repo, Docker container, Kubernetes control plane, first AI worker pod, AI gateway) step by step before Era 1 traffic arrives.
 
-When production degrades, **Escalation** follows in three tiers: a **Buzz** on the Phone, an **Interception** where a teammate stops you on the Floor, and a **Red Alert Lockdown** once the error budget is gone. Shortcuts, tech debt and audit risk build up as **Carry-Over State** and come back as **Recurring Faults** in later Eras.
+When production degrades, **Escalation** follows in three tiers: a **Buzz** on the Phone, an **Interception** where a teammate stops you on the Floor, and a **Red Alert Lockdown** once the error budget is gone. A breaking change is raised at once, by the problem it caused, and a teammate it interrupts comes back later. Shortcuts, tech debt and audit risk build up as **Carry-Over State** and come back as **Recurring Faults** in later Eras.
 
 ### Stations
 

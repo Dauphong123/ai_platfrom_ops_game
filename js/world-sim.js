@@ -248,6 +248,7 @@
   // Phone Buzzes: 30 s apart, and each problem is raised after 45 s open and at most every 90 s.
   var BUZZ_GAP_SEC = 30;
   var BUZZ_TIMING = { firstAfterSec: 45, repeatAfterSec: 90 };
+  var CLOCK_ROUNDING_SEC = 1; // sums of small time steps can differ slightly
   // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
   // Argo CD self-heal retries a drifted app after ~5s.
   var ARGO_SELF_HEAL_SEC = 5;
@@ -329,6 +330,7 @@
     world.activeStation = null;
     world.proactiveDialog = null;
     world.interceptNpc = null;
+    world.postponedVisits = [];
     world.metrics = evaluateWorld(world);
     return { ok: true, branch: target };
   }
@@ -377,6 +379,7 @@
       activeFaults: [],
       penalties: {}, // { [npcId]: { code, label, detail } }
       interceptNpc: null, // { npcId, reason, sinceSec }
+      postponedVisits: [], // visits replaced by a more urgent one before the player dismissed them
       evidence: [],
       notifications: [],
       unreadCount: 0,
@@ -1882,6 +1885,25 @@
     world.lastAlertAt[problemId] = world.simTimeSec || 0;
   }
 
+  // Keeps the current visit for later when a more urgent one replaces it before the player dismissed it.
+  function postponeCurrentVisit(world, urgentIssueId) {
+    var current = world.interceptNpc;
+    var visits = (world.postponedVisits || []).filter(function (visit) { return visit.issueId !== urgentIssueId; });
+    if (current && current.kind === 'celebrate') {
+      delete world.proactiveEraCleanNotified[current.eraIdx]; // raised again if the Era is still ready
+    } else if (current && current.issueId && current.issueId !== urgentIssueId) {
+      visits.push(current);
+    }
+    world.postponedVisits = visits;
+  }
+
+  // Drops postponed visits whose problem was fixed or belongs to another Era.
+  function keepOpenPostponedVisits(world, openIds) {
+    world.postponedVisits = (world.postponedVisits || []).filter(function (visit) {
+      return openIds[visit.issueId] && visit.eraIdx === world.eraIdx;
+    });
+  }
+
   function queueProactiveApproach(world, req, hooks) {
     if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
@@ -1894,8 +1916,10 @@
       if (!world.lastEscalationAt) world.lastEscalationAt = {};
       world.lastEscalationAt[req.issueId] = nowSec;
     }
+    postponeCurrentVisit(world, req.issueId);
     world.interceptNpc = {
       npcId: req.npcId,
+      eraIdx: world.eraIdx,
       kind: req.kind || 'error',
       issueId: req.issueId || '',
       file: req.file || '',
@@ -2178,7 +2202,19 @@
     }
 
     var visitDue = !world.interceptNpc && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
-    var visitItem = visitDue ? pickLongestWaiting(world, tierItems, world.lastEscalationAt, VISIT_TIMING) : null;
+    keepOpenPostponedVisits(world, activeKeys);
+    var openDialog = world.proactiveDialog;
+    // Nobody walks over about a problem while its dialog is still open.
+    var canVisitAbout = function (problemId) { return !openDialog || openDialog.issueId !== problemId; };
+    var returning = visitDue && world.postponedVisits.find(function (visit) { return canVisitAbout(visit.issueId); });
+    if (returning) {
+      // Its trust loss and penalty, if any, were applied the first time.
+      world.lastGlobalInterceptAt = world.simTimeSec;
+      queueProactiveApproach(world, Object.assign({}, returning, { key: returning.issueId, force: true }), hooks);
+      changed = true;
+    }
+    var visitItems = tierItems.filter(function (item) { return canVisitAbout(item.id); });
+    var visitItem = visitDue && !returning ? pickLongestWaiting(world, visitItems, world.lastEscalationAt, VISIT_TIMING) : null;
     if (visitItem) {
       world.lastGlobalInterceptAt = world.simTimeSec;
       applyPenalty(world, visitItem.ownerNpc, visitItem);
@@ -2254,11 +2290,23 @@
     return { changed: changed, metrics: res };
   }
 
+  function criticalIssues(metrics) {
+    return metrics.issues.filter(function (issue) { return issue.severity === 'crit'; });
+  }
+
+  // The critical problem an edit caused: the first new one in the edited file, or else the first new one.
+  function findCausedProblem(before, after, filePath) {
+    var alreadyOpen = {};
+    criticalIssues(before).forEach(function (issue) { alreadyOpen[issue.id] = true; });
+    var caused = criticalIssues(after).filter(function (issue) { return !alreadyOpen[issue.id]; });
+    return caused.find(function (issue) { return issue.file === filePath; }) || caused[0] || null;
+  }
+
   function applyConfigEdit(world, filePath, newText, hooks) {
     if (!world || !filePath) return null;
     if (!world.files) world.files = {};
     if (!world.workingFiles) world.workingFiles = clone(world.files);
-    var prevCrit = (world.metrics && world.metrics.criticalCount) || 0;
+    var prevMetrics = evaluateWorld(world);
     world.files[filePath] = String(newText || '');
     world.workingFiles[filePath] = String(newText || '');
     var nextMetrics = evaluateWorld(world);
@@ -2266,32 +2314,30 @@
     syncMissionStatuses(world);
     clearResolvedPenalties(world, nextMetrics);
 
-    if (nextMetrics.criticalCount > prevCrit) {
-      var worst = nextMetrics.issues.find(function (i) { return i.severity === 'crit' && i.file === filePath; }) || nextMetrics.issues[0];
-      if (worst) {
-        pushNotification(world, {
-          severity: 'crit',
-          from: worst.ownerNpc.toUpperCase(),
-          npcId: worst.ownerNpc,
-          station: 'desk',
-          text: 'Regression in ' + filePath + ': ' + worst.title
-        });
-        recordBuzzTurn(world, worst.id);
-        queueProactiveApproach(world, {
-          key: 'reg-' + worst.id,
-          force: true,
-          npcId: worst.ownerNpc,
-          kind: 'regression',
-          issueId: worst.id,
-          file: filePath,
-          station: 'desk',
-          reason: worst.title,
-          symptom: worst.symptom,
-          detail: worst.why || worst.detail
-        }, hooks);
-        if (hooks && hooks.onAlert) hooks.onAlert('crit', worst);
-      }
-    } else if (nextMetrics.criticalCount < prevCrit) {
+    var caused = findCausedProblem(prevMetrics, nextMetrics, filePath);
+    if (caused) {
+      pushNotification(world, {
+        severity: 'crit',
+        from: caused.ownerNpc.toUpperCase(),
+        npcId: caused.ownerNpc,
+        station: 'desk',
+        text: 'Regression in ' + filePath + ': ' + caused.title
+      });
+      recordBuzzTurn(world, caused.id);
+      queueProactiveApproach(world, {
+        key: 'reg-' + caused.id,
+        force: true,
+        npcId: caused.ownerNpc,
+        kind: 'regression',
+        issueId: caused.id,
+        file: filePath,
+        station: 'desk',
+        reason: caused.title,
+        symptom: caused.symptom,
+        detail: caused.why || caused.detail
+      }, hooks);
+      if (hooks && hooks.onAlert) hooks.onAlert('crit', caused);
+    } else if (nextMetrics.criticalCount < prevMetrics.criticalCount) {
       pushNotification(world, {
         severity: 'ok',
         from: 'GitOps Sync',
@@ -2986,6 +3032,18 @@
     return w;
   }
 
+  // Keeps the problem times of a save that the simulation clock could have produced. A damaged one would
+  // stop alerts about that problem for good.
+  function validTimes(times, nowSec) {
+    var valid = {};
+    if (!times || typeof times !== 'object') return valid;
+    Object.keys(times).forEach(function (problemId) {
+      var time = times[problemId];
+      if (typeof time === 'number' && time >= 0 && time <= nowSec + CLOCK_ROUNDING_SEC) valid[problemId] = time;
+    });
+    return valid;
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
@@ -3040,12 +3098,15 @@
     out.npcContext = (rawWorld.npcContext && typeof rawWorld.npcContext === 'object') ? clone(rawWorld.npcContext) : {};
     out.npcHistory = (rawWorld.npcHistory && typeof rawWorld.npcHistory === 'object') ? clone(rawWorld.npcHistory) : {};
     out.penalties = (rawWorld.penalties && typeof rawWorld.penalties === 'object') ? clone(rawWorld.penalties) : {};
-    out.issueTimers = (rawWorld.issueTimers && typeof rawWorld.issueTimers === 'object') ? clone(rawWorld.issueTimers) : {};
-    out.lastAlertAt = (rawWorld.lastAlertAt && typeof rawWorld.lastAlertAt === 'object') ? clone(rawWorld.lastAlertAt) : {};
-    out.lastEscalationAt = (rawWorld.lastEscalationAt && typeof rawWorld.lastEscalationAt === 'object') ? clone(rawWorld.lastEscalationAt) : {};
+    out.issueTimers = validTimes(rawWorld.issueTimers, out.simTimeSec);
+    out.lastAlertAt = validTimes(rawWorld.lastAlertAt, out.simTimeSec);
+    out.lastEscalationAt = validTimes(rawWorld.lastEscalationAt, out.simTimeSec);
     out.lastGlobalBuzzAt = typeof rawWorld.lastGlobalBuzzAt === 'number' ? rawWorld.lastGlobalBuzzAt : -999;
     out.lastGlobalInterceptAt = typeof rawWorld.lastGlobalInterceptAt === 'number' ? rawWorld.lastGlobalInterceptAt : -999;
     out.interceptNpc = out.interceptNpc && typeof out.interceptNpc === 'object' ? clone(out.interceptNpc) : null;
+    out.postponedVisits = (Array.isArray(out.postponedVisits) ? out.postponedVisits : []).filter(function (visit) {
+      return visit && typeof visit.npcId === 'string' && typeof visit.issueId === 'string';
+    });
     out.activeStation = typeof out.activeStation === 'string' ? out.activeStation : null;
 
     out.missions = Array.isArray(rawWorld.missions) ? clone(rawWorld.missions) : [];
@@ -3074,6 +3135,13 @@
     if (rawVer < 4) migrateWorld6To8(out);
     out.schemaVersion = WORLD_SCHEMA_VERSION;
     out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 8) - 1, parseInt(out.eraIdx, 10) || 0));
+    // Saves from before F33 do not say which Era a visit belongs to. An Era-ready visit is from an earlier Era
+    // if this one has not been announced yet.
+    [out.interceptNpc, out.proactiveDialog].forEach(function (visit) {
+      if (!visit || typeof visit.eraIdx === 'number') return;
+      if (visit.kind === 'celebrate' && !out.proactiveEraCleanNotified[out.eraIdx]) return;
+      visit.eraIdx = out.eraIdx;
+    });
     migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
@@ -3276,6 +3344,7 @@
     world.lastGlobalInterceptAt = world.simTimeSec || 0;
     world.penalties = {};
     world.interceptNpc = null;
+    world.postponedVisits = [];
     world.proactiveDialog = null;
     world.activeStation = null;
     world.metrics = evaluateWorld(world);
@@ -3344,10 +3413,22 @@
     return { beatId: beatId, beatObj: beatObj };
   }
 
+  function forgetPostponedVisit(world, dialog) {
+    if (dialog.kind === 'celebrate') {
+      if (typeof dialog.eraIdx !== 'number') return;
+      world.proactiveEraCleanNotified[dialog.eraIdx] = true;
+      return;
+    }
+    world.postponedVisits = (world.postponedVisits || []).filter(function (visit) { return visit.issueId !== dialog.issueId; });
+  }
+
   function dismissProactiveDialog(world) {
     if (!world) return null;
     var pd = world.proactiveDialog || null;
     world.proactiveDialog = null;
+    if (pd) forgetPostponedVisit(world, pd);
+    // The dialog can belong to an earlier visit. A teammate still on the way keeps coming.
+    if (pd && world.interceptNpc && !world.interceptNpc.spoken) return pd;
     world.interceptNpc = null;
     world.lastGlobalInterceptAt = world.simTimeSec || 0;
     return pd;
@@ -3379,6 +3460,7 @@
     world.lastGlobalInterceptAt = world.simTimeSec || 0;
     world.penalties = {};
     world.interceptNpc = null;
+    world.postponedVisits = [];
     world.proactiveDialog = null;
     world.activeStation = null;
     if (node && node.snapshot) {

@@ -66,9 +66,9 @@ export function runF31Checks({ check, WorldSim, State }) {
     let immediate = null;
     WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'none', { onIntercept: ({ issueId, kind }) => { immediate = { issueId, kind }; } });
     world.interceptNpc = null;
-    assert.deepEqual(immediate, { issueId: 'e1-make', kind: 'regression' });
+    assert.deepEqual(immediate, { issueId: 'e1-vm', kind: 'regression' });
     const { visits } = run(world, 150);
-    assert.deepEqual(ids(visits).slice(0, 2), ['e1-pid1', 'e1-fd'], 'Problems that have not been raised yet come first');
+    assert.deepEqual(ids(visits).slice(0, 3), ['e1-make', 'e1-pid1', 'e1-fd'], 'Problems that have not been raised yet come first');
   });
 
   check('F31 step 1: a fixed problem gets no more visits, and waits its turn if it comes back', () => {
@@ -176,11 +176,12 @@ export function runF31Checks({ check, WorldSim, State }) {
     assert.ok(reminder.at - startedAt >= BUZZ_REPEAT_SEC - 0.01, `Reminder ${reminder.at - startedAt} s after the fault started`);
 
     const world = newWorld(1);
-    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'full-vm');
-    run(world, 40);
-    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'none'); // the alert names e1-make, the first problem in the file
+    Object.assign(world, WorldSim.buildCanonicalStack(1));
+    run(world, 10);
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'none');
     world.interceptNpc = null;
-    assert.deepEqual(ids(run(world, 45).buzzes).slice(0, 2), ['e1-pid1', 'e1-fd']);
+    const [firstReminder] = run(world, 120).buzzes;
+    assert.deepEqual([firstReminder.id, Math.round(firstReminder.at)], ['e1-vm', 10 + BUZZ_REPEAT_SEC]);
   });
 
   check('F31 step 2: visits and Buzzes have separate turn orders', () => {

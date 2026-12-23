@@ -523,7 +523,8 @@
       shortText: kind === 'celebrate' ? text : buildShortAlert(playerName, kind, intercept),
       file: intercept.file || '',
       station: station,
-      issueId: intercept.issueId || ''
+      issueId: intercept.issueId || '',
+      eraIdx: intercept.eraIdx
     };
   }
 
