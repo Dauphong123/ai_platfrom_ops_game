@@ -3206,30 +3206,25 @@
     return out;
   }
 
+  // During a career, going to Era 0 is a trip: the player returns to the Era they left. New Game starts over.
   function startFloor(world, opts) {
     if (!world) return null;
     var beginner = !!(opts && opts.beginner);
-    var bg = getBeginnerGuide(opts);
-    if (world.proactiveDialog) dismissProactiveDialog(world);
-    world.started = true;
-    world.activeStation = null;
     if (beginner) {
-      world.eraIdx = 0;
+      enterEra0(world, Object.assign({}, opts, { snapshotCurrent: true }));
       world.beginnerSafeMode = true;
       world.simSpeed = 1;
-      world.playerPos = { x: 196, y: 470 };
-      var bCount = bg && bg.getStage0Progress ? bg.getStage0Progress(world).builtCount : 0;
-      if (bCount === 0) {
-        world.stage0ActiveBeat = 'arrival';
-        world.stage0BeatLine = 0;
-        world.stage0ApproachingNpc = 'maya';
-      }
+    } else if (world.started && isEra0(world)) {
+      graduateEra0(world, opts);
     } else {
+      if (world.proactiveDialog) dismissProactiveDialog(world);
+      world.started = true;
+      world.activeStation = null;
       world.eraIdx = Math.max(1, world.eraIdx || 0);
       world.playerPos = { x: 274, y: 265 };
       skipEra0(world);
+      world.metrics = evaluateWorld(world);
     }
-    world.metrics = evaluateWorld(world);
     return { beginner: beginner, metrics: world.metrics };
   }
 

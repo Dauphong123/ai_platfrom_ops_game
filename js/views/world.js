@@ -1679,7 +1679,7 @@
   }
 
   function grantEra1WelcomeMission(world) {
-    if (!world || !AIPE.WorldSim || !AIPE.WorldSim.grantMission) return;
+    if (!world || world.eraIdx !== 1 || !AIPE.WorldSim || !AIPE.WorldSim.grantMission) return;
     var era1 = (AIPE.WORLD_ERAS || [])[1] || { num: 1, name: 'Day 1 Loft', leadNpc: 'maya', missionPurpose: 'Make Kestrel AI reproducible before renting cloud GPUs.' };
     AIPE.WorldSim.grantMission(world, {
       id: 'm-era-1-lead',
