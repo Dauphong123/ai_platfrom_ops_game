@@ -461,8 +461,10 @@
   }
 
   // F30: what the Floor shows. The full text, with the why and the fix, goes to the chat and Dialog Inbox.
-  function buildShortAlert(playerName, kind, intercept) {
-    var opening = kind === 'regression' ? ', your change broke something: '
+  // A teammate who comes for someone else says so instead of the usual opening, to stay short enough.
+  function buildShortAlert(playerName, kind, intercept, absentOwner) {
+    var opening = absentOwner ? ", I'm here for " + absentOwner + ': '
+      : kind === 'regression' ? ', your change broke something: '
       : kind === 'fault' ? ', we have a live fault: '
       : ', this is hurting production: ';
     return playerName + opening + intercept.reason + '.' + (intercept.symptom ? ' ' + intercept.symptom : '');
@@ -489,6 +491,12 @@
     } else {
       text = playerName + ', quick heads-up: ' + intercept.reason + ' is hurting production right now. ' + (intercept.detail || '');
     }
+
+    // Set when the teammate comes about the problem of someone who is not on the Floor in this Era.
+    var absentOwner = intercept.ownerNpc && intercept.ownerNpc !== npcId
+      ? getStoryNpcMeta(intercept.ownerNpc).name.split(' ')[0]
+      : '';
+    if (absentOwner) text = "I'm here for " + absentOwner + '. ' + text;
 
     var station = intercept.station || (intercept.file ? 'desk' : 'boardroom');
     var actionLabel = kind === 'celebrate' ? 'Walk to Boardroom ->' : ('Fix in ' + (station === 'rack' ? 'Rack' : station === 'warroom' ? 'War Room' : 'Desk') + ' ->');
@@ -520,7 +528,7 @@
       badge: badge,
       title: firstName + ' walked over to talk',
       text: text,
-      shortText: kind === 'celebrate' ? text : buildShortAlert(playerName, kind, intercept),
+      shortText: kind === 'celebrate' ? text : buildShortAlert(playerName, kind, intercept, absentOwner),
       file: intercept.file || '',
       station: station,
       issueId: intercept.issueId || '',

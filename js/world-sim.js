@@ -1904,6 +1904,16 @@
     });
   }
 
+  // Who walks over about a problem: its owner, or the Era's lead when the owner is not on the Floor in that Era.
+  function visitorFor(eraIdx, ownerNpc) {
+    var era = getErasData().ERAS[eraIdx];
+    return !era || era.activeNpcs.indexOf(ownerNpc) !== -1 ? ownerNpc : era.leadNpc;
+  }
+
+  function visitOwner(visit) {
+    return visit.ownerNpc || visit.npcId;
+  }
+
   function queueProactiveApproach(world, req, hooks) {
     if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
@@ -1917,8 +1927,10 @@
       world.lastEscalationAt[req.issueId] = nowSec;
     }
     postponeCurrentVisit(world, req.issueId);
+    var ownerNpc = visitOwner(req);
     world.interceptNpc = {
-      npcId: req.npcId,
+      npcId: visitorFor(world.eraIdx, ownerNpc),
+      ownerNpc: ownerNpc,
       eraIdx: world.eraIdx,
       kind: req.kind || 'error',
       issueId: req.issueId || '',
@@ -1963,7 +1975,7 @@
     Object.keys(world.penalties).forEach(function (nid) {
       if (!issueNpcSet[nid]) {
         delete world.penalties[nid];
-        if (world.interceptNpc && world.interceptNpc.npcId === nid) {
+        if (world.interceptNpc && visitOwner(world.interceptNpc) === nid) {
           world.interceptNpc = null;
         }
       }
@@ -2219,12 +2231,14 @@
       world.lastGlobalInterceptAt = world.simTimeSec;
       applyPenalty(world, visitItem.ownerNpc, visitItem);
       if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(visitItem.ownerNpc, -3, 'urgent');
+      var visitorNpc = visitorFor(world.eraIdx, visitItem.ownerNpc);
+      var errand = visitorNpc === visitItem.ownerNpc ? 'to confront you' : 'for ' + visitItem.ownerNpc.toUpperCase();
       pushNotification(world, {
         severity: 'crit',
         from: 'INTERCEPT · ' + visitItem.ownerNpc.toUpperCase(),
         npcId: visitItem.ownerNpc,
-        station: 'npc:' + visitItem.ownerNpc,
-        text: visitItem.ownerNpc.toUpperCase() + ' is walking over to confront you about: ' + visitItem.title
+        station: 'npc:' + visitorNpc,
+        text: visitorNpc.toUpperCase() + ' is walking over ' + errand + ' about: ' + visitItem.title
       });
       queueProactiveApproach(world, {
         key: visitItem.id,
