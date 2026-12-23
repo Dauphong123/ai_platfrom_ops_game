@@ -303,6 +303,7 @@ export function runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State }) 
     const inEra0 = reload(world, { ...stuck, eraIdx: 0, era0ReturnIdx: 3 });
     WorldSim.graduateEra0(inEra0, {});
     for (const reloaded of [reload(world, stuck), inEra0]) {
+      tick(reloaded, 1);
       assert.deepEqual([reloaded.interceptNpc.npcId, reloaded.interceptNpc.issueId], ['devon', 'e2-vllm']);
       assert.match(arrive(reloaded).text, /^I'm here for Elena\. /);
     }
@@ -328,5 +329,70 @@ export function runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State }) 
     const talking = JSON.parse(JSON.stringify(world));
     const reloaded = reload(world);
     assert.deepEqual([reloaded.interceptNpc, reloaded.proactiveDialog], [talking.interceptNpc, talking.proactiveDialog]);
+  });
+
+  check('F34 step 5: visits go on after starting the Floor again from Help & Wiki with a dialog open', () => {
+    for (const beginner of [false, true]) {
+      const world = worldWithRegression();
+      arrive(world);
+      world.bootcampDone = true;
+      WorldSim.startFloor(world, { beginner });
+      if (beginner) WorldSim.graduateEra0(world, {});
+      world.simSpeed = 10; // starting the Floor as a beginner resets it
+      assert.equal(world.interceptNpc, null, 'The visit counts as dismissed');
+      assert.ok(names(run(world, 3 * FIRST_VISIT_SEC)).includes('error:e1-make'), `beginner: ${beginner}`);
+    }
+  });
+
+  check('F34 step 5: a visit under way when the Era changes comes from someone on the Floor there', () => {
+    const world = healthyWorld(5);
+    breakElenasProblem(world);
+    assert.equal(world.interceptNpc.npcId, 'elena');
+    world.eraIdx = 3;
+    tick(world, 1);
+    assert.deepEqual([world.interceptNpc.npcId, world.interceptNpc.issueId], ['devon', 'e2-vllm']);
+  });
+
+  check('F34 step 5: an Era-ready visit does not follow the player to another Era', () => {
+    const world = healthyWorld(1);
+    world.eraIdx = 3;
+    world.proactiveEraCleanNotified[3] = true;
+    world.interceptNpc = { npcId: 'devon', ownerNpc: 'devon', kind: 'celebrate', issueId: '', eraIdx: 3, spoken: false };
+    world.eraIdx = 1;
+    setQuietly(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    assert.ok(names(run(world, 2 * FIRST_VISIT_SEC)).includes('error:e1-make'));
+    assert.ok(!world.proactiveEraCleanNotified[3], 'It is raised again in its own Era');
+  });
+
+  check('F34 step 5: no normal or Era-ready visit replaces an open dialog after a newer visit was cancelled', () => {
+    for (const isEraReady of [false, true]) {
+      const world = healthyWorld(1);
+      setQuietly(world, 'Makefile', 'BILLING_ALERT_EUR', '50');
+      for (const [key, value] of Object.entries(READY_DOCKERFILE)) setQuietly(world, 'apps/proxy/Dockerfile', key, value);
+      edit(world, 'Makefile', 'REBUILD_CMD', 'manual');
+      const opened = arrive(world);
+      edit(world, 'Makefile', 'CLOUD_VM', 'none');
+      edit(world, 'Makefile', 'CLOUD_VM', 'full-vm');
+      assert.equal(world.interceptNpc, null);
+      if (!isEraReady) setQuietly(world, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'shell');
+      edit(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+      assert.deepEqual(run(world, 3 * FIRST_VISIT_SEC), []);
+      assert.equal(world.proactiveDialog, opened);
+      WorldSim.dismissProactiveDialog(world);
+      assert.deepEqual(names(run(world, VISIT_GAP_SEC + 1)), [isEraReady ? 'celebrate:' : 'error:e1-pid1']);
+    }
+  });
+
+  check('F34 step 5: a damaged owner in a saved visit is ignored', () => {
+    const world = worldWithRegression();
+    for (const ownerNpc of [5, {}, null, true]) {
+      const visit = { ...world.interceptNpc, ownerNpc };
+      const reloaded = reload(world, { interceptNpc: visit });
+      tick(reloaded, 1);
+      assert.match(arrive(reloaded).speakerName, /^Maya/);
+      const later = reload(world, { interceptNpc: null, postponedVisits: [visit], lastGlobalInterceptAt: -999 });
+      tick(later, 1);
+      assert.match(arrive(later).speakerName, /^Maya/);
+    }
   });
 }

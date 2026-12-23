@@ -1914,6 +1914,20 @@
     return visit.ownerNpc || visit.npcId;
   }
 
+  // After a change of Era, or in a save from before F34, the teammate on the way may not be on this Floor.
+  function sendVisitorOnFloor(world) {
+    var visit = world.interceptNpc;
+    if (isEra0(world) || !visit || visit.spoken) return;
+    if (visit.kind === 'celebrate' && typeof visit.eraIdx === 'number' && visit.eraIdx !== world.eraIdx) {
+      delete world.proactiveEraCleanNotified[visit.eraIdx]; // raised again in that Era
+      world.interceptNpc = null;
+      return;
+    }
+    var ownerNpc = visitOwner(visit);
+    var visitorNpc = visitorFor(world.eraIdx, ownerNpc);
+    if (visitorNpc !== visit.npcId) world.interceptNpc = Object.assign({}, visit, { npcId: visitorNpc, ownerNpc: ownerNpc });
+  }
+
   function queueProactiveApproach(world, req, hooks) {
     if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
@@ -2120,6 +2134,7 @@
     }
 
     settleFixedProblems(world, res);
+    sendVisitorOnFloor(world);
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
     if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
@@ -2218,20 +2233,17 @@
       changed = true;
     }
 
-    var visitDue = !world.interceptNpc && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
+    // Nobody walks over while a dialog is open.
+    var visitDue = !world.interceptNpc && !world.proactiveDialog && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
     keepOpenPostponedVisits(world, activeKeys);
-    var openDialog = world.proactiveDialog;
-    // Nobody walks over about a problem while its dialog is still open.
-    var canVisitAbout = function (problemId) { return !openDialog || openDialog.issueId !== problemId; };
-    var returning = visitDue && world.postponedVisits.find(function (visit) { return canVisitAbout(visit.issueId); });
+    var returning = visitDue && world.postponedVisits[0];
     if (returning) {
       // Its trust loss and penalty, if any, were applied the first time.
       world.lastGlobalInterceptAt = world.simTimeSec;
       queueProactiveApproach(world, Object.assign({}, returning, { key: returning.issueId, force: true }), hooks);
       changed = true;
     }
-    var visitItems = tierItems.filter(function (item) { return canVisitAbout(item.id); });
-    var visitItem = visitDue && !returning ? pickLongestWaiting(world, visitItems, world.lastEscalationAt, VISIT_TIMING) : null;
+    var visitItem = visitDue && !returning ? pickLongestWaiting(world, tierItems, world.lastEscalationAt, VISIT_TIMING) : null;
     if (visitItem) {
       world.lastGlobalInterceptAt = world.simTimeSec;
       applyPenalty(world, visitItem.ownerNpc, visitItem);
@@ -2263,7 +2275,7 @@
       if (!activeKeys[k]) delete world.issueTimers[k];
     });
 
-    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc) {
+    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc && !world.proactiveDialog) {
       if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
       if (!world.proactiveEraCleanNotified[world.eraIdx]) {
         var curEraObj = data.ERAS[world.eraIdx] || { num: world.eraIdx, leadNpc: 'maya' };
@@ -3063,14 +3075,13 @@
     return valid;
   }
 
-  // Saves from before F34 can hold a visit that never ends: one whose dialog is gone, or a teammate who is not on the Floor.
-  function repairSavedVisit(world) {
+  // Saves from before F34 can hold a delivered visit whose dialog is gone, which would never end.
+  function repairSavedVisits(world) {
     var visit = world.interceptNpc;
-    if (!visit || typeof visit.npcId !== 'string') return null;
-    if (visit.spoken) return world.proactiveDialog ? visit : null;
-    var floorEraIdx = isEra0(world) ? Math.max(1, parseInt(world.era0ReturnIdx, 10) || 1) : world.eraIdx;
-    var visitorNpc = visitorFor(floorEraIdx, visitOwner(visit));
-    return visitorNpc === visit.npcId ? visit : Object.assign({}, visit, { npcId: visitorNpc, ownerNpc: visitOwner(visit) });
+    if (!visit || typeof visit.npcId !== 'string' || (visit.spoken && !world.proactiveDialog)) world.interceptNpc = null;
+    [world.interceptNpc].concat(world.postponedVisits).forEach(function (saved) {
+      if (saved && typeof saved.ownerNpc !== 'string') delete saved.ownerNpc;
+    });
   }
 
   function hydrateWorld(rawWorld, hooks) {
@@ -3171,7 +3182,7 @@
       if (visit.kind === 'celebrate' && !out.proactiveEraCleanNotified[out.eraIdx]) return;
       visit.eraIdx = out.eraIdx;
     });
-    out.interceptNpc = repairSavedVisit(out);
+    repairSavedVisits(out);
     migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
@@ -3199,9 +3210,9 @@
     if (!world) return null;
     var beginner = !!(opts && opts.beginner);
     var bg = getBeginnerGuide(opts);
+    if (world.proactiveDialog) dismissProactiveDialog(world);
     world.started = true;
     world.activeStation = null;
-    world.proactiveDialog = null;
     if (beginner) {
       world.eraIdx = 0;
       world.beginnerSafeMode = true;

@@ -3628,7 +3628,7 @@
         "Load a save with a stuck visit: visits go on",
         "node tests/verify.mjs and tests/smoke pass"
       ],
-      "notes": "From the F33 findings. Reproduced 2026-12-23 on the F33 code: (1) in Eras 3 and 4 Elena owns e2-vllm (and fault-prefix-drop in Era 4) but is not on the Floor, so her visit never arrives; only faults and breaking edits get past it. (2) Going to Era 0 with a breaking-edit dialog open leaves the visit marked as spoken, and no normal visit follows. (3) The next visit can start 1 s after a fix ends one. (4) A breaking-edit visit still comes after its problem is fixed. Grilled 2026-12-23 (all recommendations accepted): Q1 the Era's lead comes for an absent owner and says so; trust loss, penalty and Phone alerts stay with the owner. Q2 going to Era 0 with a dialog open counts as dismissing it; a teammate still on the way keeps coming. Q3 the 60 s gap restarts when a fix ends a visit; faults, breaking edits and Era-ready visits stay immediate. Q4 fixing a problem cancels its visit, whatever else that teammate owns; an open dialog stays until dismissed. Q5 stuck saves are repaired on load, silently. No new dependency. Save data: a visit gains one optional field, ownerNpc.",
+      "notes": "From the F33 findings. Reproduced 2026-12-23 on the F33 code: (1) in Eras 3 and 4 Elena owns e2-vllm (and fault-prefix-drop in Era 4) but is not on the Floor, so her visit never arrives; only faults and breaking edits get past it. (2) Going to Era 0 with a breaking-edit dialog open leaves the visit marked as spoken, and no normal visit follows. (3) The next visit can start 1 s after a fix ends one. (4) A breaking-edit visit still comes after its problem is fixed. Grilled 2026-12-23 (all recommendations accepted): Q1 the Era's lead comes for an absent owner and says so; trust loss, penalty and Phone alerts stay with the owner. Q2 going to Era 0 with a dialog open counts as dismissing it; a teammate still on the way keeps coming. Q3 the 60 s gap restarts when a fix ends a visit; faults, breaking edits and Era-ready visits stay immediate. Q4 fixing a problem cancels its visit, whatever else that teammate owns; an open dialog stays until dismissed. Q5 stuck saves are repaired on load, silently. No new dependency. Save data: a visit gains one optional field, ownerNpc. Decided during review: no normal or Era-ready visit starts while any dialog is open; a teammate on the way who is not on the Floor of the new Era hands over to its lead; an Era-ready visit ends when the player leaves that Era.",
       "stepStatus": [
         {
           "n": 1,
@@ -3668,15 +3668,41 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f34-stuck-visits.mjs: step 4 (4 checks)"
-          ]
+          ],
+          "commit": "4966c39"
         },
         {
           "n": 5,
+          "title": "Fix the review findings",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f34-stuck-visits.mjs: step 5 (5 checks)"
+          ]
+        },
+        {
+          "n": 6,
           "title": "Finish",
           "status": "in_progress"
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/world-sim.js (startFloor)",
+          "what": "Start From Bare Concrete in Help & Wiki during a career does not remember the Era, so finishing or skipping Era 0 leads to Era 1 instead of the Era the player left.",
+          "pattern": "era-lost"
+        },
+        {
+          "where": "js/world-sim.js (clearResolvedPenalties)",
+          "what": "A trip to Era 0 clears every teammate penalty, because Era 0 counts no problems as open.",
+          "pattern": "era0-counts-no-problems"
+        },
+        {
+          "where": "tests/smoke/dialog.spec.mjs (790 x 900 banner test)",
+          "what": "Failed once in a full run while other tests were running, then passed 24 of 24 times on this branch and on main.",
+          "pattern": "flaky-test"
+        }
+      ],
       "contract": [
         {
           "criterion": "In Eras 3 and 4 the Era's lead brings an absent owner's problems and says so; trust loss, penalty and Phone alerts stay with the owner",
@@ -3701,6 +3727,10 @@
         {
           "criterion": "Stuck saves are repaired on load; healthy saves are unchanged",
           "check": "tests/f34-stuck-visits.mjs: step 4"
+        },
+        {
+          "criterion": "Starting the Floor again from Help & Wiki, or changing Era with a teammate on the way, never leaves a visit stuck; no normal or Era-ready visit replaces an open dialog",
+          "check": "tests/f34-stuck-visits.mjs: step 5"
         }
       ]
     }
