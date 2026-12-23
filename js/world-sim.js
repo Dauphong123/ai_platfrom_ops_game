@@ -3104,13 +3104,6 @@
     out.lastGlobalBuzzAt = typeof rawWorld.lastGlobalBuzzAt === 'number' ? rawWorld.lastGlobalBuzzAt : -999;
     out.lastGlobalInterceptAt = typeof rawWorld.lastGlobalInterceptAt === 'number' ? rawWorld.lastGlobalInterceptAt : -999;
     out.interceptNpc = out.interceptNpc && typeof out.interceptNpc === 'object' ? clone(out.interceptNpc) : null;
-    // Saves from before F33 do not say which Era a visit belongs to. An Era-ready visit is from an earlier Era
-    // if this one has not been announced yet.
-    [out.interceptNpc, out.proactiveDialog].forEach(function (visit) {
-      if (!visit || typeof visit.eraIdx === 'number') return;
-      if (visit.kind === 'celebrate' && !out.proactiveEraCleanNotified[out.eraIdx]) return;
-      visit.eraIdx = out.eraIdx;
-    });
     out.postponedVisits = (Array.isArray(out.postponedVisits) ? out.postponedVisits : []).filter(function (visit) {
       return visit && typeof visit.npcId === 'string' && typeof visit.issueId === 'string';
     });
@@ -3142,6 +3135,13 @@
     if (rawVer < 4) migrateWorld6To8(out);
     out.schemaVersion = WORLD_SCHEMA_VERSION;
     out.eraIdx = Math.max(0, Math.min((getErasData().ERAS.length || 8) - 1, parseInt(out.eraIdx, 10) || 0));
+    // Saves from before F33 do not say which Era a visit belongs to. An Era-ready visit is from an earlier Era
+    // if this one has not been announced yet.
+    [out.interceptNpc, out.proactiveDialog].forEach(function (visit) {
+      if (!visit || typeof visit.eraIdx === 'number') return;
+      if (visit.kind === 'celebrate' && !out.proactiveEraCleanNotified[out.eraIdx]) return;
+      visit.eraIdx = out.eraIdx;
+    });
     migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});

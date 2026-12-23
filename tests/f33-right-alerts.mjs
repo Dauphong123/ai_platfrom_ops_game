@@ -317,6 +317,17 @@ export function runF33Checks({ check, WorldSim, WorldNpcs, State, bootAppVm, ROO
     assert.ok(sameEra.proactiveEraCleanNotified[1]);
   });
 
+  check('F33 step 2: a visit in a save from the six-Era layout belongs to the renumbered Era', () => {
+    const saved = JSON.parse(JSON.stringify(newWorld(2)));
+    saved.schemaVersion = 3;
+    saved.interceptNpc = { npcId: 'maya', kind: 'error', issueId: 'e1-make', spoken: true };
+    saved.proactiveDialog = { npcId: 'maya', kind: 'error', issueId: 'e1-make' };
+    const world = WorldSim.hydrateWorld(saved);
+    assert.notEqual(world.eraIdx, 2, 'Old Era 2 has a new number');
+    assert.equal(world.interceptNpc.eraIdx, world.eraIdx);
+    assert.equal(world.proactiveDialog.eraIdx, world.eraIdx);
+  });
+
   check('F33 step 2: replaced visits survive a reload, and damaged ones are dropped', () => {
     const world = worldWithReplacedVisit();
     meetTeammate(world);
