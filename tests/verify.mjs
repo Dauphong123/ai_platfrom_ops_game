@@ -6540,6 +6540,10 @@ runF28Checks({ check, ROOT, require });
 const { runF30Checks } = await import('./f30-alerts.mjs');
 runF30Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State, makeEl, bootAppVm, ROOT, scriptMatches });
 
+// F31: teammate alerts take turns
+const { runF31Checks } = await import('./f31-fair-alerts.mjs');
+runF31Checks({ check, WorldSim, State });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

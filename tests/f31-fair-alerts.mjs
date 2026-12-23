@@ -1,0 +1,106 @@
+// F31: teammate alerts take turns through every open problem. Called from tests/verify.mjs.
+import assert from 'node:assert/strict';
+
+const VISIT_GAP_SEC = 60;
+const VISIT_REPEAT_SEC = 95;
+const ERAS_TO_CHECK = [1, 4, 7];
+
+export function runF31Checks({ check, WorldSim, State }) {
+  // A tick is at most 0.1 s, so simSpeed 10 makes it 1 s.
+  const newWorld = (eraIdx) => {
+    State.resetAll();
+    return Object.assign(State.get().world, { started: true, eraIdx, activeStation: null, simSpeed: 10 });
+  };
+  const openIds = (world) => [
+    ...world.metrics.issues.filter(({ severity }) => severity === 'crit').map(({ id }) => id),
+    ...world.activeFaults.map(({ id }) => id)
+  ];
+  const ids = (alerts) => alerts.map(({ id }) => id);
+
+  // Runs the simulation, dismissing every visit at once, and returns what was raised.
+  const run = (world, seconds) => {
+    const visits = [];
+    const hooks = {
+      onIntercept: ({ issueId, kind }) => visits.push({ id: issueId, kind, at: world.simTimeSec })
+    };
+    for (let second = 0; second < seconds; second += 1) {
+      WorldSim.tick(world, 0.1, hooks);
+      world.interceptNpc = null;
+    }
+    return { visits };
+  };
+  const secondsForOneRound = (world) => {
+    WorldSim.tick(world, 0.1, {});
+    return VISIT_REPEAT_SEC + (openIds(world).length + 2) * (VISIT_GAP_SEC + 1);
+  };
+  const assertEveryoneOnceBeforeRepeats = (raised, world, label) => {
+    const open = openIds(world);
+    const firstRound = ids(raised).slice(0, open.length);
+    assert.deepEqual([...firstRound].sort(), [...open].sort(), `${label}: every open problem is raised once before any repeats`);
+  };
+
+  check('F31 step 1: every open problem gets a visit before any repeats, in Eras 1, 4 and 7', () => {
+    for (const era of ERAS_TO_CHECK) {
+      const world = newWorld(era);
+      const { visits } = run(world, secondsForOneRound(world));
+      assertEveryoneOnceBeforeRepeats(visits, world, `Era ${era}`);
+    }
+  });
+
+  check('F31 step 1: a Recurring Fault left unfixed is raised again while other problems are open', () => {
+    const world = newWorld(4);
+    const { visits } = run(world, 2 * secondsForOneRound(world));
+    const faultVisits = visits.filter(({ id }) => id.startsWith('fault-'));
+    assert.equal(faultVisits[0].kind, 'fault', 'The first visit comes when the fault starts');
+    assert.ok(faultVisits.some(({ kind }) => kind === 'error'), 'A later visit reminds about it');
+  });
+
+  check('F31 step 1: the visit right after a breaking change counts as that problem\'s turn', () => {
+    const world = newWorld(1);
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'full-vm');
+    run(world, 90);
+    let immediate = null;
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'none', { onIntercept: ({ issueId, kind }) => { immediate = { issueId, kind }; } });
+    world.interceptNpc = null;
+    assert.deepEqual(immediate, { issueId: 'e1-make', kind: 'regression' });
+    const { visits } = run(world, 150);
+    assert.deepEqual(ids(visits).slice(0, 2), ['e1-pid1', 'e1-fd'], 'Problems that have not been raised yet come first');
+  });
+
+  check('F31 step 1: a fixed problem gets no more visits, and waits its turn if it comes back', () => {
+    const world = newWorld(1);
+    assert.deepEqual(ids(run(world, 100).visits), ['e1-make']);
+    WorldSim.patchFileKey(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+    const whileFixed = ids(run(world, 400).visits);
+    assert.ok(whileFixed.length >= 3 && !whileFixed.includes('e1-make'), 'No visits about a fixed problem');
+    WorldSim.patchFileKey(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    world.interceptNpc = null;
+    const afterwards = ids(run(world, 300).visits);
+    assert.deepEqual(afterwards.slice(0, 4).sort(), ['e1-fd', 'e1-make', 'e1-pid1', 'e1-vm']);
+    assert.equal(afterwards[3], 'e1-make', 'The others have waited longer');
+  });
+
+  check('F31 step 1: visits keep their timing, also when only one problem is open', () => {
+    const planned = run(newWorld(7), 1200).visits.filter(({ kind }) => kind === 'error');
+    planned.slice(1).forEach(({ at }, i) => assert.ok(at - planned[i].at >= VISIT_GAP_SEC - 0.01, `Visits at ${planned[i].at} and ${at}`));
+
+    const single = newWorld(1);
+    const { files, topology } = WorldSim.buildCanonicalStack(1);
+    Object.assign(single, { files, topology });
+    WorldSim.patchFileKey(single, 'Makefile', 'REBUILD_CMD', 'manual');
+    single.interceptNpc = null;
+    const repeats = run(single, 400).visits;
+    assert.deepEqual(openIds(single), ['e1-make']);
+    assert.deepEqual(repeats.map(({ at }) => Math.round(at)), [95, 190, 285, 380]);
+  });
+
+  check('F31 step 1: the turn order survives save and reload', () => {
+    const world = newWorld(4);
+    const total = secondsForOneRound(world);
+    const before = run(world, 400).visits;
+    const reloaded = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(world)));
+    const after = run(reloaded, total - 400).visits;
+    assert.ok(before.length >= 3, 'Some problems were raised before the save');
+    assertEveryoneOnceBeforeRepeats([...before, ...after], reloaded, 'Across a reload');
+  });
+}

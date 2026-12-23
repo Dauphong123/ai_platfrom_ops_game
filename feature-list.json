@@ -3237,6 +3237,55 @@
         "result": "252 passed; 66 passed",
         "verifier": "PASS (rounds: 2; round 1 found the chat box scrolling out of view on phones, fixed in 2c28f20)"
       }
+    },
+    {
+      "id": "F31",
+      "title": "Fair teammate alerts",
+      "category": "gameplay",
+      "status": "in_progress",
+      "created": "2026-12-23",
+      "description": "Teammate visits and Phone Buzzes take turns through every open problem instead of repeating the first few.",
+      "passes": false,
+      "branch": "feature/F31-fair-teammate-alerts",
+      "notes": "From the F30 finding alert-starvation. Baseline 2026-12-23 on main 50f9e96, 20 simulated minutes per Era on an untouched stack, each visit dismissed after 10 s: with 4, 14 and 25 critical problems open (Eras 1, 4, 7) only the first 2 got repeat visits (8-9 each) and only the first 3 got Buzzes (13 each); a fault left unfixed was visited once, when it started. Grilled 2026-12-23 (all recommendations accepted): Q1 the next turn goes to the problem that has waited longest since it was last raised, or since it opened; ties go to the earliest Era; the same rule covers problems and Recurring Faults. Q2 Buzzes use the same rule with their own turn order. Q3 timing is unchanged (60 s between visits, 95 s per problem; Buzzes 30 s and 90 s). Q4 the immediate visit when a fault starts or a change breaks something counts as that problem's turn. Q5 trust and penalty rules are unchanged; penalties can now reach all five teammates (+450 ms response time). Q6 proven by simulation tests in Eras 1, 4 and 7. Out of scope: alert wording, dialog look, small-screen bugs. No new dependency, save migration or ADR.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Fair turns for visits",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f31-fair-alerts.mjs (6 step 1 checks)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs"
+            ],
+            "why_sufficient": "world-sim.js is shared by every screen, so the full suite ran.",
+            "result": "258 passed",
+            "verifier": "covered by the branch verifier"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Fair turns for Phone Buzzes",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [],
+      "findings": [
+        {
+          "where": "js/world-sim.js (applyConfigEdit)",
+          "what": "The alert after a breaking change names the first critical problem in that file, which can be an older one. Breaking CLOUD_VM while REBUILD_CMD is still wrong brings Maya about REBUILD_CMD.",
+          "pattern": "alert-names-wrong-problem"
+        }
+      ]
     }
   ]
 }
