@@ -375,3 +375,43 @@ for (const [width, height] of [[667, 375], [844, 390], [700, 520], [900, 560], [
     await expect.poll(async () => (await banner.boundingBox()).height, 'the banner gets its room back').toBeGreaterThanOrEqual(openHeight);
   });
 }
+
+for (const [width, height] of [[790, 900], [900, 700], [960, 1000]]) {
+  test(`opening the checklist while the player is at the top keeps it clear of the dialog at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    const banner = game.locator('#world-brief-host .floor-hud-pill');
+    const openBanner = game.getByTitle('Expand Objective Panel');
+    if (await openBanner.isVisible()) await openBanner.click();
+    await movePlayerTo(game, 296, 130);
+    await expect.poll(() => side(game)).toBe('bottom');
+
+    await banner.getByRole('button', { name: /Steps Checklist/ }).click();
+    const overlap = async () => overlaps((await layout(game)).dialog, await screenBox(banner));
+    await expect.poll(overlap).toBe(false);
+    await game.waitForTimeout(200); // about 12 frames in which it must stay that way
+    expect(await overlap()).toBe(false);
+    await banner.getByRole('button').last().click({ trial: true });
+
+    await movePlayerTo(game, 296, 470);
+    await expect.poll(async () => (await overlap()) || (await coversPlayer(game)), 'also after the player walks down').toBe(false);
+  });
+}
+
+test('the Era banner gets its room back when a Station opens', async ({ game }) => {
+  await game.setViewportSize({ width: 844, height: 390 });
+  await startEra0(game);
+  await skipToEra1(game);
+  await game.getByRole('button', { name: /Steps Checklist/ }).click();
+  const height = async () => (await game.locator('#world-brief-host .floor-hud-pill').boundingBox()).height;
+  const overlap = async () => overlaps((await layout(game)).dialog, await screenBox(game.locator('#world-brief-host .floor-hud-pill')));
+  await breakSomething(game, 'e4-euai'); // a long alert leaves the banner little room
+  await expect.poll(overlap).toBe(false);
+  const besideDialog = await height();
+  await game.evaluate(() => {
+    window.AIPE.State.get().world.activeStation = 'rack';
+    window.AIPE.WorldView.renderStationOnly();
+  });
+  await expect.poll(height).toBeGreaterThan(besideDialog + 20);
+});

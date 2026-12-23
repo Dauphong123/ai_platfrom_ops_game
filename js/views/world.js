@@ -1443,15 +1443,19 @@
     world.eraArrivalLine = 0;
   }
 
+  function hideStoryDialog(host) {
+    if (!ui.lastBeatHtml && (typeof host.hasAttribute !== 'function' || host.hasAttribute('hidden'))) return;
+    ui.lastBeatHtml = '';
+    host.innerHTML = '';
+    host.setAttribute('hidden', '');
+    setBannerRoom(null);
+  }
+
   function renderStage0StoryBeat() {
     var host = byId('world-story-beat');
     var world = getWorld();
     if (!host || !world || !world.started || world.activeStation) {
-      if (host && (ui.lastBeatHtml || (typeof host.hasAttribute === 'function' && !host.hasAttribute('hidden')))) {
-        ui.lastBeatHtml = '';
-        host.innerHTML = '';
-        host.setAttribute('hidden', '');
-      }
+      if (host) hideStoryDialog(host);
       return;
     }
 
@@ -1566,11 +1570,7 @@
       }
     }
 
-    if (ui.lastBeatHtml || (typeof host.hasAttribute === 'function' && !host.hasAttribute('hidden'))) {
-      ui.lastBeatHtml = '';
-      host.innerHTML = '';
-      host.setAttribute('hidden', '');
-    }
+    hideStoryDialog(host);
   }
 
   // Fades the last visible line of a long text while there is more to scroll to.
@@ -1585,10 +1585,11 @@
     return isBriefMinimized() ? null : byId('world-brief-host').firstElementChild;
   }
 
-  // A dialog below the Floor cannot move away from a long banner, so the banner ends above it and scrolls.
+  // A dialog at the bottom of the Floor or below it can be under a long banner, so the banner ends above
+  // the dialog and scrolls.
   function setBannerRoom(dialog) {
     var host = byId('world-brief-host');
-    if (!host) return;
+    if (!host || !host.style || !host.style.setProperty) return;
     if (dialog) {
       host.style.setProperty('--banner-room', dialog.getBoundingClientRect().top - host.getBoundingClientRect().top + 'px');
     } else {
@@ -1611,7 +1612,6 @@
     var canvas = byId('floor-canvas');
     var dialog = host && !host.hidden && host.firstElementChild;
     var player = AIPE.WorldCanvas.getPlayerBounds();
-    if (!dialog) setBannerRoom(null);
     if (!dialog || !canvas || !player) return;
     var current = host.getAttribute('data-side');
     var roomKey = dialogRoomKey();
@@ -1647,14 +1647,15 @@
     };
     var side = AIPE.DialogPlacement.chooseSide(current, boxes);
     var banner = openBanner();
-    var gapBelowBanner = banner ? banner.getBoundingClientRect().bottom - floor.top + AIPE.DialogPlacement.EDGE_GAP : 0;
-    if (side === 'top' && gapBelowBanner > topGap) {
-      boxes.topGap = gapBelowBanner;
+    if (side === 'top' && banner) {
+      setBannerRoom(null); // measure the banner in full
+      var gapBelowBanner = banner.getBoundingClientRect().bottom - floor.top + AIPE.DialogPlacement.EDGE_GAP;
+      boxes.topGap = Math.max(topGap, gapBelowBanner);
       side = AIPE.DialogPlacement.chooseSide('top', boxes);
     }
     host.style.setProperty('--dialog-top-gap', boxes.topGap + 'px');
     if (side !== current) host.setAttribute('data-side', side);
-    if (side === 'below') setBannerRoom(dialog);
+    setBannerRoom(side === 'top' ? null : dialog);
   }
 
   function handleNpcProactiveTalk(intercept) {

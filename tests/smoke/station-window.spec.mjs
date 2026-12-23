@@ -10,16 +10,27 @@ const openStation = (game, id) => game.evaluate((station) => {
   window.AIPE.WorldView.renderStationOnly();
 }, id);
 
-async function expectClearOfTopBar(game, name) {
-  await expect.poll(async () => {
-    const bar = await topBar(game).boundingBox();
-    return (await stationWindow(game).boundingBox()).y - (bar.y + bar.height);
-  }, `${name} opens below the top bar`).toBeGreaterThanOrEqual(0);
-  await expect(stationWindow(game), `${name} fits in the window`).toBeInViewport({ ratio: 1 });
-  await expect(stationWindow(game).locator('.station-header strong')).toBeInViewport({ ratio: 1 });
-  const { width, height } = await backButton(game).boundingBox();
-  for (const y of [3, height - 3]) await backButton(game).click({ trial: true, position: { x: width / 2, y } });
-}
+// What is wrong with where the open window is: under the top bar, outside the page, or with a covered button.
+const placementProblems = (game) => game.evaluate(async () => {
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  for (let frame = 0; frame < 2; frame += 1) await nextFrame();
+  const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+  const found = [];
+  const overlay = box('.station-overlay');
+  const barBottom = box('.topbar').bottom;
+  if (overlay.top < barBottom) found.push(`starts ${barBottom - overlay.top}px under the top bar`);
+  if (overlay.bottom > window.innerHeight || overlay.left < 0 || overlay.right > window.innerWidth) found.push('does not fit in the page');
+  const title = box('.station-header strong');
+  if (title.top < overlay.top || title.bottom > overlay.bottom) found.push('title is cut off');
+  const button = document.querySelector('.station-header [data-action="world-close-station"]');
+  const { left, top, width, height } = button.getBoundingClientRect();
+  for (const y of [3, height / 2, height - 3]) {
+    if (!button.contains(document.elementFromPoint(left + width / 2, top + y))) found.push(`Back to Floor is covered at ${y}px`);
+  }
+  return found;
+});
+
+const expectClearOfTopBar = (game, name) => expect.poll(() => placementProblems(game), name).toEqual([]);
 
 for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [961, 700], [390, 844], [844, 390], [667, 375]]) {
   test.describe(`${width} x ${height}`, () => {
