@@ -132,4 +132,53 @@ export function runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State }) 
       }
     }
   });
+
+  const visitEra0 = (world, seconds) => {
+    world.bootcampDone = true; // leaving Era 0 unfinished would repair the Era 1 files
+    WorldSim.enterEra0(world, { snapshotCurrent: true });
+    tick(world, seconds);
+    WorldSim.graduateEra0(world, {});
+  };
+  // Era 1 where the player's own edit just brought Maya over.
+  const worldWithRegression = () => {
+    const world = healthyWorld(1);
+    edit(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    assert.equal(world.interceptNpc.kind, 'regression');
+    return world;
+  };
+
+  check('F34 step 2: visits go on after a trip to Era 0 with a dialog open', () => {
+    for (const secondsInEra0 of [0, 5, 200]) {
+      const world = worldWithRegression();
+      arrive(world);
+      visitEra0(world, secondsInEra0);
+      assert.equal(world.interceptNpc, null, 'The visit counts as dismissed');
+      const visits = run(world, 3 * FIRST_VISIT_SEC);
+      assert.ok(names(visits).includes('error:e1-make'), `The open problem gets its normal turns (${secondsInEra0} s in Era 0)`);
+      assert.ok(!names(visits).includes('regression:e1-make'), 'The dismissed visit does not come back');
+    }
+  });
+
+  check('F34 step 2: a teammate still on the way keeps coming after a trip to Era 0', () => {
+    const regression = worldWithRegression();
+    const normal = healthyWorld(1);
+    setQuietly(normal, 'Makefile', 'REBUILD_CMD', 'manual');
+    tick(normal, FIRST_VISIT_SEC);
+    for (const world of [regression, normal]) {
+      const { kind } = world.interceptNpc;
+      visitEra0(world, 5);
+      tick(world, 1);
+      assert.ok(world.interceptNpc, `The ${kind} visit goes on`);
+      assert.deepEqual([world.interceptNpc.issueId, world.interceptNpc.spoken], ['e1-make', false]);
+    }
+  });
+
+  check('F34 step 2: going to Era 0 with an old dialog open keeps the new teammate on the way', () => {
+    const world = worldWithRegression();
+    arrive(world);
+    edit(world, 'Makefile', 'CLOUD_VM', 'none');
+    visitEra0(world, 5);
+    assert.deepEqual([world.interceptNpc.issueId, world.interceptNpc.spoken], ['e1-vm', false]);
+    assert.deepEqual(world.postponedVisits, [], 'The old visit was dismissed');
+  });
 }

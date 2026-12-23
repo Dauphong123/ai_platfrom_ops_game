@@ -1975,7 +1975,8 @@
     Object.keys(world.penalties).forEach(function (nid) {
       if (!issueNpcSet[nid]) {
         delete world.penalties[nid];
-        if (world.interceptNpc && visitOwner(world.interceptNpc) === nid) {
+        // Era 0 counts no problems as open, so it does not say whether this one was fixed.
+        if (!isEra0(world) && world.interceptNpc && visitOwner(world.interceptNpc) === nid) {
           world.interceptNpc = null;
         }
       }
@@ -3212,11 +3213,11 @@
       if (opts && opts.snapshotCurrent) saveEraSnapshot(world);
       world.era0ReturnIdx = world.eraIdx;
     }
+    if (world.proactiveDialog) dismissProactiveDialog(world);
     var bg = getBeginnerGuide(opts);
     world.started = true;
     world.eraIdx = 0;
     world.activeStation = null;
-    world.proactiveDialog = null;
     world.playerPos = { x: 196, y: 470 };
     var bCount = bg && bg.getStage0Progress ? bg.getStage0Progress(world).builtCount : 0;
     if (bCount === 0 && !(world.stage0SeenBeats && world.stage0SeenBeats.arrival)) {

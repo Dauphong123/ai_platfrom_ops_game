@@ -3638,17 +3638,22 @@
           "tests": [
             "tests/f34-stuck-visits.mjs: step 1 (7 checks)",
             "tests/smoke/dialog.spec.mjs: Devon walks over"
-          ]
+          ],
+          "commit": "5e0f2f2"
         },
         {
           "n": 2,
           "title": "Going to Era 0 ends an open visit",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f34-stuck-visits.mjs: step 2 (3 checks)"
+          ]
         },
         {
           "n": 3,
           "title": "A fix ends the visit about that problem",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,
