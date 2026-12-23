@@ -108,6 +108,16 @@ export function runF31Checks({ check, WorldSim, State }) {
     buzzOrder.slice(4).forEach((id, i) => assert.equal(id, buzzOrder[i], 'Buzzes keep going round in the same order'));
   });
 
+  check('F31: beginner safe mode keeps the turn order', () => {
+    const world = newWorld(1);
+    const before = run(world, 170).visits;
+    Object.assign(world, { beginnerSafeMode: true, bootcampDone: false });
+    assert.deepEqual(run(world, 300).visits, [], 'Safe mode stays quiet');
+    world.beginnerSafeMode = false;
+    const after = run(world, 200).visits;
+    assert.deepEqual(ids([...before, ...after]).slice(0, 4), ['e1-make', 'e1-vm', 'e1-pid1', 'e1-fd']);
+  });
+
   const worldWithOneProblem = () => {
     const world = newWorld(1);
     const { files, topology } = WorldSim.buildCanonicalStack(1);
