@@ -242,6 +242,12 @@
   var DEPLOYMENT_PATH = 'platform/k8s/deployment.yaml';
   var PROXY_IMAGE_REPO = 'ghcr.io/kestrel/proxy';
   var DEFAULT_BUILD_REF = PROXY_IMAGE_REPO + ':v2';
+  // Teammate visits: 60 s apart, and each problem is raised after 95 s open and at most every 95 s.
+  var VISIT_GAP_SEC = 60;
+  var VISIT_TIMING = { firstAfterSec: 95, repeatAfterSec: 95 };
+  // Phone Buzzes: 30 s apart, and each problem is raised after 45 s open and at most every 90 s.
+  var BUZZ_GAP_SEC = 30;
+  var BUZZ_TIMING = { firstAfterSec: 45, repeatAfterSec: 90 };
   // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
   // Argo CD self-heal retries a drifted app after ~5s.
   var ARGO_SELF_HEAL_SEC = 5;
@@ -1845,6 +1851,37 @@
     });
   }
 
+  // The open problem that is due again and has waited longest since it was last raised, or since it opened.
+  // Ties keep the order of `items`, so earlier Eras come first.
+  function pickLongestWaiting(world, items, lastRaisedAt, timing) {
+    var now = world.simTimeSec;
+    var picked = null;
+    var pickedSince = Infinity;
+    items.forEach(function (item) {
+      var openFor = world.issueTimers[item.id];
+      var lastRaised = lastRaisedAt[item.id] || -999;
+      if (openFor < timing.firstAfterSec || now - lastRaised < timing.repeatAfterSec) return;
+      var waitingSince = Math.max(lastRaised, now - openFor);
+      if (waitingSince < pickedSince) {
+        picked = item;
+        pickedSince = waitingSince;
+      }
+    });
+    return picked;
+  }
+
+  // Problem timers stop in Era 0 and beginner safe mode, so the time since each turn stops with them.
+  function pauseTurns(world, dt) {
+    [world.lastAlertAt, world.lastEscalationAt].forEach(function (raisedAt) {
+      Object.keys(raisedAt || {}).forEach(function (id) { raisedAt[id] += dt; });
+    });
+  }
+
+  function recordBuzzTurn(world, problemId) {
+    if (!world.lastAlertAt) world.lastAlertAt = {};
+    world.lastAlertAt[problemId] = world.simTimeSec || 0;
+  }
+
   function queueProactiveApproach(world, req, hooks) {
     if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
@@ -1852,6 +1889,11 @@
     var lastT = world.proactiveCooldowns[req.key] || -999;
     if (!req.force && nowSec - lastT < 55) return false;
     world.proactiveCooldowns[req.key] = nowSec;
+    // Every visit counts as the problem's turn, including the immediate ones.
+    if (req.issueId) {
+      if (!world.lastEscalationAt) world.lastEscalationAt = {};
+      world.lastEscalationAt[req.issueId] = nowSec;
+    }
     world.interceptNpc = {
       npcId: req.npcId,
       kind: req.kind || 'error',
@@ -2040,6 +2082,7 @@
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
     if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
+      pauseTurns(world, dt);
       if (stateApi && typeof stateApi.get === 'function') {
         var safeSt = stateApi.get();
         if (safeSt && safeSt.errorBudget < 100) {
@@ -2083,6 +2126,7 @@
           station: picked.id === 'fault-xid79' ? 'rack' : 'desk',
           text: picked.phoneAlert
         });
+        recordBuzzTurn(world, picked.id);
         queueProactiveApproach(world, {
           key: 'fault-' + picked.id,
           force: true,
@@ -2112,52 +2156,53 @@
       tierItems.push({ id: f.id, ownerNpc: f.ownerNpc, title: f.title, symptom: f.symptom, detail: f.fixHint, file: f.fileHint || '', station: 'warroom' });
     });
 
-    for (var ti = 0; ti < tierItems.length; ti++) {
-      var item = tierItems[ti];
+    tierItems.forEach(function (item) {
       activeKeys[item.id] = true;
       world.issueTimers[item.id] = (world.issueTimers[item.id] || 0) + dt;
-      var elapsed = world.issueTimers[item.id];
-      var lastBuzz = world.lastAlertAt[item.id] || -999;
-      if (elapsed >= 45 && world.simTimeSec - lastBuzz >= 90 && world.simTimeSec - (world.lastGlobalBuzzAt || -999) >= 30) {
-        world.lastAlertAt[item.id] = world.simTimeSec;
-        world.lastGlobalBuzzAt = world.simTimeSec;
-        pushNotification(world, {
-          severity: 'warn',
-          from: item.ownerNpc.toUpperCase(),
-          npcId: item.ownerNpc,
-          station: item.station,
-          text: item.title + ' — ' + item.detail
-        });
-        if (hooks && hooks.onAlert) hooks.onAlert('warn', item);
-        changed = true;
-      }
-      var lastEsc = world.lastEscalationAt[item.id] || -999;
-      if (elapsed >= 95 && !world.interceptNpc && world.simTimeSec - lastEsc >= 95 && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= 60) {
-        world.lastEscalationAt[item.id] = world.simTimeSec;
-        world.lastGlobalInterceptAt = world.simTimeSec;
-        applyPenalty(world, item.ownerNpc, item);
-        if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(item.ownerNpc, -3, 'urgent');
-        pushNotification(world, {
-          severity: 'crit',
-          from: 'INTERCEPT · ' + item.ownerNpc.toUpperCase(),
-          npcId: item.ownerNpc,
-          station: 'npc:' + item.ownerNpc,
-          text: item.ownerNpc.toUpperCase() + ' is walking over to confront you about: ' + item.title
-        });
-        queueProactiveApproach(world, {
-          key: item.id,
-          force: true,
-          npcId: item.ownerNpc,
-          kind: 'error',
-          issueId: item.id,
-          file: item.file || '',
-          station: item.station || 'desk',
-          reason: item.title,
-          symptom: item.symptom,
-          detail: item.detail
-        }, hooks);
-        changed = true;
-      }
+    });
+
+    var buzzDue = world.simTimeSec - (world.lastGlobalBuzzAt || -999) >= BUZZ_GAP_SEC;
+    var buzzItem = buzzDue ? pickLongestWaiting(world, tierItems, world.lastAlertAt, BUZZ_TIMING) : null;
+    if (buzzItem) {
+      recordBuzzTurn(world, buzzItem.id);
+      world.lastGlobalBuzzAt = world.simTimeSec;
+      pushNotification(world, {
+        severity: 'warn',
+        from: buzzItem.ownerNpc.toUpperCase(),
+        npcId: buzzItem.ownerNpc,
+        station: buzzItem.station,
+        text: buzzItem.title + ' — ' + buzzItem.detail
+      });
+      if (hooks && hooks.onAlert) hooks.onAlert('warn', buzzItem);
+      changed = true;
+    }
+
+    var visitDue = !world.interceptNpc && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
+    var visitItem = visitDue ? pickLongestWaiting(world, tierItems, world.lastEscalationAt, VISIT_TIMING) : null;
+    if (visitItem) {
+      world.lastGlobalInterceptAt = world.simTimeSec;
+      applyPenalty(world, visitItem.ownerNpc, visitItem);
+      if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(visitItem.ownerNpc, -3, 'urgent');
+      pushNotification(world, {
+        severity: 'crit',
+        from: 'INTERCEPT · ' + visitItem.ownerNpc.toUpperCase(),
+        npcId: visitItem.ownerNpc,
+        station: 'npc:' + visitItem.ownerNpc,
+        text: visitItem.ownerNpc.toUpperCase() + ' is walking over to confront you about: ' + visitItem.title
+      });
+      queueProactiveApproach(world, {
+        key: visitItem.id,
+        force: true,
+        npcId: visitItem.ownerNpc,
+        kind: 'error',
+        issueId: visitItem.id,
+        file: visitItem.file || '',
+        station: visitItem.station || 'desk',
+        reason: visitItem.title,
+        symptom: visitItem.symptom,
+        detail: visitItem.detail
+      }, hooks);
+      changed = true;
     }
     Object.keys(world.issueTimers).forEach(function (k) {
       if (!activeKeys[k]) delete world.issueTimers[k];
@@ -2231,6 +2276,7 @@
           station: 'desk',
           text: 'Regression in ' + filePath + ': ' + worst.title
         });
+        recordBuzzTurn(world, worst.id);
         queueProactiveApproach(world, {
           key: 'reg-' + worst.id,
           force: true,

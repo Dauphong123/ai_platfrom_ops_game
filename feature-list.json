@@ -3237,6 +3237,136 @@
         "result": "252 passed; 66 passed",
         "verifier": "PASS (rounds: 2; round 1 found the chat box scrolling out of view on phones, fixed in 2c28f20)"
       }
+    },
+    {
+      "id": "F31",
+      "title": "Fair teammate alerts",
+      "category": "gameplay",
+      "status": "done",
+      "created": "2026-12-23",
+      "description": "Teammate visits and Phone Buzzes take turns through every open problem instead of repeating the first few.",
+      "passes": true,
+      "branch": "feature/F31-fair-teammate-alerts",
+      "notes": "From the F30 finding alert-starvation. Baseline 2026-12-23 on main 50f9e96, 20 simulated minutes per Era on an untouched stack, each visit dismissed after 10 s: with 4, 14 and 25 critical problems open (Eras 1, 4, 7) only the first 2 got repeat visits (8-9 each) and only the first 3 got Buzzes (13 each); a fault left unfixed was visited once, when it started. Grilled 2026-12-23 (all recommendations accepted): Q1 the next turn goes to the problem that has waited longest since it was last raised, or since it opened; ties go to the earliest Era; the same rule covers problems and Recurring Faults. Q2 Buzzes use the same rule with their own turn order. Q3 timing is unchanged (60 s between visits, 95 s per problem; Buzzes 30 s and 90 s). Q4 the immediate visit when a fault starts or a change breaks something counts as that problem's turn. Q5 trust and penalty rules are unchanged; penalties can now reach all five teammates (+450 ms response time). Q6 proven by simulation tests in Eras 1, 4 and 7. Out of scope: alert wording, dialog look, small-screen bugs. No new dependency, save migration or ADR. Result, same 20-minute simulation: Era 1 all 4 problems visited, Era 4 all 14 and the fault again, Era 7 16 of 25 (the rest later, because of the 60 s gap); every problem got a Buzz in all three. Added after the verifier: turn times pause in Era 0 and beginner safe mode, as problem timers already did. A new fault now gets its first reminder Buzz 90 s after it starts instead of about 45 s, because its immediate Phone alert counts as a turn.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Fair turns for visits",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f31-fair-alerts.mjs (6 step 1 checks)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs"
+            ],
+            "why_sufficient": "world-sim.js is shared by every screen, so the full suite ran.",
+            "result": "258 passed",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "a917a7c"
+        },
+        {
+          "n": 2,
+          "title": "Fair turns for Phone Buzzes",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f31-fair-alerts.mjs (4 step 2 checks, 1 more step 1 check)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "world-sim.js is shared by every screen, so both suites ran in full.",
+            "result": "263 passed; 66 passed; 8 of 8 deliberate breaks caught",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "892d244"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f31-fair-alerts.mjs (Era 0 detour and beginner safe mode checks)"
+          ],
+          "commit": "33b1251"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "In Eras 1, 4 and 7 every open problem gets a visit and a Buzz before any repeats, except for immediate alerts",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: every open problem gets a visit / a Buzz before any repeats"
+        },
+        {
+          "criterion": "A Recurring Fault left unfixed is raised again",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: a Recurring Fault left unfixed is raised again"
+        },
+        {
+          "criterion": "The immediate visit and Phone alert for a new fault or breaking change count as that problem's turn",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: the visit right after a breaking change; the Phone alert for a new fault or a breaking change"
+        },
+        {
+          "criterion": "Fixed problems drop out; reopened and newly opened problems wait their turn",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: a fixed problem gets no more visits; a problem that opens later does not jump the queue"
+        },
+        {
+          "criterion": "Timing is unchanged (visits 60 s / 95 s, Buzzes 30 s / 90 s), also with one open problem",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: visits keep their timing; Buzzes keep their timing"
+        },
+        {
+          "criterion": "Visits and Buzzes have separate turn orders",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: visits and Buzzes have separate turn orders"
+        },
+        {
+          "criterion": "Turn order survives save and reload",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: the turn order survives save and reload"
+        },
+        {
+          "criterion": "A detour to Era 0 or beginner safe mode keeps the turn order",
+          "check": "F31 checks in tests/f31-fair-alerts.mjs: a detour to Era 0; beginner safe mode"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/world-sim.js (applyConfigEdit)",
+          "what": "The alert after a breaking change names the first critical problem in that file, which can be an older one. Breaking CLOUD_VM while REBUILD_CMD is still wrong brings Maya about REBUILD_CMD.",
+          "pattern": "alert-names-wrong-problem"
+        },
+        {
+          "where": "js/world-sim.js (queueProactiveApproach)",
+          "what": "The visit for a new fault replaces a teammate visit still waiting to be dismissed; the replaced problem loses its turn.",
+          "pattern": "visit-replaced"
+        },
+        {
+          "where": "js/world-sim.js (hydrateWorld)",
+          "what": "Non-numeric issueTimers values in a damaged save are not cleaned up, so some problems get no visits. Only seen by editing a save by hand.",
+          "pattern": "save-not-validated"
+        }
+      ],
+      "files": [
+        "js/world-sim.js",
+        "tests/f31-fair-alerts.mjs",
+        "tests/verify.mjs"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (265 checks)",
+          "tests/smoke (66 tests)"
+        ],
+        "why_sufficient": "world-sim.js is shared by every screen, so both suites ran in full on the final game code; only a test was added after the browser run. GitHub runs both again on the pull request.",
+        "result": "265 passed; 66 passed",
+        "verifier": "PASS (rounds: 2; round 1 found the turn order restarting after a detour to Era 0, fixed in 7ffa603)"
+      },
+      "completed": "2026-12-23",
+      "commit": "33b1251"
     }
   ]
 }
