@@ -308,3 +308,47 @@ for (const [width, height, ruleId] of [[390, 844, 'e4-euai'], [844, 390, 'e1-fd'
     await staysInView('while typing');
   });
 }
+
+// F32: in a small window the open Era banner covers the top of the Floor, where a dialog can be too.
+for (const [width, height] of [[790, 900], [820, 1180], [850, 900], [900, 700]]) {
+  test(`a dialog stays clear of the open Era banner and the player at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    const banner = game.locator('#world-brief-host');
+    const covered = await game.evaluate(async () => {
+      const { AIPE } = window;
+      const { world } = AIPE.State.get();
+      const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const overlap = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const found = [];
+      for (let eraIdx = 1; eraIdx <= 7; eraIdx += 1) {
+        Object.assign(world, { eraIdx, eraArrivalBeat: null, proactiveDialog: { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(3) } });
+        AIPE.WorldView.render();
+        document.querySelector('[title="Expand Objective Panel"]')?.click();
+        for (const y of [470, 150, 300]) { // the player at the bottom, top and middle of the Floor
+          Object.assign(world.playerPos, { x: 296, y });
+          for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+          const floorBox = box('#floor-canvas');
+          const scale = floorBox.width / 960;
+          const player = {
+            left: floorBox.left + (296 - 23) * scale,
+            right: floorBox.left + (296 + 23) * scale,
+            top: floorBox.top + (y - 32) * scale,
+            bottom: floorBox.top + (y + 35) * scale
+          };
+          if (overlap(box('.s0-story-beat'), box('#world-brief-host .floor-hud-pill'))) found.push(`Era ${eraIdx}, player at ${y}: banner`);
+          if (overlap(box('.s0-story-beat'), player)) found.push(`Era ${eraIdx}, player at ${y}: player`);
+        }
+      }
+      return found;
+    });
+    expect(covered).toEqual([]);
+    for (const button of await banner.getByRole('button').all()) await button.click({ trial: true });
+    await movePlayerTo(game, 296, 470);
+    await banner.getByTitle('Minimize Objective Panel').click();
+    await expect.poll(async () => (await layout(game)).dialog.top - (await layout(game)).floor.top, 'back to its usual place').toBeLessThanOrEqual(20);
+    expect(await coversPlayer(game)).toBe(false);
+  });
+}

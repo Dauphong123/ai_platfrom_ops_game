@@ -3400,7 +3400,11 @@
         {
           "n": 3,
           "title": "Dialog stays off the open Era banner",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/dialog.spec.mjs: stays clear of the open Era banner (4 tests)"
+          ]
         },
         {
           "n": 4,

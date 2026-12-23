@@ -1580,11 +1580,17 @@
     copy.classList.toggle('has-more', hiddenBelow > 1);
   }
 
+  // In a small window the open Era banner covers the top of the Floor.
+  function openBannerBottom() {
+    var banner = !isBriefMinimized() && byId('world-brief-host').firstElementChild;
+    return banner ? banner.getBoundingClientRect().bottom : 0;
+  }
+
   // A dialog below the Floor makes the Floor shorter, so its room can only be measured again on the
   // Floor. That happens when something that affects the room has changed, not on every frame.
   function dialogRoomKey() {
     var grid = byId('world-play-grid');
-    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed()].join('|');
+    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed(), openBannerBottom()].join('|');
   }
 
   // Keeps the open story dialog off the player. Runs after every Floor frame.
@@ -1613,8 +1619,7 @@
     if (isMissionRailCollapsed()) {
       topGap += byId('world-mission-rail').getBoundingClientRect().bottom - floor.top;
     }
-    host.style.setProperty('--dialog-top-gap', topGap + 'px');
-    var side = AIPE.DialogPlacement.chooseSide(current, {
+    var boxes = {
       floor: floor,
       dialog: box,
       topGap: topGap,
@@ -1624,7 +1629,14 @@
         top: floor.top + player.top * scaleY,
         bottom: floor.top + player.bottom * scaleY
       }
-    });
+    };
+    var side = AIPE.DialogPlacement.chooseSide(current, boxes);
+    var gapBelowBanner = openBannerBottom() - floor.top + AIPE.DialogPlacement.EDGE_GAP;
+    if (side === 'top' && gapBelowBanner > topGap) {
+      boxes.topGap = gapBelowBanner;
+      side = AIPE.DialogPlacement.chooseSide('top', boxes);
+    }
+    host.style.setProperty('--dialog-top-gap', boxes.topGap + 'px');
     if (side !== current) host.setAttribute('data-side', side);
   }
 
@@ -1699,18 +1711,6 @@
     }).observe(bar);
   }
 
-  function init() {
-    render();
-    if (typeof document !== 'undefined') watchTopBarHeight();
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
-      window.matchMedia(query).addEventListener('change', fitWindowSize);
-    });
-  }
-
-  function getFocusIssue(world) {
-    var issues = getSortedIssues((world && world.metrics) || {});
-    var found = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;
   // Only the Era banner and Missions depend on the window size. An open Station window or title page is
   // not drawn again, because that would lose what the player is typing.
   function fitWindowSize() {
@@ -1723,6 +1723,18 @@
     }
   }
 
+  function init() {
+    render();
+    if (typeof document !== 'undefined') watchTopBarHeight();
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
+      window.matchMedia(query).addEventListener('change', fitWindowSize);
+    });
+  }
+
+  function getFocusIssue(world) {
+    var issues = getSortedIssues((world && world.metrics) || {});
+    var found = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;
     if (found) ui.eraFocusIssueId = found.id;
     return found;
   }
