@@ -3523,12 +3523,16 @@
         {
           "n": 2,
           "title": "Don't lose a waiting visit",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f33-right-alerts.mjs: step 2 (11 checks)"
+          ]
         },
         {
           "n": 3,
           "title": "Clean up damaged timers on load",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,

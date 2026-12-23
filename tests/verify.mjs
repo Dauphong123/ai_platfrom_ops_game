@@ -6546,7 +6546,7 @@ runF31Checks({ check, WorldSim, State });
 
 // F33: alerts name the right problem and no waiting visit is lost
 const { runF33Checks } = await import('./f33-right-alerts.mjs');
-runF33Checks({ check, WorldSim, State });
+runF33Checks({ check, WorldSim, WorldNpcs, State, bootAppVm, ROOT, scriptMatches });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(

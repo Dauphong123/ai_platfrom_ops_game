@@ -2497,14 +2497,15 @@
     renderStage0StoryBeat();
   }
 
-  function openStation(targetId) {
+  // Opening a teammate's chat ends their visit, unless keepVisit is set because they come about something else.
+  function openStation(targetId, keepVisit) {
     var world = getWorld();
     if (!world) return;
     if (AIPE.WorldTerminalView && targetId !== 'desk') {
       AIPE.WorldTerminalView.stopActiveStream(true);
     }
     world.activeStation = targetId || null;
-    if (targetId && targetId.indexOf('npc:') === 0 && world.interceptNpc && world.interceptNpc.npcId === targetId.slice(4)) {
+    if (!keepVisit && targetId && targetId.indexOf('npc:') === 0 && world.interceptNpc && world.interceptNpc.npcId === targetId.slice(4)) {
       world.interceptNpc = null;
       world.lastGlobalInterceptAt = world.simTimeSec || 0;
     }
@@ -3138,7 +3139,7 @@
       AIPE.State.save();
       renderStage0StoryBeat();
       if (pd && action === 'world-proactive-chat') {
-        openStation('npc:' + (pd.npcId || 'maya'));
+        openStation('npc:' + (pd.npcId || 'maya'), true);
       } else if (pd && action === 'world-proactive-go') {
         walkToTarget(pd.station || 'desk');
       }
