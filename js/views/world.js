@@ -1690,8 +1690,18 @@
     return ui.missionRailCollapsed === null ? windowMatches(SHORT_WINDOW) : ui.missionRailCollapsed;
   }
 
+  // F32: Station windows open below the top bar, which is taller in a narrower window.
+  function watchTopBarHeight() {
+    var bar = document.querySelector('.topbar');
+    if (!bar || typeof ResizeObserver !== 'function') return;
+    new ResizeObserver(function () {
+      document.documentElement.style.setProperty('--top-bar-height', Math.ceil(bar.getBoundingClientRect().height) + 'px');
+    }).observe(bar);
+  }
+
   function init() {
     render();
+    if (typeof document !== 'undefined') watchTopBarHeight();
     if (typeof window === 'undefined' || !window.matchMedia) return;
     [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
       window.matchMedia(query).addEventListener('change', render);

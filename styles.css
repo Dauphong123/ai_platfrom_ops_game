@@ -8303,9 +8303,9 @@ html[data-started='true'][data-theme='light'] .phone-fab {
 html[data-started='true'] #world-station-host,
 html[data-started='true'] #world-station-host.is-terminal-popup {
   position: fixed;
-  inset: 0;
+  inset: var(--top-bar-height, 48px) 0 0; /* F32: always below the top bar, which can be several rows */
   z-index: 35;
-  padding: 70px 24px 24px;
+  padding: 8px 24px 24px;
   background: rgba(10, 8, 14, 0.64);
 }
 
