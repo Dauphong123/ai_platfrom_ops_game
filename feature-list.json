@@ -3409,7 +3409,11 @@
         {
           "n": 4,
           "title": "Narrow Missions bar on sideways phones",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/small-screen.spec.mjs: fits beside the Floor (4 tests)"
+          ]
         },
         {
           "n": 5,
