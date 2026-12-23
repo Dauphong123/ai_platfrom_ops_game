@@ -1,4 +1,4 @@
-import { expect, floor, newGameButton, playerPosition, startEra0, test } from './game-page.mjs';
+import { expect, floor, newGameButton, playerPosition, skipToEra1, startEra0, test } from './game-page.mjs';
 
 const MIN_FLOOR_COLOURS = 5000; // about 39,000 when drawn
 
@@ -89,4 +89,22 @@ test('P opens and closes the Phone, and an app opens from it', async ({ game }) 
 
   await game.keyboard.press('p');
   await expect(phone(game)).toBeHidden();
+});
+
+test('Help & Wiki can start an Era 0 trip from Era 4 and end it back in Era 4', async ({ game }) => {
+  const era = game.locator('#hud-era');
+  const pressInHelp = async (name) => {
+    await game.evaluate(() => window.AIPE.WorldView.openTitleMenu('menu'));
+    await game.getByRole('button', { name: 'Help & Wiki' }).click();
+    await game.getByRole('button', { name }).click();
+    await expect(floor(game)).toBeVisible();
+  };
+  await startEra0(game);
+  await skipToEra1(game);
+  await game.evaluate(() => window.AIPE.WorldSim.jumpToEra(window.AIPE.State.get().world, 4));
+
+  await pressInHelp('Start From Bare Concrete');
+  await expect(era).toContainText('GROUND ZERO');
+  await pressInHelp('Step Onto Live Floor');
+  await expect(era).toContainText('ERA 4');
 });

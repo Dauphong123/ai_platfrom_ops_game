@@ -54,7 +54,7 @@ The career runs through eight cumulative **Eras**:
 | Era 6 | Enterprise Reckoning | FinOps, burn alerts, supply chain and the EU AI Act |
 | Era 7 | 03:14 War Room & Staff Board | A blind 0.9% ECONNRESET outage and the 70B @ 500 defense |
 
-Era 0 is a full Era, not a prologue: the Floor is bare concrete and you build five **Foundations** (Git repo, Docker container, Kubernetes control plane, first AI worker pod, AI gateway) step by step before Era 1 traffic arrives.
+Era 0 is a full Era, not a prologue: the Floor is bare concrete and you build five **Foundations** (Git repo, Docker container, Kubernetes control plane, first AI worker pod, AI gateway) step by step before Era 1 traffic arrives. You can visit Era 0 later in a career too: finishing it, skipping it or **Step Onto Live Floor** takes you back to the Era you left, and teammate penalties wait until then. **New Game** is how to start over.
 
 When production degrades, **Escalation** follows in three tiers: a **Buzz** on the Phone, an **Interception** where a teammate stops you on the Floor, and a **Red Alert Lockdown** once the error budget is gone. A breaking change is raised at once, by the problem it caused, and a teammate it interrupts comes back later. If the owner of a problem is not on the Floor in that Era, the Era's lead comes for them, and a teammate still on the way turns back once you fix the problem. Shortcuts, tech debt and audit risk build up as **Carry-Over State** and come back as **Recurring Faults** in later Eras.
 
