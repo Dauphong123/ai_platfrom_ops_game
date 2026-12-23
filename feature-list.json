@@ -3613,10 +3613,10 @@
       "id": "F34",
       "title": "Stuck teammate visits",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-23",
       "description": "Every teammate visit either reaches the player or ends, so none can block the others.",
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "F33"
       ],
@@ -3678,12 +3678,18 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f34-stuck-visits.mjs: step 5 (5 checks)"
-          ]
+          ],
+          "commit": "67e8cc1"
         },
         {
           "n": 6,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ]
         }
       ],
       "findings": [
@@ -3701,6 +3707,16 @@
           "where": "tests/smoke/dialog.spec.mjs (790 x 900 banner test)",
           "what": "Failed once in a full run while other tests were running, then passed 24 of 24 times on this branch and on main.",
           "pattern": "flaky-test"
+        },
+        {
+          "where": "js/world-sim.js (jumpToEra, rewindToTimeline)",
+          "what": "Jumping or rewinding while an Era-ready visit is on the way drops it without raising it again, so the player misses the ready-to-ship message.",
+          "pattern": "era-ready-lost"
+        },
+        {
+          "where": "js/world-sim.js (tick)",
+          "what": "Shipping while the simulation is paused lets the old Era-ready visit arrive in the next Era.",
+          "pattern": "era-ready-lost"
         }
       ],
       "contract": [
@@ -3732,7 +3748,31 @@
           "criterion": "Starting the Floor again from Help & Wiki, or changing Era with a teammate on the way, never leaves a visit stuck; no normal or Era-ready visit replaces an open dialog",
           "check": "tests/f34-stuck-visits.mjs: step 5"
         }
-      ]
+      ],
+      "completed": "2026-12-23",
+      "commit": "67e8cc1",
+      "files": [
+        "js/world-sim.js",
+        "js/world-npcs.js",
+        "README.md",
+        "tests/f34-stuck-visits.mjs",
+        "tests/verify.mjs",
+        "tests/smoke/dialog.spec.mjs"
+      ],
+      "tests": [
+        "tests/f34-stuck-visits.mjs (25 checks)",
+        "tests/smoke/dialog.spec.mjs: Devon walks over"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (312 checks)",
+          "tests/smoke (114 tests)"
+        ],
+        "why_sufficient": "world-sim.js runs in every Era, so both suites ran in full on the final code. The new behavior checks failed before their code was written.",
+        "result": "312 passed; 114 passed",
+        "verifier": "PASS after 2 rounds. Round 1 found a stuck visit after starting the Floor again from Help & Wiki, a visit replacing an open dialog, and a crash on a damaged owner; all fixed test-first."
+      }
     }
   ]
 }
