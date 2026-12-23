@@ -2254,11 +2254,23 @@
     return { changed: changed, metrics: res };
   }
 
+  function criticalIssues(metrics) {
+    return metrics.issues.filter(function (issue) { return issue.severity === 'crit'; });
+  }
+
+  // The critical problem an edit caused: the first new one in the edited file, or else the first new one.
+  function findCausedProblem(before, after, filePath) {
+    var alreadyOpen = {};
+    criticalIssues(before).forEach(function (issue) { alreadyOpen[issue.id] = true; });
+    var caused = criticalIssues(after).filter(function (issue) { return !alreadyOpen[issue.id]; });
+    return caused.find(function (issue) { return issue.file === filePath; }) || caused[0] || null;
+  }
+
   function applyConfigEdit(world, filePath, newText, hooks) {
     if (!world || !filePath) return null;
     if (!world.files) world.files = {};
     if (!world.workingFiles) world.workingFiles = clone(world.files);
-    var prevCrit = (world.metrics && world.metrics.criticalCount) || 0;
+    var prevMetrics = evaluateWorld(world);
     world.files[filePath] = String(newText || '');
     world.workingFiles[filePath] = String(newText || '');
     var nextMetrics = evaluateWorld(world);
@@ -2266,32 +2278,30 @@
     syncMissionStatuses(world);
     clearResolvedPenalties(world, nextMetrics);
 
-    if (nextMetrics.criticalCount > prevCrit) {
-      var worst = nextMetrics.issues.find(function (i) { return i.severity === 'crit' && i.file === filePath; }) || nextMetrics.issues[0];
-      if (worst) {
-        pushNotification(world, {
-          severity: 'crit',
-          from: worst.ownerNpc.toUpperCase(),
-          npcId: worst.ownerNpc,
-          station: 'desk',
-          text: 'Regression in ' + filePath + ': ' + worst.title
-        });
-        recordBuzzTurn(world, worst.id);
-        queueProactiveApproach(world, {
-          key: 'reg-' + worst.id,
-          force: true,
-          npcId: worst.ownerNpc,
-          kind: 'regression',
-          issueId: worst.id,
-          file: filePath,
-          station: 'desk',
-          reason: worst.title,
-          symptom: worst.symptom,
-          detail: worst.why || worst.detail
-        }, hooks);
-        if (hooks && hooks.onAlert) hooks.onAlert('crit', worst);
-      }
-    } else if (nextMetrics.criticalCount < prevCrit) {
+    var caused = findCausedProblem(prevMetrics, nextMetrics, filePath);
+    if (caused) {
+      pushNotification(world, {
+        severity: 'crit',
+        from: caused.ownerNpc.toUpperCase(),
+        npcId: caused.ownerNpc,
+        station: 'desk',
+        text: 'Regression in ' + filePath + ': ' + caused.title
+      });
+      recordBuzzTurn(world, caused.id);
+      queueProactiveApproach(world, {
+        key: 'reg-' + caused.id,
+        force: true,
+        npcId: caused.ownerNpc,
+        kind: 'regression',
+        issueId: caused.id,
+        file: filePath,
+        station: 'desk',
+        reason: caused.title,
+        symptom: caused.symptom,
+        detail: caused.why || caused.detail
+      }, hooks);
+      if (hooks && hooks.onAlert) hooks.onAlert('crit', caused);
+    } else if (nextMetrics.criticalCount < prevMetrics.criticalCount) {
       pushNotification(world, {
         severity: 'ok',
         from: 'GitOps Sync',

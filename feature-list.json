@@ -3498,6 +3498,63 @@
         "result": "265 passed; 113 passed",
         "verifier": "3 rounds. Rounds 1 and 2 found banner overlaps and a hidden terminal command line, all fixed. Round 3 found one desktop regression, fixed in e26ef97 and checked with new tests and the comparison with main, but not by a fourth round."
       }
+    },
+    {
+      "id": "F33",
+      "title": "Right teammate alerts",
+      "category": "simulation",
+      "status": "in_progress",
+      "created": "2026-12-23",
+      "description": "An alert names the problem the player just caused, no waiting visit is lost when a more urgent one arrives, and damaged timers in a save no longer stop visits.",
+      "passes": false,
+      "branch": "feature/F33-right-teammate-alerts",
+      "notes": "From the F31 findings. Baseline 2026-12-23 on main 87f175a: (1) breaking CLOUD_VM while REBUILD_CMD is wrong raises e1-make, not e1-vm; an edit that fixes one critical problem and causes another raises nothing. (2) A visit replaced by a more urgent one keeps its turn as used, and dismissing the old dialog also cancels the new teammate's visit. (3) A timer or turn time that is text, an object or later than the save's clock stops that problem's visits for good. Grilled 2026-12-23 (all recommendations accepted): Q1 alert on every newly caused critical problem, naming the first new one in the edited file; the others take normal turns. Q2 the new problem goes first; a visit not yet dismissed comes back after the usual gap without a second trust loss; an Era-ready visit comes back if the Era is still ready. Q3 drop invalid timers and turn times on load, keep the rest, no message. No new dependency.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Name the problem you just caused",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f33-right-alerts.mjs: step 1 (4 checks)",
+            "tests/f31-fair-alerts.mjs (2 expectations corrected)"
+          ]
+        },
+        {
+          "n": 2,
+          "title": "Don't lose a waiting visit",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Clean up damaged timers on load",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "findings": [],
+      "contract": [
+        {
+          "criterion": "A breaking edit raises the new critical problem, also when an older one is in the same file or the same edit fixes another; an edit that causes nothing new raises nothing",
+          "check": "tests/f33-right-alerts.mjs: step 1"
+        },
+        {
+          "criterion": "A visit not yet dismissed comes back after the usual gap with no second trust loss, unless its problem is fixed or the player changed Era; an Era-ready visit comes back if the Era is still ready",
+          "check": "tests/f33-right-alerts.mjs: step 2"
+        },
+        {
+          "criterion": "Dismissing the old dialog leaves the new teammate's visit in place, and waiting visits survive a reload",
+          "check": "tests/f33-right-alerts.mjs: step 2"
+        },
+        {
+          "criterion": "Invalid or future timers and turn times are dropped on load; healthy saves are unchanged",
+          "check": "tests/f33-right-alerts.mjs: step 3"
+        }
+      ]
     }
   ]
 }
