@@ -1704,13 +1704,25 @@
     if (typeof document !== 'undefined') watchTopBarHeight();
     if (typeof window === 'undefined' || !window.matchMedia) return;
     [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
-      window.matchMedia(query).addEventListener('change', render);
+      window.matchMedia(query).addEventListener('change', fitWindowSize);
     });
   }
 
   function getFocusIssue(world) {
     var issues = getSortedIssues((world && world.metrics) || {});
     var found = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;
+  // Only the Era banner and Missions depend on the window size. An open Station window or title page is
+  // not drawn again, because that would lose what the player is typing.
+  function fitWindowSize() {
+    renderFloorHudPill();
+    renderMissionRail();
+    var stationHost = byId('world-station-host');
+    var field = document.activeElement;
+    if (stationHost && stationHost.contains(field)) {
+      preserveWindowScroll(function () { field.scrollIntoView({ block: 'center' }); });
+    }
+  }
+
     if (found) ui.eraFocusIssueId = found.id;
     return found;
   }

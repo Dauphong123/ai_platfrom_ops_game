@@ -3391,7 +3391,11 @@
         {
           "n": 2,
           "title": "Typing survives a size change",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/smoke/typing.spec.mjs (6 tests)"
+          ]
         },
         {
           "n": 3,
