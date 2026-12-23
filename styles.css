@@ -7991,6 +7991,95 @@ html[data-started='true'][data-incident='true'] .topbar {
   border-bottom-color: rgba(232, 89, 80, 0.45);
 }
 
+/* F29: in a small window the top bar is one row. More opens the rest over the game. */
+.hud-extra {
+  display: contents;
+}
+
+#btn-hud-more {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  html[data-started='true'] .topbar {
+    padding: 4px 10px;
+    flex-wrap: nowrap;
+  }
+  html[data-started='true'] .topbar .brand,
+  html[data-started='true'] .topbar .hud-controls,
+  html[data-started='true'] .topbar .hud-extra {
+    display: none;
+  }
+  html[data-started='true'] .hud-telemetry {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+  html[data-started='true'] .hud-telemetry > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  html[data-started='true'] .hud-telemetry > .hud-item:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  html[data-started='true'] #hud-era {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-started='true'] #btn-hud-more {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  html[data-hud-more='open'] .topbar .hud-controls,
+  html[data-hud-more='open'] .topbar .hud-extra {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--surface);
+  }
+  html[data-hud-more='open'] .topbar .hud-controls {
+    top: 100%;
+    z-index: 2; /* the sound menu opens over the numbers below */
+    height: 48px;
+  }
+  html[data-hud-more='open'] .topbar .hud-extra {
+    top: calc(100% + 48px);
+    z-index: 1;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 520px) {
+  html[data-started='true'] .hud-telemetry {
+    gap: 5px;
+  }
+  html[data-started='true'] .hud-telemetry > .hud-item .hud-lbl {
+    font-size: 0.56rem;
+    line-height: 1;
+    letter-spacing: 0;
+    width: min-content;
+    white-space: normal;
+  }
+  html[data-started='true'] .hud-telemetry > .hud-item .hud-val,
+  html[data-started='true'] .hud-telemetry > .pill,
+  html[data-started='true'] #btn-hud-more {
+    font-size: 0.66rem;
+  }
+  html[data-started='true'] .hud-telemetry > .pill,
+  html[data-started='true'] #btn-hud-more {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
 /* Docked Left Mission Tracker (never covers the gameview) */
 html[data-started='true'] .mission-rail {
   position: relative;
@@ -8166,7 +8255,8 @@ html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='
 }
 
 html[data-started='true'] #world-story-beat[data-side='below']:not([hidden]) {
-  position: static;
+  position: relative;
+  inset: auto;
   flex: 0 1 auto;
   min-height: 0;
   width: 100%;
@@ -8231,16 +8321,61 @@ html[data-started='true'] .station-overlay.terminal-popup {
 }
 
 @media (max-width: 960px) {
+  /* F29: the Era banner is one line. Open, it covers the Floor instead of making it smaller. */
   html[data-started='true'] #world-brief-host {
-    max-height: 22vh;
+    height: 44px;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    z-index: 30;
   }
+  html[data-started='true'] #world-brief-host .floor-hud-pill {
+    position: relative;
+    max-height: min(60vh, calc(44px + 100vw * 580 / 960)); /* no lower than the Floor, so a dialog below stays clear */
+    margin: 0;
+    padding: 4px 10px;
+    overflow-y: auto;
+    border-radius: 0;
+    border-width: 0 0 1px;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-strip,
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-title-group {
+    flex-wrap: nowrap;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-title-group > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-title-group > .pill ~ .pill,
+  html[data-started='true'] .floor-hud-pill.is-minimized .walkthrough-actions > :not(.hud-collapse-btn) {
+    display: none;
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .hud-collapse-btn {
+    transform: none; /* a pressed button moves, which would shrink the area below */
+  }
+  html[data-started='true'] .floor-hud-pill.is-minimized .hud-collapse-btn::after {
+    content: '';
+    position: absolute; /* a tap anywhere on the line opens it */
+    inset: 0;
+  }
+  /* F29: the Floor is as wide as the window in its true shape, or smaller if Missions needs the room. */
   html[data-started='true'] .world-play-grid {
+    --floor-height: calc(100vw * 580 / 960);
+    --floor-row: minmax(0, calc(var(--floor-height) + 1px)); /* 1px for the line above the Floor */
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) minmax(150px, 34vh);
+    grid-template-rows: var(--floor-row) minmax(150px, 1fr);
+  }
+  html[data-started='true'] #floor-canvas {
+    width: auto;
+    max-width: none;
+    aspect-ratio: 960 / 580;
   }
   html[data-started='true'] .world-play-grid.is-rail-collapsed,
   html[data-started='true'] .world-play-grid:has(> .mission-rail.is-collapsed) {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--floor-row);
   }
   html[data-started='true'] .floor-canvas-wrap {
     order: 1;
@@ -8263,24 +8398,49 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat {
     left: 12px;
     right: 12px;
+    z-index: 31; /* above the open Era banner, so its buttons always work */
   }
   html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) {
-    grid-template-rows: minmax(0, 1fr) 72px;
+    grid-template-rows: minmax(0, auto) minmax(72px, 1fr);
+  }
+  html[data-started='true'] .world-play-grid.is-rail-collapsed:has(#world-story-beat[data-side='below']:not([hidden])) {
+    grid-template-rows: minmax(0, auto);
+  }
+  /* The Floor gives up its height before the dialog does. */
+  html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='below']:not([hidden])) > #floor-canvas {
+    flex: 0 1000 var(--floor-height);
+    min-height: 96px;
   }
   html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) > .mission-rail:not(.is-collapsed) {
-    padding-right: 224px; /* the Phone button is on the right */
+    padding-right: 76px; /* the Phone button is on the right */
     padding-bottom: 0;
   }
   html[data-started='true'] #world-story-beat[data-side='below']:not([hidden]) {
     padding: 8px 12px;
   }
+  html[data-started='true'] .is-rail-collapsed #world-story-beat[data-side='below']:not([hidden]) {
+    padding-right: 76px;
+  }
+  /* F29: the Phone button is a small circle with the alert count. */
+  html[data-started='true'] .phone-fab {
+    right: 12px;
+    bottom: 12px;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  html[data-started='true'] .phone-fab > span:not(.phone-badge) {
+    display: none;
+  }
+  html[data-started='true'] .phone-fab > .phone-badge {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+  }
 }
 
 @media (max-width: 780px) {
-  /* Missions is already at its smallest, and there is no room for this button beside the Phone. */
-  html[data-started='true'] .world-play-grid:has(#world-story-beat[data-side='below']:not([hidden])) > .mission-rail:not(.is-collapsed) .hud-collapse-btn {
-    display: none;
-  }
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-beat {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -8297,6 +8457,25 @@ html[data-started='true'] .station-overlay.terminal-popup {
   html[data-started='true'] #world-story-beat[data-side='below'] .s0-story-actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
+  }
+}
+
+/* F29: an upright phone has room for the whole Floor, so a long dialog scrolls instead. */
+@media (max-width: 960px) and (max-aspect-ratio: 3/5) {
+  html[data-started='true'] .floor-canvas-wrap:has(> #world-story-beat[data-side='below']:not([hidden])) > #floor-canvas {
+    flex-shrink: 0;
+  }
+}
+
+/* F29: a phone held sideways. The collapsed Missions bar fits beside the Floor. */
+@media (max-width: 960px) and (max-height: 500px) {
+  html[data-started='true'] .mission-rail.is-collapsed {
+    left: 4px;
+    padding: 7px 8px;
+  }
+  html[data-started='true'] .mission-rail.is-collapsed .mission-rail-head {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 

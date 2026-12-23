@@ -445,6 +445,18 @@
     toast('Save file exported.', 'success');
   }
 
+  // F29: in a small window, More shows the part of the top bar that does not fit in one row.
+  function isHudMoreOpen() {
+    return document.documentElement.getAttribute('data-hud-more') === 'open';
+  }
+
+  function setHudMoreOpen(open) {
+    if (open === isHudMoreOpen()) return;
+    if (open) document.documentElement.setAttribute('data-hud-more', 'open');
+    else document.documentElement.removeAttribute('data-hud-more');
+    getHudEl('btn-hud-more').setAttribute('aria-expanded', String(open));
+  }
+
   function init() {
     AIPE.State.load();
     if (AIPE.Sound && AIPE.Sound.syncWithPrefs) AIPE.Sound.syncWithPrefs();
@@ -460,6 +472,8 @@
           openMenus[m].removeAttribute('open');
         }
       }
+
+      if (isHudMoreOpen() && !(e.target.closest && e.target.closest('.topbar'))) setHudMoreOpen(false);
 
       // F25: a click on an underlined dictionary word shows or hides its plain-words definition.
       var termBtn = e.target.closest('[data-term-id]');
@@ -490,7 +504,13 @@
         closeTool();
         return;
       }
+      if (action === 'toggle-hud-more') {
+        AIPE.Sound && AIPE.Sound.click();
+        setHudMoreOpen(!isHudMoreOpen());
+        return;
+      }
       if (action === 'open-title-menu') {
+        setHudMoreOpen(false);
         if (activeTool) closeTool();
         if (checkpointsOpen) closeCheckpoints();
         if (keybindsOpen) closeKeybinds();
@@ -510,6 +530,7 @@
         return;
       }
       if (action === 'open-keybinds') {
+        setHudMoreOpen(false);
         AIPE.Sound && AIPE.Sound.click();
         openKeybinds();
         return;
@@ -755,6 +776,11 @@
         if (checkpointsOpen) {
           e.preventDefault();
           closeCheckpoints();
+          return;
+        }
+        if (isHudMoreOpen()) {
+          e.preventDefault();
+          setHudMoreOpen(false);
           return;
         }
         if (activeTool) {

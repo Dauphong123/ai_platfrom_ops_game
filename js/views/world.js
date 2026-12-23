@@ -5,8 +5,9 @@
   var ui = {
     mountedFloor: false,
     briefExpanded: false,
-    missionRailCollapsed: false,
-    hudBriefMinimized: false,
+    // null: follow the window size until the player chooses
+    missionRailCollapsed: null,
+    hudBriefMinimized: null,
     pauseMenuOpen: false,
     returnToTitle: false,
     titlePage: 'menu',
@@ -1583,7 +1584,7 @@
   // Floor. That happens when something that affects the room has changed, not on every frame.
   function dialogRoomKey() {
     var grid = byId('world-play-grid');
-    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, !!ui.missionRailCollapsed].join('|');
+    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed()].join('|');
   }
 
   // Keeps the open story dialog off the player. Runs after every Floor frame.
@@ -1609,7 +1610,7 @@
     var scaleX = floor.width / AIPE.WorldCanvas.WIDTH;
     var scaleY = floor.height / AIPE.WorldCanvas.HEIGHT;
     var topGap = AIPE.DialogPlacement.EDGE_GAP;
-    if (ui.missionRailCollapsed) {
+    if (isMissionRailCollapsed()) {
       topGap += byId('world-mission-rail').getBoundingClientRect().bottom - floor.top;
     }
     host.style.setProperty('--dialog-top-gap', topGap + 'px');
@@ -1673,6 +1674,30 @@
     }
   }
 
+  // F29: the same sizes as the small-window rules in styles.css. A short one is a phone held sideways.
+  var SMALL_WINDOW = '(max-width: 960px)';
+  var SHORT_WINDOW = '(max-width: 960px) and (max-height: 500px)';
+
+  function windowMatches(query) {
+    return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches;
+  }
+
+  function isBriefMinimized() {
+    return ui.hudBriefMinimized === null ? windowMatches(SMALL_WINDOW) : ui.hudBriefMinimized;
+  }
+
+  function isMissionRailCollapsed() {
+    return ui.missionRailCollapsed === null ? windowMatches(SHORT_WINDOW) : ui.missionRailCollapsed;
+  }
+
+  function init() {
+    render();
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    [SMALL_WINDOW, SHORT_WINDOW].forEach(function (query) {
+      window.matchMedia(query).addEventListener('change', render);
+    });
+  }
+
   function getFocusIssue(world) {
     var issues = getSortedIssues((world && world.metrics) || {});
     var found = issues.find(function (it) { return it.id === ui.eraFocusIssueId; }) || issues[0] || null;
@@ -1682,11 +1707,11 @@
 
   function syncMissionRailCollapsed(host) {
     if (host && host.classList && typeof host.classList.toggle === 'function') {
-      host.classList.toggle('is-collapsed', !!ui.missionRailCollapsed);
+      host.classList.toggle('is-collapsed', isMissionRailCollapsed());
     }
     var grid = byId('world-play-grid') || (host && host.parentNode);
     if (grid && grid.classList && typeof grid.classList.toggle === 'function') {
-      grid.classList.toggle('is-rail-collapsed', !!ui.missionRailCollapsed);
+      grid.classList.toggle('is-rail-collapsed', isMissionRailCollapsed());
     }
   }
 
@@ -1833,7 +1858,7 @@
         '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
         AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
         '</button>' +
-        '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!ui.missionRailCollapsed) + '" title="' + (ui.missionRailCollapsed ? 'Expand Missions' : 'Minimize Missions') + '">' + (ui.missionRailCollapsed ? '+' : '&minus;') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!isMissionRailCollapsed()) + '" title="' + (isMissionRailCollapsed() ? 'Expand Missions' : 'Minimize Missions') + '">' + (isMissionRailCollapsed() ? '+' : '&minus;') + '</button>' +
         '</div></div>' +
         '<div class="mission-rail-body mt-8">' + bodyHtml + '</div>';
 
@@ -1969,7 +1994,7 @@
       '<button type="button" class="btn btn-secondary btn-xs" data-action="phone-open-inbox">' +
       AIPE.Icons.svg('mail', 14) + ' Inbox' + (unreadInbox > 0 ? ' (' + unreadInbox + ')' : '') +
       '</button>' +
-      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!ui.missionRailCollapsed) + '" title="' + (ui.missionRailCollapsed ? 'Expand Missions' : 'Minimize Missions') + '">' + (ui.missionRailCollapsed ? '+' : '&minus;') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-mission-rail" aria-expanded="' + (!isMissionRailCollapsed()) + '" title="' + (isMissionRailCollapsed() ? 'Expand Missions' : 'Minimize Missions') + '">' + (isMissionRailCollapsed() ? '+' : '&minus;') + '</button>' +
       '</div></div>' +
       '<div class="mission-rail-body mt-8">' + jumpBanner + eraContextHtml + focusHtml + issueListHtml +
       '<div class="pane-actions mt-8">' +
@@ -2069,7 +2094,7 @@
     }
 
     var html =
-      '<div class="floor-hud-pill' + (ui.hudBriefMinimized ? ' is-minimized' : '') + '">' +
+      '<div class="floor-hud-pill' + (isBriefMinimized() ? ' is-minimized' : '') + '">' +
       '<div class="walkthrough-strip"><div class="walkthrough-title-group">' +
       '<strong class="mono">ERA 0 · GROUND ZERO</strong>' +
       '<span class="pill pill-ok mono">Foundations: ' + prog.builtCount + ' / ' + prog.totalCount + '</span>' +
@@ -2080,7 +2105,7 @@
       (prog.allBuilt
         ? '<button type="button" class="btn btn-accent btn-xs" data-action="world-academy-finish">Enter Era 1 Live Floor (+120 XP)</button>'
         : '<button type="button" class="btn btn-secondary btn-xs" data-action="world-academy-skip">Skip to Era 1</button>') +
-      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!ui.hudBriefMinimized) + '" title="' + (ui.hudBriefMinimized ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (ui.hudBriefMinimized ? '+' : '&minus;') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!isBriefMinimized()) + '" title="' + (isBriefMinimized() ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (isBriefMinimized() ? '+' : '&minus;') + '</button>' +
       '</div></div>' +
       '<div class="floor-hud-body">' +
       '<div class="walkthrough-mission"><span class="dialogue-speaker-tag">Maya:</span>' + esc(storyLine) + '</div>' +
@@ -2231,7 +2256,7 @@
     var hudLeadId = era.leadNpc || 'maya';
     var hudLeadName = hudLeadId.charAt(0).toUpperCase() + hudLeadId.slice(1);
     var nextHtml =
-      '<div class="floor-hud-pill' + (ui.hudBriefMinimized ? ' is-minimized' : '') + '">' +
+      '<div class="floor-hud-pill' + (isBriefMinimized() ? ' is-minimized' : '') + '">' +
       '<div class="walkthrough-strip">' +
       '<div class="walkthrough-title-group">' +
       '<strong class="mono">ERA ' + era.num + ': ' + esc(era.name) + '</strong>' +
@@ -2244,7 +2269,7 @@
       '<div class="walkthrough-actions">' +
       '<button type="button" class="btn btn-secondary btn-xs" data-action="world-toggle-pause">' + (isPaused ? 'Resume' : 'Pause') + '</button>' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="world-toggle-brief">' + (ui.briefExpanded ? 'Hide Checklist' : 'Steps Checklist (' + issues.length + ')') + '</button>' +
-      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!ui.hudBriefMinimized) + '" title="' + (ui.hudBriefMinimized ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (ui.hudBriefMinimized ? '+' : '&minus;') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-xs hud-collapse-btn" data-action="world-toggle-hud-brief" aria-expanded="' + (!isBriefMinimized()) + '" title="' + (isBriefMinimized() ? 'Expand Objective Panel' : 'Minimize Objective Panel') + '">' + (isBriefMinimized() ? '+' : '&minus;') + '</button>' +
       '</div>' +
       '</div>' +
       '<div class="floor-hud-body">' +
@@ -3112,14 +3137,14 @@
       return true;
     }
     if (action === 'world-toggle-mission-rail') {
-      ui.missionRailCollapsed = !ui.missionRailCollapsed;
+      ui.missionRailCollapsed = !isMissionRailCollapsed();
       ui.lastMissionHtml = '';
       AIPE.Sound && AIPE.Sound.click();
       renderMissionRail();
       return true;
     }
     if (action === 'world-toggle-hud-brief') {
-      ui.hudBriefMinimized = !ui.hudBriefMinimized;
+      ui.hudBriefMinimized = !isBriefMinimized();
       ui.lastBriefHtml = '';
       AIPE.Sound && AIPE.Sound.click();
       renderFloorHudPill();
@@ -3199,7 +3224,7 @@
   }
 
   AIPE.WorldView = {
-    init: function () { render(); },
+    init: init,
     render: render,
     isOnTitle: isOnTitle,
     isPauseMenuOpen: isPauseMenuOpen,

@@ -2918,6 +2918,186 @@
         "result": "246 passed; 23 passed; every break caught",
         "verifier": "PASS (rounds: 2; round 1 found long texts cut off without a cue, fixed in e9ed51c)"
       }
+    },
+    {
+      "id": "F29",
+      "title": "Phone-size layout",
+      "category": "ui",
+      "status": "done",
+      "created": "2026-12-22",
+      "description": "On phones and tablets the Floor is large, keeps its true shape and is not crowded out by the top bar, Era banner and Missions.",
+      "passes": true,
+      "completed": "2026-12-22",
+      "commit": "9c9fd55",
+      "branch": "feature/F29-phone-size-layout",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Top bar: one row plus More",
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs top bar tests (7)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "index.html, app.js and styles.css are shared by every screen, so both suites ran in full. dialog.spec.mjs: 900x700 moved from the 'below the Floor' test to the 'does not hide the player' test, because the shorter top bar leaves room for both.",
+            "result": "246 passed; 30 passed; boxes at 4 wide window sizes identical to main",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "bf17f7e"
+        },
+        {
+          "n": 2,
+          "title": "Era banner: one line that opens over the Floor",
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs Era banner tests (4)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "world.js and styles.css are shared by every screen, so both suites ran in full. The F28 tests that press Skip to Era 1 in a phone-sized window now open the banner first.",
+            "result": "246 passed; 34 passed",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "3038a1f"
+        },
+        {
+          "n": 3,
+          "title": "Floor and Missions: true shape upright and sideways",
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs Floor, turning a phone and desktop tests"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "styles.css and world.js are shared by every screen, so both suites ran in full. Boxes at 4 window sizes over 960 px wide are identical to main.",
+            "result": "246 passed; 48 passed",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "cde8cfd"
+        },
+        {
+          "n": 4,
+          "title": "Round Phone button",
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "small-screen.spec.mjs Phone button tests (4)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "styles.css and world.js are shared by every screen, so both suites ran in full. Boxes at 4 window sizes over 960 px wide are identical to main. Committed together with step 3 because both change the same rules.",
+            "result": "246 passed; 48 passed",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "cde8cfd"
+        },
+        {
+          "n": 5,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-22",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke",
+            "independent review"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "Both suites ran over the whole branch in Chromium; GitHub runs them again in Google Chrome on a pull request.",
+            "result": "246 passed; 58 passed",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "9c9fd55"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "At 390x844, 360x640 and 768x1024 the Floor is full width and within 2% of its true shape",
+          "check": "small-screen.spec.mjs Floor tests"
+        },
+        {
+          "criterion": "At 844x390 the Floor is visible in its true shape and fills the height under the bars; Missions starts collapsed",
+          "check": "small-screen.spec.mjs sideways test"
+        },
+        {
+          "criterion": "The top bar is one row with the Era, error budget, burn badge and pause; More opens everything else and every control in it works",
+          "check": "small-screen.spec.mjs top bar tests"
+        },
+        {
+          "criterion": "The Era banner starts as one line; opening it does not resize the Floor; the choice survives screen updates",
+          "check": "small-screen.spec.mjs banner tests"
+        },
+        {
+          "criterion": "The Phone button is round, shows the alert count, and the last Mission can scroll clear of it",
+          "check": "small-screen.spec.mjs Phone button tests"
+        },
+        {
+          "criterion": "Nothing scrolls sideways, tapping the Floor still walks, F28 dialog tests still pass",
+          "check": "small-screen.spec.mjs and dialog.spec.mjs"
+        },
+        {
+          "criterion": "At 1280x800 the top bar, banner, Floor and Missions keep their sizes and positions",
+          "check": "small-screen.spec.mjs desktop test; box-by-box comparison with main"
+        }
+      ],
+      "findings": [
+        {
+          "where": "styles.css (.mission-rail.is-collapsed, short windows)",
+          "what": "On small phones held sideways (667x375 and below) the collapsed Missions bar covers the Floor's top-left corner by about 70 px.",
+          "pattern": "small-window-layout"
+        },
+        {
+          "where": "styles.css (#world-brief-host), js/views/world.js",
+          "what": "About 790-850 px wide, with the Era banner open and a dialog at the top of the Floor, long Era names wrap the banner's buttons so the dialog covers part of the close button. At 820x1180 and 800x600 the Meet Era button is covered until the dialog is dismissed.",
+          "pattern": "small-window-layout"
+        }
+      ],
+      "notes": "Baseline 2026-12-22 on the F28 code, Chromium, dialog closed (top bar / Era banner / Floor / Missions height): 390x844 249/186/122/287, 360x640 249/141/32/218, 768x1024 167/225/283/348; at 844x390 the Floor is not visible. Tapping the Floor to walk already works. Grilled 2026-12-22 (all recommendations accepted): Q1 phones upright and sideways and tablets; desktop unchanged. Q2 upright the Floor is full width in its true 960x580 shape; sideways it fills the height under the bars. Q3 the top bar keeps the Era, error budget, burn badge and pause in one row; More opens the rest. Q4 the Era banner starts as one line and opens over the Floor. Q5 Missions stays below the Floor and scrolls; sideways it starts collapsed. Q6 round Phone button with the alert count, and space after the last Mission. Q7 no on-screen button for E; check that tapping a teammate or Station opens it and log it if not. Q8 only the main Floor screen; log problems elsewhere. The layout applies to any window up to 960 px wide, including a narrow desktop window. No new dependency.",
+      "files": [
+        "README.md",
+        "index.html",
+        "js/app.js",
+        "js/views/world.js",
+        "styles.css",
+        "tests/smoke/dialog.spec.mjs",
+        "tests/smoke/game-page.mjs",
+        "tests/smoke/small-screen.spec.mjs"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (246 checks)",
+          "tests/smoke (58 tests)",
+          "box-by-box comparison with main above 960 px"
+        ],
+        "why_sufficient": "Both suites ran over the whole branch in Chromium; GitHub runs them again in Google Chrome on a pull request.",
+        "result": "246 passed; 58 passed; wide windows identical to main",
+        "verifier": "PASS (rounds: 3; round 1 found the open banner covering alert buttons and long alerts shrinking the Floor, fixed in 0c12b70; round 2 found the banner covering dialogs at 800-960 px, fixed in 9c9fd55)"
+      }
     }
   ]
 }
