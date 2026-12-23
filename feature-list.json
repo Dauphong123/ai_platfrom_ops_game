@@ -3825,12 +3825,16 @@
         {
           "n": 4,
           "title": "Shipping ends that Era's ready-to-ship visit",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f35-era-changes.mjs: step 4 (5 checks)"
+          ]
         },
         {
           "n": 5,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "findings": [],

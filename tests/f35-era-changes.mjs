@@ -128,6 +128,8 @@ export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGu
     assert.deepEqual(world.penalties, {});
   });
 
+  const setRebuild = (world, value) =>
+    WorldSim.applyConfigEdit(world, 'Makefile', WorldSim.setKeyInFile(world.files.Makefile, 'REBUILD_CMD', value), {});
   // Era 1 is ready to ship and Maya is on her way to say so.
   const readyWorld = () => {
     const world = healthyWorld(1);
@@ -181,13 +183,63 @@ export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGu
   check('F35 step 3: a postponed ready-to-ship dialog that is open at a jump counts as seen', () => {
     const world = readyWorld();
     arrive(world);
-    const setRebuild = (value) =>
-      WorldSim.applyConfigEdit(world, 'Makefile', WorldSim.setKeyInFile(world.files.Makefile, 'REBUILD_CMD', value), {});
-    setRebuild('manual'); // a more urgent visit replaces it while its dialog is still open
-    setRebuild('make-down-up');
+    setRebuild(world, 'manual'); // a more urgent visit replaces it while its dialog is still open
+    setRebuild(world, 'make-down-up');
     assert.equal(world.proactiveDialog.kind, 'celebrate');
     rewind(world);
     tick(world, FIRST_VISIT_SEC);
     assert.equal(isReadyVisitComing(world), false);
+  });
+
+  const ship = (world) => {
+    const result = WorldSim.shipEra(world, 'clean', { stateApi: State });
+    assert.ok(result.ok, result.reason);
+    return result;
+  };
+
+  check('F35 step 4: shipping cancels the ready-to-ship visit at once, paused or not', () => {
+    for (const simSpeed of [0, 10]) {
+      const world = Object.assign(readyWorld(), { simSpeed });
+      ship(world);
+      assert.equal(world.eraIdx, 2);
+      assert.equal(world.interceptNpc, null);
+    }
+  });
+
+  check('F35 step 4: shipping closes an open ready-to-ship dialog', () => {
+    const world = readyWorld();
+    arrive(world);
+    ship(world);
+    assert.equal(world.proactiveDialog, null);
+    assert.equal(world.interceptNpc, null);
+  });
+
+  check('F35 step 4: shipping keeps a dialog about something else open', () => {
+    const world = readyWorld();
+    setRebuild(world, 'manual');
+    arrive(world);
+    const opened = world.proactiveDialog;
+    assert.equal(opened.kind, 'regression');
+    setRebuild(world, 'make-down-up');
+    ship(world);
+    assert.equal(world.proactiveDialog, opened);
+  });
+
+  check('F35 step 4: shipping the last Era ends its ready-to-ship visit too', () => {
+    const world = healthyWorld(7);
+    world.interceptNpc = { npcId: 'maya', ownerNpc: 'maya', eraIdx: 7, kind: 'celebrate', issueId: '', spoken: false, sinceSec: 0 };
+    world.proactiveEraCleanNotified[7] = true;
+    const { endingId } = WorldSim.shipEra(world, 'debt', { stateApi: State });
+    assert.ok(endingId);
+    assert.equal(world.interceptNpc, null);
+    assert.ok(world.proactiveEraCleanNotified[7], 'It is not raised again after the ending');
+  });
+
+  check('F35 step 4: a failed ship leaves the visit alone', () => {
+    const world = readyWorld();
+    const { interceptNpc } = world;
+    setQuietly(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    assert.equal(WorldSim.shipEra(world, 'clean', { stateApi: State }).ok, false);
+    assert.equal(world.interceptNpc, interceptNpc);
   });
 }

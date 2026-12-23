@@ -2798,6 +2798,12 @@
     return 'firefighter-survivor';
   }
 
+  // The Era is shipped, so nobody needs to say it is ready. It stays marked as told, or the last Era would raise it again.
+  function endReadyVisit(world) {
+    if (world.proactiveDialog && world.proactiveDialog.kind === 'celebrate') dismissProactiveDialog(world);
+    if (world.interceptNpc && world.interceptNpc.kind === 'celebrate') world.interceptNpc = null;
+  }
+
   function shipEra(world, mode, hooks) {
     var data = getErasData();
     var m = evaluateWorld(world);
@@ -2812,6 +2818,7 @@
     if (!wantClean && !m.eraReadyDebt) {
       return { ok: false, reason: 'Resolve critical reliability blockers & active faults before shipping with tech debt.' };
     }
+    endReadyVisit(world);
 
     if (!world.carryOver) world.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
     if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
