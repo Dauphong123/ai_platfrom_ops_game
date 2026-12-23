@@ -1581,16 +1581,28 @@
   }
 
   // In a small window the open Era banner covers the top of the Floor.
-  function openBannerBottom() {
-    var banner = !isBriefMinimized() && byId('world-brief-host').firstElementChild;
-    return banner ? banner.getBoundingClientRect().bottom : 0;
+  function openBanner() {
+    return isBriefMinimized() ? null : byId('world-brief-host').firstElementChild;
+  }
+
+  // A dialog below the Floor cannot move away from a long banner, so the banner ends above it and scrolls.
+  function setBannerRoom(dialog) {
+    var host = byId('world-brief-host');
+    if (!host) return;
+    if (dialog) {
+      host.style.setProperty('--banner-room', dialog.getBoundingClientRect().top - host.getBoundingClientRect().top + 'px');
+    } else {
+      host.style.removeProperty('--banner-room');
+    }
   }
 
   // A dialog below the Floor makes the Floor shorter, so its room can only be measured again on the
   // Floor. That happens when something that affects the room has changed, not on every frame.
   function dialogRoomKey() {
     var grid = byId('world-play-grid');
-    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed(), openBannerBottom()].join('|');
+    var banner = openBanner();
+    var bannerLength = banner ? banner.scrollHeight : 0; // the same with and without --banner-room
+    return [ui.lastBeatHtml, grid.clientWidth, grid.clientHeight, isMissionRailCollapsed(), bannerLength].join('|');
   }
 
   // Keeps the open story dialog off the player. Runs after every Floor frame.
@@ -1599,14 +1611,17 @@
     var canvas = byId('floor-canvas');
     var dialog = host && !host.hidden && host.firstElementChild;
     var player = AIPE.WorldCanvas.getPlayerBounds();
+    if (!dialog) setBannerRoom(null);
     if (!dialog || !canvas || !player) return;
     var current = host.getAttribute('data-side');
     var roomKey = dialogRoomKey();
     if (current === 'below') {
       if (roomKey === ui.dialogRoomKey) {
         markMoreText(dialog);
+        setBannerRoom(dialog);
         return;
       }
+      setBannerRoom(null);
       current = 'bottom';
       host.setAttribute('data-side', current);
     }
@@ -1631,13 +1646,15 @@
       }
     };
     var side = AIPE.DialogPlacement.chooseSide(current, boxes);
-    var gapBelowBanner = openBannerBottom() - floor.top + AIPE.DialogPlacement.EDGE_GAP;
+    var banner = openBanner();
+    var gapBelowBanner = banner ? banner.getBoundingClientRect().bottom - floor.top + AIPE.DialogPlacement.EDGE_GAP : 0;
     if (side === 'top' && gapBelowBanner > topGap) {
       boxes.topGap = gapBelowBanner;
       side = AIPE.DialogPlacement.chooseSide('top', boxes);
     }
     host.style.setProperty('--dialog-top-gap', boxes.topGap + 'px');
     if (side !== current) host.setAttribute('data-side', side);
+    if (side === 'below') setBannerRoom(dialog);
   }
 
   function handleNpcProactiveTalk(intercept) {
@@ -2359,6 +2376,7 @@
       chatScrollBoxes().forEach(function (box) { scrollToShow(box, null); });
     } else if (e.target.id === 'world-shell-input') {
       scrollDialogToLatest('shell');
+      preserveWindowScroll(function () { e.target.scrollIntoView({ block: 'nearest' }); });
     }
   }
 
@@ -2441,7 +2459,7 @@
       '</div>';
     ui.lastRenderedStation = active;
 
-    if (sameStation && active.indexOf('npc:') !== 0 && !isTermPopup) {
+    if (sameStation && active.indexOf('npc:') !== 0) {
       var newBody = host.querySelector ? host.querySelector('.station-body') : null;
       if (newBody) newBody.scrollTop = prevBodyScroll;
     }

@@ -3431,12 +3431,16 @@
           "check": "tests/smoke/typing.spec.mjs"
         },
         {
-          "criterion": "A dialog covers neither the open Era banner nor the player in Eras 1-7",
-          "check": "tests/smoke/dialog.spec.mjs: stays clear of the open Era banner"
+          "criterion": "A dialog covers neither the open Era banner, with or without its checklist, nor the player in Eras 1-7",
+          "check": "tests/smoke/dialog.spec.mjs: stays clear of the open Era banner / of the Era banner with its checklist open"
         },
         {
           "criterion": "The collapsed Missions bar does not cover the Floor at 740x360, 667x375, 640x360 and 568x320, and still opens",
           "check": "tests/smoke/small-screen.spec.mjs: fits beside the Floor"
+        },
+        {
+          "criterion": "The terminal command line is in view when it opens, and the rest of the window scrolls",
+          "check": "tests/smoke/station-window.spec.mjs: command line is in view"
         },
         {
           "criterion": "The chat box stays usable with a real on-screen keyboard",
@@ -3448,6 +3452,16 @@
           "where": "styles.css (.topbar)",
           "what": "At 961-1024 px wide the top bar takes three rows (167 px).",
           "pattern": "small-window-layout"
+        },
+        {
+          "where": "styles.css (.phone-fab)",
+          "what": "The Phone button covers the AI Settings button in the teammate chat at 1024x768.",
+          "pattern": "overlay-covers-control"
+        },
+        {
+          "where": "styles.css (html[data-hud-more])",
+          "what": "In a small window, opening More in the top bar covers the title and Back to Floor button of an open Station window until More is closed.",
+          "pattern": "overlay-covers-control"
         }
       ]
     }
