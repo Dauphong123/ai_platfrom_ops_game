@@ -3098,6 +3098,18 @@
         "result": "246 passed; 58 passed; wide windows identical to main",
         "verifier": "PASS (rounds: 3; round 1 found the open banner covering alert buttons and long alerts shrinking the Floor, fixed in 0c12b70; round 2 found the banner covering dialogs at 800-960 px, fixed in 9c9fd55)"
       }
+    },
+    {
+      "id": "F30",
+      "title": "Shorter teammate alerts",
+      "category": "ui",
+      "status": "open",
+      "created": "2026-12-23",
+      "description": "A teammate's alert on the Floor shows a short summary; the full explanation stays one tap away.",
+      "passes": false,
+      "branch": "feature/F30-shorter-alerts",
+      "notes": "Baseline 2026-12-23 on main 26c2be2, player name Alex, 25 critical rules and 6 Recurring Faults: regression alerts median 319, max 1007 characters; unfixed-problem alerts median 294, max 978; fault alerts median 257, max 284. The length comes from the rule's why (max 856); the one-sentence symptom (71-151) is not used. Grilled 2026-12-23 (all recommendations accepted): Q1 the alert shows a short opening, the title and the symptom. Q2 the existing Reply / Ask Why button, renamed Why? / Reply, opens the teammate chat with the full text; no expanding on the Floor. Q3 write one plain symptom sentence for each of the 6 Recurring Faults and move the fix behind the button. Q4 a test fails if an alert is over 260 characters or scrolls at 1366x768 or 390x844; shorten the opening, not the title. Q5 chat, Dialog Inbox and Mission keep the full text; ready-to-ship, Era 0 story and Era arrival dialogs are unchanged; Phone notifications stay out of scope. No new dependency, no ADR (easy to reverse).",
+      "stepStatus": []
     }
   ]
 }

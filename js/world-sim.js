@@ -1859,6 +1859,7 @@
       file: req.file || '',
       station: req.station || 'desk',
       reason: req.reason || '',
+      symptom: req.symptom || '',
       detail: req.detail || '',
       spoken: false,
       sinceSec: nowSec
@@ -2070,6 +2071,7 @@
           title: picked.title,
           ownerNpc: picked.ownerNpc,
           fileHint: picked.fileHint,
+          symptom: picked.symptom,
           shellSymptom: picked.shellSymptom,
           fixHint: picked.fixHint,
           startedAtSec: world.simTimeSec
@@ -2090,6 +2092,7 @@
           file: picked.fileHint,
           station: picked.id === 'fault-xid79' ? 'rack' : 'desk',
           reason: picked.title,
+          symptom: picked.symptom,
           detail: picked.fixHint
         }, hooks);
         if (hooks && hooks.onAlert) hooks.onAlert('crit', picked);
@@ -2103,10 +2106,10 @@
     if (!world.lastEscalationAt) world.lastEscalationAt = {};
     var activeKeys = {};
     var tierItems = res.issues.filter(function (it) { return it.severity === 'crit'; }).map(function (it) {
-      return { id: it.id, ownerNpc: it.ownerNpc, title: it.title, detail: it.why || it.detail, file: it.file, station: 'desk' };
+      return { id: it.id, ownerNpc: it.ownerNpc, title: it.title, symptom: it.symptom, detail: it.why || it.detail, file: it.file, station: 'desk' };
     });
     (world.activeFaults || []).forEach(function (f) {
-      tierItems.push({ id: f.id, ownerNpc: f.ownerNpc, title: f.title, detail: f.fixHint, file: f.fileHint || '', station: 'warroom' });
+      tierItems.push({ id: f.id, ownerNpc: f.ownerNpc, title: f.title, symptom: f.symptom, detail: f.fixHint, file: f.fileHint || '', station: 'warroom' });
     });
 
     for (var ti = 0; ti < tierItems.length; ti++) {
@@ -2150,6 +2153,7 @@
           file: item.file || '',
           station: item.station || 'desk',
           reason: item.title,
+          symptom: item.symptom,
           detail: item.detail
         }, hooks);
         changed = true;
@@ -2236,6 +2240,7 @@
           file: filePath,
           station: 'desk',
           reason: worst.title,
+          symptom: worst.symptom,
           detail: worst.why || worst.detail
         }, hooks);
         if (hooks && hooks.onAlert) hooks.onAlert('crit', worst);

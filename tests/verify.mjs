@@ -6536,6 +6536,10 @@ runF27Checks({ check, ROOT });
 const { runF28Checks } = await import('./f28-dialog.mjs');
 runF28Checks({ check, ROOT, require });
 
+// F30: teammate alerts are short
+const { runF30Checks } = await import('./f30-alerts.mjs');
+runF30Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State, makeEl, bootAppVm, ROOT, scriptMatches });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

@@ -1515,7 +1515,7 @@
         '<strong>' + esc(pd.speakerName || 'Teammate') + '</strong>' +
         '<span class="muted">' + esc(pd.speakerRole || '') + '</span>' +
         '</div>' +
-        '<p class="s0-story-text">' + rich(pd.text) + '</p>' +
+        '<p class="s0-story-text">' + rich(pd.shortText || pd.text) + '</p>' +
         '</div>' +
         '<div class="s0-story-actions">' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="world-proactive-dismiss">I am On It</button>' +
