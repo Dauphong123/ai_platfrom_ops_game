@@ -3503,12 +3503,12 @@
       "id": "F33",
       "title": "Right teammate alerts",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-23",
       "description": "An alert names the problem the player just caused, no waiting visit is lost when a more urgent one arrives, and damaged timers in a save no longer stop visits.",
-      "passes": false,
+      "passes": true,
       "branch": "feature/F33-right-teammate-alerts",
-      "notes": "From the F31 findings. Baseline 2026-12-23 on main 87f175a: (1) breaking CLOUD_VM while REBUILD_CMD is wrong raises e1-make, not e1-vm; an edit that fixes one critical problem and causes another raises nothing. (2) A visit replaced by a more urgent one keeps its turn as used, and dismissing the old dialog also cancels the new teammate's visit. (3) A timer or turn time that is text, an object or later than the save's clock stops that problem's visits for good. Grilled 2026-12-23 (all recommendations accepted): Q1 alert on every newly caused critical problem, naming the first new one in the edited file; the others take normal turns. Q2 the new problem goes first; a visit not yet dismissed comes back after the usual gap without a second trust loss; an Era-ready visit comes back if the Era is still ready. Q3 drop invalid timers and turn times on load, keep the rest, no message. No new dependency.",
+      "notes": "From the F31 findings. Baseline 2026-12-23 on main 87f175a: (1) breaking CLOUD_VM while REBUILD_CMD is wrong raises e1-make, not e1-vm; an edit that fixes one critical problem and causes another raises nothing. (2) A visit replaced by a more urgent one keeps its turn as used, and dismissing the old dialog also cancels the new teammate's visit. (3) A timer or turn time that is text, an object or later than the save's clock stops that problem's visits for good. Grilled 2026-12-23 (all recommendations accepted): Q1 alert on every newly caused critical problem, naming the first new one in the edited file; the others take normal turns. Q2 the new problem goes first; a visit not yet dismissed comes back after the usual gap without a second trust loss; an Era-ready visit comes back if the Era is still ready. Q3 drop invalid timers and turn times on load, keep the rest, no message. No new dependency. Decided during review: a detour to Era 0 and back to the same Era keeps a replaced visit, an Era-ready visit returns without the 60 s gap, and no visit starts about a problem whose dialog is still open. Save data gains one optional field, postponedVisits.",
       "stepStatus": [
         {
           "n": 1,
@@ -3518,7 +3518,8 @@
           "tests": [
             "tests/f33-right-alerts.mjs: step 1 (4 checks)",
             "tests/f31-fair-alerts.mjs (2 expectations corrected)"
-          ]
+          ],
+          "commit": "b2c39dd"
         },
         {
           "n": 2,
@@ -3526,8 +3527,9 @@
           "status": "done",
           "completed": "2026-12-23",
           "tests": [
-            "tests/f33-right-alerts.mjs: step 2 (11 checks)"
-          ]
+            "tests/f33-right-alerts.mjs: step 2 (16 checks)"
+          ],
+          "commit": "69dd687"
         },
         {
           "n": 3,
@@ -3536,15 +3538,37 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f33-right-alerts.mjs: step 3 (2 checks)"
-          ]
+          ],
+          "commit": "6336160"
         },
         {
           "n": 4,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "commit": "5e75d79",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f33-right-alerts.mjs (5 of the step 2 checks were added after the review rounds)"
+          ]
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/world-sim.js (tick), js/world-nav.js (updateActors)",
+          "what": "In Eras 3 and 4 Elena owns e2-vllm but is not on the Floor, so her visit never arrives and blocks every other visit until the problem is fixed.",
+          "pattern": "visit-stuck"
+        },
+        {
+          "where": "js/world-sim.js (enterEra0)",
+          "what": "Going to Era 0 with a dialog open closes the dialog but leaves the visit marked as spoken, so no teammate visits after returning.",
+          "pattern": "visit-stuck"
+        },
+        {
+          "where": "js/world-sim.js (clearResolvedPenalties)",
+          "what": "When fixing a problem ends a visit, the 60 s gap does not restart, so the next visit can start about 1 s later.",
+          "pattern": "visit-timing"
+        }
+      ],
       "contract": [
         {
           "criterion": "A breaking edit raises the new critical problem, also when an older one is in the same file or the same edit fixes another; an edit that causes nothing new raises nothing",
@@ -3562,7 +3586,28 @@
           "criterion": "Invalid or future timers and turn times are dropped on load; healthy saves are unchanged",
           "check": "tests/f33-right-alerts.mjs: step 3"
         }
-      ]
+      ],
+      "files": [
+        "js/world-sim.js",
+        "js/world-npcs.js",
+        "js/views/world.js",
+        "README.md",
+        "tests/f33-right-alerts.mjs",
+        "tests/f31-fair-alerts.mjs",
+        "tests/verify.mjs"
+      ],
+      "completed": "2026-12-23",
+      "commit": "5e75d79",
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (287 checks)",
+          "tests/smoke (113 tests)"
+        ],
+        "why_sufficient": "world-sim.js runs in every Era and world.js on every screen, so both suites ran in full on the final code. Deliberate breaks of the new rules made the new checks fail.",
+        "result": "287 passed; 113 passed",
+        "verifier": "3 rounds. Round 1 found a dismissed visit coming back and a visit lost from older saves; round 2 found two rarer cases of the same; round 3 found wrong Era labels in six-Era saves. All fixed test-first. The last fix was checked with a new test and the reviewer's own script, but not by a fourth round."
+      }
     }
   ]
 }
