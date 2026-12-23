@@ -256,4 +256,45 @@ export function runF33Checks({ check, WorldSim, WorldNpcs, State, bootAppVm, ROO
       assert.deepEqual(WorldSim.hydrateWorld({ ...saved, postponedVisits }).postponedVisits, []);
     }
   });
+
+  // Era 1 saved after some visits and Buzzes, as the plain object a save file holds.
+  const savedGame = () => {
+    const world = newWorld(1);
+    run(world, 200);
+    return JSON.parse(JSON.stringify(world));
+  };
+  const TURN_FIELDS = ['issueTimers', 'lastEscalationAt', 'lastAlertAt'];
+
+  check('F33 step 3: a damaged timer or turn time no longer stops a problem from being raised', () => {
+    for (const field of TURN_FIELDS) {
+      for (const damaged of [null, 'x', '95', {}, [], true, -5, 1e9]) {
+        const saved = savedGame();
+        saved[field]['e1-make'] = damaged;
+        const world = WorldSim.hydrateWorld(saved);
+        const label = `${field} = ${JSON.stringify(damaged)}`;
+        assert.ok(!('e1-make' in world[field]), `${label} is dropped`);
+        const phoneAlerts = [];
+        const visits = [];
+        for (let second = 0; second < 500; second += 1) {
+          tick(world, 1, { onIntercept: ({ issueId }) => visits.push(issueId), onAlert: (_, { id }) => phoneAlerts.push(id) });
+          world.interceptNpc = null;
+        }
+        assert.ok(visits.includes('e1-make'), `${label}: visits go on`);
+        assert.ok(phoneAlerts.includes('e1-make'), `${label}: Buzzes go on`);
+      }
+    }
+  });
+
+  check('F33 step 3: only the damaged values are dropped, and a healthy save is unchanged', () => {
+    const healthy = savedGame();
+    for (const field of TURN_FIELDS) {
+      assert.ok(Object.keys(healthy[field]).length > 1);
+      assert.deepEqual(WorldSim.hydrateWorld(healthy)[field], healthy[field]);
+      const saved = savedGame();
+      const { 'e1-make': _, ...others } = saved[field];
+      saved[field]['e1-make'] = 'x';
+      assert.deepEqual(WorldSim.hydrateWorld(saved)[field], others);
+      assert.deepEqual(WorldSim.hydrateWorld({ ...saved, [field]: ['x'] })[field], {});
+    }
+  });
 }

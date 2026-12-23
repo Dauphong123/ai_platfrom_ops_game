@@ -3532,12 +3532,16 @@
         {
           "n": 3,
           "title": "Clean up damaged timers on load",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f33-right-alerts.mjs: step 3 (2 checks)"
+          ]
         },
         {
           "n": 4,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "findings": [],

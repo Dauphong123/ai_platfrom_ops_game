@@ -248,6 +248,7 @@
   // Phone Buzzes: 30 s apart, and each problem is raised after 45 s open and at most every 90 s.
   var BUZZ_GAP_SEC = 30;
   var BUZZ_TIMING = { firstAfterSec: 45, repeatAfterSec: 90 };
+  var CLOCK_ROUNDING_SEC = 1; // sums of small time steps can differ slightly
   // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
   // Argo CD self-heal retries a drifted app after ~5s.
   var ARGO_SELF_HEAL_SEC = 5;
@@ -3027,6 +3028,18 @@
     return w;
   }
 
+  // Keeps the problem times of a save that the simulation clock could have produced. A damaged one would
+  // stop alerts about that problem for good.
+  function validTimes(times, nowSec) {
+    var valid = {};
+    if (!times || typeof times !== 'object') return valid;
+    Object.keys(times).forEach(function (problemId) {
+      var time = times[problemId];
+      if (typeof time === 'number' && time >= 0 && time <= nowSec + CLOCK_ROUNDING_SEC) valid[problemId] = time;
+    });
+    return valid;
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
@@ -3081,9 +3094,9 @@
     out.npcContext = (rawWorld.npcContext && typeof rawWorld.npcContext === 'object') ? clone(rawWorld.npcContext) : {};
     out.npcHistory = (rawWorld.npcHistory && typeof rawWorld.npcHistory === 'object') ? clone(rawWorld.npcHistory) : {};
     out.penalties = (rawWorld.penalties && typeof rawWorld.penalties === 'object') ? clone(rawWorld.penalties) : {};
-    out.issueTimers = (rawWorld.issueTimers && typeof rawWorld.issueTimers === 'object') ? clone(rawWorld.issueTimers) : {};
-    out.lastAlertAt = (rawWorld.lastAlertAt && typeof rawWorld.lastAlertAt === 'object') ? clone(rawWorld.lastAlertAt) : {};
-    out.lastEscalationAt = (rawWorld.lastEscalationAt && typeof rawWorld.lastEscalationAt === 'object') ? clone(rawWorld.lastEscalationAt) : {};
+    out.issueTimers = validTimes(rawWorld.issueTimers, out.simTimeSec);
+    out.lastAlertAt = validTimes(rawWorld.lastAlertAt, out.simTimeSec);
+    out.lastEscalationAt = validTimes(rawWorld.lastEscalationAt, out.simTimeSec);
     out.lastGlobalBuzzAt = typeof rawWorld.lastGlobalBuzzAt === 'number' ? rawWorld.lastGlobalBuzzAt : -999;
     out.lastGlobalInterceptAt = typeof rawWorld.lastGlobalInterceptAt === 'number' ? rawWorld.lastGlobalInterceptAt : -999;
     out.interceptNpc = out.interceptNpc && typeof out.interceptNpc === 'object' ? clone(out.interceptNpc) : null;
