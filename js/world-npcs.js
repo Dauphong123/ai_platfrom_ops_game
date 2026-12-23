@@ -460,6 +460,14 @@
     return src || { id: npcId, name: npcId.toUpperCase(), role: 'Platform Stakeholder', bio: 'Kestrel AI teammate.' };
   }
 
+  // F30: what the Floor shows. The full text, with the why and the fix, goes to the chat and Dialog Inbox.
+  function buildShortAlert(playerName, kind, intercept) {
+    var opening = kind === 'regression' ? ', your change broke something: '
+      : kind === 'fault' ? ', we have a live fault: '
+      : ', this is hurting production: ';
+    return playerName + opening + intercept.reason + '.' + (intercept.symptom ? ' ' + intercept.symptom : '');
+  }
+
   function buildProactiveMessage(world, intercept) {
     if (!world || !intercept) return null;
     var npcId = intercept.npcId || 'maya';
@@ -512,6 +520,7 @@
       badge: badge,
       title: firstName + ' walked over to talk',
       text: text,
+      shortText: kind === 'celebrate' ? text : buildShortAlert(playerName, kind, intercept),
       file: intercept.file || '',
       station: station,
       issueId: intercept.issueId || ''

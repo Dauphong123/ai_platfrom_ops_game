@@ -745,6 +745,7 @@
       ownerNpc: 'maya',
       fileHint: 'apps/proxy/Dockerfile',
       phoneAlert: 'ALERT [Maya · Proxy]: worker pod hit exit 137 & FD spike (`ulimit -n` / worker-vs-CPU-limit contention). Inspect `kubectl describe pod proxy` & `dmesg`!',
+      symptom: 'The proxy pod ran out of memory and restarted, cutting off every reply it was streaming.',
       shellSymptom: 'pod/llm-proxy-7d9c restarted: Reason=OOMKilled ExitCode=137 (oom_kill=1), open_fds=1024 EMFILE, nr_throttled=412',
       fixHint: 'Patch apps/proxy/Dockerfile (`NOFILE_SOFT_LIMIT=65536`, `ENTRYPOINT_FORM=exec`, `RUN_USER=10001`) and platform/k8s/deployment.yaml (`cpu_limit_cores >= 4`, `proxy_workers <= cpu_limit_cores`).',
       isResolved: function (p) {
@@ -760,6 +761,7 @@
       ownerNpc: 'maya',
       fileHint: 'platform/gpu/fleet.yaml',
       phoneAlert: 'SEV-2 [Maya · GPU Aisle]: `XID 79` detected on `gpu-2`! Requests still route to wedged GPU until cordoned/tainted and `xid79_action: auto-taint` set.',
+      symptom: 'Requests sent to gpu-2 time out because the GPU has dropped off the bus.',
       shellSymptom: 'NVRM: Xid (PCI:0000:86:00): 79, GPU has fallen off the bus on node gpu-2! Inference timeouts spiking.',
       fixHint: 'Run `kubectl taint nodes gpu-2 hardware=xid79:NoSchedule` (or Cordon GPU-2 in Rack Topology) AND set `xid79_action: auto-taint` in `platform/gpu/fleet.yaml`.',
       isResolved: function (p, w) {
@@ -774,6 +776,7 @@
       ownerNpc: 'elena',
       fileHint: 'platform/gpu/fleet.yaml',
       phoneAlert: 'SLACK [Elena · Product]: Chat TTFT regressed from 20ms to 320ms prefill! Dynamic timestamp busted token-0 prefix cache + round-robin missed hot KV.',
+      symptom: 'Chat replies start later: the prefix cache hit rate fell to 4%, so almost every prompt is processed from scratch.',
       shellSymptom: 'vllm:prefix_cache_hit_rate=0.04 (expected >= 0.78), prefill_ms=320, round_robin skipping warm KV node',
       fixHint: 'Move the static system prompt to token 0 (`prompt_layout: static-first`) and route with `routing_pool: llmd-kv-aware` in `platform/gpu/fleet.yaml` (or Rack Topology).',
       isResolved: function (p) {
@@ -788,6 +791,7 @@
       ownerNpc: 'devon',
       fileHint: 'platform/train/kueue-mlflow.yaml',
       phoneAlert: 'SLACK [Devon · ML]: Spot node reclaimed mid-run and corrupt `checkpoint_write: overwrite` lost 5h of LoRA progress!',
+      symptom: 'The spot node was taken back mid-run and the last checkpoint is unreadable, so 5 hours of training must be redone.',
       shellSymptom: 'TrainJob qlora-8b evicted before 360m checkpoint finished — partial safetensors file unreadable.',
       fixHint: 'In `platform/train/kueue-mlflow.yaml`, tune `checkpoint_interval_min` to the Young optimum (`54`, range `45-65`) and `checkpoint_write: atomic-last3`.',
       isResolved: function (p) {
@@ -802,6 +806,7 @@
       ownerNpc: 'priya',
       fileHint: 'platform/llmops/gateway.yaml',
       phoneAlert: 'BILLING [Priya · FinOps]: Team `support-agent` hit 3x daily spend in an unbounded MCP loop (`mcp_max_steps=0`, `team_budget_cap_eur=0`)!',
+      symptom: 'One support agent run made 84 tool calls in a row without stopping, and the team is spending 3 times its usual daily amount.',
       shellSymptom: 'litellm trace: trace_id=tr-991a looped 84 sequential MCP tool calls without budget termination ($190/day burn).',
       fixHint: 'Set `mcp_max_steps: 8` (`4-12`) and `team_budget_cap_eur: 300` (`250-400`) in `platform/llmops/gateway.yaml`.',
       isResolved: function (p) {
@@ -816,6 +821,7 @@
       ownerNpc: 'lukas',
       fileHint: 'platform/ops/governance.yaml',
       phoneAlert: 'SECURITY [Lukas · Audit]: Unsigned community `.bin` checkpoint attempted outbound DNS/HTTP during load! Kyverno/safetensors gate missing!',
+      symptom: 'A community model file tried to open a network connection while it was loading.',
       shellSymptom: 'syscall alert: python pickle.__reduce__ attempted socket connect -> blocked only because Kyverno/NetPol needed enforcement.',
       fixHint: 'Enforce `weight_format: safetensors`, `admission_policy: kyverno-cosign` in `platform/ops/governance.yaml`, and `network_policy: cilium-default-deny` in K8s.',
       isResolved: function (p) {

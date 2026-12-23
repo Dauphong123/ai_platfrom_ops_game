@@ -3098,6 +3098,145 @@
         "result": "246 passed; 58 passed; wide windows identical to main",
         "verifier": "PASS (rounds: 3; round 1 found the open banner covering alert buttons and long alerts shrinking the Floor, fixed in 0c12b70; round 2 found the banner covering dialogs at 800-960 px, fixed in 9c9fd55)"
       }
+    },
+    {
+      "id": "F30",
+      "title": "Shorter teammate alerts",
+      "category": "ui",
+      "status": "done",
+      "created": "2026-12-23",
+      "description": "A teammate's alert on the Floor shows a short summary; the full explanation stays one tap away.",
+      "passes": true,
+      "branch": "feature/F30-shorter-alerts",
+      "notes": "Baseline 2026-12-23 on main 26c2be2, player name Alex, 25 critical rules and 6 Recurring Faults: regression alerts median 319, max 1007 characters; unfixed-problem alerts median 294, max 978; fault alerts median 257, max 284. The length comes from the rule's why (max 856); the one-sentence symptom (71-151) is not used. Grilled 2026-12-23 (all recommendations accepted): Q1 the alert shows a short opening, the title and the symptom. Q2 the existing Reply / Ask Why button, renamed Why? / Reply, opens the teammate chat with the full text; no expanding on the Floor. Q3 write one plain symptom sentence for each of the 6 Recurring Faults and move the fix behind the button. Q4 a test fails if an alert is over 260 characters or scrolls at 1366x768 or 390x844; shorten the opening, not the title. Q5 chat, Dialog Inbox and Mission keep the full text; ready-to-ship, Era 0 story and Era arrival dialogs are unchanged; Phone notifications stay out of scope. No new dependency, no ADR (easy to reverse). Plan change while building: the file name is left out of the short alert, because with it 3 critical alerts went over 260 characters. Step 2 also made the chat scroll as one area up to 860 px wide, because its inner box showed only 41% of a typical long message on a phone.",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Short alert text",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f30-alerts.mjs (6 checks)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs"
+            ],
+            "why_sufficient": "world-sim.js is shared by every screen, so the full suite ran.",
+            "result": "252 passed; 6 of 6 deliberate breaks caught",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "cebf73d"
+        },
+        {
+          "n": 2,
+          "title": "Why? / Reply button and fit on screen",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "dialog.spec.mjs alert and chat tests (6)"
+          ],
+          "verification": {
+            "escalation": "full",
+            "selected": [
+              "node tests/verify.mjs",
+              "tests/smoke"
+            ],
+            "why_sufficient": "world.js and styles.css are shared by every screen, so both suites ran in full.",
+            "result": "252 passed; 64 passed; putting the long text back turned the scrolling tests red",
+            "verifier": "covered by the branch verifier"
+          },
+          "commit": "6f6a839"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "dialog.spec.mjs chat box tests (2)"
+          ],
+          "commit": "2c28f20"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "An alert is a short opening, the title and the symptom",
+          "check": "F30 step 1 checks in tests/f30-alerts.mjs"
+        },
+        {
+          "criterion": "Every problem and fault alert is 260 characters or less for a player named Alex",
+          "check": "F30 step 1 checks over all 54 problems and 6 faults"
+        },
+        {
+          "criterion": "Fault alerts do not give away the fix",
+          "check": "F30 step 1 fault check"
+        },
+        {
+          "criterion": "Chat, Dialog Inbox and Mission keep the full text",
+          "check": "F30 step 1 full text check"
+        },
+        {
+          "criterion": "Why? / Reply opens the chat with the full message in view; a message too tall to fit opens at its first line",
+          "check": "dialog.spec.mjs Why? / Reply and too tall tests"
+        },
+        {
+          "criterion": "No alert scrolls at 1366x768 or 390x844 with a 24-character player name",
+          "check": "dialog.spec.mjs every teammate alert tests"
+        },
+        {
+          "criterion": "Alerts in old saves or without a symptom still show readable text",
+          "check": "F30 step 1 fallback checks"
+        },
+        {
+          "criterion": "Ready to ship, Era 0 and Era arrival dialogs are unchanged",
+          "check": "F30 step 1 check; existing dialog.spec.mjs tests"
+        },
+        {
+          "criterion": "The chat box stays in view while it is tapped and typed in on phones",
+          "check": "dialog.spec.mjs chat box stays in view tests"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/world-sim.js (tick, tierItems loop)",
+          "what": "With several critical problems open, the first two in the list take every teammate visit (60 s global gap, 95 s per problem). Later problems and Recurring Faults left unfixed are never raised again.",
+          "pattern": "alert-starvation"
+        },
+        {
+          "where": "styles.css (.station-overlay)",
+          "what": "At 1366x768 the two-row top bar covers the teammate chat's title and Back to Floor button.",
+          "pattern": "overlay-under-top-bar"
+        },
+        {
+          "where": "js/views/world.js (render on window size change)",
+          "what": "Turning a phone while the chat box is focused drops the focus, so typing does nothing until the box is tapped again.",
+          "pattern": "focus-lost-on-render"
+        }
+      ],
+      "files": [
+        "data/world-eras.js",
+        "js/views/world.js",
+        "js/world-npcs.js",
+        "js/world-sim.js",
+        "styles.css",
+        "tests/f30-alerts.mjs",
+        "tests/verify.mjs",
+        "tests/smoke/dialog.spec.mjs"
+      ],
+      "completed": "2026-12-23",
+      "commit": "2c28f20",
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (252 checks)",
+          "tests/smoke (66 tests)"
+        ],
+        "why_sufficient": "Both suites ran over the whole branch in Chromium; GitHub runs them again in Google Chrome on the pull request.",
+        "result": "252 passed; 66 passed",
+        "verifier": "PASS (rounds: 2; round 1 found the chat box scrolling out of view on phones, fixed in 2c28f20)"
+      }
     }
   ]
 }
