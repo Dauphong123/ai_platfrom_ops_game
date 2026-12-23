@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 const VISIT_GAP_SEC = 60;
 const VISIT_REPEAT_SEC = 95;
+const BUZZ_GAP_SEC = 30;
+const BUZZ_REPEAT_SEC = 90;
 const ERAS_TO_CHECK = [1, 4, 7];
 
 export function runF31Checks({ check, WorldSim, State }) {
@@ -20,14 +22,16 @@ export function runF31Checks({ check, WorldSim, State }) {
   // Runs the simulation, dismissing every visit at once, and returns what was raised.
   const run = (world, seconds) => {
     const visits = [];
+    const phoneAlerts = []; // Buzzes, plus the immediate alert when a fault starts
     const hooks = {
-      onIntercept: ({ issueId, kind }) => visits.push({ id: issueId, kind, at: world.simTimeSec })
+      onIntercept: ({ issueId, kind }) => visits.push({ id: issueId, kind, at: world.simTimeSec }),
+      onAlert: (severity, { id }) => phoneAlerts.push({ id, severity, at: world.simTimeSec })
     };
     for (let second = 0; second < seconds; second += 1) {
       WorldSim.tick(world, 0.1, hooks);
       world.interceptNpc = null;
     }
-    return { visits };
+    return { visits, phoneAlerts, buzzes: phoneAlerts.filter(({ severity }) => severity === 'warn') };
   };
   const secondsForOneRound = (world) => {
     WorldSim.tick(world, 0.1, {});
@@ -80,6 +84,17 @@ export function runF31Checks({ check, WorldSim, State }) {
     assert.equal(afterwards[3], 'e1-make', 'The others have waited longer');
   });
 
+  check('F31 step 1: a problem that opens later does not jump the queue', () => {
+    const world = newWorld(1);
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'full-vm');
+    assert.deepEqual(ids(run(world, 290).visits), ['e1-make', 'e1-pid1', 'e1-fd', 'e1-make']);
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'none');
+    world.interceptNpc = null;
+    const { visits } = run(world, 300);
+    assert.deepEqual(ids(visits).slice(0, 2), ['e1-pid1', 'e1-fd']);
+    assert.ok(ids(visits).slice(2, 4).includes('e1-vm'), 'The new problem still gets its turn');
+  });
+
   check('F31 step 1: visits keep their timing, also when only one problem is open', () => {
     const planned = run(newWorld(7), 1200).visits.filter(({ kind }) => kind === 'error');
     planned.slice(1).forEach(({ at }, i) => assert.ok(at - planned[i].at >= VISIT_GAP_SEC - 0.01, `Visits at ${planned[i].at} and ${at}`));
@@ -102,5 +117,48 @@ export function runF31Checks({ check, WorldSim, State }) {
     const after = run(reloaded, total - 400).visits;
     assert.ok(before.length >= 3, 'Some problems were raised before the save');
     assertEveryoneOnceBeforeRepeats([...before, ...after], reloaded, 'Across a reload');
+  });
+
+  check('F31 step 2: every open problem gets a Buzz before any repeats, in Eras 1, 4 and 7', () => {
+    for (const era of ERAS_TO_CHECK) {
+      const world = newWorld(era);
+      const { phoneAlerts } = run(world, secondsForOneRound(world));
+      assertEveryoneOnceBeforeRepeats(phoneAlerts, world, `Era ${era}`);
+    }
+  });
+
+  check('F31 step 2: Buzzes keep their timing', () => {
+    const { buzzes } = run(newWorld(4), 1200);
+    const lastAt = {};
+    buzzes.forEach(({ id, at }, i) => {
+      if (i > 0) assert.ok(at - buzzes[i - 1].at >= BUZZ_GAP_SEC - 0.01, `Buzzes at ${buzzes[i - 1].at} and ${at}`);
+      if (id in lastAt) assert.ok(at - lastAt[id] >= BUZZ_REPEAT_SEC - 0.01, `${id} again after ${at - lastAt[id]} s`);
+      lastAt[id] = at;
+    });
+    assert.equal(Math.round(buzzes[0].at), 45, 'The first Buzz comes after 45 s');
+  });
+
+  check('F31 step 2: the Phone alert for a new fault or a breaking change counts as its Buzz turn', () => {
+    const faulty = newWorld(4);
+    const { files, topology } = WorldSim.buildCanonicalStack(4);
+    Object.assign(faulty, { files, topology: { ...topology, gpu2Cordoned: false } });
+    const { visits, buzzes } = run(faulty, 400);
+    const { id: faultId, at: startedAt } = visits.find(({ kind }) => kind === 'fault');
+    const reminder = buzzes.find(({ id }) => id === faultId);
+    assert.ok(reminder.at - startedAt >= BUZZ_REPEAT_SEC - 0.01, `Reminder ${reminder.at - startedAt} s after the fault started`);
+
+    const world = newWorld(1);
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'full-vm');
+    run(world, 40);
+    WorldSim.patchFileKey(world, 'Makefile', 'CLOUD_VM', 'none'); // the alert names e1-make, the first problem in the file
+    world.interceptNpc = null;
+    assert.deepEqual(ids(run(world, 45).buzzes).slice(0, 2), ['e1-pid1', 'e1-fd']);
+  });
+
+  check('F31 step 2: visits and Buzzes have separate turn orders', () => {
+    const world = newWorld(1);
+    const { visits, buzzes } = run(world, 100);
+    assert.deepEqual(ids(buzzes), ['e1-make', 'e1-vm']);
+    assert.deepEqual(ids(visits), ['e1-make'], 'A Buzz does not use up the visit');
   });
 }

@@ -245,6 +245,9 @@
   // Teammate visits: 60 s apart, and each problem is raised after 95 s open and at most every 95 s.
   var VISIT_GAP_SEC = 60;
   var VISIT_TIMING = { firstAfterSec: 95, repeatAfterSec: 95 };
+  // Phone Buzzes: 30 s apart, and each problem is raised after 45 s open and at most every 90 s.
+  var BUZZ_GAP_SEC = 30;
+  var BUZZ_TIMING = { firstAfterSec: 45, repeatAfterSec: 90 };
   // The image every fresh world runs; data/world-eras.js DEFAULTS pins the same digest in deployment.yaml.
   // Argo CD self-heal retries a drifted app after ~5s.
   var ARGO_SELF_HEAL_SEC = 5;
@@ -1867,6 +1870,11 @@
     return picked;
   }
 
+  function recordBuzzTurn(world, problemId) {
+    if (!world.lastAlertAt) world.lastAlertAt = {};
+    world.lastAlertAt[problemId] = world.simTimeSec || 0;
+  }
+
   function queueProactiveApproach(world, req, hooks) {
     if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
@@ -2110,6 +2118,7 @@
           station: picked.id === 'fault-xid79' ? 'rack' : 'desk',
           text: picked.phoneAlert
         });
+        recordBuzzTurn(world, picked.id);
         queueProactiveApproach(world, {
           key: 'fault-' + picked.id,
           force: true,
@@ -2139,25 +2148,25 @@
       tierItems.push({ id: f.id, ownerNpc: f.ownerNpc, title: f.title, symptom: f.symptom, detail: f.fixHint, file: f.fileHint || '', station: 'warroom' });
     });
 
-    for (var ti = 0; ti < tierItems.length; ti++) {
-      var item = tierItems[ti];
+    tierItems.forEach(function (item) {
       activeKeys[item.id] = true;
       world.issueTimers[item.id] = (world.issueTimers[item.id] || 0) + dt;
-      var elapsed = world.issueTimers[item.id];
-      var lastBuzz = world.lastAlertAt[item.id] || -999;
-      if (elapsed >= 45 && world.simTimeSec - lastBuzz >= 90 && world.simTimeSec - (world.lastGlobalBuzzAt || -999) >= 30) {
-        world.lastAlertAt[item.id] = world.simTimeSec;
-        world.lastGlobalBuzzAt = world.simTimeSec;
-        pushNotification(world, {
-          severity: 'warn',
-          from: item.ownerNpc.toUpperCase(),
-          npcId: item.ownerNpc,
-          station: item.station,
-          text: item.title + ' — ' + item.detail
-        });
-        if (hooks && hooks.onAlert) hooks.onAlert('warn', item);
-        changed = true;
-      }
+    });
+
+    var buzzDue = world.simTimeSec - (world.lastGlobalBuzzAt || -999) >= BUZZ_GAP_SEC;
+    var buzzItem = buzzDue ? pickLongestWaiting(world, tierItems, world.lastAlertAt, BUZZ_TIMING) : null;
+    if (buzzItem) {
+      recordBuzzTurn(world, buzzItem.id);
+      world.lastGlobalBuzzAt = world.simTimeSec;
+      pushNotification(world, {
+        severity: 'warn',
+        from: buzzItem.ownerNpc.toUpperCase(),
+        npcId: buzzItem.ownerNpc,
+        station: buzzItem.station,
+        text: buzzItem.title + ' — ' + buzzItem.detail
+      });
+      if (hooks && hooks.onAlert) hooks.onAlert('warn', buzzItem);
+      changed = true;
     }
 
     var visitDue = !world.interceptNpc && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
@@ -2259,6 +2268,7 @@
           station: 'desk',
           text: 'Regression in ' + filePath + ': ' + worst.title
         });
+        recordBuzzTurn(world, worst.id);
         queueProactiveApproach(world, {
           key: 'reg-' + worst.id,
           force: true,
