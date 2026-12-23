@@ -2,6 +2,10 @@
 // The real buttons are pressed in tests/smoke/game.spec.mjs.
 import assert from 'node:assert/strict';
 
+const FIRST_VISIT_SEC = 95;
+const PENALTY_TTFT_MS = 90;
+const FLEET = 'platform/gpu/fleet.yaml';
+
 export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGuide, State }) {
   // An Era with a fully working stack. A tick is at most 0.1 s, so simSpeed 10 makes it 1 s.
   const healthyWorld = (eraIdx) => {
@@ -11,6 +15,13 @@ export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGu
     Object.assign(world, { files: { ...world.files, ...files }, topology });
     world.metrics = WorldSim.evaluateWorld(world);
     return world;
+  };
+  // Changes a file without the alert that an edit raises.
+  const setQuietly = (world, file, key, value) => {
+    world.files[file] = WorldSim.setKeyInFile(world.files[file], key, value);
+  };
+  const tick = (world, seconds) => {
+    for (let second = 0; second < seconds; second += 1) WorldSim.tick(world, 0.1, {});
   };
   const startFromBareConcrete = (world) => WorldSim.startFloor(world, { beginner: true, beginnerGuide: BeginnerGuide });
   const stepOntoLiveFloor = (world) => WorldSim.startFloor(world, { beginner: false, beginnerGuide: BeginnerGuide });
@@ -71,5 +82,40 @@ export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGu
     State.resetAll();
     WorldView.handleAction('world-start');
     assert.equal(hasWelcome(State.get().world), true);
+  });
+
+  // Elena's problem in Era 4, left open until she puts a penalty on the player.
+  const penalisedWorld = () => {
+    const world = healthyWorld(4);
+    setQuietly(world, FLEET, 'prompt_layout', 'timestamp-first');
+    tick(world, FIRST_VISIT_SEC);
+    assert.equal(world.penalties.elena.code, 'e2-vllm');
+    return world;
+  };
+  const ttftAddedByPenalties = (world) =>
+    WorldSim.evaluateWorld(world).ttftMs - WorldSim.evaluateWorld({ ...world, penalties: {} }).ttftMs;
+
+  check('F35 step 2: a penalty waits during Era 0 and counts again on return', () => {
+    const world = penalisedWorld();
+    const { elena } = world.penalties;
+    assert.equal(ttftAddedByPenalties(world), PENALTY_TTFT_MS);
+    WorldSim.enterEra0(world, { snapshotCurrent: true });
+    tick(world, 5);
+    assert.deepEqual(world.penalties, { elena });
+    assert.equal(ttftAddedByPenalties(world), 0);
+    WorldSim.graduateEra0(world, { beginnerGuide: BeginnerGuide });
+    tick(world, 5);
+    assert.deepEqual(world.penalties, { elena });
+    assert.equal(ttftAddedByPenalties(world), PENALTY_TTFT_MS);
+  });
+
+  check('F35 step 2: an edit in Era 0 keeps the penalty, and it clears on return if the problem was fixed', () => {
+    const world = penalisedWorld();
+    WorldSim.enterEra0(world, { snapshotCurrent: true });
+    WorldSim.applyConfigEdit(world, FLEET, WorldSim.setKeyInFile(world.files[FLEET], 'prompt_layout', 'static-first'), {});
+    assert.ok(world.penalties.elena);
+    WorldSim.graduateEra0(world, { beginnerGuide: BeginnerGuide });
+    tick(world, 1);
+    assert.deepEqual(world.penalties, {});
   });
 }

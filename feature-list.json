@@ -3807,12 +3807,16 @@
         {
           "n": 2,
           "title": "Penalties wait during Era 0",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f35-era-changes.mjs: step 2 (2 checks)"
+          ]
         },
         {
           "n": 3,
           "title": "An unseen ready-to-ship visit comes again",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,

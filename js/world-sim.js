@@ -1732,7 +1732,7 @@
     }
 
     // Penalty impacts from physical NPC interceptions
-    var penCount = Object.keys(world.penalties || {}).length;
+    var penCount = isEra0(world) ? 0 : Object.keys(world.penalties || {}).length;
     if (penCount > 0) {
       m.ttftMs += penCount * 90;
     }
@@ -1989,13 +1989,14 @@
   // A teammate still on the way turns back when their problem is fixed. An open dialog waits for the player.
   function endFixedVisit(world, openProblems) {
     var visit = world.interceptNpc;
-    if (isEra0(world) || !visit || visit.spoken || !visit.issueId) return; // Era 0 counts no problems as open
+    if (!visit || visit.spoken || !visit.issueId) return;
     if (openProblems.some(function (problem) { return problem.id === visit.issueId; })) return;
     world.interceptNpc = null;
     world.lastGlobalInterceptAt = world.simTimeSec || 0;
   }
 
   function settleFixedProblems(world, metrics) {
+    if (isEra0(world)) return; // Era 0 counts no problems as open, so nothing there shows that one was fixed
     var openProblems = criticalIssues(metrics).concat(world.activeFaults || []);
     clearResolvedPenalties(world, openProblems);
     endFixedVisit(world, openProblems);
