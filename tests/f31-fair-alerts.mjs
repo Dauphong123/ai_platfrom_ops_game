@@ -95,15 +95,31 @@ export function runF31Checks({ check, WorldSim, State }) {
     assert.ok(ids(visits).slice(2, 4).includes('e1-vm'), 'The new problem still gets its turn');
   });
 
+  check('F31: a detour to Era 0 keeps the turn order', () => {
+    const world = newWorld(1);
+    const before = run(world, 170);
+    WorldSim.enterEra0(world, {});
+    const during = run(world, 300);
+    WorldSim.graduateEra0(world, { completed: true });
+    const after = run(world, 300);
+    assert.deepEqual([during.visits, during.phoneAlerts], [[], []], 'Era 0 stays quiet');
+    assert.deepEqual(ids([...before.visits, ...after.visits]).slice(0, 5), ['e1-make', 'e1-vm', 'e1-pid1', 'e1-fd', 'e1-make']);
+    const buzzOrder = ids([...before.buzzes, ...after.buzzes]);
+    buzzOrder.slice(4).forEach((id, i) => assert.equal(id, buzzOrder[i], 'Buzzes keep going round in the same order'));
+  });
+
+  const worldWithOneProblem = () => {
+    const world = newWorld(1);
+    const { files, topology } = WorldSim.buildCanonicalStack(1);
+    Object.assign(world, { files: { ...files, Makefile: WorldSim.setKeyInFile(files.Makefile, 'REBUILD_CMD', 'manual') }, topology });
+    return world;
+  };
+
   check('F31 step 1: visits keep their timing, also when only one problem is open', () => {
     const planned = run(newWorld(7), 1200).visits.filter(({ kind }) => kind === 'error');
     planned.slice(1).forEach(({ at }, i) => assert.ok(at - planned[i].at >= VISIT_GAP_SEC - 0.01, `Visits at ${planned[i].at} and ${at}`));
 
-    const single = newWorld(1);
-    const { files, topology } = WorldSim.buildCanonicalStack(1);
-    Object.assign(single, { files, topology });
-    WorldSim.patchFileKey(single, 'Makefile', 'REBUILD_CMD', 'manual');
-    single.interceptNpc = null;
+    const single = worldWithOneProblem();
     const repeats = run(single, 400).visits;
     assert.deepEqual(openIds(single), ['e1-make']);
     assert.deepEqual(repeats.map(({ at }) => Math.round(at)), [95, 190, 285, 380]);
@@ -112,11 +128,12 @@ export function runF31Checks({ check, WorldSim, State }) {
   check('F31 step 1: the turn order survives save and reload', () => {
     const world = newWorld(4);
     const total = secondsForOneRound(world);
-    const before = run(world, 400).visits;
+    const before = run(world, 400);
     const reloaded = WorldSim.hydrateWorld(JSON.parse(JSON.stringify(world)));
-    const after = run(reloaded, total - 400).visits;
-    assert.ok(before.length >= 3, 'Some problems were raised before the save');
-    assertEveryoneOnceBeforeRepeats([...before, ...after], reloaded, 'Across a reload');
+    const after = run(reloaded, total - 400);
+    assert.ok(before.visits.length >= 3, 'Some problems were raised before the save');
+    assertEveryoneOnceBeforeRepeats([...before.visits, ...after.visits], reloaded, 'Visits across a reload');
+    assertEveryoneOnceBeforeRepeats([...before.phoneAlerts, ...after.phoneAlerts], reloaded, 'Buzzes across a reload');
   });
 
   check('F31 step 2: every open problem gets a Buzz before any repeats, in Eras 1, 4 and 7', () => {
@@ -127,15 +144,16 @@ export function runF31Checks({ check, WorldSim, State }) {
     }
   });
 
-  check('F31 step 2: Buzzes keep their timing', () => {
+  check('F31 step 2: Buzzes keep their timing, also when only one problem is open', () => {
     const { buzzes } = run(newWorld(4), 1200);
     const lastAt = {};
     buzzes.forEach(({ id, at }, i) => {
-      if (i > 0) assert.ok(at - buzzes[i - 1].at >= BUZZ_GAP_SEC - 0.01, `Buzzes at ${buzzes[i - 1].at} and ${at}`);
+      if (i > 0) assert.equal(Math.round(at - buzzes[i - 1].at), BUZZ_GAP_SEC, `Buzzes at ${buzzes[i - 1].at} and ${at}`);
       if (id in lastAt) assert.ok(at - lastAt[id] >= BUZZ_REPEAT_SEC - 0.01, `${id} again after ${at - lastAt[id]} s`);
       lastAt[id] = at;
     });
-    assert.equal(Math.round(buzzes[0].at), 45, 'The first Buzz comes after 45 s');
+    const repeats = run(worldWithOneProblem(), 400).buzzes;
+    assert.deepEqual(repeats.map(({ at }) => Math.round(at)), [45, 135, 225, 315]);
   });
 
   check('F31 step 2: the Phone alert for a new fault or a breaking change counts as its Buzz turn', () => {

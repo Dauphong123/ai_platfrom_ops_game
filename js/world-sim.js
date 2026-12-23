@@ -1870,6 +1870,13 @@
     return picked;
   }
 
+  // Problem timers stop in Era 0 and beginner safe mode, so the time since each turn stops with them.
+  function pauseTurns(world, dt) {
+    [world.lastAlertAt, world.lastEscalationAt].forEach(function (raisedAt) {
+      Object.keys(raisedAt || {}).forEach(function (id) { raisedAt[id] += dt; });
+    });
+  }
+
   function recordBuzzTurn(world, problemId) {
     if (!world.lastAlertAt) world.lastAlertAt = {};
     world.lastAlertAt[problemId] = world.simTimeSec || 0;
@@ -2075,6 +2082,7 @@
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
     if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
+      pauseTurns(world, dt);
       if (stateApi && typeof stateApi.get === 'function') {
         var safeSt = stateApi.get();
         if (safeSt && safeSt.errorBudget < 100) {
