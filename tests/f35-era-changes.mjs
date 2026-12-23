@@ -242,4 +242,26 @@ export function runF35Checks({ check, WorldSim, WorldNpcs, WorldView, BeginnerGu
     assert.equal(WorldSim.shipEra(world, 'clean', { stateApi: State }).ok, false);
     assert.equal(world.interceptNpc, interceptNpc);
   });
+
+  check('F35 step 5: no ready-to-ship visit comes after the ending', () => {
+    const world = readyWorld();
+    Object.assign(world, { interceptNpc: null, proactiveEraCleanNotified: {}, endingId: 'staff-architect' });
+    tick(world, FIRST_VISIT_SEC);
+    assert.equal(world.interceptNpc, null);
+    WorldSim.jumpToEra(world, 1); // playing on after the ending
+    tick(world, 1);
+    assert.ok(isReadyVisitComing(world));
+  });
+
+  check('F35 step 5: alerts work in Era 1 after Start From Bare Concrete and a jump or rewind back', () => {
+    for (const goBack of [WorldSim.jumpToEra, WorldSim.rewindToTimeline]) {
+      const world = healthyWorld(1);
+      startFromBareConcrete(world);
+      goBack(world, 1);
+      world.simSpeed = 10; // the trip sets it to 1
+      setQuietly(world, 'Makefile', 'REBUILD_CMD', 'manual');
+      tick(world, FIRST_VISIT_SEC + 1);
+      assert.equal(world.interceptNpc?.issueId, 'e1-make', goBack.name);
+    }
+  });
 }

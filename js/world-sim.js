@@ -2276,7 +2276,7 @@
       if (!activeKeys[k]) delete world.issueTimers[k];
     });
 
-    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc && !world.proactiveDialog) {
+    if (res.eraReadyClean && !isEra0(world) && !world.endingId && !world.interceptNpc && !world.proactiveDialog) {
       if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
       if (!world.proactiveEraCleanNotified[world.eraIdx]) {
         var curEraObj = data.ERAS[world.eraIdx] || { num: world.eraIdx, leadNpc: 'maya' };
@@ -2798,7 +2798,7 @@
     return 'firefighter-survivor';
   }
 
-  // The Era is shipped, so nobody needs to say it is ready. It stays marked as told, or the last Era would raise it again.
+  // The Era is shipped, so nobody needs to say it is ready.
   function endReadyVisit(world) {
     if (world.proactiveDialog && world.proactiveDialog.kind === 'celebrate') dismissProactiveDialog(world);
     if (world.interceptNpc && world.interceptNpc.kind === 'celebrate') world.interceptNpc = null;
@@ -3371,6 +3371,7 @@
     if (world.proactiveDialog) dismissProactiveDialog(world); // an open dialog counts as seen
     var visit = world.interceptNpc;
     if (visit && !visit.spoken && visit.kind === 'celebrate') delete world.proactiveEraCleanNotified[visit.eraIdx];
+    world.beginnerSafeMode = false; // leaving Era 0 this way ends the orientation, as finishing or skipping it does
     world.endingId = null;
     world.lockdown = false;
     world.activeFaults = [];
