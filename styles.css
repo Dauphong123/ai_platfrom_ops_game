@@ -4759,9 +4759,10 @@ html[data-theme='light'] .timeline-node {
   .desk-split {
     grid-template-columns: 1fr;
   }
+  /* The whole chat scrolls as one area: a scroll box inside it would be too small to read in. */
   .ask-thread {
-    min-height: 180px;
-    max-height: 40vh;
+    flex: none;
+    max-height: none;
   }
   .floor-hud-pill {
     margin-bottom: 8px;

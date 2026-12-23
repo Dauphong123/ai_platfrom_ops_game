@@ -1519,7 +1519,7 @@
         '</div>' +
         '<div class="s0-story-actions">' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="world-proactive-dismiss">I am On It</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-action="world-proactive-chat">Reply / Ask Why</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-action="world-proactive-chat">Why? / Reply</button>' +
         '<button type="button" class="btn btn-primary btn-sm" data-action="world-proactive-go">' + goLabel + '</button>' +
         '</div></div>';
       host.removeAttribute('hidden');
@@ -2292,13 +2292,22 @@
     renderMissionRail();
   }
 
+  // Scrolls to the end, but not past the start of an element too tall to show in full.
+  function scrollToShow(box, element) {
+    box.scrollTop = box.scrollHeight;
+    if (!element) return;
+    var hiddenAbove = box.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    if (hiddenAbove > 0) box.scrollTop -= hiddenAbove;
+  }
+
   function scrollDialogToLatest(kind) {
     if (kind === 'npc') {
       var thr = byId('world-npc-thread');
-      if (thr) thr.scrollTop = thr.scrollHeight;
+      var latest = thr && thr.lastElementChild;
+      if (thr) scrollToShow(thr, latest);
       var host = byId('world-station-host');
       var body = host && host.querySelector ? host.querySelector('.station-body') : null;
-      if (body) body.scrollTop = body.scrollHeight;
+      if (body) scrollToShow(body, latest);
       return;
     }
     if (kind === 'shell') {

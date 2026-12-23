@@ -221,3 +221,70 @@ test('an alert too long for the window scrolls, shows that there is more, and ke
   await game.mouse.wheel(0, 5000);
   await expect.poll(moreBelow, 'the hint goes away at the end').toBe(false);
 });
+
+const breakSomething = (game, ruleId) => game.evaluate((id) => {
+  const { AIPE } = window;
+  const rule = AIPE.WorldSim.getIssueRule(id);
+  AIPE.WorldView.handleNpcProactiveTalk({ kind: 'regression', npcId: rule.ownerNpc, issueId: rule.id, reason: rule.title, symptom: rule.symptom, detail: rule.why, file: rule.file });
+}, ruleId);
+
+// Every problem and fault alert, with the longest player name, in the biggest and smallest usual windows.
+for (const [width, height] of [[1366, 768], [390, 844]]) {
+  test(`every teammate alert can be read without scrolling at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await expect(dialog(game)).toContainText('ERA 1');
+
+    const { shown, cutOff } = await game.evaluate(async () => {
+      const { AIPE } = window;
+      const { profile } = AIPE.State.get();
+      profile.playerName = 'W'.repeat(24);
+      const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const alerts = [
+        ...AIPE.WorldSim.ISSUE_RULES.map((rule) => ({ kind: 'regression', npcId: rule.ownerNpc, reason: rule.title, symptom: rule.symptom, detail: rule.why, file: rule.file })),
+        ...AIPE.RECURRING_FAULTS.map((fault) => ({ kind: 'fault', npcId: fault.ownerNpc, reason: fault.title, symptom: fault.symptom, detail: fault.fixHint, file: fault.fileHint }))
+      ];
+      const found = [];
+      for (const alert of alerts) {
+        AIPE.WorldView.handleNpcProactiveTalk(alert);
+        for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+        const copy = document.querySelector('.s0-story-copy');
+        const hidden = copy.scrollHeight - copy.clientHeight;
+        if (hidden > 1) found.push(`${alert.reason}: ${hidden}px`);
+      }
+      return { shown: alerts.length, cutOff: found };
+    });
+    expect(shown).toBeGreaterThan(50);
+    expect(cutOff).toEqual([]);
+    await expect(dialog(game)).toBeInViewport({ ratio: 1 });
+  });
+
+  test(`Why? / Reply shows the full message in the chat at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await breakSomething(game, 'e1-fd');
+    await expect(dialog(game)).toContainText('your change broke something');
+    await expect(dialog(game)).not.toContainText('Each SSE request holds two file descriptors');
+
+    await dialog(game).getByRole('button', { name: 'Why? / Reply' }).click();
+    const message = game.locator('#world-npc-thread').getByText('Each SSE request holds two file descriptors');
+    await expect(message).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  test(`a message too tall for the chat opens at its first line at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await breakSomething(game, 'e4-euai'); // the longest message in the game
+    await dialog(game).getByRole('button', { name: 'Why? / Reply' }).click();
+
+    const sender = game.locator('#world-npc-thread .ask-msg').last().locator('strong');
+    await expect(sender).toBeInViewport({ ratio: 1 });
+    await game.waitForTimeout(200); // about 12 frames in which it must not scroll away
+    await expect(sender).toBeInViewport({ ratio: 1 });
+  });
+}
