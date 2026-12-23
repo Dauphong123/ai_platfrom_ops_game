@@ -1904,6 +1904,30 @@
     });
   }
 
+  // Who walks over about a problem: its owner, or the Era's lead when the owner is not on the Floor in that Era.
+  function visitorFor(eraIdx, ownerNpc) {
+    var era = getErasData().ERAS[eraIdx];
+    return !era || era.activeNpcs.indexOf(ownerNpc) !== -1 ? ownerNpc : era.leadNpc;
+  }
+
+  function visitOwner(visit) {
+    return visit.ownerNpc || visit.npcId;
+  }
+
+  // After a change of Era, or in a save from before F34, the teammate on the way may not be on this Floor.
+  function sendVisitorOnFloor(world) {
+    var visit = world.interceptNpc;
+    if (isEra0(world) || !visit || visit.spoken) return;
+    if (visit.kind === 'celebrate' && typeof visit.eraIdx === 'number' && visit.eraIdx !== world.eraIdx) {
+      delete world.proactiveEraCleanNotified[visit.eraIdx]; // raised again in that Era
+      world.interceptNpc = null;
+      return;
+    }
+    var ownerNpc = visitOwner(visit);
+    var visitorNpc = visitorFor(world.eraIdx, ownerNpc);
+    if (visitorNpc !== visit.npcId) world.interceptNpc = Object.assign({}, visit, { npcId: visitorNpc, ownerNpc: ownerNpc });
+  }
+
   function queueProactiveApproach(world, req, hooks) {
     if (!world || !req || !req.npcId || isEra0(world)) return false;
     if (!world.proactiveCooldowns) world.proactiveCooldowns = {};
@@ -1917,8 +1941,10 @@
       world.lastEscalationAt[req.issueId] = nowSec;
     }
     postponeCurrentVisit(world, req.issueId);
+    var ownerNpc = visitOwner(req);
     world.interceptNpc = {
-      npcId: req.npcId,
+      npcId: visitorFor(world.eraIdx, ownerNpc),
+      ownerNpc: ownerNpc,
       eraIdx: world.eraIdx,
       kind: req.kind || 'error',
       issueId: req.issueId || '',
@@ -1951,23 +1977,28 @@
     };
   }
 
-  function clearResolvedPenalties(world, evalRes) {
+  function clearResolvedPenalties(world, openProblems) {
     if (!world.penalties) return;
-    var issueNpcSet = {};
-    evalRes.issues.forEach(function (i) {
-      if (i.severity === 'crit') issueNpcSet[i.ownerNpc] = true;
+    var hasOpenProblem = {};
+    openProblems.forEach(function (problem) { hasOpenProblem[problem.ownerNpc] = true; });
+    Object.keys(world.penalties).forEach(function (npcId) {
+      if (!hasOpenProblem[npcId]) delete world.penalties[npcId];
     });
-    (world.activeFaults || []).forEach(function (f) {
-      issueNpcSet[f.ownerNpc] = true;
-    });
-    Object.keys(world.penalties).forEach(function (nid) {
-      if (!issueNpcSet[nid]) {
-        delete world.penalties[nid];
-        if (world.interceptNpc && world.interceptNpc.npcId === nid) {
-          world.interceptNpc = null;
-        }
-      }
-    });
+  }
+
+  // A teammate still on the way turns back when their problem is fixed. An open dialog waits for the player.
+  function endFixedVisit(world, openProblems) {
+    var visit = world.interceptNpc;
+    if (isEra0(world) || !visit || visit.spoken || !visit.issueId) return; // Era 0 counts no problems as open
+    if (openProblems.some(function (problem) { return problem.id === visit.issueId; })) return;
+    world.interceptNpc = null;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
+  }
+
+  function settleFixedProblems(world, metrics) {
+    var openProblems = criticalIssues(metrics).concat(world.activeFaults || []);
+    clearResolvedPenalties(world, openProblems);
+    endFixedVisit(world, openProblems);
   }
 
   var evalCache = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -2102,7 +2133,8 @@
       }
     }
 
-    clearResolvedPenalties(world, res);
+    settleFixedProblems(world, res);
+    sendVisitorOnFloor(world);
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
     if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
@@ -2201,30 +2233,29 @@
       changed = true;
     }
 
-    var visitDue = !world.interceptNpc && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
+    // Nobody walks over while a dialog is open.
+    var visitDue = !world.interceptNpc && !world.proactiveDialog && world.simTimeSec - (world.lastGlobalInterceptAt || -999) >= VISIT_GAP_SEC;
     keepOpenPostponedVisits(world, activeKeys);
-    var openDialog = world.proactiveDialog;
-    // Nobody walks over about a problem while its dialog is still open.
-    var canVisitAbout = function (problemId) { return !openDialog || openDialog.issueId !== problemId; };
-    var returning = visitDue && world.postponedVisits.find(function (visit) { return canVisitAbout(visit.issueId); });
+    var returning = visitDue && world.postponedVisits[0];
     if (returning) {
       // Its trust loss and penalty, if any, were applied the first time.
       world.lastGlobalInterceptAt = world.simTimeSec;
       queueProactiveApproach(world, Object.assign({}, returning, { key: returning.issueId, force: true }), hooks);
       changed = true;
     }
-    var visitItems = tierItems.filter(function (item) { return canVisitAbout(item.id); });
-    var visitItem = visitDue && !returning ? pickLongestWaiting(world, visitItems, world.lastEscalationAt, VISIT_TIMING) : null;
+    var visitItem = visitDue && !returning ? pickLongestWaiting(world, tierItems, world.lastEscalationAt, VISIT_TIMING) : null;
     if (visitItem) {
       world.lastGlobalInterceptAt = world.simTimeSec;
       applyPenalty(world, visitItem.ownerNpc, visitItem);
       if (stateApi && typeof stateApi.adjustTrust === 'function') stateApi.adjustTrust(visitItem.ownerNpc, -3, 'urgent');
+      var visitorNpc = visitorFor(world.eraIdx, visitItem.ownerNpc);
+      var errand = visitorNpc === visitItem.ownerNpc ? 'to confront you' : 'for ' + visitItem.ownerNpc.toUpperCase();
       pushNotification(world, {
         severity: 'crit',
         from: 'INTERCEPT · ' + visitItem.ownerNpc.toUpperCase(),
         npcId: visitItem.ownerNpc,
-        station: 'npc:' + visitItem.ownerNpc,
-        text: visitItem.ownerNpc.toUpperCase() + ' is walking over to confront you about: ' + visitItem.title
+        station: 'npc:' + visitorNpc,
+        text: visitorNpc.toUpperCase() + ' is walking over ' + errand + ' about: ' + visitItem.title
       });
       queueProactiveApproach(world, {
         key: visitItem.id,
@@ -2244,7 +2275,7 @@
       if (!activeKeys[k]) delete world.issueTimers[k];
     });
 
-    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc) {
+    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc && !world.proactiveDialog) {
       if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
       if (!world.proactiveEraCleanNotified[world.eraIdx]) {
         var curEraObj = data.ERAS[world.eraIdx] || { num: world.eraIdx, leadNpc: 'maya' };
@@ -2312,7 +2343,7 @@
     var nextMetrics = evaluateWorld(world);
     world.metrics = nextMetrics;
     syncMissionStatuses(world);
-    clearResolvedPenalties(world, nextMetrics);
+    settleFixedProblems(world, nextMetrics);
 
     var caused = findCausedProblem(prevMetrics, nextMetrics, filePath);
     if (caused) {
@@ -3044,6 +3075,15 @@
     return valid;
   }
 
+  // Saves from before F34 can hold a delivered visit whose dialog is gone, which would never end.
+  function repairSavedVisits(world) {
+    var visit = world.interceptNpc;
+    if (!visit || typeof visit.npcId !== 'string' || (visit.spoken && !world.proactiveDialog)) world.interceptNpc = null;
+    [world.interceptNpc].concat(world.postponedVisits).forEach(function (saved) {
+      if (saved && typeof saved.ownerNpc !== 'string') delete saved.ownerNpc;
+    });
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
@@ -3142,6 +3182,7 @@
       if (visit.kind === 'celebrate' && !out.proactiveEraCleanNotified[out.eraIdx]) return;
       visit.eraIdx = out.eraIdx;
     });
+    repairSavedVisits(out);
     migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
@@ -3169,9 +3210,9 @@
     if (!world) return null;
     var beginner = !!(opts && opts.beginner);
     var bg = getBeginnerGuide(opts);
+    if (world.proactiveDialog) dismissProactiveDialog(world);
     world.started = true;
     world.activeStation = null;
-    world.proactiveDialog = null;
     if (beginner) {
       world.eraIdx = 0;
       world.beginnerSafeMode = true;
@@ -3198,11 +3239,11 @@
       if (opts && opts.snapshotCurrent) saveEraSnapshot(world);
       world.era0ReturnIdx = world.eraIdx;
     }
+    if (world.proactiveDialog) dismissProactiveDialog(world);
     var bg = getBeginnerGuide(opts);
     world.started = true;
     world.eraIdx = 0;
     world.activeStation = null;
-    world.proactiveDialog = null;
     world.playerPos = { x: 196, y: 470 };
     var bCount = bg && bg.getStage0Progress ? bg.getStage0Progress(world).builtCount : 0;
     if (bCount === 0 && !(world.stage0SeenBeats && world.stage0SeenBeats.arrival)) {

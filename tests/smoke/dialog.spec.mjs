@@ -435,3 +435,24 @@ for (const [width, height] of [[1280, 800], [1366, 768], [1920, 1080]]) {
     expect(await coversPlayer(game)).toBe(false);
   });
 }
+
+test('in Era 3 Devon walks over about a problem Elena owns, and dismissing it ends the visit', async ({ game }) => {
+  await startEra0(game);
+  await skipToEra1(game);
+  await expect(dialog(game)).toContainText('ERA 1');
+  await game.evaluate(() => {
+    const { State, WorldSim } = window.AIPE;
+    const { world } = State.get();
+    WorldSim.jumpToEra(world, 3);
+    world.eraArrivalBeat = null;
+    const file = 'platform/gpu/fleet.yaml';
+    const working = WorldSim.buildCanonicalStack(3).files[file];
+    WorldSim.applyConfigEdit(world, file, working, {});
+    WorldSim.applyConfigEdit(world, file, WorldSim.setKeyInFile(working, 'prompt_layout', 'timestamp-first'), {});
+  });
+  await expect(dialog(game)).toContainText('Devon', { timeout: 15_000 });
+  await expect(dialog(game)).toContainText("I'm here for Elena");
+  await dialog(game).getByRole('button', { name: 'I am On It' }).click();
+  await expect(dialog(game)).toBeHidden();
+  expect(await game.evaluate(() => window.AIPE.State.get().world.interceptNpc)).toBeNull();
+});

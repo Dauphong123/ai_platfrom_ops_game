@@ -6548,6 +6548,10 @@ runF31Checks({ check, WorldSim, State });
 const { runF33Checks } = await import('./f33-right-alerts.mjs');
 runF33Checks({ check, WorldSim, WorldNpcs, State, bootAppVm, ROOT, scriptMatches });
 
+// F34: every teammate visit reaches the player or ends
+const { runF34Checks } = await import('./f34-stuck-visits.mjs');
+runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
