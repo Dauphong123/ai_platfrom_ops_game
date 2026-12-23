@@ -3778,10 +3778,10 @@
       "id": "F35",
       "title": "Safe Era changes",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-23",
       "description": "Changing Era never loses the player's place, a teammate's penalty or the ready-to-ship message.",
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "F34"
       ],
@@ -3793,7 +3793,7 @@
         "Ship an Era, paused or not: its ready visit and dialog are gone; other dialogs stay",
         "node tests/verify.mjs and tests/smoke pass"
       ],
-      "notes": "From the F34 findings. Reproduced 2026-12-23 on main: (1) Start From Bare Concrete in Era 4, then leaving Era 0, leads to Era 1; so does Step Onto Live Floor during an Era 0 trip. (2) A trip to Era 0 clears penalties whose problems are still open. (3) Jumping or rewinding with an Era-ready visit on the way loses it for good. (4) Shipping while paused leaves the old Era's ready visit on the way in the next Era. Problem timers and postponed visits survive an Era 0 trip. Grilled 2026-12-23 (all recommendations accepted): Q1 Start From Bare Concrete during a career works like the Phone's trip to Era 0: the Era is saved on the Timeline and the player returns to it; New Game is how to start over. Q2 Step Onto Live Floor during an Era 0 trip returns to the Era left; from Era 1 or later it keeps the Era; with no career it starts Era 1. Q3 a penalty stays during Era 0 without effect, and clears on return if its problem was fixed. Q4 an Era-ready visit still on the way at a jump or rewind is raised again when that Era is active and ready; an open dialog counts as seen. Q5 shipping an Era cancels its ready visit and closes its dialog at once, paused or not; other dialogs stay open. Q6 existing saves are left as they are. No new dependency.",
+      "notes": "From the F34 findings. Reproduced 2026-12-23 on main: (1) Start From Bare Concrete in Era 4, then leaving Era 0, leads to Era 1; so does Step Onto Live Floor during an Era 0 trip. (2) A trip to Era 0 clears penalties whose problems are still open. (3) Jumping or rewinding with an Era-ready visit on the way loses it for good. (4) Shipping while paused leaves the old Era's ready visit on the way in the next Era. Problem timers and postponed visits survive an Era 0 trip. Grilled 2026-12-23 (all recommendations accepted): Q1 Start From Bare Concrete during a career works like the Phone's trip to Era 0: the Era is saved on the Timeline and the player returns to it; New Game is how to start over. Q2 Step Onto Live Floor during an Era 0 trip returns to the Era left; from Era 1 or later it keeps the Era; with no career it starts Era 1. Q3 a penalty stays during Era 0 without effect, and clears on return if its problem was fixed. Q4 an Era-ready visit still on the way at a jump or rewind is raised again when that Era is active and ready; an open dialog counts as seen. Q5 shipping an Era cancels its ready visit and closes its dialog at once, paused or not; other dialogs stay open. Q6 existing saves are left as they are. No new dependency. Decided during review: leaving Era 0 by a jump or rewind ends beginner safe mode, as finishing or skipping it does; a ready visit cancelled by shipping is not raised again; Start From Bare Concrete does not replay Maya's arrival scene once seen; a teammate's chat still shows their penalty in Era 0.",
       "stepStatus": [
         {
           "n": 1,
@@ -3802,7 +3802,8 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f35-era-changes.mjs: step 1 (5 checks)"
-          ]
+          ],
+          "commit": "b720d06"
         },
         {
           "n": 2,
@@ -3811,7 +3812,8 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f35-era-changes.mjs: step 2 (2 checks)"
-          ]
+          ],
+          "commit": "eec1a19"
         },
         {
           "n": 3,
@@ -3820,7 +3822,8 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f35-era-changes.mjs: step 3 (3 checks)"
-          ]
+          ],
+          "commit": "7be58d9"
         },
         {
           "n": 4,
@@ -3829,15 +3832,42 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f35-era-changes.mjs: step 4 (5 checks)"
-          ]
+          ],
+          "commit": "77141a9"
         },
         {
           "n": 5,
           "title": "Fix the review findings",
-          "status": "in_progress"
+          "status": "done",
+          "commit": "a7be810",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f35-era-changes.mjs: step 5 (2 checks)"
+          ]
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ]
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/world-sim.js (switchBranch)",
+          "what": "Rewinding with an Era-ready visit on the way, then switching back to the first Timeline Branch, loses that visit: it is cleared but stays marked as told.",
+          "pattern": "era-ready-lost"
+        },
+        {
+          "where": "js/world-sim.js (shipEra)",
+          "what": "A direct shipEra call during an Era 0 trip succeeds and lands in Era 1. No button in Era 0 does this.",
+          "pattern": "era-lost"
+        }
+      ],
       "contract": [
         {
           "criterion": "After an Era 0 trip, from the Phone or Help & Wiki, the player returns to the Era they left; new careers start as before",
@@ -3854,8 +3884,36 @@
         {
           "criterion": "Shipping cancels that Era's ready visit and dialog at once; other dialogs stay",
           "check": "tests/f35-era-changes.mjs: step 4"
+        },
+        {
+          "criterion": "No ready visit comes after the ending, and alerts work after a jump or rewind out of Era 0",
+          "check": "tests/f35-era-changes.mjs: step 5"
         }
-      ]
+      ],
+      "completed": "2026-12-23",
+      "commit": "a7be810",
+      "files": [
+        "js/world-sim.js",
+        "js/views/world.js",
+        "README.md",
+        "tests/f35-era-changes.mjs",
+        "tests/verify.mjs",
+        "tests/smoke/game.spec.mjs"
+      ],
+      "tests": [
+        "tests/f35-era-changes.mjs (17 checks)",
+        "tests/smoke/game.spec.mjs: Help & Wiki can start an Era 0 trip"
+      ],
+      "verification": {
+        "escalation": "full",
+        "selected": [
+          "node tests/verify.mjs (329 checks)",
+          "tests/smoke (115 tests)"
+        ],
+        "why_sufficient": "world-sim.js runs in every Era, so both suites ran in full on the final code. The new behavior checks failed before their code was written.",
+        "result": "329 passed; 115 passed",
+        "verifier": "PASS after 2 rounds. Round 1 found a ready visit after the ending and silent alerts in Era 1 after leaving Era 0 by a jump or rewind; both fixed test-first."
+      }
     }
   ]
 }
