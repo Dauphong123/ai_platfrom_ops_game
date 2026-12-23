@@ -3648,17 +3648,22 @@
           "completed": "2026-12-23",
           "tests": [
             "tests/f34-stuck-visits.mjs: step 2 (3 checks)"
-          ]
+          ],
+          "commit": "b79a7b1"
         },
         {
           "n": 3,
           "title": "A fix ends the visit about that problem",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-23",
+          "tests": [
+            "tests/f34-stuck-visits.mjs: step 3 (6 checks)"
+          ]
         },
         {
           "n": 4,
           "title": "Repair stuck visits on load",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 5,

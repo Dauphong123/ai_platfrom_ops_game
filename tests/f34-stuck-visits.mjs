@@ -6,6 +6,12 @@ const VISIT_GAP_SEC = 60;
 const FIRST_VISIT_SEC = 95;
 const FLEET = 'platform/gpu/fleet.yaml';
 const MAX_ALERT_LENGTH = 260;
+// What the working Era 1 stack still lacks to be ready to ship.
+const READY_DOCKERFILE = {
+  BASE_IMAGE: `python:3.12-slim@sha256:${'4c7f1a2e9b3d58f0'.repeat(4)}`,
+  RUN_USER: '10001',
+  SSE_KEEPALIVE_SEC: '15'
+};
 
 export function runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State }) {
   // An Era with a fully working stack. A tick is at most 0.1 s, so simSpeed 10 makes it 1 s.
@@ -180,5 +186,95 @@ export function runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State }) 
     visitEra0(world, 5);
     assert.deepEqual([world.interceptNpc.issueId, world.interceptNpc.spoken], ['e1-vm', false]);
     assert.deepEqual(world.postponedVisits, [], 'The old visit was dismissed');
+  });
+
+  check('F34 step 3: fixing a problem cancels its visit, whatever kind it is', () => {
+    const regression = worldWithRegression();
+    const normal = healthyWorld(1);
+    setQuietly(normal, 'Makefile', 'REBUILD_CMD', 'manual');
+    tick(normal, FIRST_VISIT_SEC);
+    for (const world of [regression, normal]) {
+      const { kind } = world.interceptNpc;
+      edit(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+      assert.equal(world.interceptNpc, null, `${kind} visit`);
+    }
+
+    const faulty = healthyWorld(3);
+    faulty.topology.gpu2Cordoned = false;
+    tick(faulty, 121);
+    assert.deepEqual([faulty.interceptNpc.kind, faulty.interceptNpc.issueId], ['fault', 'fault-xid79']);
+    faulty.topology.gpu2Cordoned = true;
+    const visits = names(run(faulty, 2));
+    assert.ok(!visits.some((visit) => visit.startsWith('fault')) && faulty.interceptNpc?.issueId !== 'fault-xid79', 'fault visit');
+  });
+
+  check('F34 step 3: the visit is cancelled even if that teammate has another open problem', () => {
+    const world = healthyWorld(1);
+    setQuietly(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    setQuietly(world, 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'shell');
+    const mayas = WorldSim.evaluateWorld(world).issues.filter(({ severity, ownerNpc }) => severity === 'crit' && ownerNpc === 'maya');
+    assert.ok(mayas.length > 1, 'Maya has two problems');
+    tick(world, FIRST_VISIT_SEC);
+    assert.equal(world.interceptNpc.issueId, 'e1-make');
+    edit(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+    assert.equal(world.interceptNpc, null);
+    assert.ok(world.penalties.maya, 'Her penalty stays while she has an open problem');
+  });
+
+  check('F34 step 3: a visit about an open problem is not cancelled when another one is fixed', () => {
+    const world = healthyWorld(1);
+    setQuietly(world, 'Makefile', 'CLOUD_VM', 'none');
+    edit(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    edit(world, 'Makefile', 'CLOUD_VM', 'full-vm');
+    tick(world, 5);
+    assert.equal(world.interceptNpc.issueId, 'e1-make');
+  });
+
+  check('F34 step 3: after a fix ends a visit, the next normal one waits the full gap', () => {
+    const world = healthyWorld(1);
+    setQuietly(world, 'Makefile', 'REBUILD_CMD', 'manual');
+    setQuietly(world, 'Makefile', 'CLOUD_VM', 'none');
+    tick(world, 2 * FIRST_VISIT_SEC); // Maya never gets to the player
+    const { issueId } = world.interceptNpc;
+    assert.equal(issueId, 'e1-make');
+    const fixedAt = Math.round(world.simTimeSec);
+    edit(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+    const [next] = run(world, VISIT_GAP_SEC + 2);
+    assert.equal(next.visit, 'error:e1-vm');
+    assert.ok(next.at - fixedAt >= VISIT_GAP_SEC, `${next.at - fixedAt} s after the fix`);
+  });
+
+  check('F34 step 3: a breaking edit and an Era-ready visit do not wait for the gap', () => {
+    const world = worldWithRegression();
+    edit(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+    edit(world, 'Makefile', 'CLOUD_VM', 'none');
+    assert.equal(world.interceptNpc.issueId, 'e1-vm');
+
+    const ready = healthyWorld(1);
+    setQuietly(ready, 'Makefile', 'BILLING_ALERT_EUR', '50');
+    for (const [key, value] of Object.entries(READY_DOCKERFILE)) setQuietly(ready, 'apps/proxy/Dockerfile', key, value);
+    ready.metrics = WorldSim.evaluateWorld(ready);
+    assert.deepEqual(ready.metrics.issues.map(({ id }) => id), [], 'Era 1 is ready to ship');
+    edit(ready, 'Makefile', 'REBUILD_CMD', 'manual');
+    edit(ready, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+    assert.deepEqual(names(run(ready, 2)), ['celebrate:']);
+  });
+
+  check('F34 step 3: a fix leaves an open dialog until the player dismisses it', () => {
+    for (const makeWorld of [worldWithRegression, () => {
+      const world = healthyWorld(1);
+      setQuietly(world, 'Makefile', 'REBUILD_CMD', 'manual');
+      tick(world, FIRST_VISIT_SEC);
+      return world;
+    }]) {
+      const world = makeWorld();
+      const opened = arrive(world);
+      setQuietly(world, 'Makefile', 'CLOUD_VM', 'none');
+      edit(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
+      assert.deepEqual(run(world, 3 * FIRST_VISIT_SEC), [], 'Nobody comes to replace the dialog');
+      assert.equal(world.proactiveDialog, opened);
+      WorldSim.dismissProactiveDialog(world);
+      assert.ok(names(run(world, VISIT_GAP_SEC + 1)).includes('error:e1-vm'), 'Visits go on afterwards');
+    }
   });
 }

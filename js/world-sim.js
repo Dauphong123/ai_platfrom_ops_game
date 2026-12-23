@@ -1963,24 +1963,28 @@
     };
   }
 
-  function clearResolvedPenalties(world, evalRes) {
+  function clearResolvedPenalties(world, openProblems) {
     if (!world.penalties) return;
-    var issueNpcSet = {};
-    evalRes.issues.forEach(function (i) {
-      if (i.severity === 'crit') issueNpcSet[i.ownerNpc] = true;
+    var hasOpenProblem = {};
+    openProblems.forEach(function (problem) { hasOpenProblem[problem.ownerNpc] = true; });
+    Object.keys(world.penalties).forEach(function (npcId) {
+      if (!hasOpenProblem[npcId]) delete world.penalties[npcId];
     });
-    (world.activeFaults || []).forEach(function (f) {
-      issueNpcSet[f.ownerNpc] = true;
-    });
-    Object.keys(world.penalties).forEach(function (nid) {
-      if (!issueNpcSet[nid]) {
-        delete world.penalties[nid];
-        // Era 0 counts no problems as open, so it does not say whether this one was fixed.
-        if (!isEra0(world) && world.interceptNpc && visitOwner(world.interceptNpc) === nid) {
-          world.interceptNpc = null;
-        }
-      }
-    });
+  }
+
+  // A teammate still on the way turns back when their problem is fixed. An open dialog waits for the player.
+  function endFixedVisit(world, openProblems) {
+    var visit = world.interceptNpc;
+    if (isEra0(world) || !visit || visit.spoken || !visit.issueId) return; // Era 0 counts no problems as open
+    if (openProblems.some(function (problem) { return problem.id === visit.issueId; })) return;
+    world.interceptNpc = null;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
+  }
+
+  function settleFixedProblems(world, metrics) {
+    var openProblems = criticalIssues(metrics).concat(world.activeFaults || []);
+    clearResolvedPenalties(world, openProblems);
+    endFixedVisit(world, openProblems);
   }
 
   var evalCache = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -2115,7 +2119,7 @@
       }
     }
 
-    clearResolvedPenalties(world, res);
+    settleFixedProblems(world, res);
 
     // Beginner Orientation Safe Mode pauses Era-1 escalations & error budget burn until finished
     if (isEra0(world) || (world.beginnerSafeMode && world.eraIdx === 1 && !world.bootcampDone)) {
@@ -2327,7 +2331,7 @@
     var nextMetrics = evaluateWorld(world);
     world.metrics = nextMetrics;
     syncMissionStatuses(world);
-    clearResolvedPenalties(world, nextMetrics);
+    settleFixedProblems(world, nextMetrics);
 
     var caused = findCausedProblem(prevMetrics, nextMetrics, filePath);
     if (caused) {
