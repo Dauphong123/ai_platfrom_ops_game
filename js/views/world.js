@@ -1580,9 +1580,10 @@
     copy.classList.toggle('has-more', hiddenBelow > 1);
   }
 
-  // In a small window the open Era banner covers the top of the Floor.
+  // In a small window the open Era banner covers the top of the Floor. In a larger one it is above it.
   function openBanner() {
-    return isBriefMinimized() ? null : byId('world-brief-host').firstElementChild;
+    if (isBriefMinimized() || !windowMatches(SMALL_WINDOW)) return null;
+    return byId('world-brief-host').firstElementChild;
   }
 
   // A dialog at the bottom of the Floor or below it can be under a long banner, so the banner ends above

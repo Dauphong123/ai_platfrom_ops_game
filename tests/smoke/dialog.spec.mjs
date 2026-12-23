@@ -415,3 +415,23 @@ test('the Era banner gets its room back when a Station opens', async ({ game }) 
   });
   await expect.poll(height).toBeGreaterThan(besideDialog + 20);
 });
+
+for (const [width, height] of [[1280, 800], [1366, 768], [1920, 1080]]) {
+  test(`opening the checklist leaves the dialog on the Floor in a desktop window, ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await game.evaluate(() => {
+      window.AIPE.State.get().world.proactiveDialog = { npcId: 'maya', speakerName: 'Maya Lin', text: 'The gateway is dropping requests. '.repeat(3) };
+      window.AIPE.WorldView.renderStage0StoryBeat();
+    });
+    await movePlayerTo(game, 296, 470);
+    await expect.poll(() => side(game)).toBe('top');
+    await game.locator('#world-brief-host').getByRole('button', { name: /Steps Checklist/ }).click();
+    await game.waitForTimeout(200); // about 12 frames in which it must not move away
+    const { dialog: d, floor: f } = await layout(game);
+    expect(d.top - f.top, 'at its usual place at the top').toBeLessThanOrEqual(20);
+    expect(d.bottom).toBeLessThan(f.bottom);
+    expect(await coversPlayer(game)).toBe(false);
+  });
+}
