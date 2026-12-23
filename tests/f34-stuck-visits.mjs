@@ -277,4 +277,56 @@ export function runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State }) 
       assert.ok(names(run(world, VISIT_GAP_SEC + 1)).includes('error:e1-vm'), 'Visits go on afterwards');
     }
   });
+
+  const reload = (world, changes = {}) => WorldSim.hydrateWorld({ ...JSON.parse(JSON.stringify(world)), ...changes });
+
+  check('F34 step 4: a save whose visit was delivered but has no open dialog gets visits again', () => {
+    const world = worldWithRegression();
+    world.bootcampDone = true;
+    world.interceptNpc.spoken = true; // as a trip to Era 0 left it before F34
+    const reloaded = reload(world);
+    assert.equal(reloaded.interceptNpc, null);
+    assert.ok(names(run(reloaded, 2 * FIRST_VISIT_SEC)).includes('error:e1-make'));
+
+    const inEra0 = reload(world, { eraIdx: 0, era0ReturnIdx: 1 });
+    WorldSim.graduateEra0(inEra0, {});
+    assert.ok(names(run(inEra0, 2 * FIRST_VISIT_SEC)).includes('error:e1-make'), 'Also when saved in Era 0');
+  });
+
+  check('F34 step 4: in a save where an absent teammate is on the way, the Era\'s lead comes instead', () => {
+    const world = healthyWorld(3);
+    world.bootcampDone = true;
+    breakElenasProblem(world);
+    const { ownerNpc, ...visitBeforeF34 } = { ...world.interceptNpc, npcId: 'elena' };
+    assert.equal(ownerNpc, 'elena');
+    const stuck = { interceptNpc: visitBeforeF34 };
+    const inEra0 = reload(world, { ...stuck, eraIdx: 0, era0ReturnIdx: 3 });
+    WorldSim.graduateEra0(inEra0, {});
+    for (const reloaded of [reload(world, stuck), inEra0]) {
+      assert.deepEqual([reloaded.interceptNpc.npcId, reloaded.interceptNpc.issueId], ['devon', 'e2-vllm']);
+      assert.match(arrive(reloaded).text, /^I'm here for Elena\. /);
+    }
+  });
+
+  check('F34 step 4: a replaced visit of an absent teammate in an old save comes back with the lead', () => {
+    const world = healthyWorld(3);
+    breakElenasProblem(world);
+    const { ownerNpc, ...visitBeforeF34 } = { ...world.interceptNpc, npcId: 'elena' };
+    const reloaded = reload(world, { interceptNpc: null, postponedVisits: [visitBeforeF34], lastGlobalInterceptAt: -999 });
+    tick(reloaded, 1);
+    assert.deepEqual([reloaded.interceptNpc.npcId, reloaded.interceptNpc.ownerNpc], ['devon', 'elena']);
+  });
+
+  check('F34 step 4: a damaged visit is dropped, and healthy ones are unchanged', () => {
+    const world = worldWithRegression();
+    for (const interceptNpc of [{}, { npcId: 5, issueId: 'e1-make' }, 'x', []]) {
+      assert.equal(reload(world, { interceptNpc }).interceptNpc, null, JSON.stringify(interceptNpc));
+    }
+    const onTheWay = JSON.parse(JSON.stringify(world));
+    assert.deepEqual(reload(world).interceptNpc, onTheWay.interceptNpc);
+    arrive(world);
+    const talking = JSON.parse(JSON.stringify(world));
+    const reloaded = reload(world);
+    assert.deepEqual([reloaded.interceptNpc, reloaded.proactiveDialog], [talking.interceptNpc, talking.proactiveDialog]);
+  });
 }

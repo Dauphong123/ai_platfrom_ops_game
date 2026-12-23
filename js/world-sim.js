@@ -3063,6 +3063,16 @@
     return valid;
   }
 
+  // Saves from before F34 can hold a visit that never ends: one whose dialog is gone, or a teammate who is not on the Floor.
+  function repairSavedVisit(world) {
+    var visit = world.interceptNpc;
+    if (!visit || typeof visit.npcId !== 'string') return null;
+    if (visit.spoken) return world.proactiveDialog ? visit : null;
+    var floorEraIdx = isEra0(world) ? Math.max(1, parseInt(world.era0ReturnIdx, 10) || 1) : world.eraIdx;
+    var visitorNpc = visitorFor(floorEraIdx, visitOwner(visit));
+    return visitorNpc === visit.npcId ? visit : Object.assign({}, visit, { npcId: visitorNpc, ownerNpc: visitOwner(visit) });
+  }
+
   function hydrateWorld(rawWorld, hooks) {
     var def = createDefaultWorld();
     if (!rawWorld || typeof rawWorld !== 'object') return def;
@@ -3161,6 +3171,7 @@
       if (visit.kind === 'celebrate' && !out.proactiveEraCleanNotified[out.eraIdx]) return;
       visit.eraIdx = out.eraIdx;
     });
+    out.interceptNpc = repairSavedVisit(out);
     migrateLegacyContainerSettings(out, 0);
     out.s0Files = Object.assign({}, def.s0Files || {}, rawWorld.s0Files || {});
     out.s0ToolState = Object.assign({}, def.s0ToolState || {}, rawWorld.s0ToolState || {});
