@@ -244,6 +244,79 @@ export function runF33Checks({ check, WorldSim, WorldNpcs, State, bootAppVm, ROO
     assert.deepEqual(run(world, 30), []);
   });
 
+  check('F33 step 2: a dismissed visit stays dismissed when the new teammate\'s visit ended first', () => {
+    const world = worldWithMakefile({ REBUILD_CMD: 'manual' });
+    tick(world, FIRST_VISIT_SEC);
+    arrive(world);
+    editMakefile(world, { CLOUD_VM: 'none' });
+    WorldSim.setActiveStation(world, `npc:${world.interceptNpc.npcId}`); // the player opens the new teammate's chat first
+    WorldSim.dismissProactiveDialog(world);
+    assert.deepEqual(run(world, VISIT_GAP_SEC + 1), []);
+
+    const ready = readyWorld();
+    arrive(ready);
+    editMakefile(ready, { CLOUD_VM: 'none' });
+    WorldSim.setActiveStation(ready, `npc:${ready.interceptNpc.npcId}`);
+    WorldSim.dismissProactiveDialog(ready);
+    editMakefile(ready, { CLOUD_VM: 'full-vm' });
+    assert.deepEqual(run(ready, 30), [], 'Nor does an Era-ready visit');
+  });
+
+  check('F33 step 2: a visit under way in a save from before F33 comes back too', () => {
+    const reloadOldSave = (world) => {
+      const saved = JSON.parse(JSON.stringify(world));
+      delete saved.interceptNpc.eraIdx;
+      delete saved.postponedVisits;
+      return WorldSim.hydrateWorld(saved);
+    };
+    const original = worldWithMakefile({ REBUILD_CMD: 'manual' });
+    tick(original, FIRST_VISIT_SEC);
+    const world = reloadOldSave(original);
+    editMakefile(world, { CLOUD_VM: 'none' });
+    meetTeammate(world);
+    assert.deepEqual(run(world, VISIT_GAP_SEC + 1).map(({ visit }) => visit), ['error:e1-make']);
+
+    const ready = reloadOldSave(readyWorld());
+    editMakefile(ready, { CLOUD_VM: 'none' });
+    meetTeammate(ready);
+    editMakefile(ready, { CLOUD_VM: 'full-vm' });
+    assert.deepEqual(run(ready, 30).map(({ visit }) => visit), ['celebrate:']);
+  });
+
+  check('F33 step 2: no visit starts about the problem whose dialog is still open', () => {
+    for (const secondsAway of [VISIT_GAP_SEC + 1, 3 * FIRST_VISIT_SEC]) {
+      const world = worldWithMakefile({ REBUILD_CMD: 'manual' });
+      tick(world, FIRST_VISIT_SEC);
+      arrive(world);
+      editMakefile(world, { CLOUD_VM: 'none' });
+      WorldSim.setActiveStation(world, `npc:${world.interceptNpc.npcId}`);
+      const visits = [];
+      for (let second = 0; second < secondsAway; second += 1) {
+        tick(world, 1, { onIntercept: ({ issueId }) => visits.push(issueId) });
+        world.interceptNpc = null;
+      }
+      assert.ok(!visits.includes('e1-make'), `Not in ${secondsAway} s with the dialog open`);
+      WorldSim.dismissProactiveDialog(world);
+      assert.deepEqual(world.postponedVisits, []);
+      assert.ok(run(world, 3 * FIRST_VISIT_SEC).some(({ visit }) => visit === 'error:e1-make'), 'Its normal turns go on afterwards');
+    }
+  });
+
+  check('F33 step 2: an old Era-ready dialog in a save from before F33 does not use up the next Era\'s visit', () => {
+    const world = readyWorld();
+    arrive(world);
+    const saved = JSON.parse(JSON.stringify(world));
+    delete saved.interceptNpc.eraIdx;
+    delete saved.proactiveDialog.eraIdx;
+    saved.eraIdx = 2; // shipped with the dialog still open
+    const shipped = WorldSim.hydrateWorld(saved);
+    WorldSim.dismissProactiveDialog(shipped);
+    assert.ok(!shipped.proactiveEraCleanNotified[2]);
+    const sameEra = WorldSim.hydrateWorld({ ...saved, eraIdx: 1 });
+    WorldSim.dismissProactiveDialog(sameEra);
+    assert.ok(sameEra.proactiveEraCleanNotified[1]);
+  });
+
   check('F33 step 2: replaced visits survive a reload, and damaged ones are dropped', () => {
     const world = worldWithReplacedVisit();
     meetTeammate(world);
