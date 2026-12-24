@@ -4704,6 +4704,74 @@
         "result": "337 passed; 272 passed, then 27 passed",
         "verifier": "PASS in round 1. It noted that a quoted number followed by a comment was refused; fixed test-first in 52e0970."
       }
+    },
+    {
+      "id": "F41",
+      "title": "Steady Floor clicks",
+      "category": "ui",
+      "status": "open",
+      "created": "2026-12-24",
+      "description": "A click on a Floor button still counts when an alert, lockdown or teammate visit arrives during the click.",
+      "passes": false,
+      "notes": "From the F39 finding with the pattern redraw-swallows-click. In js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat), a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button. F39 already makes Station window and Phone redraws wait until a press is over. Not reproduced again or grilled yet: do both before planning.",
+      "steps": [
+        "A press on an Era banner, Missions or story dialog button counts when an update arrives before the release",
+        "Finish: browser tests, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F39"
+      ]
+    },
+    {
+      "id": "F42",
+      "title": "Message for unreadable numbers",
+      "category": "ui",
+      "status": "open",
+      "created": "2026-12-24",
+      "description": "Text that is not a number in a Rack or Desk number box gives a message, like a number outside the limits does.",
+      "passes": false,
+      "notes": "From the F40 finding with the pattern number-not-validated. In js/views/world-stations.js (world-topo-num) and js/views/world-terminal.js (world-file-edit), text such as 1e or --4 goes back to the old number without a message, because the browser reports an empty box. A box the player really emptied also keeps the old number without a message (F39 Q1). Not reproduced again or grilled yet: do both before planning.",
+      "steps": [
+        "Unreadable text restores the old number and shows a toast",
+        "Finish: browser tests, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F40"
+      ]
+    },
+    {
+      "id": "F43",
+      "title": "Unknown setting names",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-24",
+      "description": "set and echo no longer report success for a setting name in the wrong case.",
+      "passes": false,
+      "notes": "From the F40 finding with the pattern set-unknown-key. In js/world-shell.js (set, echo), a name in the wrong case, such as CPU_LIMIT_CORES, is written as a new unused line and prints Working Tree updated. To decide: refuse the name or correct its case, and what happens to names that are unknown in any case. Not reproduced again or grilled yet: do both before planning.",
+      "steps": [
+        "set and echo handle a setting name in the wrong case as agreed in the grilling",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F40"
+      ]
+    },
+    {
+      "id": "F44",
+      "title": "Faster dialog test",
+      "category": "tooling",
+      "status": "open",
+      "created": "2026-12-24",
+      "description": "The slow teammate alert browser test finishes well inside its time limit and still checks every alert.",
+      "passes": false,
+      "notes": "From the F39 finding with the pattern flaky-test. In tests/smoke/dialog.spec.mjs, the test for every teammate alert at 1366 x 768 takes about 11 s of its 20 s limit with 4 workers and timed out once with 7. Measure the time first and set a target. Keep every alert covered. Not reproduced again or grilled yet: do both before planning.",
+      "steps": [
+        "Measure the test, then make it faster or split it without dropping an alert",
+        "Finish: full browser suite, independent review"
+      ],
+      "dependsOn": [
+        "F39"
+      ]
     }
   ]
 }
