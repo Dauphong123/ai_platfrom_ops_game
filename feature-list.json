@@ -4709,11 +4709,11 @@
       "id": "F41",
       "title": "Steady Floor clicks",
       "category": "ui",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-24",
       "description": "A click on a Floor button still counts when an alert, lockdown or teammate visit arrives during the click.",
-      "passes": false,
-      "notes": "From the F39 finding with the pattern redraw-swallows-click. In js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat), a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button. F39 already makes Station window and Phone redraws wait until a press is over. Reproduced 2026-12-24 on 240b233 in Chromium at 1280x800 with the mouse held: a lockdown replaces the Era banner's buttons and makes the banner about 60 px taller, which moves the Missions and story dialog buttons away from the pointer; a teammate visit replaces the Missions and story dialog buttons. An alert lost no click, but the check did not confirm that it fired. Grilled 2026-12-24 (all recommendations accepted): Q1 while a mouse button or finger is down anywhere on the page, the Era banner, Missions and story dialog all wait to be drawn until the click is done. Q2 the game, sounds, toasts and top bar do not wait, and a long press has no time limit, as in F39. Q3 a click does what its button said when it was pressed: Next on an Era arrival story turns the page and a visit that came meanwhile shows after it. Q4 the exception is a visit that was withdrawn meanwhile: the click only closes the dialog. Q5 tested by mouse and finger at 1280x800 and 390x844 with real lockdowns, alerts and visits; the dialog changing sides while the player walks is out of scope (log it if seen). No new dependency, save change or ADR. Plan approved 2026-12-24 with one addition: when a more urgent visit replaces the one on the screen during a press, the click acts on the visit that was shown and the new one stays open.",
+      "passes": true,
+      "notes": "From the F39 finding with the pattern redraw-swallows-click. In js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat), a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button. F39 already makes Station window and Phone redraws wait until a press is over. Reproduced 2026-12-24 on 240b233 in Chromium at 1280x800 with the mouse held: a lockdown replaces the Era banner's buttons and makes the banner about 60 px taller, which moves the Missions and story dialog buttons away from the pointer; a teammate visit replaces the Missions and story dialog buttons. An alert lost no click, but the check did not confirm that it fired. Grilled 2026-12-24 (all recommendations accepted): Q1 while a mouse button or finger is down anywhere on the page, the Era banner, Missions and story dialog all wait to be drawn until the click is done. Q2 the game, sounds, toasts and top bar do not wait, and a long press has no time limit, as in F39. Q3 a click does what its button said when it was pressed: Next on an Era arrival story turns the page and a visit that came meanwhile shows after it. Q4 the exception is a visit that was withdrawn meanwhile: the click only closes the dialog. Q5 tested by mouse and finger at 1280x800 and 390x844 with real lockdowns, alerts and visits; the dialog changing sides while the player walks is out of scope (log it if seen). No new dependency, save change or ADR. Plan approved 2026-12-24 with one addition: when a more urgent visit replaces the one on the screen during a press, the click acts on the visit that was shown and the new one stays open. Decided during the build and review: an alert never lost a click, also before F41, and the tests keep it so. Escape during a press closes what is on the screen, not a visit that is waiting to be shown.",
       "steps": [
         "Floor redraws wait for the click: the Era banner, Missions and story dialog are drawn after a press is over",
         "Visit buttons act on the visit that was shown",
@@ -4759,12 +4759,28 @@
             ],
             "why_sufficient": "The change is the three visit buttons and the function that ends a visit; verify.mjs covers that function for F33 to F35. The 3 replaced tests and the test for a teammate on the way were seen failing first. The other 3 withdrawn tests already passed after step 1; without the check for a withdrawn visit 2 of them fail, and the third button only closes the dialog in any case.",
             "result": "all passed"
-          }
+          },
+          "commit": "d2cfc7d"
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "commit": "19c4845",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: the Floor redraws and the keys on the Floor changed",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "tests/smoke (323)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code. Every fix has a test that was seen failing before it, and the Missions wait has a test that fails without it.",
+            "result": "337 passed; 323 passed"
+          }
         }
       ],
       "contract": [
@@ -4795,6 +4811,37 @@
         {
           "criterion": "A7 F37 to F40 behavior is unchanged",
           "check": "node tests/verify.mjs and tests/smoke in full"
+        }
+      ],
+      "completed": "2026-12-24",
+      "commit": "19c4845",
+      "files": [
+        "js/views/world.js",
+        "js/world-sim.js",
+        "README.md",
+        "tests/verify.mjs",
+        "tests/smoke/game-page.mjs",
+        "tests/smoke/steady-window.spec.mjs",
+        "tests/smoke/steady-floor.spec.mjs"
+      ],
+      "tests": [
+        "tests/smoke/steady-floor.spec.mjs (51 tests)"
+      ],
+      "verification": {
+        "escalation": "full: the Floor redraws and the keys on the Floor changed",
+        "selected": [
+          "node tests/verify.mjs (337)",
+          "tests/smoke (323)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code. Every fix has a test that was seen failing before it, and the Missions wait has a test that fails without it.",
+        "result": "337 passed; 323 passed",
+        "verifier": "PASS in round 1. It noted that Escape during a press closed a visit that was not on the screen yet, and that no test protected the Missions wait; both fixed with tests in 19c4845. That last fix had no second review."
+      },
+      "findings": [
+        {
+          "where": "tests/smoke/keep-typing.spec.mjs:330 (title screen: the AI on/off button and a test result keep the text, cursor and focus)",
+          "what": "Fails now and then because the cursor is at the end instead of at 2 to 5: 2 of 15 runs on this branch and 2 of 15 on main. Probably the test result can arrive before the test has placed the cursor; not confirmed.",
+          "pattern": "flaky-test"
         }
       ]
     },
