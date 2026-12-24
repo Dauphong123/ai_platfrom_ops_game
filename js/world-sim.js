@@ -1732,7 +1732,7 @@
     }
 
     // Penalty impacts from physical NPC interceptions
-    var penCount = Object.keys(world.penalties || {}).length;
+    var penCount = isEra0(world) ? 0 : Object.keys(world.penalties || {}).length;
     if (penCount > 0) {
       m.ttftMs += penCount * 90;
     }
@@ -1989,13 +1989,14 @@
   // A teammate still on the way turns back when their problem is fixed. An open dialog waits for the player.
   function endFixedVisit(world, openProblems) {
     var visit = world.interceptNpc;
-    if (isEra0(world) || !visit || visit.spoken || !visit.issueId) return; // Era 0 counts no problems as open
+    if (!visit || visit.spoken || !visit.issueId) return;
     if (openProblems.some(function (problem) { return problem.id === visit.issueId; })) return;
     world.interceptNpc = null;
     world.lastGlobalInterceptAt = world.simTimeSec || 0;
   }
 
   function settleFixedProblems(world, metrics) {
+    if (isEra0(world)) return; // Era 0 counts no problems as open, so nothing there shows that one was fixed
     var openProblems = criticalIssues(metrics).concat(world.activeFaults || []);
     clearResolvedPenalties(world, openProblems);
     endFixedVisit(world, openProblems);
@@ -2275,7 +2276,7 @@
       if (!activeKeys[k]) delete world.issueTimers[k];
     });
 
-    if (res.eraReadyClean && !isEra0(world) && !world.interceptNpc && !world.proactiveDialog) {
+    if (res.eraReadyClean && !isEra0(world) && !world.endingId && !world.interceptNpc && !world.proactiveDialog) {
       if (!world.proactiveEraCleanNotified) world.proactiveEraCleanNotified = {};
       if (!world.proactiveEraCleanNotified[world.eraIdx]) {
         var curEraObj = data.ERAS[world.eraIdx] || { num: world.eraIdx, leadNpc: 'maya' };
@@ -2797,6 +2798,12 @@
     return 'firefighter-survivor';
   }
 
+  // The Era is shipped, so nobody needs to say it is ready.
+  function endReadyVisit(world) {
+    if (world.proactiveDialog && world.proactiveDialog.kind === 'celebrate') dismissProactiveDialog(world);
+    if (world.interceptNpc && world.interceptNpc.kind === 'celebrate') world.interceptNpc = null;
+  }
+
   function shipEra(world, mode, hooks) {
     var data = getErasData();
     var m = evaluateWorld(world);
@@ -2811,6 +2818,7 @@
     if (!wantClean && !m.eraReadyDebt) {
       return { ok: false, reason: 'Resolve critical reliability blockers & active faults before shipping with tech debt.' };
     }
+    endReadyVisit(world);
 
     if (!world.carryOver) world.carryOver = { techDebt: 0, auditRisk: 0, shortcuts: [], eraOutcomes: {} };
     if (!Array.isArray(world.timelineNodes)) world.timelineNodes = [];
@@ -3206,30 +3214,25 @@
     return out;
   }
 
+  // During a career, going to Era 0 is a trip: the player returns to the Era they left. New Game starts over.
   function startFloor(world, opts) {
     if (!world) return null;
     var beginner = !!(opts && opts.beginner);
-    var bg = getBeginnerGuide(opts);
-    if (world.proactiveDialog) dismissProactiveDialog(world);
-    world.started = true;
-    world.activeStation = null;
     if (beginner) {
-      world.eraIdx = 0;
+      enterEra0(world, Object.assign({}, opts, { snapshotCurrent: true }));
       world.beginnerSafeMode = true;
       world.simSpeed = 1;
-      world.playerPos = { x: 196, y: 470 };
-      var bCount = bg && bg.getStage0Progress ? bg.getStage0Progress(world).builtCount : 0;
-      if (bCount === 0) {
-        world.stage0ActiveBeat = 'arrival';
-        world.stage0BeatLine = 0;
-        world.stage0ApproachingNpc = 'maya';
-      }
+    } else if (world.started && isEra0(world)) {
+      graduateEra0(world, opts);
     } else {
+      if (world.proactiveDialog) dismissProactiveDialog(world);
+      world.started = true;
+      world.activeStation = null;
       world.eraIdx = Math.max(1, world.eraIdx || 0);
       world.playerPos = { x: 274, y: 265 };
       skipEra0(world);
+      world.metrics = evaluateWorld(world);
     }
-    world.metrics = evaluateWorld(world);
     return { beginner: beginner, metrics: world.metrics };
   }
 
@@ -3363,6 +3366,25 @@
     return !!world && Array.isArray(world.jumpedEras) && world.jumpedEras.length > 0;
   }
 
+  // A jump or rewind starts the Era with no alerts. A ready-to-ship visit the player has not seen is raised again.
+  function resetFloorAlerts(world) {
+    if (world.proactiveDialog) dismissProactiveDialog(world); // an open dialog counts as seen
+    var visit = world.interceptNpc;
+    if (visit && !visit.spoken && visit.kind === 'celebrate') delete world.proactiveEraCleanNotified[visit.eraIdx];
+    world.beginnerSafeMode = false; // leaving Era 0 this way ends the orientation, as finishing or skipping it does
+    world.endingId = null;
+    world.lockdown = false;
+    world.activeFaults = [];
+    world.issueTimers = {};
+    world.lastGlobalBuzzAt = world.simTimeSec || 0;
+    world.lastGlobalInterceptAt = world.simTimeSec || 0;
+    world.penalties = {};
+    world.interceptNpc = null;
+    world.postponedVisits = [];
+    world.proactiveDialog = null;
+    world.activeStation = null;
+  }
+
   function jumpToEra(world, eraIdx) {
     if (!world) return null;
     var data = getErasData();
@@ -3377,17 +3399,7 @@
     }
     world.started = true;
     world.eraIdx = target;
-    world.endingId = null;
-    world.lockdown = false;
-    world.activeFaults = [];
-    world.issueTimers = {};
-    world.lastGlobalBuzzAt = world.simTimeSec || 0;
-    world.lastGlobalInterceptAt = world.simTimeSec || 0;
-    world.penalties = {};
-    world.interceptNpc = null;
-    world.postponedVisits = [];
-    world.proactiveDialog = null;
-    world.activeStation = null;
+    resetFloorAlerts(world);
     world.metrics = evaluateWorld(world);
     return world.metrics;
   }
@@ -3493,17 +3505,7 @@
     forkBranch(world, { forkEraIdx: target, profile: opts && opts.profile });
     world.started = true;
     world.eraIdx = target;
-    world.endingId = null;
-    world.lockdown = false;
-    world.activeFaults = [];
-    world.issueTimers = {};
-    world.lastGlobalBuzzAt = world.simTimeSec || 0;
-    world.lastGlobalInterceptAt = world.simTimeSec || 0;
-    world.penalties = {};
-    world.interceptNpc = null;
-    world.postponedVisits = [];
-    world.proactiveDialog = null;
-    world.activeStation = null;
+    resetFloorAlerts(world);
     if (node && node.snapshot) {
       world.files = clone(node.snapshot.files);
       world.workingFiles = clone(node.snapshot.workingFiles || node.snapshot.files);
