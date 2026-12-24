@@ -106,6 +106,8 @@ export function runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileE
     assert.equal(WorldSim.editWorkingFileKey(world, DEPLOYMENT, 'my_own_key', '-3').ok, true, 'a key without limits is free');
     WorldShell.exec(world, `set ${DEPLOYMENT} cpu_limit_cores 4 # enough`);
     assert.equal(inFile(world, DEPLOYMENT, 'cpu_limit_cores'), '4', 'a comment after the number is fine');
+    assert.equal(WorldShell.exec(world, `set ${DEPLOYMENT} cpu_limit_cores "8" # quoted`).ok, true);
+    assert.equal(inFile(world, DEPLOYMENT, 'cpu_limit_cores'), '8', 'so are quotes before a comment');
     WorldSim.editWorkingFileKey(world, LLMOPS, 'judge_min_kappa', '0.7');
     assert.equal(WorldSim.editWorkingFileKey(world, LLMOPS, 'judge_min_kappa', '7').reason, 'Judge Min Kappa must be a number from 0 to 1. Kept 0.7.');
   });

@@ -238,7 +238,8 @@
   function getNumberProblem(filePath, key, value) {
     var field = getNumberField(filePath, key);
     if (!field) return '';
-    var text = String(value).replace(/#.*$/, '').trim(); // the files allow a comment after a value
+    // The files allow quotes and a comment, and the simulation reads the value without them.
+    var text = String(value).replace(/#.*$/, '').trim().replace(/^["']|["']$/g, '');
     var decimals = field.step < 1;
     var isPlain = (decimals ? /^\d*\.?\d+$/ : /^\d+$/).test(text);
     if (isPlain && Number(text) >= field.min && Number(text) <= field.max) return '';
