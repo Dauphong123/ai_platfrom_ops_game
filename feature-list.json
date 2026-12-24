@@ -4066,7 +4066,7 @@
           "tests": [
             "tests/smoke/keep-typing.spec.mjs: Phone settings (9 tests)"
           ],
-          "commit": null,
+          "commit": "948486c",
           "completed": "2026-12-24",
           "verification": {
             "escalation": "none",
@@ -4082,14 +4082,26 @@
         {
           "n": 2,
           "title": "Station windows",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "tests/smoke/keep-typing.spec.mjs: window redraw, number box, drops (11 tests)"
+          ],
+          "commit": null,
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "keep-typing, typing and station-window specs (67)"
+            ],
+            "why_sufficient": "The change is the redraw of an open window and the handlers that send or confirm; these specs open every Station, chat and terminal. The drop guards were seen failing on deliberately broken code.",
+            "result": "329 passed; 67 passed"
+          }
         },
         {
           "n": 3,
           "title": "Title screen AI settings",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         },

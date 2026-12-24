@@ -868,6 +868,7 @@
     }
     if (e.key === 'Enter') {
       e.preventDefault();
+      AIPE.KeepTyping.done(e.target);
       runCommand(world, termCtx, e.target.value, ctx);
       return true;
     }
@@ -1053,6 +1054,7 @@
     if (action === 'world-shell-exec') {
       var inp = byId('world-shell-input');
       var execCtx = (el && el.getAttribute('data-context')) || (inp && inp.getAttribute('data-context')) || world.activeStation || 'desk';
+      AIPE.KeepTyping.done(inp);
       if (inp) runCommand(world, execCtx, inp.value, ctx);
       return true;
     }
@@ -1084,6 +1086,7 @@
       var edVal = el ? el.value : '';
       var edCtx = (world && world.activeStation && String(world.activeStation).indexOf('s0-') === 0) ? world.activeStation : 'desk';
       if (edFile && edKey && edVal !== '') {
+        AIPE.KeepTyping.done(el);
         runCommand(world, edCtx, 'set ' + edFile + ' ' + edKey + ' ' + edVal, ctx);
       }
       return true;

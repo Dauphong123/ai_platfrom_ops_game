@@ -11,7 +11,6 @@
   }
 
   function isUnsaved(el) {
-    if (el.typingDone) return false;
     if (el.tagName !== 'SELECT') return el.value !== el.defaultValue;
     var chosen = el.options[el.selectedIndex];
     return !!chosen && !chosen.defaultSelected;
@@ -53,8 +52,14 @@
   }
 
   // The text was sent, saved or confirmed: the next redraw shows the game's own value.
+  // Anything typed after this counts as unsaved again.
   function done(el) {
-    if (el) el.typingDone = true;
+    if (!el) return;
+    if (el.tagName !== 'SELECT') {
+      el.defaultValue = el.value;
+      return;
+    }
+    Array.from(el.options).forEach(function (option) { option.defaultSelected = option.selected; });
   }
 
   AIPE.KeepTyping = { redraw: redraw, done: done };

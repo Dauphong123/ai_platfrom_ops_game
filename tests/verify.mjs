@@ -3701,6 +3701,7 @@ check('F13: Argo CD syncs origin/main and self-heal reverts manual drift', () =>
 
 check('F13: rack inspector edits go to the Working Tree', () => {
   const kv = (txt) => WorldSim.parseKeyValues(txt);
+  require(path.join(ROOT, 'js/keep-typing.js'));
   const Stations = require(path.join(ROOT, 'js/views/world-stations.js'));
   const w = f13World(2);
   w.started = true;

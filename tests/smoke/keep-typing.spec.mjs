@@ -130,3 +130,153 @@ test('Phone settings: a redraw does not move the focus into a field', async ({ g
   await expect(fields.model).toHaveValue('typed-model');
   await expect(fields.model).not.toBeFocused();
 });
+
+const chatBox = (game) => game.locator('#world-npc-input');
+const commandLine = (game) => game.locator('#world-shell-input');
+const backToFloor = (game) => game.getByRole('button', { name: 'Back to Floor (Esc)' });
+
+async function openWindow(game, id) {
+  await game.evaluate((station) => window.AIPE.WorldView.openStation(station), id);
+  const intro = game.locator('[data-action="world-era-intro-continue"], [data-action="world-s0-intro-continue"]');
+  if (id === 'desk' || id.startsWith('s0-')) await intro.click();
+}
+
+// Uses up the error budget, so the next tick of the running game starts a lockdown.
+async function waitForLockdown(game) {
+  await game.evaluate(() => {
+    const state = window.AIPE.State.get();
+    state.world.beginnerSafeMode = false;
+    state.errorBudget = 0.000001;
+  });
+  await expect.poll(() => game.evaluate(() => window.AIPE.State.get().world.lockdown), 'lockdown').toBe(true);
+}
+
+for (const [name, id, field] of [['teammate chat', 'npc:maya', chatBox], ['Desk command line', 'desk', commandLine]]) {
+  test(`window redraw: a lockdown keeps the text, cursor and focus in the ${name}`, async ({ game }) => {
+    await startEra1(game);
+    await openWindow(game, id);
+    await field(game).fill('kubectl pods');
+    await setCursor(field(game), 8, 8);
+    await waitForLockdown(game);
+    await expect(field(game)).toBeFocused();
+    await game.keyboard.type('get ');
+    await expect(field(game)).toHaveValue('kubectl get pods');
+  });
+}
+
+test('window redraw: a build pad keeps the text, cursor and focus in its command line', async ({ game }) => {
+  await startEra0(game);
+  await openWindow(game, 's0-docker');
+  await commandLine(game).fill('docker ps');
+  await setCursor(commandLine(game), 0, 6);
+  await game.evaluate(() => window.AIPE.WorldView.renderStationOnly());
+  await expect(commandLine(game)).toHaveValue('docker ps');
+  await expect(commandLine(game)).toBeFocused();
+  expect(await cursor(commandLine(game))).toEqual([0, 6]);
+});
+
+test('window redraw: a late AI reply keeps the next question', async ({ game }) => {
+  await startEra1(game);
+  await game.evaluate(() => {
+    window.AIPE.OptionalLLM.isAvailable = () => true;
+    window.AIPE.OptionalLLM.queryNpc = (npc, question, context, history, done) => {
+      window.sendReply = () => done(null, 'a late reply');
+      return true;
+    };
+  });
+  await openWindow(game, 'npc:maya');
+  await chatBox(game).fill('first question');
+  await chatBox(game).press('Enter');
+  await expect(chatBox(game)).toHaveValue('');
+  await game.keyboard.type('next question');
+  await game.evaluate(() => window.sendReply());
+  await expect(game.locator('#world-npc-thread')).toContainText('a late reply');
+  await expect(chatBox(game)).toHaveValue('next question');
+  await expect(chatBox(game)).toBeFocused();
+});
+
+test('window redraw: a quick question keeps the typed one', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'npc:maya');
+  await chatBox(game).fill('half a quest');
+  await game.locator('.station-body [data-action="world-npc-quick"]').first().click();
+  await expect(game.locator('#world-npc-thread .is-user')).toHaveCount(1);
+  await expect(chatBox(game)).toHaveValue('half a quest');
+});
+
+const cpuLimit = (game) => game.locator('.station-body input[data-key="cpu_limit_cores"]');
+const cpuLimitInFile = (game) => game.evaluate(() => {
+  const { world } = window.AIPE.State.get();
+  const text = (world.workingFiles || world.files)['platform/k8s/deployment.yaml'];
+  return /cpu_limit_cores\s*[:=]\s*(\S+)/.exec(text)?.[1];
+});
+
+test('number box: a lockdown keeps a half-typed number and does not confirm it', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'rack');
+  const before = await cpuLimitInFile(game);
+  await cpuLimit(game).focus();
+  await cpuLimit(game).press('Control+A');
+  await game.keyboard.type('1');
+  await waitForLockdown(game);
+  await expect(cpuLimit(game)).toBeFocused();
+  await expect(cpuLimit(game)).toHaveValue('1');
+  expect(await cpuLimitInFile(game)).toBe(before);
+});
+
+for (const [name, confirm] of [
+  ['Enter', (game) => game.keyboard.press('Enter')],
+  ['leaving the box', (game) => cpuLimit(game).blur()]
+]) {
+  test(`number box: ${name} shows the value the game accepted`, async ({ game }) => {
+    await startEra1(game);
+    await openWindow(game, 'rack');
+    await cpuLimit(game).focus();
+    await cpuLimit(game).press('Control+A');
+    await game.keyboard.press('Delete');
+    await confirm(game);
+    await expect(cpuLimit(game), 'an empty box means 1').toHaveValue('1');
+  });
+}
+
+test('drops: sending clears the chat and the command line', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'npc:maya');
+  await chatBox(game).fill('why is latency up?');
+  await game.getByRole('button', { name: 'Send' }).click();
+  await expect(chatBox(game)).toHaveValue('');
+  await openWindow(game, 'desk');
+  await commandLine(game).fill('git status');
+  await commandLine(game).press('Enter');
+  await expect(commandLine(game)).toHaveValue('');
+  await commandLine(game).fill('git status');
+  await game.locator('[data-action="world-shell-exec"]').click();
+  await expect(commandLine(game)).toHaveValue('');
+});
+
+test('drops: closing the window or opening another teammate or Station clears the text', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'npc:maya');
+  await chatBox(game).fill('for Maya');
+  await openWindow(game, 'npc:priya');
+  await expect(chatBox(game)).toHaveValue('');
+  await chatBox(game).fill('for Priya');
+  await openWindow(game, 'desk');
+  await expect(commandLine(game)).toHaveValue('');
+  await openWindow(game, 'npc:priya');
+  await expect(chatBox(game)).toHaveValue('');
+  await chatBox(game).fill('for Priya');
+  await backToFloor(game).click();
+  await openWindow(game, 'npc:priya');
+  await expect(chatBox(game)).toHaveValue('');
+});
+
+test('window redraw: the focus does not move into a field', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'npc:maya');
+  await chatBox(game).fill('half typed');
+  await chatBox(game).blur();
+  await waitForLockdown(game);
+  await expect(chatBox(game)).toHaveValue('half typed');
+  await expect(chatBox(game)).not.toBeFocused();
+});

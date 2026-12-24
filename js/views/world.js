@@ -2456,7 +2456,7 @@
 
     host.classList && host.classList.toggle('is-terminal-popup', isTermPopup);
     host.removeAttribute('hidden');
-    host.innerHTML =
+    var windowHtml =
       '<div class="station-overlay panel' + (isTermPopup ? ' terminal-popup' : '') + '">' +
       '<div class="station-header">' +
       '<strong class="' + (isTermPopup ? 'mono' : '') + '">' + esc(title) + '</strong>' +
@@ -2466,6 +2466,9 @@
       tmuxBarHtml +
       '<div class="station-body ' + (isTermPopup ? 'term-station-body' : 'mt-12') + '">' + inner + '</div>' +
       '</div>';
+    var draw = function () { host.innerHTML = windowHtml; };
+    if (sameStation) AIPE.KeepTyping.redraw(host, draw);
+    else draw();
     ui.lastRenderedStation = active;
     AIPE.PhoneView && AIPE.PhoneView.placeButton();
 
