@@ -369,8 +369,10 @@
         AIPE.WorldSim.editWorkingFileKey(world, tf, tk, el.value);
         AIPE.KeepTyping.done(el);
         AIPE.State.save();
-        ctx.renderStationOnly();
-        AIPE.PhoneView && AIPE.PhoneView.render();
+        AIPE.KeepTyping.afterPress(function () {
+          ctx.renderStationOnly();
+          AIPE.PhoneView && AIPE.PhoneView.render();
+        });
       }
       return true;
     }

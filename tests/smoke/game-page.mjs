@@ -31,3 +31,35 @@ export async function startEra0(game) {
   await game.getByRole('button', { name: 'Skip to Era 0' }).click();
   await expect(floor(game)).toBeVisible();
 }
+
+export const startEra1 = async (game) => {
+  await startEra0(game);
+  await skipToEra1(game);
+};
+
+export const commandLine = (game) => game.locator('#world-shell-input');
+export const backToFloor = (game) => game.getByRole('button', { name: 'Back to Floor (Esc)' });
+
+export async function openWindow(game, id) {
+  await game.evaluate((station) => window.AIPE.WorldView.openStation(station), id);
+  const intro = game.locator('[data-action="world-era-intro-continue"], [data-action="world-s0-intro-continue"]');
+  if (id === 'desk' || id.startsWith('s0-')) await intro.click();
+}
+
+export const DEPLOYMENT = 'platform/k8s/deployment.yaml';
+export const cpuLimit = (game) => game.locator('.station-body input[data-key="cpu_limit_cores"]');
+export const cpuLimitInFile = (game) => game.evaluate((file) => {
+  const { world } = window.AIPE.State.get();
+  return /^\s*cpu_limit_cores\s*[:=]\s*(\S+)/m.exec((world.workingFiles || world.files)[file])?.[1];
+}, DEPLOYMENT);
+
+// Opens a window with a CPU limit box, which starts at 1, and selects its number.
+export async function selectCpuLimit(game, id) {
+  await startEra1(game);
+  await openWindow(game, id);
+  if (id === 'desk') await game.locator(`[data-action="world-file-tab"][data-file="${DEPLOYMENT}"]`).click();
+  await expect(cpuLimit(game)).toHaveValue('1');
+  expect(await cpuLimitInFile(game)).toBe('1');
+  await cpuLimit(game).focus();
+  await cpuLimit(game).press('Control+A');
+}

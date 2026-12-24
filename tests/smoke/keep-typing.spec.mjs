@@ -1,10 +1,7 @@
 // F37: drawing a screen again never loses what the player is typing.
-import { expect, skipToEra1, startEra0, test } from './game-page.mjs';
-
-const startEra1 = async (game) => {
-  await startEra0(game);
-  await skipToEra1(game);
-};
+import {
+  backToFloor, commandLine, cpuLimit, cpuLimitInFile, expect, openWindow, selectCpuLimit, startEra0, startEra1, test
+} from './game-page.mjs';
 
 // Makes the next tick of the running game send a Phone alert, and waits for it.
 async function waitForAlert(game) {
@@ -54,7 +51,7 @@ const savedConfig = (game) => game.evaluate(() => {
 const answerTest = (game, works) => game.evaluate((ok) => {
   window.AIPE.OptionalLLM.testConnection = (config, done) => {
     window.testedConfig = config;
-    setTimeout(() => (ok ? done(null, 'pong') : done(new Error('no server'))), 50);
+    setTimeout(() => (ok ? done(null, 'pong') : done(new Error('no server'))), 400);
   };
 }, works);
 
@@ -144,14 +141,6 @@ test('Phone settings: a redraw does not move the focus into a field', async ({ g
 });
 
 const chatBox = (game) => game.locator('#world-npc-input');
-const commandLine = (game) => game.locator('#world-shell-input');
-const backToFloor = (game) => game.getByRole('button', { name: 'Back to Floor (Esc)' });
-
-async function openWindow(game, id) {
-  await game.evaluate((station) => window.AIPE.WorldView.openStation(station), id);
-  const intro = game.locator('[data-action="world-era-intro-continue"], [data-action="world-s0-intro-continue"]');
-  if (id === 'desk' || id.startsWith('s0-')) await intro.click();
-}
 
 // Uses up the error budget, so the next tick of the running game starts a lockdown.
 async function waitForLockdown(game) {
@@ -215,24 +204,6 @@ test('window redraw: a quick question keeps the typed one', async ({ game }) => 
   await expect(game.locator('#world-npc-thread .is-user')).toHaveCount(1);
   await expect(chatBox(game)).toHaveValue('half a quest');
 });
-
-const DEPLOYMENT = 'platform/k8s/deployment.yaml';
-const cpuLimit = (game) => game.locator('.station-body input[data-key="cpu_limit_cores"]');
-const cpuLimitInFile = (game) => game.evaluate((file) => {
-  const { world } = window.AIPE.State.get();
-  return /^\s*cpu_limit_cores\s*[:=]\s*(\S+)/m.exec((world.workingFiles || world.files)[file])?.[1];
-}, DEPLOYMENT);
-
-// Opens a window with a CPU limit box, which starts at 1, and selects its number.
-async function selectCpuLimit(game, id) {
-  await startEra1(game);
-  await openWindow(game, id);
-  if (id === 'desk') await game.locator(`[data-action="world-file-tab"][data-file="${DEPLOYMENT}"]`).click();
-  await expect(cpuLimit(game)).toHaveValue('1');
-  expect(await cpuLimitInFile(game)).toBe('1');
-  await cpuLimit(game).focus();
-  await cpuLimit(game).press('Control+A');
-}
 
 for (const id of ['rack', 'desk']) {
   test(`number box: a lockdown keeps a half-typed number in the ${id} window, and Enter then confirms it`, async ({ game }) => {

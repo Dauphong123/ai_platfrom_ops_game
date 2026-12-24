@@ -807,13 +807,14 @@
     return true;
   }
 
-  function runCommand(world, contextId, rawCmd, ctx) {
+  // Runs the command and returns the function that shows its result, or null when there was nothing to run.
+  function submitCommand(world, contextId, rawCmd, ctx) {
     var sess = getTermSession();
-    if (!world || !sess) return;
+    if (!world || !sess) return null;
     var cId = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
     var isS0 = cId !== 'desk';
     var cmd = String(rawCmd || '').trim();
-    if (!cmd) return;
+    if (!cmd) return null;
 
     var out = sess.submit(world, cId, cmd);
     var res = out.res;
@@ -846,6 +847,11 @@
     }
 
     AIPE.State.save();
+    return function () { drawCommandResult(world, cId, ctx); };
+  }
+
+  function drawCommandResult(world, cId, ctx) {
+    var isS0 = cId !== 'desk';
     AIPE.App && AIPE.App.updateHud && AIPE.App.updateHud();
     if (ctx && ctx.renderFloorHudPill) ctx.renderFloorHudPill();
     if (ctx && ctx.renderMissionRail) ctx.renderMissionRail();
@@ -856,7 +862,17 @@
       AIPE.WorldCanvas.drawEraComponentPreview(byId('era-component-preview'), world, getActiveEraFile(world));
     }
     AIPE.PhoneView && AIPE.PhoneView.render();
+  }
+
+  function focusCommandLine(ctx) {
     if (ctx && ctx.focusNoScroll) ctx.focusNoScroll(byId('world-shell-input'));
+  }
+
+  function runCommand(world, contextId, rawCmd, ctx) {
+    var draw = submitCommand(world, contextId, rawCmd, ctx);
+    if (!draw) return;
+    draw();
+    focusCommandLine(ctx);
   }
 
   function handleKeyDown(e, world, ctx) {
@@ -1087,7 +1103,13 @@
       var edCtx = (world && world.activeStation && String(world.activeStation).indexOf('s0-') === 0) ? world.activeStation : 'desk';
       if (edFile && edKey && edVal !== '') {
         AIPE.KeepTyping.done(el);
-        runCommand(world, edCtx, 'set ' + edFile + ' ' + edKey + ' ' + edVal, ctx);
+        var drawEdit = submitCommand(world, edCtx, 'set ' + edFile + ' ' + edKey + ' ' + edVal, ctx);
+        if (drawEdit) {
+          AIPE.KeepTyping.afterPress(function () {
+            drawEdit();
+            focusCommandLine(ctx);
+          });
+        }
       } else if (el) {
         el.value = el.defaultValue; // nothing to set, so show the value the game kept
       }

@@ -14,6 +14,41 @@
     }, true);
   }
 
+  // F38: pressing the mouse button confirms a typed number before the click happens. Drawing the screen again
+  // at that moment would remove the control under the mouse, and the browser would drop the click.
+  var pressing = false;
+  var waiting = [];
+
+  function release() {
+    pressing = false;
+    if (!waiting.length) return;
+    var draws = waiting;
+    waiting = [];
+    draws.forEach(function (draw) { draw(); });
+  }
+
+  // The click follows its mouseup in the same task, so a new task starts after it.
+  function releaseAfterClick() {
+    setTimeout(release, 0);
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('mousedown', function () { pressing = true; }, true);
+    // A press can also end without a mouseup on the page.
+    ['mouseup', 'dragend', 'contextmenu', 'blur'].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (type === 'blur' && e.target !== window) return; // a field lost the focus, not the browser window
+        releaseAfterClick();
+      }, true);
+    });
+  }
+
+  // Runs draw now, or right after the click when the mouse button is down.
+  function afterPress(draw) {
+    if (pressing) waiting.push(draw);
+    else draw();
+  }
+
   // Runs draw, which removes fields, without confirming what is half typed in them.
   function replace(draw) {
     replacing = true;
@@ -103,5 +138,5 @@
     Array.from(el.options).forEach(function (option) { option.defaultSelected = option.selected; });
   }
 
-  AIPE.KeepTyping = { redraw: redraw, replace: replace, done: done };
+  AIPE.KeepTyping = { redraw: redraw, replace: replace, done: done, afterPress: afterPress };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -4197,6 +4197,53 @@
         "result": "329 passed; 170 passed",
         "verifier": "PASS after 2 rounds. Round 1 found that a redraw confirmed a half-typed number (also on main) and that its test proved nothing; fixed test-first in 04f7360."
       }
+    },
+    {
+      "id": "F38",
+      "title": "First click works",
+      "category": "ui",
+      "status": "in_progress",
+      "created": "2026-12-24",
+      "description": "After typing a number in a Station window, the first click both confirms the number and does what the player clicked.",
+      "passes": false,
+      "branch": "feature/F38-first-click-works",
+      "notes": "From the F37 finding with the pattern redraw-swallows-click. Reproduced 2026-12-24 on main ce2d374 in Chromium by typing 4 in cpu_limit_cores and clicking once: the number is saved but the click is lost. Rack: Back to Floor, Phone button, node buttons, topology drawing, dropdown, another number box. Desk: Back to Floor, Phone button, Hide File Editor, file tabs, Run, Code Labs and dropdown. The Desk also moves the focus to the command line. Grilled 2026-12-24 (all recommendations accepted): Q1 one shared fix covers everything clickable after typing a number, by mouse or touch, inside the window and outside it. Q2 the number counts first, then the click; Back to Floor saves the number and closes the window, Escape still drops it; pressing a button and sliding off only confirms the number. Q3 clicking or tabbing to another number box, dropdown or the command line puts the player there; Enter in the Desk window still goes to the command line; focus on buttons stays out of scope. Q4 an alert or lockdown redraw between press and release is out of scope and logged as a finding (not tested). No new dependency, save change or ADR. Corrected during the build: an open Station window covers the Missions bar completely, so its buttons cannot be clicked then; the controls outside the window are the top bar and the pause button, and those already worked. Pressing in a window and releasing on the backdrop beside it closes the window, as on main.",
+      "steps": [
+        "Clicks and taps: the redraw after a confirmed number waits until the click is over, so one click confirms the number and does its action",
+        "Moving to another field: clicking or tabbing to a number box, dropdown or the command line puts the player there; Enter works as before",
+        "Finish: README, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F37"
+      ],
+      "findings": [
+        {
+          "where": "js/views/world.js (renderStationOnly), js/views/phone.js (render)",
+          "what": "An alert or lockdown that redraws the window between pressing and releasing the mouse button could swallow that click. Not tested; left out of scope in the grilling.",
+          "pattern": "redraw-swallows-click"
+        }
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Clicks and taps",
+          "status": "done",
+          "tests": [
+            "tests/smoke/first-click.spec.mjs: first click, touch (16 tests)"
+          ],
+          "commit": null,
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "first-click, keep-typing, typing and station-window specs (125)"
+            ],
+            "why_sufficient": "The change is the redraw after an edit in the Rack or Desk window; these specs open every Station window, terminal and chat. 14 of the new tests were seen failing before the change; the two tests of controls outside the window passed before it and guard against regressions.",
+            "result": "all passed"
+          }
+        }
+      ]
     }
   ]
 }
