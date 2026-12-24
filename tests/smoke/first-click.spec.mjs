@@ -200,3 +200,23 @@ test('next field: Enter in the Desk window still goes to the command line', asyn
   await expect(commandLine(game)).toBeFocused();
   expect(await cpuLimitInFile(game)).toBe('4');
 });
+
+test('next field: after Tab in the Desk window the player can see the field they are in', async ({ game }) => {
+  await typeNumber(game, 'desk');
+  const oldBox = await cpuLimit(game).elementHandle();
+  await game.keyboard.press('Tab');
+  await confirmed(game, oldBox);
+  await expect(game.locator(NEXT_BOX)).toBeFocused();
+  await expect(game.locator(NEXT_BOX)).toBeInViewport({ ratio: 0.9 });
+});
+
+test('next field: a dropdown at the end of the Desk file stays in sight after a pick', async ({ game }) => {
+  await typeNumber(game, 'desk');
+  const dropdown = game.locator('.station-body select[data-key="gitops_sync"]');
+  await dropdown.click();
+  const pressed = await dropdown.elementHandle();
+  await dropdown.selectOption('argocd');
+  await confirmed(game, pressed);
+  await expect(dropdown).toBeFocused();
+  await expect(dropdown).toBeInViewport({ ratio: 0.9 });
+});

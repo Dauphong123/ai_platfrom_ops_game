@@ -99,6 +99,12 @@
     return el.type === 'number' && el.value !== '' && String(window.getSelection()) === el.value;
   }
 
+  function parentsOf(el, host) {
+    var parents = [];
+    for (var box = el.parentElement; box && box !== host; box = box.parentElement) parents.push(box);
+    return parents;
+  }
+
   function noteFields(host) {
     var active = document.activeElement;
     return Array.from(host.querySelectorAll(FIELDS)).map(function (el) {
@@ -108,6 +114,7 @@
         value: el.value,
         focused: el === active,
         allSelected: el === active && isAllSelected(el),
+        scrolls: el === active ? parentsOf(el, host).map(function (box) { return box.scrollTop; }) : [],
         // Number boxes and lists have no cursor position.
         start: el === active && el.tagName !== 'SELECT' ? el.selectionStart : null,
         end: el === active && el.tagName !== 'SELECT' ? el.selectionEnd : null
@@ -143,6 +150,8 @@
       if (note.unsaved) el.value = note.value;
       if (note.unsaved && el.type === 'number') confirmLater(el);
       if (!note.focused) return;
+      // New boxes start scrolled to the top, which could hide the field.
+      parentsOf(el, host).forEach(function (box, i) { if (note.scrolls[i]) box.scrollTop = note.scrolls[i]; });
       el.focus({ preventScroll: true });
       if (note.start !== null) el.setSelectionRange(note.start, note.end);
       else if (note.allSelected) el.select();
