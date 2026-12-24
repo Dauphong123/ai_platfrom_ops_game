@@ -2673,7 +2673,8 @@
 
     if (inInput) return false;
 
-    if (!world.activeStation && ((world.eraIdx === 0 && world.stage0ActiveBeat) || (world.eraIdx !== 0 && world.proactiveDialog))) {
+    // F41: a visit that came during a press is not on the screen yet, so the keys are not for it.
+    if (!world.activeStation && ((world.eraIdx === 0 && world.stage0ActiveBeat) || (world.eraIdx !== 0 && ui.shownVisit))) {
       if (e.key === 'Escape') {
         e.preventDefault();
         handleAction(world.eraIdx === 0 ? 'world-s0-beat-dismiss' : 'world-proactive-dismiss');
@@ -2688,7 +2689,7 @@
       }
     }
 
-    if (!world.activeStation && world.eraIdx >= 1 && world.eraArrivalBeat === world.eraIdx && !world.proactiveDialog) {
+    if (!world.activeStation && world.eraIdx >= 1 && world.eraArrivalBeat === world.eraIdx && !ui.shownVisit) {
       if (e.key === 'Escape') {
         e.preventDefault();
         handleAction('world-era-arrival-dismiss');

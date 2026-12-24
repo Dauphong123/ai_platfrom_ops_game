@@ -196,3 +196,27 @@ test('withdrawn: a teammate who is already on the way still comes', async ({ gam
   await letGameDraw(game);
   expect(await world(game, (w) => w.interceptNpc?.npcId ?? w.proactiveDialog?.npcId)).toBe(URGENT.npcId);
 });
+
+test('press: Escape during a press closes the story that is shown, not a visit the player has not seen', async ({ game }) => {
+  await startEra1(game);
+  const letGo = await PRESS.mouse(game, missionsTitle(game));
+  await talk(game, URGENT);
+  await expect(dialog(game)).toContainText('(1/');
+  await game.keyboard.press('Escape');
+  await letGo();
+  await expect(dialog(game)).toContainText(URGENT.reason);
+  await dialog(game).getByRole('button', { name: 'I am On It' }).click();
+  await expect(dialog(game), 'the story was closed').toBeHidden();
+});
+
+test('press: a Missions button works when only Missions is drawn again meanwhile', async ({ game }) => {
+  await startEra1(game);
+  const didIt = await BUTTONS['the Missions Inbox button'].watch(game);
+  const letGo = await PRESS.mouse(game, BUTTONS['the Missions Inbox button'].find(game));
+  await game.evaluate(() => {
+    window.AIPE.State.get().world.unreadInboxCount += 1;
+    window.AIPE.WorldView.renderMissionRail();
+  });
+  await letGo();
+  await didIt();
+});
