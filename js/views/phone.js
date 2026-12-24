@@ -15,14 +15,6 @@
 
   var LLM_FIELD_IDS = ['phone-llm-provider', 'phone-llm-endpoint', 'phone-llm-model', 'phone-llm-key'];
 
-  function showKeyHint() {
-    var provider = document.getElementById('phone-llm-provider');
-    var key = document.getElementById('phone-llm-key');
-    if (provider && key && AIPE.OptionalLLM && AIPE.OptionalLLM.getProviderPreset) {
-      key.placeholder = AIPE.OptionalLLM.getProviderPreset(provider.value).keyPlaceholder;
-    }
-  }
-
   function readLlmFormConfig() {
     var doc = typeof document !== 'undefined' ? document : null;
     if (!doc) return {};
@@ -594,7 +586,7 @@
     var prBind = typeof document !== 'undefined' ? document.getElementById('phone-llm-provider') : null;
     if (prBind && !prBind.getAttribute('data-bound')) {
       prBind.setAttribute('data-bound', '1');
-      showKeyHint(); // a provider chosen but not saved yet is still chosen after a redraw
+      if (AIPE.OptionalLLM) AIPE.OptionalLLM.showKeyHint('phone'); // a provider chosen but not saved yet is still chosen after a redraw
       prBind.addEventListener('change', function () {
         var epEl = document.getElementById('phone-llm-endpoint');
         var mdEl = document.getElementById('phone-llm-model');
@@ -605,7 +597,7 @@
           }, prBind.value);
           if (epEl) epEl.value = next.endpoint;
           if (mdEl) mdEl.value = next.model;
-          showKeyHint();
+          AIPE.OptionalLLM.showKeyHint('phone');
         }
       });
     }

@@ -1403,7 +1403,8 @@
     } else if (ui.titlePage === 'saves') {
       container.innerHTML = renderTitleSaves(st);
     } else if (ui.titlePage === 'settings') {
-      container.innerHTML = renderTitleSettings(st);
+      AIPE.KeepTyping.redraw(container, function () { container.innerHTML = renderTitleSettings(st); });
+      if (AIPE.OptionalLLM) AIPE.OptionalLLM.showKeyHint('title'); // a provider chosen but not saved yet is still chosen after a redraw
     } else {
       container.innerHTML = renderTitleFrontpage(player, st);
     }
@@ -2921,7 +2922,6 @@
     if (action === 'world-llm-provider' && AIPE.OptionalLLM && AIPE.OptionalLLM.applyProviderPreset) {
       var epEl = byId('title-llm-endpoint');
       var mdEl = byId('title-llm-model');
-      var keyEl = byId('title-llm-key');
       var nextProv = el ? el.value : 'ollama';
       var nextPreset = AIPE.OptionalLLM.applyProviderPreset({
         endpoint: epEl ? epEl.value : '',
@@ -2929,9 +2929,7 @@
       }, nextProv);
       if (epEl) epEl.value = nextPreset.endpoint;
       if (mdEl) mdEl.value = nextPreset.model;
-      if (keyEl && AIPE.OptionalLLM.getProviderPreset) {
-        keyEl.placeholder = AIPE.OptionalLLM.getProviderPreset(nextProv).keyPlaceholder;
-      }
+      AIPE.OptionalLLM.showKeyHint('title');
       return true;
     }
     if (action === 'world-toggle-llm' && AIPE.OptionalLLM) {
@@ -2946,6 +2944,9 @@
     if (action === 'world-save-llm' && AIPE.OptionalLLM) {
       var formLlm = readTitleLlmFormConfig();
       var savedLlm = AIPE.OptionalLLM.saveConfig(Object.assign({ enabled: true }, formLlm));
+      ['title-llm-provider', 'title-llm-endpoint', 'title-llm-model', 'title-llm-key'].forEach(function (id) {
+        AIPE.KeepTyping.done(byId(id));
+      });
       ui.titleLlmStatus = 'Saved ' + savedLlm.provider + ' (' + savedLlm.model + ').';
       ui.titleLlmStatusOk = true;
       AIPE.toast && AIPE.toast('Saved external AI companion configuration.', 'success');

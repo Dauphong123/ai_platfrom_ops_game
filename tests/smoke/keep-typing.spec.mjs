@@ -280,3 +280,51 @@ test('window redraw: the focus does not move into a field', async ({ game }) => 
   await expect(chatBox(game)).toHaveValue('half typed');
   await expect(chatBox(game)).not.toBeFocused();
 });
+
+async function openTitleSettings(game) {
+  await game.getByRole('button', { name: 'Settings' }).first().click();
+  return form(game, 'title');
+}
+
+for (const [result, works, message] of [['passes', true, 'Connected! Reply: pong'], ['fails', false, 'Failed: no server']]) {
+  test(`title screen: when Test Connection ${result}, the tested values stay and Save saves them`, async ({ game }) => {
+    const fields = await openTitleSettings(game);
+    const before = await savedConfig(game);
+    await answerTest(game, works);
+    await fillForm(fields);
+    await game.locator('[data-action="world-test-llm"]').click();
+    await expect(game.getByText(message).first()).toBeVisible();
+    await expectTypedForm(fields);
+    await expect(fields.key).toHaveAttribute('placeholder', await game.evaluate(() => window.AIPE.OptionalLLM.getProviderPreset('openai').keyPlaceholder));
+    expect(await savedConfig(game), 'not saved by the test').toEqual(before);
+    await game.locator('[data-action="world-save-llm"]').click();
+    expect(await savedConfig(game)).toEqual(TYPED);
+    await expectTypedForm(fields);
+  });
+}
+
+test('title screen: the AI on/off button and a test result keep the text, cursor and focus', async ({ game }) => {
+  const fields = await openTitleSettings(game);
+  await answerTest(game, true);
+  await fillForm(fields);
+  await game.locator('[data-action="world-toggle-llm"]').click();
+  await expectTypedForm(fields);
+  await game.locator('[data-action="world-test-llm"]').click();
+  await fields.model.focus();
+  await setCursor(fields.model, 2, 5);
+  await expect(game.getByText('Connected! Reply: pong').first()).toBeVisible();
+  await expect(fields.model).toBeFocused();
+  expect(await cursor(fields.model)).toEqual([2, 5]);
+});
+
+test('title screen: Save and leaving the page drop the typed text', async ({ game }) => {
+  const fields = await openTitleSettings(game);
+  await fields.model.fill('  spaced-model  ');
+  await game.locator('[data-action="world-save-llm"]').click();
+  await expect(fields.model).toHaveValue('spaced-model');
+  await fields.model.fill('typed-model');
+  await game.keyboard.press('Escape');
+  await expect(fields.model).toHaveCount(0);
+  await openTitleSettings(game);
+  await expect(fields.model).toHaveValue('spaced-model');
+});

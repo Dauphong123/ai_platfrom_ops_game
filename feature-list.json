@@ -4086,7 +4086,7 @@
           "tests": [
             "tests/smoke/keep-typing.spec.mjs: window redraw, number box, drops (11 tests)"
           ],
-          "commit": null,
+          "commit": "2da1a00",
           "completed": "2026-12-24",
           "verification": {
             "escalation": "none",
@@ -4101,14 +4101,26 @@
         {
           "n": 3,
           "title": "Title screen AI settings",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "tests/smoke/keep-typing.spec.mjs: title screen (4 tests)"
+          ],
+          "commit": null,
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: shared redraw helper used by three screens",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "tests/smoke (163)"
+            ],
+            "why_sufficient": "Both suites ran in full on this code.",
+            "result": "329 passed; 163 passed"
+          }
         },
         {
           "n": 4,
           "title": "Finish",
-          "status": "todo",
+          "status": "in_progress",
           "tests": [],
           "commit": null
         }
