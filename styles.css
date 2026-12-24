@@ -3935,11 +3935,16 @@ html[data-theme='light'] .btn-ghost {
 }
 
 /* The drawing is never squeezed by what is below it. On a short window it is drawn smaller, which leaves
-   510px for the bars above it and the first boxes below it. 740 x 264 is the size of the canvas. */
+   284px of the window's content for the texts above it and the first boxes below it. 740 x 264 is the size of
+   the canvas. */
+.station-body:has(> .topology-canvas-wrap) {
+  container-type: size;
+}
+
 .topology-canvas-wrap {
   flex-shrink: 0;
   align-self: center;
-  width: min(100%, max(150px, 100vh - 510px) * 740 / 264);
+  width: min(100%, max(150px, 100cqh - 284px) * 740 / 264);
   border-radius: 10px;
   border: 1px solid var(--border);
   overflow: hidden;

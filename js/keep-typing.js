@@ -38,9 +38,11 @@
     setTimeout(release, 0);
   }
 
-  function onTouchStart() {
+  function onTouchStart(e) {
     clearTimeout(tapTimer);
     held = true;
+    // If the touched button is removed meanwhile, only the button itself still gets the end of the touch.
+    ['touchend', 'touchcancel'].forEach(function (type) { e.target.addEventListener(type, onTouchEnd, { once: true }); });
   }
 
   function onTouchEnd(e) {
@@ -66,6 +68,15 @@
     if (pressing && held && !e.buttons) onMouseUp();
   }
 
+  // A list closed without a new choice sends no change, only the keyup, click or mouse move that comes next.
+  function checkListClosed(e) {
+    if (!openList || held) return;
+    var closed = CSS.supports('selector(:open)')
+      ? !openList.matches(':open')
+      : e.type === 'keyup' && (e.key === 'Escape' || e.key === 'Enter');
+    if (closed) releaseSoon();
+  }
+
   function onKeyDown(e) {
     if (openList) held = false; // the list took the mouseup, and the player has gone on to the keyboard
     if (e.key === 'Tab') {
@@ -83,6 +94,7 @@
     // Drawing again would close an open list, so that waits until the player picks an option or leaves it.
     window.addEventListener('mouseup', onMouseUp, true);
     window.addEventListener('mousemove', onMouseMove, true);
+    ['keyup', 'click', 'mousemove'].forEach(function (type) { window.addEventListener(type, checkListClosed, true); });
     window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     ['touchend', 'touchcancel'].forEach(function (type) { window.addEventListener(type, onTouchEnd, true); });
     ['change', 'focusout'].forEach(function (type) {

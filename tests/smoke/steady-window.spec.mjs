@@ -75,7 +75,7 @@ for (const [width, height] of SIZES) {
       });
       await expect(game.getByText('Unapplied Working Tree edits')).toContainText('apps/proxy/Dockerfile');
       expect(await places()).toEqual(before);
-      expect(await visiblePart(drawing(game)), 'the whole drawing shows').toBeCloseTo(1, 1);
+      expect(await visiblePart(drawing(game)), 'the whole drawing shows').toBeCloseTo(1, 2);
     });
 
     test('drawing: a click on a node in it selects that node', async ({ game }) => {
@@ -91,11 +91,19 @@ for (const [width, height] of SIZES) {
     });
 
     if (width < 1280) return;
-    test('drawing: the first two boxes are in view without scrolling', async ({ game }) => {
-      await startEra1(game);
-      await openWindow(game, 'rack');
-      for (const box of [boxes(game).first(), boxes(game).nth(1)]) expect(await visiblePart(box)).toBeCloseTo(1, 1);
-    });
+    // From Era 5 the longer Era name gives the top bar one more row.
+    for (const era of [1, 5, 7]) {
+      test(`drawing: the first two boxes are in view without scrolling in Era ${era}`, async ({ game }) => {
+        await startEra1(game);
+        await game.evaluate((eraIdx) => {
+          window.AIPE.State.get().world.eraIdx = eraIdx;
+          window.AIPE.App.updateHud();
+        }, era);
+        await openWindow(game, 'rack');
+        expect(await visiblePart(drawing(game)), 'the whole drawing shows').toBeCloseTo(1, 2);
+        for (const box of [boxes(game).first(), boxes(game).nth(1)]) expect(await visiblePart(box)).toBeCloseTo(1, 2);
+      });
+    }
   });
 }
 
@@ -312,4 +320,38 @@ test('press: the next mouse move ends a press whose end the page never saw', asy
   await expect(notice).toHaveCount(0);
   await windowTitle(game).hover();
   await expect(notice).toBeVisible();
+});
+
+for (const key of ['Escape', 'Enter']) {
+  test(`press: a waiting update shows after a dropdown list is closed with ${key}`, async ({ game }) => {
+    await startEra1(game);
+    await openWindow(game, 'rack');
+    await PRESS.mouse(game, game.locator('.station-body select[data-key="ENTRYPOINT_FORM"]'));
+    await game.locator('.topo-inspector').evaluate((el) => { el.dataset.old = 'yes'; });
+    await drawWindow(game);
+    await game.mouse.up();
+    await expect(game.locator('.topo-inspector[data-old]'), 'the open list stays').toHaveCount(1);
+    await game.keyboard.press(key);
+    await expect(game.locator('.topo-inspector[data-old]')).toHaveCount(0);
+    await expect(game.locator('.topo-inspector')).toBeVisible();
+  });
+}
+
+test.describe('by finger', () => {
+  test.use({ hasTouch: true });
+
+  test('press: a window still opens after the button under a dragging finger was removed', async ({ game }) => {
+    await startEra1(game);
+    const button = game.locator('#world-brief-host button:visible').first();
+    const { x, y } = await button.boundingBox();
+    const cdp = await game.context().newCDPSession(game);
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [{ x: x + 5, y: y + 5 }]);
+    await touch('touchMove', [{ x: x + 5, y: y + 60 }]);
+    await button.evaluate((el) => el.remove());
+    await touch('touchMove', [{ x: x + 5, y: y + 120 }]);
+    await touch('touchEnd', []); // a drag has no click, and the page does not see the end of this one
+    await openWindow(game, 'warroom');
+    await expect(windowTitle(game)).toBeVisible();
+  });
 });
