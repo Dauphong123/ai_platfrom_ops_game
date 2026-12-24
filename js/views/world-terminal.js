@@ -1088,6 +1088,8 @@
       if (edFile && edKey && edVal !== '') {
         AIPE.KeepTyping.done(el);
         runCommand(world, edCtx, 'set ' + edFile + ' ' + edKey + ' ' + edVal, ctx);
+      } else if (el) {
+        el.value = el.defaultValue; // nothing to set, so show the value the game kept
       }
       return true;
     }

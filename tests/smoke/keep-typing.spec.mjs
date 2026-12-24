@@ -122,6 +122,18 @@ test('Phone settings: closing the Phone or opening another app drops unsaved tex
   await expect(fields.model).toHaveValue(saved);
 });
 
+test('Phone settings: an unsaved API key is not stored anywhere', async ({ game }) => {
+  const fields = await openPhoneSettings(game);
+  await fields.key.fill('typed-secret');
+  await waitForAlert(game);
+  await expect(fields.key).toHaveValue('typed-secret');
+  const stored = await game.evaluate(() => {
+    window.AIPE.State.save();
+    return JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.AIPE.State.get()]) + document.documentElement.outerHTML;
+  });
+  expect(stored).not.toContain('typed-secret');
+});
+
 test('Phone settings: a redraw does not move the focus into a field', async ({ game }) => {
   const fields = await openPhoneSettings(game);
   await fields.model.fill('typed-model');
@@ -204,24 +216,68 @@ test('window redraw: a quick question keeps the typed one', async ({ game }) => 
   await expect(chatBox(game)).toHaveValue('half a quest');
 });
 
+const DEPLOYMENT = 'platform/k8s/deployment.yaml';
 const cpuLimit = (game) => game.locator('.station-body input[data-key="cpu_limit_cores"]');
-const cpuLimitInFile = (game) => game.evaluate(() => {
+const cpuLimitInFile = (game) => game.evaluate((file) => {
   const { world } = window.AIPE.State.get();
-  const text = (world.workingFiles || world.files)['platform/k8s/deployment.yaml'];
-  return /cpu_limit_cores\s*[:=]\s*(\S+)/.exec(text)?.[1];
-});
+  return /^\s*cpu_limit_cores\s*[:=]\s*(\S+)/m.exec((world.workingFiles || world.files)[file])?.[1];
+}, DEPLOYMENT);
 
-test('number box: a lockdown keeps a half-typed number and does not confirm it', async ({ game }) => {
+// Opens a window with a CPU limit box, which starts at 1, and selects its number.
+async function selectCpuLimit(game, id) {
   await startEra1(game);
-  await openWindow(game, 'rack');
-  const before = await cpuLimitInFile(game);
+  await openWindow(game, id);
+  if (id === 'desk') await game.locator(`[data-action="world-file-tab"][data-file="${DEPLOYMENT}"]`).click();
+  await expect(cpuLimit(game)).toHaveValue('1');
+  expect(await cpuLimitInFile(game)).toBe('1');
   await cpuLimit(game).focus();
   await cpuLimit(game).press('Control+A');
-  await game.keyboard.type('1');
-  await waitForLockdown(game);
-  await expect(cpuLimit(game)).toBeFocused();
+}
+
+for (const id of ['rack', 'desk']) {
+  test(`number box: a lockdown keeps a half-typed number in the ${id} window, and Enter then confirms it`, async ({ game }) => {
+    await selectCpuLimit(game, id);
+    await game.keyboard.type('3');
+    await waitForLockdown(game);
+    await expect(cpuLimit(game)).toBeFocused();
+    await expect(cpuLimit(game)).toHaveValue('3');
+    expect(await cpuLimitInFile(game), 'not confirmed by the redraw').toBe('1');
+    await game.keyboard.press('Enter');
+    await expect.poll(() => cpuLimitInFile(game), 'confirmed by Enter').toBe('3');
+    await expect(cpuLimit(game)).toHaveValue('3');
+  });
+
+  test(`number box: after a lockdown, typing goes on in place in the ${id} window, and Tab confirms once`, async ({ game }) => {
+    await selectCpuLimit(game, id);
+    await game.keyboard.type('1');
+    await waitForLockdown(game);
+    await game.keyboard.type('2');
+    await expect(cpuLimit(game)).toHaveValue('12');
+    await game.evaluate(() => window.AIPE.WorldView.renderStationOnly());
+    await game.evaluate(() => {
+      window.confirms = 0;
+      document.addEventListener('change', () => { window.confirms += 1; });
+    });
+    await game.keyboard.press('Tab');
+    await expect.poll(() => cpuLimitInFile(game), 'confirmed by Tab').toBe('12');
+    expect(await game.evaluate(() => window.confirms)).toBe(1);
+  });
+
+  test(`number box: closing the ${id} window with Escape drops a half-typed number`, async ({ game }) => {
+    await selectCpuLimit(game, id);
+    await game.keyboard.type('3');
+    await game.keyboard.press('Escape');
+    await expect(cpuLimit(game)).toHaveCount(0);
+    expect(await cpuLimitInFile(game)).toBe('1');
+  });
+}
+
+test('number box: an emptied box in the Desk window shows the number the game kept', async ({ game }) => {
+  await selectCpuLimit(game, 'desk');
+  await game.keyboard.press('Delete');
+  await game.keyboard.press('Tab');
   await expect(cpuLimit(game)).toHaveValue('1');
-  expect(await cpuLimitInFile(game)).toBe(before);
+  expect(await cpuLimitInFile(game)).toBe('1');
 });
 
 for (const [name, confirm] of [
@@ -229,10 +285,7 @@ for (const [name, confirm] of [
   ['leaving the box', (game) => cpuLimit(game).blur()]
 ]) {
   test(`number box: ${name} shows the value the game accepted`, async ({ game }) => {
-    await startEra1(game);
-    await openWindow(game, 'rack');
-    await cpuLimit(game).focus();
-    await cpuLimit(game).press('Control+A');
+    await selectCpuLimit(game, 'rack');
     await game.keyboard.press('Delete');
     await confirm(game);
     await expect(cpuLimit(game), 'an empty box means 1').toHaveValue('1');

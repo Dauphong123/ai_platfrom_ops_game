@@ -2403,7 +2403,7 @@
     if (!active) {
       ui.lastRenderedStation = null;
       host.classList && host.classList.remove('is-terminal-popup');
-      host.innerHTML = '';
+      AIPE.KeepTyping.replace(function () { host.innerHTML = ''; });
       host.setAttribute('hidden', '');
       AIPE.PhoneView && AIPE.PhoneView.placeButton();
       renderStage0StoryBeat();
@@ -2469,7 +2469,7 @@
       '</div>';
     var draw = function () { host.innerHTML = windowHtml; };
     if (sameStation) AIPE.KeepTyping.redraw(host, draw);
-    else draw();
+    else AIPE.KeepTyping.replace(draw);
     ui.lastRenderedStation = active;
     AIPE.PhoneView && AIPE.PhoneView.placeButton();
 
