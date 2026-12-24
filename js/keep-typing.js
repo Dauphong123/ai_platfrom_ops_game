@@ -3,7 +3,7 @@
   var AIPE = (root.AIPE = root.AIPE || {});
 
   // F37: drawing a screen again replaces its text boxes. This puts back what the player typed or chose but
-  // has not sent or saved yet, with the cursor and the focus.
+  // has not sent or saved yet, with the cursor and the focus, and what they scrolled.
   var FIELDS = 'input, select, textarea';
 
   // Removing a half-typed field makes the browser send its change event, which would confirm the text.
@@ -20,9 +20,13 @@
   var openList = null; // the dropdown whose list the player has just opened
   var enterDown = false;
   var waiting = [];
+  var held = false; // F39: a mouse button or finger is down, so its click is still to come
+  var tapTimer = null;
+  var TAP_CLICK_MS = 350; // the click of a tap comes within this time after the finger is lifted
 
   function release() {
     pressing = false;
+    held = false;
     openList = null;
     var draws = waiting;
     waiting = [];
@@ -34,12 +38,47 @@
     setTimeout(release, 0);
   }
 
+  function onTouchStart(e) {
+    clearTimeout(tapTimer);
+    held = true;
+    // If the touched button is removed meanwhile, only the button itself still gets the end of the touch.
+    ['touchend', 'touchcancel'].forEach(function (type) { e.target.addEventListener(type, onTouchEnd); });
+  }
+
+  function onTouchEnd(e) {
+    if (e.touches.length) return; // another finger is still down
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(release, TAP_CLICK_MS);
+  }
+
   function onMouseDown(e) {
+    clearTimeout(tapTimer); // a tap also comes by here, and its mouseup ends the press
     pressing = true;
+    held = true;
     openList = e.button === 0 && e.target.tagName === 'SELECT' ? e.target : null;
   }
 
+  function onMouseUp() {
+    held = false; // what the click itself draws is drawn at once
+    if (!openList) releaseSoon();
+  }
+
+  // The page gets no mouseup when a dropdown list or another program takes it.
+  function onMouseMove(e) {
+    if (pressing && held && !e.buttons) onMouseUp();
+  }
+
+  // A list closed without a new choice sends no change, only the keyup, click or mouse move that comes next.
+  function checkListClosed(e) {
+    if (!openList || held) return;
+    var closed = CSS.supports('selector(:open)')
+      ? !openList.matches(':open')
+      : e.type === 'keyup' && (e.key === 'Escape' || e.key === 'Enter');
+    if (closed) releaseSoon();
+  }
+
   function onKeyDown(e) {
+    if (openList) held = false; // the list took the mouseup, and the player has gone on to the keyboard
     if (e.key === 'Tab') {
       pressing = true;
       releaseSoon();
@@ -53,7 +92,11 @@
     window.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('keydown', onKeyDown, true);
     // Drawing again would close an open list, so that waits until the player picks an option or leaves it.
-    window.addEventListener('mouseup', function () { if (!openList) releaseSoon(); }, true);
+    window.addEventListener('mouseup', onMouseUp, true);
+    window.addEventListener('mousemove', onMouseMove, true);
+    ['keyup', 'click', 'mousemove'].forEach(function (type) { window.addEventListener(type, checkListClosed, true); });
+    window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    ['touchend', 'touchcancel'].forEach(function (type) { window.addEventListener(type, onTouchEnd, true); });
     ['change', 'focusout'].forEach(function (type) {
       window.addEventListener(type, function (e) { if (openList && e.target === openList) releaseSoon(); }, true);
     });
@@ -67,6 +110,13 @@
   function afterPress(draw) {
     if (pressing) waiting.push(draw);
     else draw();
+  }
+
+  // For a screen that is about to draw itself. While a button or finger is down, this keeps its draw for right
+  // after the click and returns true: drawing now would remove what the player is pressing.
+  function waitsForClick(draw) {
+    if (held && waiting.indexOf(draw) === -1) waiting.push(draw);
+    return held;
   }
 
   function isEnterDown() {
@@ -99,10 +149,33 @@
     return el.type === 'number' && el.value !== '' && String(window.getSelection()) === el.value;
   }
 
-  function parentsOf(el, host) {
-    var parents = [];
-    for (var box = el.parentElement; box && box !== host; box = box.parentElement) parents.push(box);
-    return parents;
+  // F39: names a scrolled area by its class and its place among the areas with that class. Content that can
+  // change within one screen, like the open file, has a data-scroll-key: other content starts at the top.
+  function eachArea(host, visit) {
+    var seen = {};
+    Array.from(host.querySelectorAll('*')).forEach(function (el) {
+      var content = el.closest('[data-scroll-key]');
+      var name = [content ? content.getAttribute('data-scroll-key') : '', el.id || el.classList[0] || el.tagName].join('|');
+      seen[name] = (seen[name] || 0) + 1;
+      visit(el, name + '|' + seen[name]);
+    });
+  }
+
+  function noteScrolls(host) {
+    var scrolls = {};
+    eachArea(host, function (el, key) {
+      if (el.scrollTop || el.scrollLeft) scrolls[key] = { top: el.scrollTop, left: el.scrollLeft };
+    });
+    return scrolls;
+  }
+
+  function scrollBack(host, scrolls) {
+    if (!Object.keys(scrolls).length) return;
+    eachArea(host, function (el, key) {
+      if (!scrolls[key]) return;
+      el.scrollTop = scrolls[key].top;
+      el.scrollLeft = scrolls[key].left;
+    });
   }
 
   function noteFields(host) {
@@ -114,7 +187,6 @@
         value: el.value,
         focused: el === active,
         allSelected: el === active && isAllSelected(el),
-        scrolls: el === active ? parentsOf(el, host).map(function (box) { return box.scrollTop; }) : [],
         // Number boxes and lists have no cursor position.
         start: el === active && el.tagName !== 'SELECT' ? el.selectionStart : null,
         end: el === active && el.tagName !== 'SELECT' ? el.selectionEnd : null
@@ -150,8 +222,6 @@
       if (note.unsaved) el.value = note.value;
       if (note.unsaved && el.type === 'number') confirmLater(el);
       if (!note.focused) return;
-      // New boxes start scrolled to the top, which could hide the field.
-      parentsOf(el, host).forEach(function (box, i) { if (note.scrolls[i]) box.scrollTop = note.scrolls[i]; });
       el.focus({ preventScroll: true });
       if (note.start !== null) el.setSelectionRange(note.start, note.end);
       else if (note.allSelected) el.select();
@@ -163,7 +233,9 @@
   function redraw(host, draw) {
     if (!host.querySelectorAll) return draw(); // the test page in tests/vm-harness.mjs has no real fields
     var notes = noteFields(host);
+    var scrolls = noteScrolls(host);
     replace(draw);
+    scrollBack(host, scrolls); // before the focus, so that the focused field is in sight
     putBack(host, notes);
   }
 
@@ -178,5 +250,6 @@
     Array.from(el.options).forEach(function (option) { option.defaultSelected = option.selected; });
   }
 
-  AIPE.KeepTyping = { redraw: redraw, replace: replace, done: done, afterPress: afterPress, isEnterDown: isEnterDown };
+  AIPE.KeepTyping = { redraw: redraw, replace: replace, done: done, afterPress: afterPress,
+    waitsForClick: waitsForClick, isEnterDown: isEnterDown };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

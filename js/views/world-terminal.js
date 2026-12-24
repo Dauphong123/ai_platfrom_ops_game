@@ -569,7 +569,7 @@
         return renderFieldControl(shortF, f, s0Kv[f.key], false);
       }).join('');
       return (
-        '<aside class="term-file-card" aria-label="Live File Editor">' +
+        '<aside class="term-file-card" data-scroll-key="' + esc(s0Schema.fileName) + '" aria-label="Live File Editor">' +
         '<div class="term-file-head">' +
         '<div><strong class="mono">' + esc(s0Schema.fileName) + '</strong>' +
         (checksHtml ? '<div class="term-file-checks">' + checksHtml + '</div>' : '') +
@@ -613,7 +613,7 @@
     }).join('');
 
     return (
-      '<aside class="term-file-card" aria-label="Live File Editor">' +
+      '<aside class="term-file-card" data-scroll-key="' + esc(activeFile) + '" aria-label="Live File Editor">' +
       '<div class="term-file-head">' +
       '<div><strong class="mono">' + esc(activeFile) + '</strong>' +
       (unapp.indexOf(activeFile) !== -1 || (activeFile === 'apps/proxy/Dockerfile' && dirtyImg)

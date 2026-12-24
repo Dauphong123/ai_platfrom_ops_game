@@ -20,11 +20,16 @@ export function runF27Checks({ check, ROOT }) {
     assert.match(workflow, /^    timeout-minutes: 5$/m, 'A stuck run stops after 5 minutes');
     assert.match(workflow, /^          node-version: 24$/m, 'Runs on Node 24');
     assert.match(workflow, /^      - run: npm ci\n        working-directory: tests\/smoke$/m, 'Installs exactly what the lockfile says');
-    assert.match(workflow, /^      - run: npm test\n        working-directory: tests\/smoke$/m, 'Runs the browser tests');
+    const shards = workflow.match(/^        shard: \[(.*)\]$/m)[1].split(', ').map(Number);
+    const total = Number(workflow.match(/^      - run: npm test -- --shard=\$\{\{ matrix\.shard \}\}\/(\d+)\n        working-directory: tests\/smoke$/m)[1]);
+    assert.deepEqual(shards, Array.from({ length: total }, (_, i) => i + 1), 'The parts together run every browser test');
+    assert.match(workflow, /^      fail-fast: false$/m, 'A failed part does not stop the others');
     assert.doesNotMatch(workflow, /continue-on-error|\|\| true/, 'A failure can never be hidden');
 
     const conditions = [...workflow.matchAll(/^\s+(?:- )?if: (.*)$/gm)].map((m) => m[1]);
-    assert.deepEqual(conditions, ['failure()'], 'Only the failure upload is conditional');
+    assert.deepEqual(conditions, ['failure()', 'always()'], 'Only the failure upload is conditional; the smoke job always reports');
+    assert.match(workflow, /^  smoke:\n    needs: browser\n    if: always\(\)\n/m, 'The smoke job waits for every part');
+    assert.match(workflow, /^      - run: test "\$RESULT" = success\n        env:\n          RESULT: \$\{\{ needs\.browser\.result \}\}$/m, 'It passes only if every part passed');
     assert.match(workflow, /if: failure\(\)\n        uses: actions\/upload-artifact@/, 'Screenshots and traces are kept when a test fails');
     assert.match(workflow, /^          path: tests\/smoke\/test-results\/$/m, 'The upload is the Playwright output folder');
     assert.match(workflow, /^          retention-days: 7$/m, 'They are deleted after a week');
