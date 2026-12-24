@@ -4408,12 +4408,25 @@
         {
           "n": 3,
           "title": "Scroll positions",
-          "status": "in_progress"
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-window.spec.mjs: scroll (5 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "steady-window, first-click, keep-typing and typing specs (87)"
+            ],
+            "why_sufficient": "The change is the shared redraw helper and the scroll code of the Station window; these specs redraw every screen that uses the helper. 2 of the 5 new tests were seen failing first; the other 3 guard behavior that had to stay.",
+            "result": "all passed"
+          }
         },
         {
           "n": 4,
           "title": "Redraw during a click",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 5,

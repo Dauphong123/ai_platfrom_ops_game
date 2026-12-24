@@ -2449,8 +2449,6 @@
     }
 
     var sameStation = ui.lastRenderedStation === active;
-    var prevBody = sameStation && host.querySelector ? host.querySelector('.station-body') : null;
-    var prevBodyScroll = prevBody ? prevBody.scrollTop : 0;
     var hasWin = typeof window !== 'undefined' && typeof window.scrollTo === 'function';
     var wx = hasWin ? (window.scrollX || 0) : 0;
     var wy = hasWin ? (window.scrollY || 0) : 0;
@@ -2472,11 +2470,6 @@
     else AIPE.KeepTyping.replace(draw);
     ui.lastRenderedStation = active;
     AIPE.PhoneView && AIPE.PhoneView.placeButton();
-
-    if (sameStation && active.indexOf('npc:') !== 0) {
-      var newBody = host.querySelector ? host.querySelector('.station-body') : null;
-      if (newBody) newBody.scrollTop = prevBodyScroll;
-    }
 
     if (active === 'rack' && AIPE.WorldTopology) {
       var tCanvas = document.getElementById('topology-canvas');

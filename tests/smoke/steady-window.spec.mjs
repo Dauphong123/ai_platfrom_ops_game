@@ -1,5 +1,5 @@
 // F39: a Station window keeps its place, its scrolled areas and the player's click when it is drawn again.
-import { DEPLOYMENT, cpuLimit, cpuLimitInFile, expect, openWindow, selectCpuLimit, startEra1, test } from './game-page.mjs';
+import { DEPLOYMENT, commandLine, cpuLimit, cpuLimitInFile, expect, openWindow, selectCpuLimit, startEra1, test } from './game-page.mjs';
 
 const LEAVE_THE_BOX = {
   Tab: (game) => game.keyboard.press('Tab'),
@@ -98,3 +98,75 @@ for (const [width, height] of SIZES) {
     });
   });
 }
+
+const SCROLLED = ['.term-file-card', '.term-file-preview', '.era-progress-strip'];
+const scrollPlaces = (game) => game.evaluate((selectors) => selectors.map((selector) => {
+  const { scrollTop, scrollLeft } = document.querySelector(selector);
+  return [scrollTop, scrollLeft];
+}), SCROLLED);
+const drawWindow = (game) => game.evaluate(() => window.AIPE.WorldView.renderStationOnly());
+
+// Leaves no field focused, as after a click on plain text, and scrolls what can scroll.
+async function openScrolledDesk(game) {
+  await startEra1(game);
+  await openWindow(game, 'desk');
+  await game.locator(`[data-action="world-file-tab"][data-file="${DEPLOYMENT}"]`).click();
+  await game.evaluate((selectors) => {
+    document.activeElement.blur();
+    selectors.forEach((selector) => { document.querySelector(selector).scrollTo(30, 40); });
+  }, SCROLLED);
+  const places = await scrollPlaces(game);
+  for (const [down, right] of places) expect(down + right, 'the test scrolled it').toBeGreaterThan(0);
+  return places;
+}
+
+test('scroll: the file card, its preview and the Era strip stay where they are when the Desk is drawn again', async ({ game }) => {
+  const before = await openScrolledDesk(game);
+  await drawWindow(game);
+  expect(await scrollPlaces(game)).toEqual(before);
+});
+
+test('scroll: a command keeps the file card in place and shows its newest output', async ({ game }) => {
+  const [card] = await openScrolledDesk(game);
+  await commandLine(game).evaluate((el) => el.focus({ preventScroll: true }));
+  for (let i = 0; i < 3; i += 1) {
+    await game.keyboard.type(`cat ${DEPLOYMENT}`);
+    await game.keyboard.press('Enter');
+  }
+  const log = game.locator('#world-shell-log');
+  await expect.poll(() => log.evaluate((el) => el.scrollHeight > el.clientHeight), 'the output is long').toBe(true);
+  await expect.poll(() => log.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThanOrEqual(1);
+  expect((await scrollPlaces(game))[0]).toEqual(card);
+});
+
+test('scroll: another file tab starts at the top', async ({ game }) => {
+  await openScrolledDesk(game);
+  await game.locator(`[data-action="world-file-tab"]:not([data-file="${DEPLOYMENT}"])`).first().evaluate((el) => el.click());
+  const [card, preview] = await scrollPlaces(game);
+  expect([card, preview]).toEqual([[0, 0], [0, 0]]);
+});
+
+test('scroll: another Station starts at the top', async ({ game }) => {
+  await game.setViewportSize({ width: 1280, height: 720 });
+  await startEra1(game);
+  await openWindow(game, 'rack');
+  const body = game.locator('.station-body');
+  await body.evaluate((el) => el.scrollTo(0, 60));
+  await drawWindow(game);
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(60);
+  await openWindow(game, 'warroom');
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test('scroll: the teammate chat goes to the newest message when it is drawn again', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'npc:maya');
+  await game.evaluate(() => {
+    const { world } = window.AIPE.State.get();
+    world.npcHistory = { maya: Array.from({ length: 30 }, (_, i) => ({ from: 'MAYA', text: `Message ${i + 1}` })) };
+    window.AIPE.WorldView.renderStationOnly();
+    document.querySelectorAll('.station-body, .station-body *').forEach((el) => { el.scrollTop = 0; });
+    window.AIPE.WorldView.renderStationOnly();
+  });
+  await expect(game.getByText('Message 30', { exact: true })).toBeInViewport();
+});

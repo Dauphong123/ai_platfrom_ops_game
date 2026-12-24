@@ -3,7 +3,7 @@
   var AIPE = (root.AIPE = root.AIPE || {});
 
   // F37: drawing a screen again replaces its text boxes. This puts back what the player typed or chose but
-  // has not sent or saved yet, with the cursor and the focus.
+  // has not sent or saved yet, with the cursor and the focus, and what they scrolled.
   var FIELDS = 'input, select, textarea';
 
   // Removing a half-typed field makes the browser send its change event, which would confirm the text.
@@ -99,10 +99,33 @@
     return el.type === 'number' && el.value !== '' && String(window.getSelection()) === el.value;
   }
 
-  function parentsOf(el, host) {
-    var parents = [];
-    for (var box = el.parentElement; box && box !== host; box = box.parentElement) parents.push(box);
-    return parents;
+  // F39: names a scrolled area by its class and its place among the areas with that class. Content that can
+  // change within one screen, like the open file, has a data-scroll-key: other content starts at the top.
+  function eachArea(host, visit) {
+    var seen = {};
+    Array.from(host.querySelectorAll('*')).forEach(function (el) {
+      var content = el.closest('[data-scroll-key]');
+      var name = [content ? content.getAttribute('data-scroll-key') : '', el.id || el.classList[0] || el.tagName].join('|');
+      seen[name] = (seen[name] || 0) + 1;
+      visit(el, name + '|' + seen[name]);
+    });
+  }
+
+  function noteScrolls(host) {
+    var scrolls = {};
+    eachArea(host, function (el, key) {
+      if (el.scrollTop || el.scrollLeft) scrolls[key] = { top: el.scrollTop, left: el.scrollLeft };
+    });
+    return scrolls;
+  }
+
+  function scrollBack(host, scrolls) {
+    if (!Object.keys(scrolls).length) return;
+    eachArea(host, function (el, key) {
+      if (!scrolls[key]) return;
+      el.scrollTop = scrolls[key].top;
+      el.scrollLeft = scrolls[key].left;
+    });
   }
 
   function noteFields(host) {
@@ -114,7 +137,6 @@
         value: el.value,
         focused: el === active,
         allSelected: el === active && isAllSelected(el),
-        scrolls: el === active ? parentsOf(el, host).map(function (box) { return box.scrollTop; }) : [],
         // Number boxes and lists have no cursor position.
         start: el === active && el.tagName !== 'SELECT' ? el.selectionStart : null,
         end: el === active && el.tagName !== 'SELECT' ? el.selectionEnd : null
@@ -150,8 +172,6 @@
       if (note.unsaved) el.value = note.value;
       if (note.unsaved && el.type === 'number') confirmLater(el);
       if (!note.focused) return;
-      // New boxes start scrolled to the top, which could hide the field.
-      parentsOf(el, host).forEach(function (box, i) { if (note.scrolls[i]) box.scrollTop = note.scrolls[i]; });
       el.focus({ preventScroll: true });
       if (note.start !== null) el.setSelectionRange(note.start, note.end);
       else if (note.allSelected) el.select();
@@ -163,7 +183,9 @@
   function redraw(host, draw) {
     if (!host.querySelectorAll) return draw(); // the test page in tests/vm-harness.mjs has no real fields
     var notes = noteFields(host);
+    var scrolls = noteScrolls(host);
     replace(draw);
+    scrollBack(host, scrolls); // before the focus, so that the focused field is in sight
     putBack(host, notes);
   }
 
