@@ -1721,13 +1721,18 @@
     return ui.missionRailCollapsed === null ? windowMatches(SHORT_WINDOW) : ui.missionRailCollapsed;
   }
 
-  // F32: Station windows open below the top bar, which is taller in a narrower window.
+  // F32: Station windows open below the top bar, which can be two rows. F36: and below the More panel while it is open.
   function watchTopBarHeight() {
     var bar = document.querySelector('.topbar');
     if (!bar || typeof ResizeObserver !== 'function') return;
-    new ResizeObserver(function () {
-      document.documentElement.style.setProperty('--top-bar-height', Math.ceil(bar.getBoundingClientRect().height) + 'px');
-    }).observe(bar);
+    var morePanel = bar.querySelector('.hud-extra'); // no box of its own, so all zeros, unless More is open
+    var observer = new ResizeObserver(function () {
+      var barBox = bar.getBoundingClientRect();
+      var bottom = Math.max(barBox.bottom, morePanel.getBoundingClientRect().bottom);
+      document.documentElement.style.setProperty('--top-bar-height', Math.ceil(bottom - barBox.top) + 'px');
+    });
+    observer.observe(bar);
+    observer.observe(morePanel);
   }
 
   // Only the Era banner and Missions depend on the window size. An open Station window or title page is
@@ -2399,6 +2404,7 @@
       host.classList && host.classList.remove('is-terminal-popup');
       host.innerHTML = '';
       host.setAttribute('hidden', '');
+      AIPE.PhoneView && AIPE.PhoneView.placeButton();
       renderStage0StoryBeat();
       return;
     }
@@ -2454,12 +2460,14 @@
       '<div class="station-overlay panel' + (isTermPopup ? ' terminal-popup' : '') + '">' +
       '<div class="station-header">' +
       '<strong class="' + (isTermPopup ? 'mono' : '') + '">' + esc(title) + '</strong>' +
+      '<span id="station-phone-spot"></span>' +
       '<button type="button" class="btn btn-secondary btn-sm" data-action="world-close-station">Back to Floor (Esc)</button>' +
       '</div>' +
       tmuxBarHtml +
       '<div class="station-body ' + (isTermPopup ? 'term-station-body' : 'mt-12') + '">' + inner + '</div>' +
       '</div>';
     ui.lastRenderedStation = active;
+    AIPE.PhoneView && AIPE.PhoneView.placeButton();
 
     if (sameStation && active.indexOf('npc:') !== 0) {
       var newBody = host.querySelector ? host.querySelector('.station-body') : null;

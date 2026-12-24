@@ -7992,7 +7992,7 @@ html[data-started='true'][data-incident='true'] .topbar {
   border-bottom-color: rgba(232, 89, 80, 0.45);
 }
 
-/* F29: in a small window the top bar is one row. More opens the rest over the game. */
+/* F29, F36: below 1280px the top bar is one row. More opens the rest over the game. */
 .hud-extra {
   display: contents;
 }
@@ -8001,7 +8001,7 @@ html[data-started='true'][data-incident='true'] .topbar {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1279px) {
   html[data-started='true'] .topbar {
     padding: 4px 10px;
     flex-wrap: nowrap;
@@ -8308,6 +8308,35 @@ html[data-started='true'] #world-station-host.is-terminal-popup {
   min-height: 0;
   padding: 8px 24px 24px;
   background: rgba(10, 8, 14, 0.64);
+}
+
+/* F36: in the header of an open window, the Phone button is a small circle with the alert count. */
+.station-header > strong {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html[data-started='true'] .station-header .phone-fab {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin: -3px 0; /* no taller than Back to Floor, so the header keeps its height */
+  padding: 0;
+  justify-content: center;
+  box-shadow: none;
+}
+
+html[data-started='true'] .station-header .phone-fab > span:not(.phone-badge) {
+  display: none;
+}
+
+html[data-started='true'] .station-header .phone-fab > .phone-badge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
 }
 
 html[data-started='true'] .station-overlay {

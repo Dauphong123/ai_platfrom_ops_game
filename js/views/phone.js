@@ -8,6 +8,7 @@
     wasOpen: false,
     lastRenderedTab: null,
     lastClosedHtml: '',
+    lastClosedSpot: null,
     llmStatus: '',
     llmStatusOk: false
   };
@@ -223,6 +224,7 @@
       phoneUi.wasOpen = false;
       phoneUi.lastRenderedTab = null;
       phoneUi.lastClosedHtml = '';
+      phoneUi.lastClosedSpot = null;
       host.innerHTML = '';
       return;
     }
@@ -239,15 +241,22 @@
       (unread > 0 ? '<span class="phone-badge mono">' + unread + '</span>' : '') +
       '</button>';
 
+    var stationSpot = document.getElementById('station-phone-spot');
     if (!phoneUi.open) {
       phoneUi.wasOpen = false;
       phoneUi.lastRenderedTab = null;
-      if (fabHtml !== phoneUi.lastClosedHtml) {
+      // F36: with a Station window open, the button is in that window's header, where it covers nothing.
+      var spot = stationSpot || host;
+      if (fabHtml !== phoneUi.lastClosedHtml || spot !== phoneUi.lastClosedSpot) {
         phoneUi.lastClosedHtml = fabHtml;
-        host.innerHTML = fabHtml;
+        phoneUi.lastClosedSpot = spot;
+        host.innerHTML = '';
+        spot.innerHTML = fabHtml;
       }
       return;
     }
+    // The open Phone covers that header, so its button goes back below the Phone.
+    if (stationSpot) stationSpot.innerHTML = '';
 
     var eras = AIPE.WORLD_ERAS || [];
     var carry = world.carryOver || { techDebt: 0, auditRisk: 0, eraOutcomes: {} };
@@ -770,6 +779,8 @@
   AIPE.PhoneView = {
     render: render,
     handleAction: handleAction,
+    // F36: a Station window opened, closed or was drawn again. An open Phone is left alone, with its typed text.
+    placeButton: function () { if (!phoneUi.open) render(); },
     isOpen: function () { return phoneUi.open; },
     openSettings: function () { phoneUi.open = true; phoneUi.tab = 'settings'; render(); },
     close: function () { phoneUi.open = false; render(); }
