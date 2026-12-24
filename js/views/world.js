@@ -1452,7 +1452,10 @@
     setBannerRoom(null);
   }
 
+  // F41: the story dialog, Missions and the Era banner all wait for a click that is going on, because a change
+  // in one of them can also move the buttons of the others.
   function renderStage0StoryBeat() {
+    if (AIPE.KeepTyping.waitsForClick(renderStage0StoryBeat)) return;
     var host = byId('world-story-beat');
     var world = getWorld();
     if (!host || !world || !world.started || world.activeStation) {
@@ -1775,6 +1778,7 @@
   }
 
   function renderMissionRail() {
+    if (AIPE.KeepTyping.waitsForClick(renderMissionRail)) return;
     var host = byId('world-mission-rail');
     var world = getWorld();
     if (!host || !world) return;
@@ -2179,6 +2183,7 @@
   }
 
   function renderFloorHudPill() {
+    if (AIPE.KeepTyping.waitsForClick(renderFloorHudPill)) return;
     var host = byId('world-brief-host');
     var world = getWorld();
     if (!host || !world) return;

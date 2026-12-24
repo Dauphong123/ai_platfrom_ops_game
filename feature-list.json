@@ -4709,17 +4709,79 @@
       "id": "F41",
       "title": "Steady Floor clicks",
       "category": "ui",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-24",
       "description": "A click on a Floor button still counts when an alert, lockdown or teammate visit arrives during the click.",
       "passes": false,
-      "notes": "From the F39 finding with the pattern redraw-swallows-click. In js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat), a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button. F39 already makes Station window and Phone redraws wait until a press is over. Not reproduced again or grilled yet: do both before planning.",
+      "notes": "From the F39 finding with the pattern redraw-swallows-click. In js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat), a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button. F39 already makes Station window and Phone redraws wait until a press is over. Reproduced 2026-12-24 on 240b233 in Chromium at 1280x800 with the mouse held: a lockdown replaces the Era banner's buttons and makes the banner about 60 px taller, which moves the Missions and story dialog buttons away from the pointer; a teammate visit replaces the Missions and story dialog buttons. An alert lost no click, but the check did not confirm that it fired. Grilled 2026-12-24 (all recommendations accepted): Q1 while a mouse button or finger is down anywhere on the page, the Era banner, Missions and story dialog all wait to be drawn until the click is done. Q2 the game, sounds, toasts and top bar do not wait, and a long press has no time limit, as in F39. Q3 a click does what its button said when it was pressed: Next on an Era arrival story turns the page and a visit that came meanwhile shows after it. Q4 the exception is a visit that was withdrawn meanwhile: the click only closes the dialog. Q5 tested by mouse and finger at 1280x800 and 390x844 with real lockdowns, alerts and visits; the dialog changing sides while the player walks is out of scope (log it if seen). No new dependency, save change or ADR. Plan approved 2026-12-24 with one addition: when a more urgent visit replaces the one on the screen during a press, the click acts on the visit that was shown and the new one stays open.",
       "steps": [
-        "A press on an Era banner, Missions or story dialog button counts when an update arrives before the release",
-        "Finish: browser tests, full suites, independent review"
+        "Floor redraws wait for the click: the Era banner, Missions and story dialog are drawn after a press is over",
+        "Visit buttons act on the visit that was shown",
+        "Finish: README, full suites, independent review"
       ],
       "dependsOn": [
         "F39"
+      ],
+      "branch": "feature/F41-steady-floor-clicks",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Floor redraws wait for the click",
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-floor.spec.mjs (42 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs in full",
+              "steady-floor and steady-window specs (93)"
+            ],
+            "why_sufficient": "The change is one line in each of the three Floor draws; these specs press buttons on the Floor and in the windows that share the helper. 19 of the 42 new tests were seen failing first; the others already worked and have to stay so, among them every alert. All browser tests run again in step 3. The Node test now loads js/keep-typing.js before js/views/world.js, as index.html does.",
+            "result": "all passed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Visit buttons act on the visit shown",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 a press by mouse or finger on an Era banner, Missions or story dialog button counts when a real lockdown, alert or visit arrives before the release, at 1280x800 and 390x844",
+          "check": "tests/smoke/steady-floor.spec.mjs: press"
+        },
+        {
+          "criterion": "A2 none of the three areas changes or moves during a press, and all show the update after it",
+          "check": "tests/smoke/steady-floor.spec.mjs: after the press"
+        },
+        {
+          "criterion": "A3 the lockdown, toast and top bar do not wait",
+          "check": "tests/smoke/steady-floor.spec.mjs: at once"
+        },
+        {
+          "criterion": "A4 Next turns the story page, then the visit shows, and the story goes on after it",
+          "check": "tests/smoke/steady-floor.spec.mjs: story"
+        },
+        {
+          "criterion": "A5 a click on a withdrawn visit only closes the dialog",
+          "check": "tests/smoke/steady-floor.spec.mjs: withdrawn"
+        },
+        {
+          "criterion": "A6 a click on a replaced visit acts on the visit that was shown, and the new one stays open",
+          "check": "tests/smoke/steady-floor.spec.mjs: replaced"
+        },
+        {
+          "criterion": "A7 F37 to F40 behavior is unchanged",
+          "check": "node tests/verify.mjs and tests/smoke in full"
+        }
       ]
     },
     {
