@@ -42,7 +42,7 @@
     clearTimeout(tapTimer);
     held = true;
     // If the touched button is removed meanwhile, only the button itself still gets the end of the touch.
-    ['touchend', 'touchcancel'].forEach(function (type) { e.target.addEventListener(type, onTouchEnd, { once: true }); });
+    ['touchend', 'touchcancel'].forEach(function (type) { e.target.addEventListener(type, onTouchEnd); });
   }
 
   function onTouchEnd(e) {

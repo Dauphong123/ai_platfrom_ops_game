@@ -340,18 +340,23 @@ for (const key of ['Escape', 'Enter']) {
 test.describe('by finger', () => {
   test.use({ hasTouch: true });
 
-  test('press: a window still opens after the button under a dragging finger was removed', async ({ game }) => {
-    await startEra1(game);
-    const button = game.locator('#world-brief-host button:visible').first();
-    const { x, y } = await button.boundingBox();
-    const cdp = await game.context().newCDPSession(game);
-    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-    await touch('touchStart', [{ x: x + 5, y: y + 5 }]);
-    await touch('touchMove', [{ x: x + 5, y: y + 60 }]);
-    await button.evaluate((el) => el.remove());
-    await touch('touchMove', [{ x: x + 5, y: y + 120 }]);
-    await touch('touchEnd', []); // a drag has no click, and the page does not see the end of this one
-    await openWindow(game, 'warroom');
-    await expect(windowTitle(game)).toBeVisible();
-  });
+  for (const fingers of [1, 2]) {
+    test(`press: a window still opens after the button under ${fingers} dragging finger(s) was removed`, async ({ game }) => {
+      await startEra1(game);
+      const button = game.locator('#world-brief-host button:visible').first();
+      const { x, y } = await button.boundingBox();
+      const cdp = await game.context().newCDPSession(game);
+      const touch = (type, count, down) => cdp.send('Input.dispatchTouchEvent', {
+        type, touchPoints: Array.from({ length: count }, (_, id) => ({ id, x: x + 5 + id * 15, y: y + 5 + down }))
+      });
+      for (let count = 1; count <= fingers; count += 1) await touch('touchStart', count, 0);
+      await touch('touchMove', fingers, 60);
+      await button.evaluate((el) => el.remove());
+      await touch('touchMove', fingers, 120);
+      // A drag has no click, and the page does not see the end of this one.
+      for (let count = fingers - 1; count >= 0; count -= 1) await touch('touchEnd', count, 120);
+      await openWindow(game, 'warroom');
+      await expect(windowTitle(game)).toBeVisible();
+    });
+  }
 });
