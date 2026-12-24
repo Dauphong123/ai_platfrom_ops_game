@@ -218,7 +218,7 @@
   function render() {
     if (typeof document === 'undefined' || !AIPE.State) return;
     var host = document.getElementById('phone-root');
-    if (!host) return;
+    if (!host || AIPE.KeepTyping.waitsForClick(render)) return;
     var st = AIPE.State.get();
     var world = st.world;
     var onTitle = AIPE.WorldView && AIPE.WorldView.isOnTitle && AIPE.WorldView.isOnTitle();
@@ -560,8 +560,6 @@
       '</div>';
 
     var sameView = phoneUi.wasOpen && phoneUi.lastRenderedTab === phoneUi.tab;
-    var prevBody = sameView && host.querySelector ? host.querySelector('.phone-body') : null;
-    var prevBodyScroll = prevBody ? prevBody.scrollTop : 0;
     var hasWin = typeof window !== 'undefined' && typeof window.scrollTo === 'function';
     var wx = hasWin ? (window.scrollX || 0) : 0;
     var wy = hasWin ? (window.scrollY || 0) : 0;
@@ -603,8 +601,6 @@
     }
 
     if (sameView) {
-      var newBody = host.querySelector ? host.querySelector('.phone-body') : null;
-      if (newBody) newBody.scrollTop = prevBodyScroll;
       if (hasWin && ((window.scrollX || 0) !== wx || (window.scrollY || 0) !== wy)) {
         window.scrollTo(wx, wy);
       }

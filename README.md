@@ -35,7 +35,7 @@ You can rebind every key, or pick the WASD, ZQSD or IJKL preset, in the Phone's 
 
 ### On a phone or tablet
 
-Tap the Floor to walk, and tap a teammate or Station to open it. In a window narrower than 1280 px, the top bar shows only the Era, error budget, burn alert and pause button: **More** opens the rest, and an open Station window moves down to make room for it. While a Station or chat window is open, the Phone button is in its header. Up to 960 px wide, the Era banner is one line that opens over the Floor when you tap it. Held sideways, a phone gives the Floor the full height and starts with Missions collapsed beside it. Turning the phone keeps what you are typing, and so does a new alert, a lockdown or any other redraw of the same screen: unsent and unsaved text goes away only when you send, save, close or switch.
+Tap the Floor to walk, and tap a teammate or Station to open it. In a window narrower than 1280 px, the top bar shows only the Era, error budget, burn alert and pause button: **More** opens the rest, and an open Station window moves down to make room for it. While a Station or chat window is open, the Phone button is in its header. Up to 960 px wide, the Era banner is one line that opens over the Floor when you tap it. Held sideways, a phone gives the Floor the full height and starts with Missions collapsed beside it. Turning the phone keeps what you are typing, and so does a new alert, a lockdown or any other redraw of the same screen: unsent and unsaved text goes away only when you send, save, close or switch. An open window or the Phone also stays where you scrolled it, and an update that arrives while you are pressing a button waits until your click or tap has counted.
 
 ## The Floor & the Eight Eras
 

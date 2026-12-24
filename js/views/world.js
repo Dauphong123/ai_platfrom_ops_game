@@ -2393,7 +2393,7 @@
     if (!world || !world.started) return;
     renderFloorHudPill();
     var host = byId('world-station-host');
-    if (!host) return;
+    if (!host || AIPE.KeepTyping.waitsForClick(renderStationOnly)) return;
     var active = world.activeStation;
     if (active === 'academy') {
       if (AIPE.WorldSim) AIPE.WorldSim.enterEra0(world, { snapshotCurrent: true });

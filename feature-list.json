@@ -4368,7 +4368,23 @@
       "dependsOn": [
         "F38"
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat)",
+          "what": "On the Floor, a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button.",
+          "pattern": "redraw-swallows-click"
+        },
+        {
+          "where": "js/world-topology.js (numField), js/views/world-terminal.js (world-file-edit)",
+          "what": "Number boxes in the Rack and Desk accept values outside their own limits, such as -3 or 99 CPU cores.",
+          "pattern": "number-not-validated"
+        },
+        {
+          "where": "tests/smoke/dialog.spec.mjs (every teammate alert, 1366 x 768)",
+          "what": "Takes about 11 s of its 20 s limit with 4 workers and timed out once with 7.",
+          "pattern": "flaky-test"
+        }
+      ],
       "stepStatus": [
         {
           "n": 1,
@@ -4426,12 +4442,25 @@
         {
           "n": 4,
           "title": "Redraw during a click",
-          "status": "in_progress"
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-window.spec.mjs: press (21 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: the redraw helper is shared by three screens",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "tests/smoke (241)"
+            ],
+            "why_sufficient": "Both suites ran in full on this code. 14 of the new tests were seen failing first; the others are finger taps that already worked and have to stay so.",
+            "result": "all passed"
+          }
         },
         {
           "n": 5,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "contract": [

@@ -170,3 +170,146 @@ test('scroll: the teammate chat goes to the newest message when it is drawn agai
   });
   await expect(game.getByText('Message 30', { exact: true })).toBeInViewport();
 });
+
+const windowTitle = (game) => game.locator('.station-header strong');
+const nodeShown = (game) => expect(game.locator('.topo-inspector')).toContainText('Edge & CNI');
+const PRESSED = [
+  ['rack', 'a node button', '[data-action="world-topo-node"][data-node="gateway"]', nodeShown],
+  ['rack', 'Back to Floor', '[data-action="world-close-station"]', (game) => expect(game.locator('.station-overlay')).toHaveCount(0)],
+  ['desk', 'Hide File Editor', '.term-station-body [data-action="world-file-editor-toggle"]', (game) => expect(game.locator('.term-file-card')).toHaveCount(0)],
+  ['warroom', 'Browse All Incident Labs', '[data-action="world-open-tool"][data-tool="pager"]', (game) => expect(game.locator('#tool-drawer')).toBeVisible()],
+  ['npc:maya', 'a quick question', '[data-action="world-npc-quick"]', (game) => expect(game.locator('.ask-msg.is-user')).toHaveCount(1)]
+];
+const drawPhone = (game) => game.evaluate(() => window.AIPE.PhoneView.render());
+const openPhone = (game) => game.locator('[data-action="phone-toggle"]:visible').first().click();
+const phoneTab = (game) => game.locator('.phone-panel [data-action="phone-tab"][data-tab="settings"]:visible').first();
+const settingsShown = (game) => expect(game.locator('#phone-llm-provider')).toBeVisible();
+
+// A press by mouse or by finger, in two halves so that something can happen in between.
+const PRESS = {
+  mouse: async (game, target) => {
+    await target.scrollIntoViewIfNeeded();
+    await target.hover();
+    await game.mouse.down();
+    return () => game.mouse.up();
+  },
+  finger: async (game, target) => {
+    await target.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await target.boundingBox();
+    const cdp = await game.context().newCDPSession(game);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+    return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+};
+
+for (const [how, press] of Object.entries(PRESS)) {
+  test.describe(`by ${how}`, () => {
+    test.use({ hasTouch: how === 'finger' });
+
+    for (const [id, name, selector, didIt] of PRESSED) {
+      test(`press: ${name} in the ${id} window works when the window is drawn again meanwhile`, async ({ game }) => {
+        await startEra1(game);
+        await openWindow(game, id);
+        const letGo = await press(game, game.locator(selector).first());
+        await drawWindow(game);
+        await letGo();
+        await didIt(game);
+      });
+    }
+
+    test('press: a Phone button works when the Phone is drawn again meanwhile', async ({ game }) => {
+      await startEra1(game);
+      await openPhone(game);
+      const letGo = await press(game, phoneTab(game));
+      await drawPhone(game);
+      await letGo();
+      await settingsShown(game);
+    });
+
+    test('press: a War Room button works when a lockdown notice would move it meanwhile', async ({ game }) => {
+      await startEra1(game);
+      await openWindow(game, 'warroom');
+      const letGo = await press(game, game.locator('[data-action="world-open-tool"][data-tool="pager"]'));
+      await game.evaluate(() => { window.AIPE.State.get().world.lockdown = true; });
+      await drawWindow(game);
+      await letGo();
+      await expect(game.locator('#tool-drawer')).toBeVisible();
+    });
+
+    test('press: the window is drawn again once the press is over', async ({ game }) => {
+      await startEra1(game);
+      await openWindow(game, 'warroom');
+      const letGo = await press(game, windowTitle(game));
+      await game.evaluate(() => { window.AIPE.State.get().world.lockdown = true; });
+      await drawWindow(game);
+      const notice = game.getByText('RED ALERT LOCKDOWN ACTIVE');
+      await expect(notice).toHaveCount(0);
+      await letGo();
+      await expect(notice).toBeVisible();
+    });
+  });
+}
+
+test('press: a real lockdown during a press does not lose the click', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'rack');
+  const letGo = await PRESS.mouse(game, game.locator('[data-action="world-topo-node"][data-node="gateway"]'));
+  await game.evaluate(() => { window.AIPE.State.get().errorBudget = 0.0001; });
+  await expect.poll(() => game.evaluate(() => window.AIPE.State.get().world.lockdown)).toBe(true);
+  await letGo();
+  await nodeShown(game);
+});
+
+test('press: a real alert during a press on the Phone shows its message at once and does not lose the click', async ({ game }) => {
+  await startEra1(game);
+  await openPhone(game);
+  const letGo = await PRESS.mouse(game, phoneTab(game));
+  const title = await game.evaluate(() => {
+    const { world } = window.AIPE.State.get();
+    const [problem] = world.metrics.issues.filter((issue) => issue.severity === 'crit');
+    world.lastGlobalBuzzAt = -999;
+    world.issueTimers = { [problem.id]: 9999 };
+    world.lastAlertAt = {};
+    return problem.title;
+  });
+  await expect(game.locator('.toast').filter({ hasText: title }).first()).toBeVisible();
+  await letGo();
+  await settingsShown(game);
+});
+
+test('press: letting go outside the page or losing the browser window still draws the window again', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'warroom');
+  await PRESS.mouse(game, windowTitle(game));
+  await game.evaluate(() => { window.AIPE.State.get().world.lockdown = true; });
+  await drawWindow(game);
+  await expect(game.getByText('RED ALERT LOCKDOWN ACTIVE')).toHaveCount(0);
+  await game.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(game.getByText('RED ALERT LOCKDOWN ACTIVE')).toBeVisible();
+  await game.mouse.up();
+});
+
+// The page gets no mouseup when a dropdown list or another program takes it.
+const pressWithoutMouseup = (locator) => locator.evaluate((el) => {
+  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1 }));
+});
+
+test('press: Escape closes the window after a dropdown list swallowed the end of the press', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'rack');
+  await pressWithoutMouseup(game.locator('.station-body select[data-key="ENTRYPOINT_FORM"]'));
+  await game.keyboard.press('Escape');
+  await expect(game.locator('.station-overlay')).toHaveCount(0);
+});
+
+test('press: the next mouse move ends a press whose end the page never saw', async ({ game }) => {
+  await startEra1(game);
+  await openWindow(game, 'warroom');
+  await pressWithoutMouseup(windowTitle(game));
+  await game.evaluate(() => { window.AIPE.State.get().world.lockdown = true; });
+  await drawWindow(game);
+  const notice = game.getByText('RED ALERT LOCKDOWN ACTIVE');
+  await expect(notice).toHaveCount(0);
+  await windowTitle(game).hover();
+  await expect(notice).toBeVisible();
+});
