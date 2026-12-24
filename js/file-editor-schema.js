@@ -229,6 +229,22 @@
     return [];
   }
 
+  function getNumberField(filePath, key) {
+    return (ERA_FILE_SCHEMAS[filePath] || []).find(function (f) { return f.key === key && f.type === 'number'; }) || null;
+  }
+
+  // F40: what is wrong with a value for a number setting, or '' when it is fine. A step is only how far the
+  // arrows of the box go: right answers like 300 s are not on it. Only a step below 1 means decimals are fine.
+  function getNumberProblem(filePath, key, value) {
+    var field = getNumberField(filePath, key);
+    if (!field) return '';
+    var text = String(value).replace(/#.*$/, '').trim(); // the files allow a comment after a value
+    var decimals = field.step < 1;
+    var isPlain = (decimals ? /^\d*\.?\d+$/ : /^\d+$/).test(text);
+    if (isPlain && Number(text) >= field.min && Number(text) <= field.max) return '';
+    return field.label + ' must be a ' + (decimals ? 'number' : 'whole number') + ' from ' + field.min + ' to ' + field.max + '.';
+  }
+
   AIPE.FileEditorSchema = {
     PINNED_BASE_IMAGE: PINNED_BASE_IMAGE,
     STAGE0_FILE_SCHEMAS: STAGE0_FILE_SCHEMAS,
@@ -236,7 +252,9 @@
     getStage0Schema: getStage0Schema,
     getStage0Fields: getStage0Fields,
     getEraFileFields: resolveEraFields,
-    getValueSuggestions: getValueSuggestions
+    getValueSuggestions: getValueSuggestions,
+    getNumberField: getNumberField,
+    getNumberProblem: getNumberProblem
   };
 
   if (typeof module !== 'undefined' && module.exports) {

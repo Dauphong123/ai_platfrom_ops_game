@@ -2463,9 +2463,20 @@
     return world.workingFiles[DOCKERFILE_PATH] !== world.files[DOCKERFILE_PATH];
   }
 
+  function getSchema() {
+    if (AIPE.FileEditorSchema) return AIPE.FileEditorSchema;
+    return typeof require === 'function' ? require('./file-editor-schema.js') : null;
+  }
+
+  // Every edit the player makes comes through here, so this is where a number outside its limits is refused.
   function editWorkingFileKey(world, filePath, key, val) {
     ensureWorkingTree(world);
     var cur = world.workingFiles[filePath] || world.files[filePath] || '';
+    var problem = getSchema().getNumberProblem(filePath, key, val);
+    if (problem) {
+      var kept = parseKeyValues(cur)[key];
+      return { ok: false, reason: problem + (kept ? ' Kept ' + kept + '.' : '') };
+    }
     var updated = setKeyInFile(cur, key, val);
     world.workingFiles[filePath] = updated;
     world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });

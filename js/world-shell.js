@@ -558,7 +558,11 @@
       var sKey = setParts[2].trim();
       var sVal = setParts[3].trim().replace(/^["']|["']$/g, '');
       if (d.Sim && d.Sim.editWorkingFileKey) {
-        d.Sim.editWorkingFileKey(world, matchedSetFile, sKey, sVal);
+        var setEdit = d.Sim.editWorkingFileKey(world, matchedSetFile, sKey, sVal);
+        if (!setEdit.ok) {
+          out.push('set: ' + setEdit.reason);
+          return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+        }
         out.push('Working Tree updated: ' + matchedSetFile + ' (' + sKey + '=' + sVal + ') [UNAPPLIED]');
         out.push(nextStepHint(matchedSetFile));
         stateChanged = true;
@@ -586,7 +590,11 @@
       var eKey = kvMatch[1].trim();
       var eVal = kvMatch[2].trim().replace(/^["']|["']$/g, '');
       if (d.Sim && d.Sim.editWorkingFileKey) {
-        d.Sim.editWorkingFileKey(world, matchedEchoFile, eKey, eVal);
+        var echoEdit = d.Sim.editWorkingFileKey(world, matchedEchoFile, eKey, eVal);
+        if (!echoEdit.ok) {
+          out.push('echo: ' + echoEdit.reason);
+          return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+        }
         out.push('Working Tree updated: ' + matchedEchoFile + ' (' + eKey + '=' + eVal + ') [UNAPPLIED]');
         out.push(nextStepHint(matchedEchoFile));
         stateChanged = true;

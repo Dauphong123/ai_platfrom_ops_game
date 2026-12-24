@@ -4546,6 +4546,93 @@
         "result": "329 passed; 251 passed",
         "verifier": "PASS after 3 rounds. Round 1 found a waiting update that did not show after a dropdown was dismissed, a lost touch that kept windows from opening, and too few boxes in view from Era 5; round 2 found the lost touch with two fingers. All fixed test-first in baff2fd and cf95748."
       }
+    },
+    {
+      "id": "F40",
+      "title": "Valid numbers",
+      "category": "ui",
+      "status": "in_progress",
+      "created": "2026-12-24",
+      "description": "Number settings accept only values inside their own limits, wherever the player types them.",
+      "passes": false,
+      "branch": "feature/F40-valid-numbers",
+      "notes": "From the F39 finding with the pattern number-not-validated. Reproduced 2026-12-24 on main 9480c00 by editing the Working Tree and evaluating Era 7: no limit is checked in the Rack, the Desk, set or echo. min_replicas_night -3 lowers the monthly cost from 22,878 to 8,878 EUR; uvicorn_keepalive_sec 9999 clears e5-econnreset; cpu_limit_cores 99 and proxy_workers -3 raise no problem. The Rack and Desk declare the same limits. Every value the game itself uses is inside them, but 65536 file descriptors and a 300 s startupProbe are not on their field's step, so steps cannot be enforced. Grilled 2026-12-24 (all recommendations accepted): Q1 a bad number is refused and the old one stays. Q2 covers the Rack, the Desk, set and echo through one shared rule. Q3 whole numbers inside the limits; decimals only for Judge Min Kappa and Min Recall@k; steps are not enforced. Q4 a toast in the Rack and Desk; the command line prints the same text. Q5 the click after a bad number still counts. Q6 bad numbers in older saves stay until the player changes them. Q7 out of scope: valid but unwise numbers, rules between two fields, dropdown values typed in the command line, the look of the boxes. No new dependency, save change or ADR.",
+      "steps": [
+        "Shared rule: the Working Tree refuses a number outside its limits, for set, echo and every other caller",
+        "Rack and Desk: a refused number restores the old one and shows a toast; the Rack takes its limits from the shared list",
+        "Finish: README, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F39"
+      ],
+      "findings": [],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Shared rule",
+          "status": "done",
+          "tests": [
+            "tests/f40-valid-numbers.mjs (7 checks)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: every edit of the Working Tree goes through the changed function",
+            "selected": [
+              "node tests/verify.mjs (336)"
+            ],
+            "why_sufficient": "The full suite ran. 6 of the 7 new checks were seen failing first; the other guards the game's own numbers. Two F19 tests now write a bad pool size straight into the file, because set refuses it.",
+            "result": "336 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Rack and Desk",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 set and echo refuse a number outside its limits, keep the file and print why",
+          "check": "tests/f40-valid-numbers.mjs: command line"
+        },
+        {
+          "criterion": "A2 both limits themselves are accepted; just outside, decimals of whole-number settings, text and 1e1 are refused",
+          "check": "tests/f40-valid-numbers.mjs: limits"
+        },
+        {
+          "criterion": "A3 Judge Min Kappa and Min Recall@k accept decimals",
+          "check": "tests/f40-valid-numbers.mjs: limits"
+        },
+        {
+          "criterion": "A4 every number the game itself uses or suggests is accepted",
+          "check": "tests/f40-valid-numbers.mjs: the game's own numbers"
+        },
+        {
+          "criterion": "A5 the Rack shows the same limits as the Desk",
+          "check": "tests/f40-valid-numbers.mjs: Rack"
+        },
+        {
+          "criterion": "A6 a refused number in the Rack or Desk shows the old number and a toast, and the file is unchanged",
+          "check": "tests/smoke/valid-numbers.spec.mjs: refused"
+        },
+        {
+          "criterion": "A7 the click after a refused number still counts and the toast stays visible",
+          "check": "tests/smoke/valid-numbers.spec.mjs: click"
+        },
+        {
+          "criterion": "A8 a bad number from an older save is shown until the player changes it",
+          "check": "tests/smoke/valid-numbers.spec.mjs: older save"
+        },
+        {
+          "criterion": "A9 F37, F38 and F39 behavior is unchanged",
+          "check": "tests/smoke in full"
+        }
+      ]
     }
   ]
 }
