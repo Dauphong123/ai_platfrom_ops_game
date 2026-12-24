@@ -318,6 +318,7 @@
   function handleKeyDown(e, world, ctx) {
     if (e && e.target && e.target.id === 'world-npc-input' && e.key === 'Enter') {
       e.preventDefault();
+      AIPE.KeepTyping.done(e.target);
       submitNpcQuestion(world, e.target.getAttribute('data-npc'), e.target.value, true, ctx);
       return true;
     }
@@ -366,6 +367,7 @@
       if (tf && tk) {
         // Like set in the shell: the Working Tree changes; kubectl apply or git push rolls it out.
         AIPE.WorldSim.editWorkingFileKey(world, tf, tk, el.value);
+        AIPE.KeepTyping.done(el);
         AIPE.State.save();
         ctx.renderStationOnly();
         AIPE.PhoneView && AIPE.PhoneView.render();
@@ -402,6 +404,7 @@
     if (action === 'world-npc-ask') {
       var qNpc = el.getAttribute('data-npc');
       var qInp = byId('world-npc-input');
+      AIPE.KeepTyping.done(qInp);
       if (qNpc && qInp) submitNpcQuestion(world, qNpc, qInp.value, false, ctx);
       return true;
     }

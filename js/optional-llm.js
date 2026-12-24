@@ -281,7 +281,15 @@
     return sendProviderRequest(cfg, 'Reply with OK in 2 words.', [], 'ping', cb);
   }
 
+  // The AI settings form is on the Phone and on the title screen. place is 'phone' or 'title'.
+  function showKeyHint(place) {
+    var provider = document.getElementById(place + '-llm-provider');
+    var key = document.getElementById(place + '-llm-key');
+    if (provider && key) key.placeholder = getProviderPreset(provider.value).keyPlaceholder;
+  }
+
   AIPE.OptionalLLM = {
+    showKeyHint: showKeyHint,
     PROVIDERS: PROVIDERS,
     getProviderPreset: getProviderPreset,
     applyProviderPreset: applyProviderPreset,

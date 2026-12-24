@@ -1403,7 +1403,8 @@
     } else if (ui.titlePage === 'saves') {
       container.innerHTML = renderTitleSaves(st);
     } else if (ui.titlePage === 'settings') {
-      container.innerHTML = renderTitleSettings(st);
+      AIPE.KeepTyping.redraw(container, function () { container.innerHTML = renderTitleSettings(st); });
+      if (AIPE.OptionalLLM) AIPE.OptionalLLM.showKeyHint('title'); // a provider chosen but not saved yet is still chosen after a redraw
     } else {
       container.innerHTML = renderTitleFrontpage(player, st);
     }
@@ -2402,7 +2403,7 @@
     if (!active) {
       ui.lastRenderedStation = null;
       host.classList && host.classList.remove('is-terminal-popup');
-      host.innerHTML = '';
+      AIPE.KeepTyping.replace(function () { host.innerHTML = ''; });
       host.setAttribute('hidden', '');
       AIPE.PhoneView && AIPE.PhoneView.placeButton();
       renderStage0StoryBeat();
@@ -2456,7 +2457,7 @@
 
     host.classList && host.classList.toggle('is-terminal-popup', isTermPopup);
     host.removeAttribute('hidden');
-    host.innerHTML =
+    var windowHtml =
       '<div class="station-overlay panel' + (isTermPopup ? ' terminal-popup' : '') + '">' +
       '<div class="station-header">' +
       '<strong class="' + (isTermPopup ? 'mono' : '') + '">' + esc(title) + '</strong>' +
@@ -2466,6 +2467,9 @@
       tmuxBarHtml +
       '<div class="station-body ' + (isTermPopup ? 'term-station-body' : 'mt-12') + '">' + inner + '</div>' +
       '</div>';
+    var draw = function () { host.innerHTML = windowHtml; };
+    if (sameStation) AIPE.KeepTyping.redraw(host, draw);
+    else AIPE.KeepTyping.replace(draw);
     ui.lastRenderedStation = active;
     AIPE.PhoneView && AIPE.PhoneView.placeButton();
 
@@ -2918,7 +2922,6 @@
     if (action === 'world-llm-provider' && AIPE.OptionalLLM && AIPE.OptionalLLM.applyProviderPreset) {
       var epEl = byId('title-llm-endpoint');
       var mdEl = byId('title-llm-model');
-      var keyEl = byId('title-llm-key');
       var nextProv = el ? el.value : 'ollama';
       var nextPreset = AIPE.OptionalLLM.applyProviderPreset({
         endpoint: epEl ? epEl.value : '',
@@ -2926,9 +2929,7 @@
       }, nextProv);
       if (epEl) epEl.value = nextPreset.endpoint;
       if (mdEl) mdEl.value = nextPreset.model;
-      if (keyEl && AIPE.OptionalLLM.getProviderPreset) {
-        keyEl.placeholder = AIPE.OptionalLLM.getProviderPreset(nextProv).keyPlaceholder;
-      }
+      AIPE.OptionalLLM.showKeyHint('title');
       return true;
     }
     if (action === 'world-toggle-llm' && AIPE.OptionalLLM) {
@@ -2943,6 +2944,9 @@
     if (action === 'world-save-llm' && AIPE.OptionalLLM) {
       var formLlm = readTitleLlmFormConfig();
       var savedLlm = AIPE.OptionalLLM.saveConfig(Object.assign({ enabled: true }, formLlm));
+      ['title-llm-provider', 'title-llm-endpoint', 'title-llm-model', 'title-llm-key'].forEach(function (id) {
+        AIPE.KeepTyping.done(byId(id));
+      });
       ui.titleLlmStatus = 'Saved ' + savedLlm.provider + ' (' + savedLlm.model + ').';
       ui.titleLlmStatusOk = true;
       AIPE.toast && AIPE.toast('Saved external AI companion configuration.', 'success');

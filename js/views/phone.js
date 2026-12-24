@@ -13,6 +13,8 @@
     llmStatusOk: false
   };
 
+  var LLM_FIELD_IDS = ['phone-llm-provider', 'phone-llm-endpoint', 'phone-llm-model', 'phone-llm-key'];
+
   function readLlmFormConfig() {
     var doc = typeof document !== 'undefined' ? document : null;
     if (!doc) return {};
@@ -564,7 +566,7 @@
     var wx = hasWin ? (window.scrollX || 0) : 0;
     var wy = hasWin ? (window.scrollY || 0) : 0;
 
-    host.innerHTML =
+    var panelHtml =
       fabHtml +
       '<aside class="phone-panel" role="dialog" aria-label="Engineer Smartphone">' +
       '<div class="phone-screen">' +
@@ -574,6 +576,9 @@
       dockHtml +
       '</div>' +
       '</aside>';
+    var draw = function () { host.innerHTML = panelHtml; };
+    if (sameView) AIPE.KeepTyping.redraw(host, draw);
+    else draw();
     phoneUi.wasOpen = true;
     phoneUi.lastRenderedTab = phoneUi.tab;
     phoneUi.lastClosedHtml = '';
@@ -581,10 +586,10 @@
     var prBind = typeof document !== 'undefined' ? document.getElementById('phone-llm-provider') : null;
     if (prBind && !prBind.getAttribute('data-bound')) {
       prBind.setAttribute('data-bound', '1');
+      if (AIPE.OptionalLLM) AIPE.OptionalLLM.showKeyHint('phone'); // a provider chosen but not saved yet is still chosen after a redraw
       prBind.addEventListener('change', function () {
         var epEl = document.getElementById('phone-llm-endpoint');
         var mdEl = document.getElementById('phone-llm-model');
-        var keyEl = document.getElementById('phone-llm-key');
         if (AIPE.OptionalLLM && AIPE.OptionalLLM.applyProviderPreset) {
           var next = AIPE.OptionalLLM.applyProviderPreset({
             endpoint: epEl ? epEl.value : '',
@@ -592,9 +597,7 @@
           }, prBind.value);
           if (epEl) epEl.value = next.endpoint;
           if (mdEl) mdEl.value = next.model;
-          if (keyEl && AIPE.OptionalLLM.getProviderPreset) {
-            keyEl.placeholder = AIPE.OptionalLLM.getProviderPreset(prBind.value).keyPlaceholder;
-          }
+          AIPE.OptionalLLM.showKeyHint('phone');
         }
       });
     }
@@ -747,6 +750,7 @@
     if (action === 'phone-save-llm' && AIPE.OptionalLLM) {
       var formCfg = readLlmFormConfig();
       var savedCfg = AIPE.OptionalLLM.saveConfig(Object.assign({ enabled: true }, formCfg));
+      LLM_FIELD_IDS.forEach(function (id) { AIPE.KeepTyping.done(document.getElementById(id)); });
       phoneUi.llmStatus = 'Saved ' + savedCfg.provider + ' (' + savedCfg.model + ').';
       phoneUi.llmStatusOk = true;
       AIPE.toast && AIPE.toast('Saved external AI companion configuration.', 'success');
