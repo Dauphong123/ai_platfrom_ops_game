@@ -11,9 +11,10 @@ const SMALL_PHONE = { width: 360, height: 640 };
 const PHONE_SIDEWAYS = { width: 844, height: 390 };
 const TABLET = { width: 768, height: 1024 };
 const DESKTOP = { width: 1280, height: 800 };
+const NARROW_LAPTOPS = [961, 1024, 1200, 1279].map((width) => ({ width, height: 768 }));
 const sizeName = ({ width, height }) => `${width} x ${height}`;
 
-for (const viewport of [PHONE, SMALL_PHONE, PHONE_SIDEWAYS, TABLET]) {
+for (const viewport of [PHONE, SMALL_PHONE, PHONE_SIDEWAYS, TABLET, ...NARROW_LAPTOPS]) {
   test.describe(sizeName(viewport), () => {
     test.use({ viewport });
 

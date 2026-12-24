@@ -7992,7 +7992,7 @@ html[data-started='true'][data-incident='true'] .topbar {
   border-bottom-color: rgba(232, 89, 80, 0.45);
 }
 
-/* F29: in a small window the top bar is one row. More opens the rest over the game. */
+/* F29, F36: below 1280px the top bar is one row. More opens the rest over the game. */
 .hud-extra {
   display: contents;
 }
@@ -8001,7 +8001,7 @@ html[data-started='true'][data-incident='true'] .topbar {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1279px) {
   html[data-started='true'] .topbar {
     padding: 4px 10px;
     flex-wrap: nowrap;

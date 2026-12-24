@@ -3914,6 +3914,65 @@
         "result": "329 passed; 115 passed",
         "verifier": "PASS after 2 rounds. Round 1 found a ready visit after the ending and silent alerts in Era 1 after leaving Era 0 by a jump or rewind; both fixed test-first."
       }
+    },
+    {
+      "id": "F36",
+      "title": "Small-window layout",
+      "category": "ui",
+      "status": "in_progress",
+      "created": "2026-12-24",
+      "description": "Below 1280 px the top bar is one row, and nothing covers the controls of an open Station window.",
+      "passes": false,
+      "dependsOn": [
+        "F32"
+      ],
+      "branch": "feature/F36-small-window-layout",
+      "steps": [
+        "From 961 to 1279 px wide the top bar is one row and More shows the rest; at 1280 px and wider it is unchanged",
+        "With any Station, build pad or chat window open, the Phone button is in its header with the alert count, covers no control and opens the Phone; on the Floor it is bottom right",
+        "Opening More moves an open window below the panel and closing it moves it back; Back to Floor stays clickable, typed text and focus stay",
+        "node tests/verify.mjs and tests/smoke pass"
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "One-row bar up to 1279 px",
+          "status": "done",
+          "completed": "2026-12-24",
+          "tests": ["tests/smoke/small-screen.spec.mjs: the top bar is one row (961, 1024, 1200, 1279)"]
+        },
+        {
+          "n": 2,
+          "title": "Phone button in the window header",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "The window moves below More",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "From 961 to 1279 px wide the top bar is one row and More shows the rest; at 1280 px and wider it is unchanged",
+          "check": "tests/smoke/small-screen.spec.mjs: the top bar is one row; a desktop window"
+        },
+        {
+          "criterion": "With any Station, build pad or chat window open, the Phone button is in its header with the alert count, covers no control and opens the Phone; on the Floor it is bottom right",
+          "check": "tests/smoke/station-window.spec.mjs: Phone button tests"
+        },
+        {
+          "criterion": "Opening More moves an open window below the panel and closing it moves it back; Back to Floor stays clickable, typed text and focus stay",
+          "check": "tests/smoke/station-window.spec.mjs: More tests"
+        }
+      ],
+      "notes": "From the F32 findings. Baseline 2026-12-24 on main a8fca2c, Chromium: (1) the top bar is 167 px tall at 961-1060 px wide, 126 px at 1100-1200, 93 px at 1280-1536, 49 px from 1600. (2) The Phone button covers AI Settings in the teammate chat from 961x700 to 1366x768, Open Desk in the Desk window at 1280x720 to 1366x768, a Rack input at most sizes and part of Send at 844x390. (3) With a Station window open, the More panel ends at 144-183 px and covers the title and Back to Floor (70-122 px) at 820x1180, 390x844, 844x390 and 667x375. Grilled 2026-12-24 (all recommendations accepted): Q1 windows of 961-1279 px use the one-row bar with More; 1280 px and wider are unchanged. Q2 while a Station or chat window is open, at every size, the Phone button is a small round button with the alert count in that window's header, next to Back to Floor; on the Floor it stays bottom right. Q3 the open window moves below the More panel while More is open, keeping typed text and focus. Q4 out of scope: Era banner, Missions, dialogs, wording and the look of the Phone. No new dependency, save change or ADR.",
+      "findings": []
     }
   ]
 }
