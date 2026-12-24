@@ -4202,12 +4202,12 @@
       "id": "F38",
       "title": "First click works",
       "category": "ui",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-24",
       "description": "After typing a number in a Station window, the first click both confirms the number and does what the player clicked.",
-      "passes": false,
+      "passes": true,
       "branch": "feature/F38-first-click-works",
-      "notes": "From the F37 finding with the pattern redraw-swallows-click. Reproduced 2026-12-24 on main ce2d374 in Chromium by typing 4 in cpu_limit_cores and clicking once: the number is saved but the click is lost. Rack: Back to Floor, Phone button, node buttons, topology drawing, dropdown, another number box. Desk: Back to Floor, Phone button, Hide File Editor, file tabs, Run, Code Labs and dropdown. The Desk also moves the focus to the command line. Grilled 2026-12-24 (all recommendations accepted): Q1 one shared fix covers everything clickable after typing a number, by mouse or touch, inside the window and outside it. Q2 the number counts first, then the click; Back to Floor saves the number and closes the window, Escape still drops it; pressing a button and sliding off only confirms the number. Q3 clicking or tabbing to another number box, dropdown or the command line puts the player there; Enter in the Desk window still goes to the command line; focus on buttons stays out of scope. Q4 an alert or lockdown redraw between press and release is out of scope and logged as a finding (not tested). No new dependency, save change or ADR. Corrected during the build: an open Station window covers the Missions bar completely, so its buttons cannot be clicked then; the controls outside the window are the top bar and the pause button, and those already worked. Pressing in a window and releasing on the backdrop beside it closes the window, as on main.",
+      "notes": "From the F37 finding with the pattern redraw-swallows-click. Reproduced 2026-12-24 on main ce2d374 in Chromium by typing 4 in cpu_limit_cores and clicking once: the number is saved but the click is lost. Rack: Back to Floor, Phone button, node buttons, topology drawing, dropdown, another number box. Desk: Back to Floor, Phone button, Hide File Editor, file tabs, Run, Code Labs and dropdown. The Desk also moves the focus to the command line. Grilled 2026-12-24 (all recommendations accepted): Q1 one shared fix covers everything clickable after typing a number, by mouse or touch, inside the window and outside it. Q2 the number counts first, then the click; Back to Floor saves the number and closes the window, Escape still drops it; pressing a button and sliding off only confirms the number. Q3 clicking or tabbing to another number box, dropdown or the command line puts the player there; Enter in the Desk window still goes to the command line; focus on buttons stays out of scope. Q4 an alert or lockdown redraw between press and release is out of scope and logged as a finding (not tested). No new dependency, save change or ADR. Corrected during the build: an open Station window covers the Missions bar completely, so its buttons cannot be clicked then; the controls outside the window are the top bar and the pause button, and those already worked. Pressing in a window and releasing on the backdrop beside it closes the window, as on main. Known limits: picking the option a dropdown already shows saves the number at once, but the window updates only when the player leaves the dropdown. An open dropdown list was tested in headless Chromium only.",
       "steps": [
         "Clicks and taps: the redraw after a confirmed number waits until the click is over, so one click confirms the number and does its action",
         "Moving to another field: clicking or tabbing to a number box, dropdown or the command line puts the player there; Enter works as before",
@@ -4221,6 +4221,21 @@
           "where": "js/views/world.js (renderStationOnly), js/views/phone.js (render)",
           "what": "An alert or lockdown that redraws the window between pressing and releasing the mouse button could swallow that click. Not tested; left out of scope in the grilling.",
           "pattern": "redraw-swallows-click"
+        },
+        {
+          "where": "js/views/world-stations.js (world-topo-num)",
+          "what": "Clearing a number box in the Rack window shows 1, but the Working Tree file keeps an empty value. The Desk window keeps the old number. Same on main.",
+          "pattern": "rack-empty-number"
+        },
+        {
+          "where": "js/world-topology.js (renderInspectorHtml)",
+          "what": "The first unapplied edit in the Rack window adds a line that moves the boxes down or up by about 50 px, so the second click of a double-click misses. Same shift on main.",
+          "pattern": "layout-shift"
+        },
+        {
+          "where": "js/views/world.js (renderStationOnly)",
+          "what": "With no field focused, a redraw of the Desk window scrolls the file card back to the top.",
+          "pattern": "scroll-lost-on-render"
         }
       ],
       "stepStatus": [
@@ -4250,7 +4265,7 @@
           "tests": [
             "tests/smoke/first-click.spec.mjs: next field (12 tests)"
           ],
-          "commit": null,
+          "commit": "3e19480",
           "completed": "2026-12-24",
           "verification": {
             "escalation": "full: the redraw helper is shared by three screens",
@@ -4261,6 +4276,17 @@
             "why_sufficient": "Both suites ran in full on this code. 7 of the 12 new tests were seen failing before the change; the other 5 cover behavior that had to stay.",
             "result": "all passed"
           }
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "commit": "b2b14e6",
+          "completed": "2026-12-24"
         }
       ],
       "contract": [
@@ -4285,7 +4311,7 @@
           "check": "tests/smoke/first-click.spec.mjs: sliding off, browser loses focus"
         },
         {
-          "criterion": "A6 clicking or tabbing to another field puts the player there",
+          "criterion": "A6 clicking or tabbing to another field puts the player there, and the field stays in sight",
           "check": "tests/smoke/first-click.spec.mjs: next field"
         },
         {
@@ -4296,7 +4322,31 @@
           "criterion": "A8 Enter works as before, and an empty box shows the value the game kept",
           "check": "tests/smoke/first-click.spec.mjs: Enter; keep-typing.spec.mjs: number box"
         }
-      ]
+      ],
+      "completed": "2026-12-24",
+      "commit": "b2b14e6",
+      "files": [
+        "js/keep-typing.js",
+        "js/views/world-stations.js",
+        "js/views/world-terminal.js",
+        "README.md",
+        "tests/smoke/first-click.spec.mjs",
+        "tests/smoke/game-page.mjs",
+        "tests/smoke/keep-typing.spec.mjs"
+      ],
+      "tests": [
+        "tests/smoke/first-click.spec.mjs (30 tests)"
+      ],
+      "verification": {
+        "escalation": "full: the redraw helper is shared by three screens",
+        "selected": [
+          "node tests/verify.mjs (329 checks)",
+          "tests/smoke (200 tests)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code. The new behavior tests were seen failing before each change.",
+        "result": "329 passed; 200 passed",
+        "verifier": "PASS after 2 rounds. Round 1 found that a redraw could scroll the focused field out of sight; fixed test-first in b2b14e6."
+      }
     }
   ]
 }
