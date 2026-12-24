@@ -779,6 +779,8 @@
   AIPE.PhoneView = {
     render: render,
     handleAction: handleAction,
+    // F36: a Station window opened, closed or was drawn again. An open Phone is left alone, with its typed text.
+    placeButton: function () { if (!phoneUi.open) render(); },
     isOpen: function () { return phoneUi.open; },
     openSettings: function () { phoneUi.open = true; phoneUi.tab = 'settings'; render(); },
     close: function () { phoneUi.open = false; render(); }

@@ -3951,12 +3951,14 @@
         {
           "n": 3,
           "title": "The window moves below More",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-24",
+          "tests": ["tests/smoke/station-window.spec.mjs: More (8 tests) and typed text in the Phone settings"]
         },
         {
           "n": 4,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "contract": [

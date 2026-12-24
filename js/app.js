@@ -464,6 +464,11 @@
 
     root.addEventListener('aipe:statechange', updateHud);
 
+    // F36: pressing More leaves the focus in the text box the player is typing in.
+    document.addEventListener('mousedown', function (e) {
+      if (e.target.closest && e.target.closest('#btn-hud-more')) e.preventDefault();
+    });
+
     document.addEventListener('click', function (e) {
       var insideSave = e.target.closest ? e.target.closest('details.save-menu') : null;
       if (!insideSave && document.querySelectorAll) {
