@@ -8310,6 +8310,35 @@ html[data-started='true'] #world-station-host.is-terminal-popup {
   background: rgba(10, 8, 14, 0.64);
 }
 
+/* F36: in the header of an open window, the Phone button is a small circle with the alert count. */
+.station-header > strong {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html[data-started='true'] .station-header .phone-fab {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin: -3px 0; /* no taller than Back to Floor, so the header keeps its height */
+  padding: 0;
+  justify-content: center;
+  box-shadow: none;
+}
+
+html[data-started='true'] .station-header .phone-fab > span:not(.phone-badge) {
+  display: none;
+}
+
+html[data-started='true'] .station-header .phone-fab > .phone-badge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+}
+
 html[data-started='true'] .station-overlay {
   background: rgba(22, 18, 25, 0.97);
 }

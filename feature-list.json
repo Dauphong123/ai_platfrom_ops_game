@@ -3944,12 +3944,14 @@
         {
           "n": 2,
           "title": "Phone button in the window header",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-24",
+          "tests": ["tests/smoke/station-window.spec.mjs: Phone button and alert count (11 tests)"]
         },
         {
           "n": 3,
           "title": "The window moves below More",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,

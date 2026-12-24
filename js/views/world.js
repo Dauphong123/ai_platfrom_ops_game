@@ -2399,6 +2399,7 @@
       host.classList && host.classList.remove('is-terminal-popup');
       host.innerHTML = '';
       host.setAttribute('hidden', '');
+      AIPE.PhoneView && AIPE.PhoneView.render();
       renderStage0StoryBeat();
       return;
     }
@@ -2454,12 +2455,14 @@
       '<div class="station-overlay panel' + (isTermPopup ? ' terminal-popup' : '') + '">' +
       '<div class="station-header">' +
       '<strong class="' + (isTermPopup ? 'mono' : '') + '">' + esc(title) + '</strong>' +
+      '<span id="station-phone-spot"></span>' +
       '<button type="button" class="btn btn-secondary btn-sm" data-action="world-close-station">Back to Floor (Esc)</button>' +
       '</div>' +
       tmuxBarHtml +
       '<div class="station-body ' + (isTermPopup ? 'term-station-body' : 'mt-12') + '">' + inner + '</div>' +
       '</div>';
     ui.lastRenderedStation = active;
+    AIPE.PhoneView && AIPE.PhoneView.render();
 
     if (sameStation && active.indexOf('npc:') !== 0) {
       var newBody = host.querySelector ? host.querySelector('.station-body') : null;

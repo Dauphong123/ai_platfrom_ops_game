@@ -115,3 +115,86 @@ test('asking for a nudge does not scroll the terminal window away from it', asyn
   await expect(nudge).toBeHidden();
   expect(Math.abs(await body.evaluate((element) => element.scrollTop) - before)).toBeLessThanOrEqual(2);
 });
+
+const phoneButton = (game) => game.getByRole('button', { name: 'Toggle Engineer Phone' });
+const chatBox = (game) => stationWindow(game).getByPlaceholder(/^Ask Maya/);
+
+// The controls of the open window that the Phone button touches. Parts scrolled out of sight do not count.
+const controlsUnderPhoneButton = (game) => game.evaluate(() => {
+  const phone = document.querySelector('.phone-fab');
+  const button = phone.getBoundingClientRect();
+  return [...document.querySelectorAll('#world-station-host :is(button, input, select, textarea, a, summary)')]
+    .filter((control) => {
+      const box = control.getBoundingClientRect();
+      const view = (control.closest('.station-body') || control).getBoundingClientRect();
+      const top = Math.max(box.top, view.top);
+      const bottom = Math.min(box.bottom, view.bottom);
+      return control !== phone && box.width > 0 && top < bottom
+        && box.left < button.right && button.left < box.right && top < button.bottom && button.top < bottom;
+    })
+    .map((control) => control.innerText || control.placeholder || control.tagName);
+});
+
+async function expectPhoneButtonInHeader(game, id) {
+  const header = stationWindow(game).locator('.station-header');
+  await expect(header.getByRole('button', { name: 'Toggle Engineer Phone' }), id).toBeInViewport({ ratio: 1 });
+  await expect(header.locator('.phone-badge'), `${id} alert count`).toBeInViewport({ ratio: 1 });
+  expect(await controlsUnderPhoneButton(game), `${id} controls under the Phone button`).toEqual([]);
+  await phoneButton(game).click({ trial: true });
+}
+
+for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [1024, 768], [961, 700], [390, 844], [844, 390], [667, 375]]) {
+  test(`the Phone button is in the window header and covers no control at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await openStation(game, 's0-docker');
+    await expectPhoneButtonInHeader(game, 's0-docker');
+    await backButton(game).click();
+    await skipToEra1(game);
+    for (const id of WINDOWS) {
+      await openStation(game, id);
+      await expectPhoneButtonInHeader(game, id);
+      await expectClearOfTopBar(game, id);
+    }
+    const size = await phoneButton(game).boundingBox();
+    expect(size.width, 'round').toBe(size.height);
+    expect(size.width, 'big enough to tap').toBeGreaterThanOrEqual(44);
+  });
+}
+
+for (const [width, height] of [[1366, 768], [390, 844]]) {
+  test(`the Phone opens and closes over a window, and its button returns to the Floor, at ${width} x ${height}`, async ({ game }) => {
+    await game.setViewportSize({ width, height });
+    await startEra0(game);
+    await skipToEra1(game);
+    await openStation(game, 'npc:maya');
+    await phoneButton(game).click();
+    await expect(game.getByLabel('Phone Apps')).toBeVisible();
+    await phoneButton(game).click();
+    await expect(game.getByLabel('Phone Apps')).toBeHidden();
+    await expectPhoneButtonInHeader(game, 'after closing the Phone');
+
+    await backButton(game).click();
+    await expect(stationWindow(game)).toBeHidden();
+    await expect(phoneButton(game)).toHaveCount(1);
+    const { x, y, width: buttonWidth, height: buttonHeight } = await phoneButton(game).boundingBox();
+    expect(width - x - buttonWidth, 'at the right edge').toBeLessThanOrEqual(20);
+    expect(height - y - buttonHeight, 'at the bottom edge').toBeLessThanOrEqual(20);
+  });
+}
+
+test('a new alert updates the count in the header and keeps what is being typed', async ({ game }) => {
+  await startEra0(game);
+  await skipToEra1(game);
+  await openStation(game, 'npc:maya');
+  await chatBox(game).pressSequentially('why does the pro');
+  await game.evaluate(() => {
+    const { world } = window.AIPE.State.get();
+    world.unreadCount = 7;
+    world.unreadInboxCount = 0;
+    window.AIPE.PhoneView.render();
+  });
+  await expect(stationWindow(game).locator('.phone-badge')).toHaveText('7');
+  await expect(chatBox(game)).toHaveValue('why does the pro');
+  await expect(chatBox(game)).toBeFocused();
+});
