@@ -113,3 +113,90 @@ test.describe('touch', () => {
     });
   }
 });
+
+const NEXT_BOX = '.station-body input[data-key="proxy_workers"]';
+const OTHER_VALUE = { rack: ['select[data-key="ENTRYPOINT_FORM"]', 'apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', 'exec'], desk: ['select[data-key="autoscaler"]', DEPLOYMENT, 'autoscaler', 'keda-inflight'] };
+const valueInFile = (game, file, key) => game.evaluate(([name, field]) => {
+  const { world } = window.AIPE.State.get();
+  return window.AIPE.WorldSim.parseKeyValues((world.workingFiles || world.files)[name])[field];
+}, [file, key]);
+
+// The number is confirmed and the window has been drawn again.
+async function confirmed(game, oldBox) {
+  await expect.poll(() => oldBox.evaluate((el) => el.isConnected), 'the window was drawn again').toBe(false);
+  expect(await cpuLimitInFile(game)).toBe('4');
+}
+
+for (const id of ['rack', 'desk']) {
+  test(`next field: clicking another number box in the ${id} window puts the player there`, async ({ game }) => {
+    await typeNumber(game, id);
+    const oldBox = await cpuLimit(game).elementHandle();
+    await game.locator(NEXT_BOX).click();
+    await confirmed(game, oldBox);
+    await expect(game.locator(NEXT_BOX)).toBeFocused();
+    await game.keyboard.press('Control+A');
+    await game.keyboard.type('5');
+    await game.keyboard.press('Tab');
+    await expect.poll(() => valueInFile(game, DEPLOYMENT, 'proxy_workers')).toBe('5');
+  });
+
+  test(`next field: Tab in the ${id} window goes to the next number box, where typing replaces its number`, async ({ game }) => {
+    await typeNumber(game, id);
+    const oldBox = await cpuLimit(game).elementHandle();
+    await game.keyboard.press('Tab');
+    await confirmed(game, oldBox);
+    await expect(game.locator(NEXT_BOX)).toBeFocused();
+    await game.keyboard.type('5');
+    await expect(game.locator(NEXT_BOX)).toHaveValue('5');
+  });
+
+  test(`next field: Shift+Tab in the ${id} window goes to the field before`, async ({ game }) => {
+    await typeNumber(game, id);
+    const oldBox = await cpuLimit(game).elementHandle();
+    const before = id === 'rack' ? 'input[data-key="NOFILE_SOFT_LIMIT"]' : 'select[data-key="image"]';
+    await game.keyboard.press('Shift+Tab');
+    await confirmed(game, oldBox);
+    await expect(game.locator(`.station-body ${before}`)).toBeFocused();
+  });
+
+  test(`next field: a dropdown clicked in the ${id} window stays, and picking an option saves both`, async ({ game }) => {
+    const [selector, file, key, option] = OTHER_VALUE[id];
+    const dropdown = game.locator(`.station-body ${selector}`);
+    await typeNumber(game, id);
+    const pressed = await dropdown.elementHandle();
+    await dropdown.click();
+    await game.waitForTimeout(100); // long enough for a redraw that would close the open list
+    expect(await pressed.evaluate((el) => el.isConnected), 'the open list is not replaced').toBe(true);
+    await dropdown.selectOption(option);
+    await expect.poll(() => pressed.evaluate((el) => el.isConnected), 'the window was drawn again').toBe(false);
+    expect(await cpuLimitInFile(game)).toBe('4');
+    expect(await valueInFile(game, file, key)).toBe(option);
+    await expect(dropdown).toHaveValue(option);
+    await expect(dropdown).toBeFocused();
+  });
+
+  test(`next field: leaving a dropdown in the ${id} window without picking still updates the window`, async ({ game }) => {
+    await typeNumber(game, id);
+    const dropdown = game.locator(`.station-body ${OTHER_VALUE[id][0]}`);
+    const oldBox = await cpuLimit(game).elementHandle();
+    await dropdown.click();
+    await dropdown.evaluate((el) => el.blur());
+    await confirmed(game, oldBox);
+  });
+}
+
+test('next field: clicking the command line after typing a number puts the player there', async ({ game }) => {
+  await typeNumber(game, 'desk');
+  const oldBox = await cpuLimit(game).elementHandle();
+  await commandLine(game).click();
+  await confirmed(game, oldBox);
+  await game.keyboard.type('ls');
+  await expect(commandLine(game)).toHaveValue('ls');
+});
+
+test('next field: Enter in the Desk window still goes to the command line', async ({ game }) => {
+  await typeNumber(game, 'desk');
+  await game.keyboard.press('Enter');
+  await expect(commandLine(game)).toBeFocused();
+  expect(await cpuLimitInFile(game)).toBe('4');
+});

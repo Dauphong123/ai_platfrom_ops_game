@@ -4231,7 +4231,7 @@
           "tests": [
             "tests/smoke/first-click.spec.mjs: first click, touch (16 tests)"
           ],
-          "commit": null,
+          "commit": "228dc77",
           "completed": "2026-12-24",
           "verification": {
             "escalation": "none",
@@ -4242,6 +4242,59 @@
             "why_sufficient": "The change is the redraw after an edit in the Rack or Desk window; these specs open every Station window, terminal and chat. 14 of the new tests were seen failing before the change; the two tests of controls outside the window passed before it and guard against regressions.",
             "result": "all passed"
           }
+        },
+        {
+          "n": 2,
+          "title": "Moving to another field",
+          "status": "done",
+          "tests": [
+            "tests/smoke/first-click.spec.mjs: next field (12 tests)"
+          ],
+          "commit": null,
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: the redraw helper is shared by three screens",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "tests/smoke (198)"
+            ],
+            "why_sufficient": "Both suites ran in full on this code. 7 of the 12 new tests were seen failing before the change; the other 5 cover behavior that had to stay.",
+            "result": "all passed"
+          }
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 one click on a button, tab or topology node in the Rack and Desk windows saves the number and does its action",
+          "check": "tests/smoke/first-click.spec.mjs: first click"
+        },
+        {
+          "criterion": "A2 so do the Phone button, controls outside the window and a touch tap",
+          "check": "tests/smoke/first-click.spec.mjs: first click, touch"
+        },
+        {
+          "criterion": "A3 the number counts first: Run on an apply command applies it",
+          "check": "tests/smoke/first-click.spec.mjs: Run applies the number"
+        },
+        {
+          "criterion": "A4 Back to Floor saves and closes; Escape still drops the number",
+          "check": "tests/smoke/first-click.spec.mjs: Back to Floor; keep-typing.spec.mjs: closing with Escape"
+        },
+        {
+          "criterion": "A5 sliding off a button confirms once, does nothing else, and the window updates",
+          "check": "tests/smoke/first-click.spec.mjs: sliding off, browser loses focus"
+        },
+        {
+          "criterion": "A6 clicking or tabbing to another field puts the player there",
+          "check": "tests/smoke/first-click.spec.mjs: next field"
+        },
+        {
+          "criterion": "A7 a dropdown opened this way stays, and the picked option is saved with the number",
+          "check": "tests/smoke/first-click.spec.mjs: a dropdown clicked"
+        },
+        {
+          "criterion": "A8 Enter works as before, and an empty box shows the value the game kept",
+          "check": "tests/smoke/first-click.spec.mjs: Enter; keep-typing.spec.mjs: number box"
         }
       ]
     }

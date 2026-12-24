@@ -1105,9 +1105,11 @@
         AIPE.KeepTyping.done(el);
         var drawEdit = submitCommand(world, edCtx, 'set ' + edFile + ' ' + edKey + ' ' + edVal, ctx);
         if (drawEdit) {
+          // Enter goes on to the command line; after a click or Tab the player stays where they went.
+          var toCommandLine = AIPE.KeepTyping.isEnterDown();
           AIPE.KeepTyping.afterPress(function () {
             drawEdit();
-            focusCommandLine(ctx);
+            if (toCommandLine) focusCommandLine(ctx);
           });
         }
       } else if (el) {

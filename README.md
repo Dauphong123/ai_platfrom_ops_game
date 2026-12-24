@@ -113,7 +113,7 @@ GitHub runs the same command on every pull request and on every push to `main` (
 
 ### Browser smoke test
 
-A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character, and at phone and tablet sizes that the Floor keeps its shape and every control can be reached. It also checks that Station windows open below the top bar and the **More** panel, that the Phone button covers none of their controls, and that turning a phone, alerts, lockdowns and late AI replies keep typed text. It fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
+A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character, and at phone and tablet sizes that the Floor keeps its shape and every control can be reached. It also checks that Station windows open below the top bar and the **More** panel, that the Phone button covers none of their controls, and that turning a phone, alerts, lockdowns and late AI replies keep typed text. After you type a number in a Station window, it checks that one click or Tab confirms the number and also does what you clicked. It fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
 
 ```bash
 cd tests/smoke
