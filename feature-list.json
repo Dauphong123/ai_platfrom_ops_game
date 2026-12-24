@@ -4740,17 +4740,31 @@
             ],
             "why_sufficient": "The change is one line in each of the three Floor draws; these specs press buttons on the Floor and in the windows that share the helper. 19 of the 42 new tests were seen failing first; the others already worked and have to stay so, among them every alert. All browser tests run again in step 3. The Node test now loads js/keep-typing.js before js/views/world.js, as index.html does.",
             "result": "all passed"
-          }
+          },
+          "commit": "da81b8b"
         },
         {
           "n": 2,
           "title": "Visit buttons act on the visit shown",
-          "status": "in_progress"
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-floor.spec.mjs: replaced, withdrawn (7 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "steady-floor and dialog specs (86), then the 7 replaced and withdrawn tests on the final code"
+            ],
+            "why_sufficient": "The change is the three visit buttons and the function that ends a visit; verify.mjs covers that function for F33 to F35. The 3 replaced tests and the test for a teammate on the way were seen failing first. The other 3 withdrawn tests already passed after step 1; without the check for a withdrawn visit 2 of them fail, and the third button only closes the dialog in any case.",
+            "result": "all passed"
+          }
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "contract": [

@@ -20,6 +20,7 @@
     lastBriefHtml: '',
     lastMissionHtml: '',
     lastBeatHtml: '',
+    shownVisit: null, // the teammate visit in the story dialog
     lastRenderedStation: null,
     s0HintsOpen: {},
     s0LastTest: {},
@@ -1456,6 +1457,7 @@
   // in one of them can also move the buttons of the others.
   function renderStage0StoryBeat() {
     if (AIPE.KeepTyping.waitsForClick(renderStage0StoryBeat)) return;
+    ui.shownVisit = null;
     var host = byId('world-story-beat');
     var world = getWorld();
     if (!host || !world || !world.started || world.activeStation) {
@@ -1512,6 +1514,7 @@
 
     if (world.eraIdx !== 0 && world.proactiveDialog) {
       var pd = world.proactiveDialog;
+      ui.shownVisit = pd;
       var goLabel = pd.kind === 'celebrate' ? 'Walk to Boardroom &rarr;' : 'Let us Fix It &rarr;';
       var pillCls = pd.kind === 'celebrate' ? 'pill-ok' : 'pill-err';
       var proHtml =
@@ -3145,7 +3148,7 @@
       return true;
     }
     if (action === 'world-proactive-dismiss' || action === 'world-proactive-chat' || action === 'world-proactive-go') {
-      var pd = AIPE.WorldSim.dismissProactiveDialog(world);
+      var pd = AIPE.WorldSim.dismissProactiveDialog(world, ui.shownVisit);
       AIPE.State.save();
       renderStage0StoryBeat();
       if (pd && action === 'world-proactive-chat') {

@@ -3492,9 +3492,15 @@
     world.postponedVisits = (world.postponedVisits || []).filter(function (visit) { return visit.issueId !== dialog.issueId; });
   }
 
-  function dismissProactiveDialog(world) {
+  // F41: shown is the visit the player answered. If a newer one took its place meanwhile, that one stays open.
+  function dismissProactiveDialog(world, shown) {
     if (!world) return null;
     var pd = world.proactiveDialog || null;
+    if (shown && shown !== pd) {
+      if (!pd) return null; // it was withdrawn
+      forgetPostponedVisit(world, shown);
+      return shown;
+    }
     world.proactiveDialog = null;
     if (pd) forgetPostponedVisit(world, pd);
     // The dialog can belong to an earlier visit. A teammate still on the way keeps coming.

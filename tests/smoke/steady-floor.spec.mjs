@@ -125,3 +125,74 @@ test('story: Next turns the page, the visit shows, and the story goes on after i
   await onIt.click();
   await expect(dialog(game)).toContainText('(2/');
 });
+
+// A teammate who has reached the player and starts to talk.
+const talk = (game, visit) => game.evaluate((v) => {
+  window.AIPE.WorldView.handleNpcProactiveTalk({ kind: 'error', detail: '', ...v });
+}, visit);
+const SHOWN = { npcId: 'maya', issueId: 'shown', reason: 'The shown problem', station: 'warroom' };
+const URGENT = { npcId: 'priya', issueId: 'urgent', reason: 'The urgent problem', station: 'boardroom' };
+const openStationId = (game) => world(game, (w) => w.activeStation);
+
+async function startWithVisit(game, visit) {
+  await startEra1(game);
+  await game.evaluate((issueId) => {
+    const { world: w } = window.AIPE.State.get();
+    w.eraArrivalBeat = null; // no arrival story comes back after the visit
+    w.postponedVisits = [{ issueId, npcId: 'maya', eraIdx: w.eraIdx }];
+  }, visit.issueId);
+  await talk(game, visit);
+}
+
+const VISIT_BUTTONS = {
+  'I am On It': async (game) => {
+    await letGameDraw(game);
+    expect(await openStationId(game)).toBe(null);
+  },
+  'Why? / Reply': (game) => expect.poll(() => openStationId(game)).toBe('npc:maya'),
+  'Let us Fix It': (game) => expect.poll(() => openStationId(game), { timeout: 12_000 }).toBe('warroom')
+};
+
+for (const [name, didIt] of Object.entries(VISIT_BUTTONS)) {
+  test(`replaced: ${name} acts on the visit that was shown, and the new visit stays open`, async ({ game }) => {
+    await startWithVisit(game, SHOWN);
+    await expect(dialog(game)).toContainText(SHOWN.reason);
+    const letGo = await PRESS.mouse(game, dialog(game).getByRole('button', { name }));
+    await talk(game, URGENT);
+    await letGo();
+    await didIt(game);
+    expect(await world(game, (w) => w.proactiveDialog?.npcId)).toBe(URGENT.npcId);
+    const waiting = await world(game, (w) => (w.postponedVisits || []).map((visit) => visit.issueId));
+    expect(waiting, 'the visit that was answered does not come back').not.toContain('shown');
+    if (await openStationId(game)) await game.keyboard.press('Escape');
+    await expect(dialog(game)).toContainText(URGENT.reason);
+  });
+}
+
+for (const name of ['I am On It', 'Why? / Reply', 'Walk to Boardroom']) {
+  test(`withdrawn: ${name} only closes the dialog`, async ({ game }) => {
+    await startWithVisit(game, { ...SHOWN, kind: 'celebrate', station: 'boardroom' });
+    const before = await world(game, (w) => ({ ...w.playerPos }));
+    const letGo = await PRESS.mouse(game, dialog(game).getByRole('button', { name }));
+    await game.evaluate(() => window.AIPE.WorldSim.dismissProactiveDialog(window.AIPE.State.get().world));
+    await letGo();
+    await expect(dialog(game)).toBeHidden();
+    await letGameDraw(game);
+    expect(await openStationId(game)).toBe(null);
+    expect(await world(game, (w) => ({ ...w.playerPos })), 'the player stays').toEqual(before);
+  });
+}
+
+test('withdrawn: a teammate who is already on the way still comes', async ({ game }) => {
+  await startWithVisit(game, { ...SHOWN, kind: 'celebrate', station: 'boardroom' });
+  const letGo = await PRESS.mouse(game, dialog(game).getByRole('button', { name: 'I am On It' }));
+  await game.evaluate((urgent) => {
+    const { world: w } = window.AIPE.State.get();
+    window.AIPE.WorldSim.dismissProactiveDialog(w);
+    w.simSpeed = 0; // the teammate does not arrive before the click
+    w.interceptNpc = { ...urgent, ownerNpc: urgent.npcId, eraIdx: w.eraIdx, kind: 'error', detail: '', spoken: false, sinceSec: w.simTimeSec };
+  }, URGENT);
+  await letGo();
+  await letGameDraw(game);
+  expect(await world(game, (w) => w.interceptNpc?.npcId ?? w.proactiveDialog?.npcId)).toBe(URGENT.npcId);
+});
