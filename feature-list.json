@@ -4352,12 +4352,12 @@
       "id": "F39",
       "title": "Steady Station windows",
       "category": "ui",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-24",
       "description": "Station windows keep their place and the player's click when they are drawn again, and an emptied Rack number box no longer changes the file.",
-      "passes": false,
+      "passes": true,
       "branch": "feature/F39-steady-station-windows",
-      "notes": "From the F38 findings. Reproduced 2026-12-24 on main 89313af in Chromium: (1) emptying cpu_limit_cores in the Rack saves an empty value while the box shows 1; the Desk keeps the old number. (2) At 1280x800 the first unapplied Rack edit moves the number boxes up 53 px and an edit in a second file moves them 67 px more; the same at 1440x900, nothing at 390x844. (3) With no field focused, a redraw of the Desk scrolls the file card, the file preview and the Era progress strip back to the start. (4) A redraw between pressing and releasing the mouse button loses the click in the Rack, Desk, War Room, teammate chat and Phone. The cause of (2) is that the cluster drawing (354 px) is squeezed to make room for the unapplied-edits note: 166 px of it shows at 1280x800, 46 px after edits in two files, 2 px at 1280x720. Grilled 2026-12-24 (all recommendations accepted): Q1 an emptied Rack number box leaves the file unchanged and shows the old number; an empty value from an older save shows as an empty box. Q2 the Rack always shows the whole drawing at a steady size, scaled down on short windows so the first boxes are in view from 1280x720 up; the note stays below the boxes and the window scrolls; an edit never moves the drawing or boxes. Q3 every scrolled area in a Station window keeps its place on a redraw, except command output and chat (newest line), another file tab and another Station (top). Q4 a redraw that arrives while a mouse button or finger is down waits until the click is done, in Station windows, teammate chat and the Phone; sound and toast come at once. Q5 out of scope: out-of-range numbers, lost clicks on the Floor (check and log), other changes to the look. No new dependency, save change or ADR.",
+      "notes": "From the F38 findings. Reproduced 2026-12-24 on main 89313af in Chromium: (1) emptying cpu_limit_cores in the Rack saves an empty value while the box shows 1; the Desk keeps the old number. (2) At 1280x800 the first unapplied Rack edit moves the number boxes up 53 px and an edit in a second file moves them 67 px more; the same at 1440x900, nothing at 390x844. (3) With no field focused, a redraw of the Desk scrolls the file card, the file preview and the Era progress strip back to the start. (4) A redraw between pressing and releasing the mouse button loses the click in the Rack, Desk, War Room, teammate chat and Phone. The cause of (2) is that the cluster drawing (354 px) is squeezed to make room for the unapplied-edits note: 166 px of it shows at 1280x800, 46 px after edits in two files, 2 px at 1280x720. Grilled 2026-12-24 (all recommendations accepted): Q1 an emptied Rack number box leaves the file unchanged and shows the old number; an empty value from an older save shows as an empty box. Q2 the Rack always shows the whole drawing at a steady size, scaled down on short windows so the first boxes are in view from 1280x720 up; the note stays below the boxes and the window scrolls; an edit never moves the drawing or boxes. Q3 every scrolled area in a Station window keeps its place on a redraw, except command output and chat (newest line), another file tab and another Station (top). Q4 a redraw that arrives while a mouse button or finger is down waits until the click is done, in Station windows, teammate chat and the Phone; sound and toast come at once. Q5 out of scope: out-of-range numbers, lost clicks on the Floor (check and log), other changes to the look. No new dependency, save change or ADR. Decided during the build and review: the drawing is sized from the height of the window's content, because the top bar takes one more row from Era 5. An update that arrives while a dropdown list is open waits until the list is closed. Known limits: below 1280 px wide, or on low windows, the drawing or boxes can need scrolling; after a finger lifts without a tap, an update can come up to 0.35 s later; browsers without the CSS :open selector show a waiting update only at the next click or key when a list is closed by mouse without a new choice. Picking an option by mouse was not tested, because the list is drawn outside the page.",
       "steps": [
         "Emptied number box: the Rack keeps the file and shows the old number; an empty value from an older save shows as an empty box",
         "Steady Rack layout: the whole cluster drawing is always shown, and edits move neither it nor the boxes",
@@ -4390,6 +4390,7 @@
           "n": 1,
           "title": "Emptied number box",
           "status": "done",
+          "commit": "b13ca5e",
           "tests": [
             "tests/smoke/steady-window.spec.mjs: empty box, older save (4 tests)"
           ],
@@ -4408,6 +4409,7 @@
           "n": 2,
           "title": "Steady Rack layout",
           "status": "done",
+          "commit": "cabaec3",
           "tests": [
             "tests/smoke/steady-window.spec.mjs: drawing (11 tests)"
           ],
@@ -4425,6 +4427,7 @@
           "n": 3,
           "title": "Scroll positions",
           "status": "done",
+          "commit": "b4d1dc3",
           "tests": [
             "tests/smoke/steady-window.spec.mjs: scroll (5 tests)"
           ],
@@ -4443,6 +4446,7 @@
           "n": 4,
           "title": "Redraw during a click",
           "status": "done",
+          "commit": "3a72dbd",
           "tests": [
             "tests/smoke/steady-window.spec.mjs: press (21 tests)"
           ],
@@ -4460,7 +4464,22 @@
         {
           "n": 5,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "commit": "cf95748",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: the redraw helper is shared by three screens",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "tests/smoke (251)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code.",
+            "result": "all passed"
+          }
         }
       ],
       "contract": [
@@ -4500,7 +4519,33 @@
           "criterion": "A9 F37 and F38 behavior is unchanged",
           "check": "keep-typing, first-click, typing and station-window specs"
         }
-      ]
+      ],
+      "completed": "2026-12-24",
+      "commit": "cf95748",
+      "files": [
+        "js/keep-typing.js",
+        "js/views/phone.js",
+        "js/views/world.js",
+        "js/views/world-stations.js",
+        "js/views/world-terminal.js",
+        "js/world-topology.js",
+        "styles.css",
+        "README.md",
+        "tests/smoke/steady-window.spec.mjs"
+      ],
+      "tests": [
+        "tests/smoke/steady-window.spec.mjs (51 tests)"
+      ],
+      "verification": {
+        "escalation": "full: the redraw helper is shared by three screens",
+        "selected": [
+          "node tests/verify.mjs (329 checks)",
+          "tests/smoke (251 tests)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code. Every fix has a test that was seen failing before it.",
+        "result": "329 passed; 251 passed",
+        "verifier": "PASS after 3 rounds. Round 1 found a waiting update that did not show after a dropdown was dismissed, a lost touch that kept windows from opening, and too few boxes in view from Era 5; round 2 found the lost touch with two fingers. All fixed test-first in baff2fd and cf95748."
+      }
     }
   ]
 }
