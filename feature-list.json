@@ -4037,6 +4037,22 @@
         "result": "329 passed; 139 passed",
         "verifier": "No regressions, 1 round. It reported one failure outside the approved contract, typed Phone settings lost on a new alert, which main has too; logged in findings."
       }
+    },
+    {
+      "id": "F37",
+      "title": "Redraws keep what you are typing",
+      "category": "ui",
+      "status": "open",
+      "created": "2026-12-24",
+      "description": "Text and focus in the Phone settings and the teammate chat survive a new alert, a lockdown and any other redraw.",
+      "passes": false,
+      "dependsOn": [
+        "F36"
+      ],
+      "branch": null,
+      "steps": [],
+      "notes": "From the F36 findings with the pattern redraw-loses-typing. Not grilled or planned yet. (1) js/app.js onAlert draws the open Phone again, so text typed in Phone settings goes back to the saved value. (2) renderStationOnly in js/views/world.js clears the teammate chat box; in the running game the start of a lockdown does this. Both happened on main before F36.",
+      "findings": []
     }
   ]
 }
