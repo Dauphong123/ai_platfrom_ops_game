@@ -4042,17 +4042,95 @@
       "id": "F37",
       "title": "Redraws keep what you are typing",
       "category": "ui",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-24",
       "description": "Text and focus in the Phone settings and the teammate chat survive a new alert, a lockdown and any other redraw.",
       "passes": false,
       "dependsOn": [
         "F36"
       ],
-      "branch": null,
-      "steps": [],
-      "notes": "From the F36 findings with the pattern redraw-loses-typing. Not grilled or planned yet. (1) js/app.js onAlert draws the open Phone again, so text typed in Phone settings goes back to the saved value. (2) renderStationOnly in js/views/world.js clears the teammate chat box; in the running game the start of a lockdown does this. Both happened on main before F36.",
-      "findings": []
+      "branch": "feature/F37-redraw-keeps-typing",
+      "steps": [
+        "Phone AI settings keep unsaved text, provider, cursor and focus through an alert, the settings buttons and Test Connection; send, save, close and switching still drop it",
+        "Teammate chat, Desk and build pad command lines and half-typed number boxes survive a window redraw; a confirmed number shows the accepted value",
+        "Title screen AI settings behave the same",
+        "node tests/verify.mjs and tests/smoke pass"
+      ],
+      "notes": "From the F36 findings with the pattern redraw-loses-typing. Not grilled or planned yet. (1) js/app.js onAlert draws the open Phone again, so text typed in Phone settings goes back to the saved value. (2) renderStationOnly in js/views/world.js clears the teammate chat box; in the running game the start of a lockdown does this. Both happened on main before F36. Reproduced 2026-12-24 on main 8e1391e in Chromium: Phone AI settings lose text and focus on an alert, Test Connection, AI on/off, speed and Hardcore; teammate chat on a window redraw and on a late external AI reply; the Desk command line on a window redraw. Typing while command output prints is already fine. The title screen AI settings use the same pattern (read in the code, not run). Grilled 2026-12-24 (all recommendations accepted): Q1 covers Phone AI settings, teammate chat, Desk and build pad command line, number boxes in Station windows and title screen AI settings, through one shared helper. Q2 a redraw keeps unsaved text, chosen AI provider, cursor, selection and focus, and never moves focus into a field the player was not in. Q3 text is still dropped on send, save, close, and on a switch to another Phone app, teammate or Station; an unsaved API key is stored nowhere new. Q4 after Test Connection, passed or failed, the form keeps the tested values, unsaved until Save. Q5 a confirmed number box shows the value the game accepted; only a half-typed number is kept. Q6 out of scope: focus on buttons, drafts across a page reload, any change to the look. No new dependency, save change or ADR.",
+      "findings": [],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Phone AI settings",
+          "status": "done",
+          "tests": [
+            "tests/smoke/keep-typing.spec.mjs: Phone settings (9 tests)"
+          ],
+          "commit": null,
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (329)",
+              "keep-typing.spec.mjs",
+              "station-window.spec.mjs"
+            ],
+            "why_sufficient": "Only the open Phone and the script list changed; station-window covers the Phone button, alerts and Phone settings with a window open. The Save and focus guards were seen failing on deliberately broken code.",
+            "result": "all passed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Station windows",
+          "status": "in_progress",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 3,
+          "title": "Title screen AI settings",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "todo",
+          "tests": [],
+          "commit": null
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "Phone AI settings keep text, provider, cursor and focus through a real alert and the speed, Hardcore and AI on/off buttons",
+          "check": "tests/smoke/keep-typing.spec.mjs: Phone settings"
+        },
+        {
+          "criterion": "After Test Connection passes or fails the tested values stay, and Save saves them",
+          "check": "tests/smoke/keep-typing.spec.mjs: Test Connection"
+        },
+        {
+          "criterion": "Chat, Desk and build pad command lines keep text, cursor and focus through a lockdown or late AI reply",
+          "check": "tests/smoke/keep-typing.spec.mjs: window redraw"
+        },
+        {
+          "criterion": "A half-typed number survives a redraw; a confirmed one shows the accepted value",
+          "check": "tests/smoke/keep-typing.spec.mjs: number box"
+        },
+        {
+          "criterion": "Title screen AI settings behave the same",
+          "check": "tests/smoke/keep-typing.spec.mjs: title screen"
+        },
+        {
+          "criterion": "Text is dropped on send, save, close, or a switch of app, teammate or Station",
+          "check": "tests/smoke/keep-typing.spec.mjs: drops"
+        },
+        {
+          "criterion": "A redraw never moves focus into a field the player was not in",
+          "check": "tests/smoke/keep-typing.spec.mjs: focus"
+        }
+      ]
     }
   ]
 }
