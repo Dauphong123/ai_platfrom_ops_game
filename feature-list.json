@@ -4042,10 +4042,10 @@
       "id": "F37",
       "title": "Redraws keep what you are typing",
       "category": "ui",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-24",
       "description": "Text and focus in the Phone settings and the teammate chat survive a new alert, a lockdown and any other redraw.",
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "F36"
       ],
@@ -4056,8 +4056,19 @@
         "Title screen AI settings behave the same",
         "node tests/verify.mjs and tests/smoke pass"
       ],
-      "notes": "From the F36 findings with the pattern redraw-loses-typing. Not grilled or planned yet. (1) js/app.js onAlert draws the open Phone again, so text typed in Phone settings goes back to the saved value. (2) renderStationOnly in js/views/world.js clears the teammate chat box; in the running game the start of a lockdown does this. Both happened on main before F36. Reproduced 2026-12-24 on main 8e1391e in Chromium: Phone AI settings lose text and focus on an alert, Test Connection, AI on/off, speed and Hardcore; teammate chat on a window redraw and on a late external AI reply; the Desk command line on a window redraw. Typing while command output prints is already fine. The title screen AI settings use the same pattern (read in the code, not run). Grilled 2026-12-24 (all recommendations accepted): Q1 covers Phone AI settings, teammate chat, Desk and build pad command line, number boxes in Station windows and title screen AI settings, through one shared helper. Q2 a redraw keeps unsaved text, chosen AI provider, cursor, selection and focus, and never moves focus into a field the player was not in. Q3 text is still dropped on send, save, close, and on a switch to another Phone app, teammate or Station; an unsaved API key is stored nowhere new. Q4 after Test Connection, passed or failed, the form keeps the tested values, unsaved until Save. Q5 a confirmed number box shows the value the game accepted; only a half-typed number is kept. Q6 out of scope: focus on buttons, drafts across a page reload, any change to the look. No new dependency, save change or ADR.",
-      "findings": [],
+      "notes": "From the F36 findings with the pattern redraw-loses-typing. Not grilled or planned yet. (1) js/app.js onAlert draws the open Phone again, so text typed in Phone settings goes back to the saved value. (2) renderStationOnly in js/views/world.js clears the teammate chat box; in the running game the start of a lockdown does this. Both happened on main before F36. Reproduced 2026-12-24 on main 8e1391e in Chromium: Phone AI settings lose text and focus on an alert, Test Connection, AI on/off, speed and Hardcore; teammate chat on a window redraw and on a late external AI reply; the Desk command line on a window redraw. Typing while command output prints is already fine. The title screen AI settings use the same pattern (read in the code, not run). Grilled 2026-12-24 (all recommendations accepted): Q1 covers Phone AI settings, teammate chat, Desk and build pad command line, number boxes in Station windows and title screen AI settings, through one shared helper. Q2 a redraw keeps unsaved text, chosen AI provider, cursor, selection and focus, and never moves focus into a field the player was not in. Q3 text is still dropped on send, save, close, and on a switch to another Phone app, teammate or Station; an unsaved API key is stored nowhere new. Q4 after Test Connection, passed or failed, the form keeps the tested values, unsaved until Save. Q5 a confirmed number box shows the value the game accepted; only a half-typed number is kept. Q6 out of scope: focus on buttons, drafts across a page reload, any change to the look. No new dependency, save change or ADR. Decided during the build: closing a window with Escape drops a half-typed number instead of confirming it. Known limits: a partial number such as 1e goes back to the saved value on a redraw, because the browser does not report it, and the cursor in a number box moves to the end.",
+      "findings": [
+        {
+          "where": "js/views/world-stations.js (world-topo-num), js/views/world-terminal.js (world-file-edit)",
+          "what": "After typing a number in the Rack or Desk window, the first click on a button only confirms the number; the redraw replaces the button before the click lands. Same on main.",
+          "pattern": "redraw-swallows-click"
+        },
+        {
+          "where": "js/views/phone.js, js/views/world.js (AI settings)",
+          "what": "The AI settings form, its read, save and test code exist twice, on the Phone and on the title screen.",
+          "pattern": "duplicate-form"
+        }
+      ],
       "stepStatus": [
         {
           "n": 1,
@@ -4105,7 +4116,7 @@
           "tests": [
             "tests/smoke/keep-typing.spec.mjs: title screen (4 tests)"
           ],
-          "commit": null,
+          "commit": "ede65b4",
           "completed": "2026-12-24",
           "verification": {
             "escalation": "full: shared redraw helper used by three screens",
@@ -4120,9 +4131,13 @@
         {
           "n": 4,
           "title": "Finish",
-          "status": "in_progress",
-          "tests": [],
-          "commit": null
+          "status": "done",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "commit": "04f7360",
+          "completed": "2026-12-24"
         }
       ],
       "contract": [
@@ -4154,7 +4169,34 @@
           "criterion": "A redraw never moves focus into a field the player was not in",
           "check": "tests/smoke/keep-typing.spec.mjs: focus"
         }
-      ]
+      ],
+      "completed": "2026-12-24",
+      "commit": "04f7360",
+      "files": [
+        "js/keep-typing.js",
+        "js/optional-llm.js",
+        "js/views/phone.js",
+        "js/views/world.js",
+        "js/views/world-stations.js",
+        "js/views/world-terminal.js",
+        "index.html",
+        "README.md",
+        "tests/verify.mjs",
+        "tests/smoke/keep-typing.spec.mjs"
+      ],
+      "tests": [
+        "tests/smoke/keep-typing.spec.mjs (31 tests)"
+      ],
+      "verification": {
+        "escalation": "full: shared redraw helper used by three screens",
+        "selected": [
+          "node tests/verify.mjs (329 checks)",
+          "tests/smoke (170 tests)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code. The drop and focus guards were seen failing on deliberately broken code.",
+        "result": "329 passed; 170 passed",
+        "verifier": "PASS after 2 rounds. Round 1 found that a redraw confirmed a half-typed number (also on main) and that its test proved nothing; fixed test-first in 04f7360."
+      }
     }
   ]
 }
