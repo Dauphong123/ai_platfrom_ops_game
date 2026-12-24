@@ -4391,12 +4391,24 @@
         {
           "n": 2,
           "title": "Steady Rack layout",
-          "status": "in_progress"
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-window.spec.mjs: drawing (11 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "steady-window, station-window and small-screen specs (99)"
+            ],
+            "why_sufficient": "The change is one CSS rule for the cluster drawing; these specs cover the size and place of every Station window. 5 of the 11 new tests were seen failing first; 4 of those for the squeezed drawing and one also for a helper mistake that was corrected.",
+            "result": "all passed"
+          }
         },
         {
           "n": 3,
           "title": "Scroll positions",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,
