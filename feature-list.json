@@ -4571,6 +4571,7 @@
           "n": 1,
           "title": "Shared rule",
           "status": "done",
+          "commit": "f34032d",
           "tests": [
             "tests/f40-valid-numbers.mjs (7 checks)"
           ],
@@ -4587,12 +4588,26 @@
         {
           "n": 2,
           "title": "Rack and Desk",
-          "status": "in_progress"
+          "status": "done",
+          "tests": [
+            "tests/smoke/valid-numbers.spec.mjs (21 tests)",
+            "tests/f40-valid-numbers.mjs (Rack limits)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: number boxes are used by the F37, F38 and F39 specs",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "tests/smoke (272)"
+            ],
+            "why_sufficient": "Both suites ran in full. 18 of the 21 new browser tests were seen failing first; the other 3 guard older saves and the command line. Screenshots at 1280x800 and 390x844 show the message above the windows.",
+            "result": "337 passed; 272 passed"
+          }
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "contract": [

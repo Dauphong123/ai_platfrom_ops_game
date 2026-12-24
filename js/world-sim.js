@@ -2468,15 +2468,21 @@
     return typeof require === 'function' ? require('./file-editor-schema.js') : null;
   }
 
+  // F40: the message for a number outside its limits, or '' when the value is fine.
+  function whyRefused(world, filePath, key, val) {
+    var problem = getSchema().getNumberProblem(filePath, key, val);
+    if (!problem) return '';
+    ensureWorkingTree(world);
+    var kept = parseKeyValues(world.workingFiles[filePath])[key];
+    return problem + (kept ? ' Kept ' + kept + '.' : '');
+  }
+
   // Every edit the player makes comes through here, so this is where a number outside its limits is refused.
   function editWorkingFileKey(world, filePath, key, val) {
     ensureWorkingTree(world);
+    var refused = whyRefused(world, filePath, key, val);
+    if (refused) return { ok: false, reason: refused };
     var cur = world.workingFiles[filePath] || world.files[filePath] || '';
-    var problem = getSchema().getNumberProblem(filePath, key, val);
-    if (problem) {
-      var kept = parseKeyValues(cur)[key];
-      return { ok: false, reason: problem + (kept ? ' Kept ' + kept + '.' : '') };
-    }
     var updated = setKeyInFile(cur, key, val);
     world.workingFiles[filePath] = updated;
     world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
@@ -3581,6 +3587,7 @@
     getUnappliedFiles: getUnappliedFiles,
     getGitChangedFiles: getGitChangedFiles,
     isImageDirty: isImageDirty,
+    whyRefused: whyRefused,
     editWorkingFileKey: editWorkingFileKey,
     stageWorkingFiles: stageWorkingFiles,
     commitStagedFiles: commitStagedFiles,

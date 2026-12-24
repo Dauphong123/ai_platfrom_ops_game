@@ -25,7 +25,8 @@ for (const [name, leave] of Object.entries(LEAVE_THE_BOX)) {
 test('older save: an empty value shows as an empty box in the Rack, and a typed number fixes it', async ({ game }) => {
   await startEra1(game);
   await game.evaluate((file) => {
-    window.AIPE.WorldSim.editWorkingFileKey(window.AIPE.State.get().world, file, 'cpu_limit_cores', '');
+    const { world } = window.AIPE.State.get();
+    world.workingFiles[file] = window.AIPE.WorldSim.setKeyInFile(world.workingFiles[file], 'cpu_limit_cores', '');
   }, DEPLOYMENT);
   await openWindow(game, 'rack');
   await expect(cpuLimit(game)).toHaveValue('');

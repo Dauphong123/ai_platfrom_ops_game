@@ -88,6 +88,18 @@ export function runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileE
     assert.deepEqual([...world.deployState.gitStaged], staged);
   });
 
+  check('F40 step 2: the Rack shows the same limits as the Desk', () => {
+    const world = worldInEra(7);
+    const html = ['gateway', 'proxy', 'kvrouter', 'vllm', 'kueue', 'guardrail', 'governance']
+      .map((node) => WorldTopology.renderInspectorHtml(world, node)).join('');
+    const boxes = [...html.matchAll(/<input type="number"[^>]*>/g)].map(([box]) => (name) => new RegExp(` ${name}="([^"]*)"`).exec(box)[1]);
+    assert.equal(boxes.length, 12, 'every number box of the Rack is found');
+    for (const attr of boxes) {
+      const { min, max } = numberFields.find((field) => field.file === attr('data-file') && field.key === attr('data-key'));
+      assert.deepEqual([attr('min'), attr('max')], [String(min), String(max)], attr('data-key'));
+    }
+  });
+
   check('F40 step 1: other settings, comments and the message for decimals work', () => {
     const world = worldInEra(7);
     assert.equal(WorldSim.editWorkingFileKey(world, DEPLOYMENT, 'gitops_sync', 'argocd').ok, true);

@@ -364,7 +364,9 @@
     if (action === 'world-topo-select' || action === 'world-topo-num') {
       var tf = el.getAttribute('data-file');
       var tk = el.getAttribute('data-key');
-      if (el.value === '') {
+      var refused = el.value === '' ? '' : AIPE.WorldSim.whyRefused(world, tf, tk, el.value);
+      if (refused) AIPE.toast && AIPE.toast(refused, 'err');
+      if (el.value === '' || refused) {
         el.value = el.defaultValue; // nothing to set, so show the value the file kept
       } else if (tf && tk) {
         // Like set in the shell: the Working Tree changes; kubectl apply or git push rolls it out.
