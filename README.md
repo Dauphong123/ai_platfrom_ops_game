@@ -35,7 +35,7 @@ You can rebind every key, or pick the WASD, ZQSD or IJKL preset, in the Phone's 
 
 ### On a phone or tablet
 
-Tap the Floor to walk, and tap a teammate or Station to open it. In a window up to 960 px wide, the top bar shows only the Era, error budget, burn alert and pause button: **More** opens the rest. The Era banner is one line that opens over the Floor when you tap it. Held sideways, a phone gives the Floor the full height and starts with Missions collapsed beside it. Turning the phone keeps what you are typing.
+Tap the Floor to walk, and tap a teammate or Station to open it. In a window narrower than 1280 px, the top bar shows only the Era, error budget, burn alert and pause button: **More** opens the rest, and an open Station window moves down to make room for it. While a Station or chat window is open, the Phone button is in its header. Up to 960 px wide, the Era banner is one line that opens over the Floor when you tap it. Held sideways, a phone gives the Floor the full height and starts with Missions collapsed beside it. Turning the phone keeps what you are typing.
 
 ## The Floor & the Eight Eras
 
@@ -113,7 +113,7 @@ GitHub runs the same command on every pull request and on every push to `main` (
 
 ### Browser smoke test
 
-A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character, and at phone and tablet sizes that the Floor keeps its shape and every control can be reached. It also checks that Station windows open below the top bar and that turning a phone keeps typed text. It fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
+A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character, and at phone and tablet sizes that the Floor keeps its shape and every control can be reached. It also checks that Station windows open below the top bar and the **More** panel, that the Phone button covers none of their controls, and that turning a phone keeps typed text. It fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
 
 ```bash
 cd tests/smoke
