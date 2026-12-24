@@ -180,7 +180,9 @@
       );
     };
 
-    var numField = function (file, key, curVal, min, max) {
+    // The usual value stands in only for a key the file does not have; an empty value shows as an empty box.
+    var numField = function (file, key, fileVal, usualVal, min, max) {
+      var curVal = fileVal === undefined ? usualVal : fileVal;
       return '<input type="number" class="input topo-num mono" min="' + min + '" max="' + max + '" value="' + esc(curVal) +
         '" data-action="world-topo-num" data-file="' + esc(file) + '" data-key="' + esc(key) + '" />';
     };
@@ -192,13 +194,13 @@
                row('Cilium Policy', selField('platform/k8s/deployment.yaml', 'network_policy', k8s.network_policy, ['allow-all', 'cilium-default-deny'])) +
                row('GitOps Sync', selField('platform/k8s/deployment.yaml', 'gitops_sync', k8s.gitops_sync, ['manual', 'argocd'])),
       proxy: row('PID 1 Form', selField('apps/proxy/Dockerfile', 'ENTRYPOINT_FORM', df.ENTRYPOINT_FORM, ['shell', 'exec'])) +
-             row('ulimit -n (entrypoint)', numField('apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', df.NOFILE_SOFT_LIMIT || 1024, 256, 524288)) +
-             row('CPU limit (cores)', numField('platform/k8s/deployment.yaml', 'cpu_limit_cores', k8s.cpu_limit_cores || 1, 1, 16)) +
-             row('uvicorn workers', numField('platform/k8s/deployment.yaml', 'proxy_workers', k8s.proxy_workers || 8, 1, 32)) +
-             row('startupProbe (s)', numField('platform/k8s/deployment.yaml', 'startupProbe_sec', k8s.startupProbe_sec || 10, 5, 600)) +
-             row('preStop drain (s)', numField('platform/k8s/deployment.yaml', 'preStop_sleep_sec', k8s.preStop_sleep_sec || 0, 0, 60)) +
+             row('ulimit -n (entrypoint)', numField('apps/proxy/Dockerfile', 'NOFILE_SOFT_LIMIT', df.NOFILE_SOFT_LIMIT, 1024, 256, 524288)) +
+             row('CPU limit (cores)', numField('platform/k8s/deployment.yaml', 'cpu_limit_cores', k8s.cpu_limit_cores, 1, 1, 16)) +
+             row('uvicorn workers', numField('platform/k8s/deployment.yaml', 'proxy_workers', k8s.proxy_workers, 8, 1, 32)) +
+             row('startupProbe (s)', numField('platform/k8s/deployment.yaml', 'startupProbe_sec', k8s.startupProbe_sec, 10, 5, 600)) +
+             row('preStop drain (s)', numField('platform/k8s/deployment.yaml', 'preStop_sleep_sec', k8s.preStop_sleep_sec, 0, 0, 60)) +
              ((world.eraIdx || 0) >= 7
-               ? row('Gateway Idle (s)', numField('platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', tm.gateway_idle_timeout_sec || 30, 1, 60))
+               ? row('Gateway Idle (s)', numField('platform/gateway/timeouts.yaml', 'gateway_idle_timeout_sec', tm.gateway_idle_timeout_sec, 30, 1, 60))
                : ''),
       kvrouter: row('Routing Pool', selField('platform/gpu/fleet.yaml', 'routing_pool', gpu.routing_pool, ['round-robin', 'llmd-kv-aware'])) +
                 row('Weight Loader', selField('platform/gpu/fleet.yaml', 'weight_loader', gpu.weight_loader, ['hub-cold', 'modelcar-daemonset'])),
@@ -208,18 +210,18 @@
             row('H100 Isolation', selField('platform/gpu/fleet.yaml', 'gpu_isolation', gpu.gpu_isolation, ['time-slicing', 'mig', 'whole'])) +
             row('L4 Isolation', selField('platform/gpu/fleet.yaml', 'l4_isolation', gpu.l4_isolation, ['time-slicing', 'mig', 'whole'])) +
             row('Prompt Layout', selField('platform/gpu/fleet.yaml', 'prompt_layout', gpu.prompt_layout, ['timestamp-first', 'static-first'])) +
-            row('Batched Tokens', numField('platform/gpu/fleet.yaml', 'max_num_batched_tokens', gpu.max_num_batched_tokens || 256, 256, 16384)),
+            row('Batched Tokens', numField('platform/gpu/fleet.yaml', 'max_num_batched_tokens', gpu.max_num_batched_tokens, 256, 256, 16384)),
       kueue: row('Queue Scheduler', selField('platform/train/kueue-mlflow.yaml', 'queue_scheduler', trn.queue_scheduler, ['best-effort', 'kueue-gang'])) +
-             row('Checkpoint (min)', numField('platform/train/kueue-mlflow.yaml', 'checkpoint_interval_min', trn.checkpoint_interval_min || 360, 10, 480)) +
+             row('Checkpoint (min)', numField('platform/train/kueue-mlflow.yaml', 'checkpoint_interval_min', trn.checkpoint_interval_min, 360, 10, 480)) +
              row('Chat Template', selField('platform/train/kueue-mlflow.yaml', 'chat_template_pin', trn.chat_template_pin, ['unpinned', 'mlflow-sha-pin'])),
       guardrail: row('Usage DB', selField('platform/llmops/gateway.yaml', 'gateway_usage_db', gw.gateway_usage_db, ['blocking-sync', 'async-buffer'])) +
                  row('Output Rail', selField('platform/llmops/gateway.yaml', 'output_guardrail', gw.output_guardrail, ['full-buffer', 'chunk-400ms'])) +
-                 row('MCP Max Steps', numField('platform/llmops/gateway.yaml', 'mcp_max_steps', gw.mcp_max_steps || 0, 0, 50)) +
-                 row('CI Eval Cases', numField('platform/llmops/gateway.yaml', 'ci_eval_cases', gw.ci_eval_cases || 120, 10, 2000)),
-      governance: row('Night Replicas', numField('platform/ops/governance.yaml', 'min_replicas_night', gov.min_replicas_night || 8, 1, 16)) +
+                 row('MCP Max Steps', numField('platform/llmops/gateway.yaml', 'mcp_max_steps', gw.mcp_max_steps, 0, 0, 50)) +
+                 row('CI Eval Cases', numField('platform/llmops/gateway.yaml', 'ci_eval_cases', gw.ci_eval_cases, 120, 10, 2000)),
+      governance: row('Night Replicas', numField('platform/ops/governance.yaml', 'min_replicas_night', gov.min_replicas_night, 8, 1, 16)) +
                   row('Weight Format', selField('platform/ops/governance.yaml', 'weight_format', gov.weight_format, ['pickle-bin', 'safetensors'])) +
                   row('Admission Gate', selField('platform/ops/governance.yaml', 'admission_policy', gov.admission_policy, ['none', 'kyverno-cosign'])) +
-                  row('Audit Months', numField('platform/ops/governance.yaml', 'audit_retention_months', gov.audit_retention_months || 1, 1, 24))
+                  row('Audit Months', numField('platform/ops/governance.yaml', 'audit_retention_months', gov.audit_retention_months, 1, 1, 24))
     };
 
     var nodeMeta = NODES.find(function (n) { return n.id === sel; }) || NODES[2];

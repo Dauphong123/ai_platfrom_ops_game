@@ -364,7 +364,9 @@
     if (action === 'world-topo-select' || action === 'world-topo-num') {
       var tf = el.getAttribute('data-file');
       var tk = el.getAttribute('data-key');
-      if (tf && tk) {
+      if (el.value === '') {
+        el.value = el.defaultValue; // nothing to set, so show the value the file kept
+      } else if (tf && tk) {
         // Like set in the shell: the Working Tree changes; kubectl apply or git push rolls it out.
         AIPE.WorldSim.editWorkingFileKey(world, tf, tk, el.value);
         AIPE.KeepTyping.done(el);
