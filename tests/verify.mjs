@@ -4527,6 +4527,8 @@ const F19_TF = 'platform/terraform/main.tf';
 function f19World(eraIdx = 2) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
 function f19Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
 function f19Set(w, key, val) { return f19Sh(w, `set ${F19_TF} ${key} ${val}`); }
+// For a pool size that set refuses since F40, such as one from an older save.
+function f19Write(w, key, val) { w.workingFiles[F19_TF] = WorldSim.setKeyInFile(w.workingFiles[F19_TF], key, val); }
 
 check('F19: main.tf has repo defaults and unlocks from Era 2 (Cluster & GitOps)', () => {
   const eras = WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS;
@@ -4594,7 +4596,7 @@ check('F19: plan rejects unknown keys and invalid values', () => {
   for (const [k, v, re] of bad) {
     const w = f19World();
     f19Sh(w, 'terraform init');
-    f19Set(w, k, v);
+    f19Write(w, k, v);
     const out = f19Sh(w, 'terraform plan');
     assert.ok(/Error/.test(out) && re.test(out), `${k}=${v} rejected: ${out}`);
     assert.ok(/No changes|Plan:/.test(out) === false, `${k}=${v} produces no plan`);
@@ -4689,7 +4691,7 @@ check('F19: a full pool drifts down and an invalid plan does not reveal drift', 
   f19Applied(w, 'gpu_pool_max_size', '64');
   const bad = f19World();
   f19Applied(bad, 'gpu_pool_max_size', '8');
-  f19Set(bad, 'gpu_pool_max_size', 'lots');
+  f19Write(bad, 'gpu_pool_max_size', 'lots');
   assert.ok(!/outside of Terraform/.test(f19Sh(bad, 'terraform plan')), 'a plan that fails validation reveals no drift');
   f19Set(bad, 'gpu_pool_max_size', '8');
   assert.ok(/outside of Terraform/.test(f19Sh(bad, 'terraform plan')), 'drift is still pending afterwards');
@@ -6556,6 +6558,10 @@ runF34Checks({ check, WorldSim, WorldNpcs, WORLD_DATA, State });
 // F35: changing Era never loses the player's place, a penalty or the ready-to-ship message
 const { runF35Checks } = await import('./f35-era-changes.mjs');
 runF35Checks({ check, WorldSim, WorldNpcs, WorldView: require(path.join(ROOT, 'js/views/world.js')), BeginnerGuide, State });
+
+// F40: number settings accept only values inside their own limits
+const { runF40Checks } = await import('./f40-valid-numbers.mjs');
+runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(

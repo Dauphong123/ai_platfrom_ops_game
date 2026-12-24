@@ -1101,7 +1101,9 @@
       var edKey = el && el.getAttribute('data-key');
       var edVal = el ? el.value : '';
       var edCtx = (world && world.activeStation && String(world.activeStation).indexOf('s0-') === 0) ? world.activeStation : 'desk';
-      if (edFile && edKey && edVal !== '') {
+      var refused = edVal === '' ? '' : AIPE.WorldSim.whyRefused(world, edFile, edKey, edVal);
+      if (refused) AIPE.toast && AIPE.toast(refused, 'err');
+      if (edFile && edKey && edVal !== '' && !refused) {
         AIPE.KeepTyping.done(el);
         var drawEdit = submitCommand(world, edCtx, 'set ' + edFile + ' ' + edKey + ' ' + edVal, ctx);
         if (drawEdit) {

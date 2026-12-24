@@ -2463,8 +2463,25 @@
     return world.workingFiles[DOCKERFILE_PATH] !== world.files[DOCKERFILE_PATH];
   }
 
+  function getSchema() {
+    if (AIPE.FileEditorSchema) return AIPE.FileEditorSchema;
+    return typeof require === 'function' ? require('./file-editor-schema.js') : null;
+  }
+
+  // F40: the message for a number outside its limits, or '' when the value is fine.
+  function whyRefused(world, filePath, key, val) {
+    var problem = getSchema().getNumberProblem(filePath, key, val);
+    if (!problem) return '';
+    ensureWorkingTree(world);
+    var kept = parseKeyValues(world.workingFiles[filePath])[key];
+    return problem + (kept ? ' Kept ' + kept + '.' : '');
+  }
+
+  // Every edit the player makes comes through here, so this is where a number outside its limits is refused.
   function editWorkingFileKey(world, filePath, key, val) {
     ensureWorkingTree(world);
+    var refused = whyRefused(world, filePath, key, val);
+    if (refused) return { ok: false, reason: refused };
     var cur = world.workingFiles[filePath] || world.files[filePath] || '';
     var updated = setKeyInFile(cur, key, val);
     world.workingFiles[filePath] = updated;
@@ -3570,6 +3587,7 @@
     getUnappliedFiles: getUnappliedFiles,
     getGitChangedFiles: getGitChangedFiles,
     isImageDirty: isImageDirty,
+    whyRefused: whyRefused,
     editWorkingFileKey: editWorkingFileKey,
     stageWorkingFiles: stageWorkingFiles,
     commitStagedFiles: commitStagedFiles,
