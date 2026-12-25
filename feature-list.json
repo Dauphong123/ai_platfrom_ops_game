@@ -5358,6 +5358,40 @@
         "result": "355 passed; 355 passed",
         "verifier": "Round 1: A2 to A6 pass. It failed A1 because the cluster_name message gives no action. That is the wording agreed in the grilling (Q3), so the criterion was corrected and the message kept; no second round. It found no way to change either setting from the command line."
       }
+    },
+    {
+      "id": "F46",
+      "title": "Rebuild keeps edits",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-25",
+      "description": "make rebuild-fresh does not silently discard unapplied edits in timeouts.yaml.",
+      "passes": false,
+      "notes": "From the F45 finding with the pattern rebuild-drops-edits. make rebuild-fresh writes the live file over the Working Tree (patchFileKey and applyConfigEdit in js/world-sim.js), so an unapplied edit in platform/gateway/timeouts.yaml is lost without a message. Reproduced 2026-12-25 on c82cfce by calling patchFileKey after an edit. Not grilled yet: do it before planning.",
+      "steps": [
+        "make rebuild-fresh handles unapplied edits as agreed in the grilling",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F45"
+      ]
+    },
+    {
+      "id": "F47",
+      "title": "Failed set stops the chain",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-25",
+      "description": "A set or echo command that changes nothing because it is mistyped counts as failed.",
+      "passes": false,
+      "notes": "From the F45 finding with the pattern malformed-set-continues. A set or echo that is malformed or names an unknown file prints a usage or not-found line and changes nothing, but counts as successful, so commands chained after it with && still run (js/world-shell.js). Seen by the F45 reviewer 2026-12-25; reproduce it first, and check Era 0 too. Not grilled yet: do it before planning.",
+      "steps": [
+        "A mistyped set or echo and one with an unknown file count as failed, as agreed in the grilling",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F45"
+      ]
     }
   ]
 }
