@@ -229,6 +229,21 @@
     return [];
   }
 
+  // F43: what is wrong with a setting name, or '' when the file has it. Names are case-sensitive, as in real files.
+  function describeUnknownName(fileName, names, name) {
+    if (names.indexOf(name) !== -1) return '';
+    var low = String(name).toLowerCase();
+    var rightName = names.find(function (n) { return n.toLowerCase() === low; });
+    return fileName + ' has no setting ' + name + '. ' + (rightName
+      ? 'Names are case-sensitive: use ' + rightName + '.'
+      : 'Run cat ' + fileName + ' to see its settings.');
+  }
+
+  function getNameProblem(filePath, name) {
+    var fields = ERA_FILE_SCHEMAS[filePath];
+    return fields ? describeUnknownName(filePath, fields.map(function (f) { return f.key; }), name) : '';
+  }
+
   function getNumberField(filePath, key) {
     return (ERA_FILE_SCHEMAS[filePath] || []).find(function (f) { return f.key === key && f.type === 'number'; }) || null;
   }
@@ -254,6 +269,8 @@
     getStage0Fields: getStage0Fields,
     getEraFileFields: resolveEraFields,
     getValueSuggestions: getValueSuggestions,
+    describeUnknownName: describeUnknownName,
+    getNameProblem: getNameProblem,
     getNumberField: getNumberField,
     getNumberProblem: getNumberProblem
   };

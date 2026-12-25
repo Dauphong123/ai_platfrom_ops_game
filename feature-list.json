@@ -4704,6 +4704,437 @@
         "result": "337 passed; 272 passed, then 27 passed",
         "verifier": "PASS in round 1. It noted that a quoted number followed by a comment was refused; fixed test-first in 52e0970."
       }
+    },
+    {
+      "id": "F41",
+      "title": "Steady Floor clicks",
+      "category": "ui",
+      "status": "done",
+      "created": "2026-12-24",
+      "description": "A click on a Floor button still counts when an alert, lockdown or teammate visit arrives during the click.",
+      "passes": true,
+      "notes": "From the F39 finding with the pattern redraw-swallows-click. In js/views/world.js (renderFloorHudPill, renderMissionRail, renderStage0StoryBeat), a lockdown replaces the Era banner's buttons, and an alert or teammate visit replaces the Missions and story dialog buttons, so a click in progress is lost. The top bar is not affected, and 10 s of ordinary play replaced no button. F39 already makes Station window and Phone redraws wait until a press is over. Reproduced 2026-12-24 on 240b233 in Chromium at 1280x800 with the mouse held: a lockdown replaces the Era banner's buttons and makes the banner about 60 px taller, which moves the Missions and story dialog buttons away from the pointer; a teammate visit replaces the Missions and story dialog buttons. An alert lost no click, but the check did not confirm that it fired. Grilled 2026-12-24 (all recommendations accepted): Q1 while a mouse button or finger is down anywhere on the page, the Era banner, Missions and story dialog all wait to be drawn until the click is done. Q2 the game, sounds, toasts and top bar do not wait, and a long press has no time limit, as in F39. Q3 a click does what its button said when it was pressed: Next on an Era arrival story turns the page and a visit that came meanwhile shows after it. Q4 the exception is a visit that was withdrawn meanwhile: the click only closes the dialog. Q5 tested by mouse and finger at 1280x800 and 390x844 with real lockdowns, alerts and visits; the dialog changing sides while the player walks is out of scope (log it if seen). No new dependency, save change or ADR. Plan approved 2026-12-24 with one addition: when a more urgent visit replaces the one on the screen during a press, the click acts on the visit that was shown and the new one stays open. Decided during the build and review: an alert never lost a click, also before F41, and the tests keep it so. Escape during a press closes what is on the screen, not a visit that is waiting to be shown.",
+      "steps": [
+        "Floor redraws wait for the click: the Era banner, Missions and story dialog are drawn after a press is over",
+        "Visit buttons act on the visit that was shown",
+        "Finish: README, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F39"
+      ],
+      "branch": "feature/F41-steady-floor-clicks",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Floor redraws wait for the click",
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-floor.spec.mjs (42 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs in full",
+              "steady-floor and steady-window specs (93)"
+            ],
+            "why_sufficient": "The change is one line in each of the three Floor draws; these specs press buttons on the Floor and in the windows that share the helper. 19 of the 42 new tests were seen failing first; the others already worked and have to stay so, among them every alert. All browser tests run again in step 3. The Node test now loads js/keep-typing.js before js/views/world.js, as index.html does.",
+            "result": "all passed"
+          },
+          "commit": "da81b8b"
+        },
+        {
+          "n": 2,
+          "title": "Visit buttons act on the visit shown",
+          "status": "done",
+          "tests": [
+            "tests/smoke/steady-floor.spec.mjs: replaced, withdrawn (7 tests)"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "steady-floor and dialog specs (86), then the 7 replaced and withdrawn tests on the final code"
+            ],
+            "why_sufficient": "The change is the three visit buttons and the function that ends a visit; verify.mjs covers that function for F33 to F35. The 3 replaced tests and the test for a teammate on the way were seen failing first. The other 3 withdrawn tests already passed after step 1; without the check for a withdrawn visit 2 of them fail, and the third button only closes the dialog in any case.",
+            "result": "all passed"
+          },
+          "commit": "d2cfc7d"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "commit": "19c4845",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "completed": "2026-12-24",
+          "verification": {
+            "escalation": "full: the Floor redraws and the keys on the Floor changed",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "tests/smoke (323)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code. Every fix has a test that was seen failing before it, and the Missions wait has a test that fails without it.",
+            "result": "337 passed; 323 passed"
+          }
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 a press by mouse or finger on an Era banner, Missions or story dialog button counts when a real lockdown, alert or visit arrives before the release, at 1280x800 and 390x844",
+          "check": "tests/smoke/steady-floor.spec.mjs: press"
+        },
+        {
+          "criterion": "A2 none of the three areas changes or moves during a press, and all show the update after it",
+          "check": "tests/smoke/steady-floor.spec.mjs: after the press"
+        },
+        {
+          "criterion": "A3 the lockdown, toast and top bar do not wait",
+          "check": "tests/smoke/steady-floor.spec.mjs: at once"
+        },
+        {
+          "criterion": "A4 Next turns the story page, then the visit shows, and the story goes on after it",
+          "check": "tests/smoke/steady-floor.spec.mjs: story"
+        },
+        {
+          "criterion": "A5 a click on a withdrawn visit only closes the dialog",
+          "check": "tests/smoke/steady-floor.spec.mjs: withdrawn"
+        },
+        {
+          "criterion": "A6 a click on a replaced visit acts on the visit that was shown, and the new one stays open",
+          "check": "tests/smoke/steady-floor.spec.mjs: replaced"
+        },
+        {
+          "criterion": "A7 F37 to F40 behavior is unchanged",
+          "check": "node tests/verify.mjs and tests/smoke in full"
+        }
+      ],
+      "completed": "2026-12-24",
+      "commit": "19c4845",
+      "files": [
+        "js/views/world.js",
+        "js/world-sim.js",
+        "README.md",
+        "tests/verify.mjs",
+        "tests/smoke/game-page.mjs",
+        "tests/smoke/steady-window.spec.mjs",
+        "tests/smoke/steady-floor.spec.mjs"
+      ],
+      "tests": [
+        "tests/smoke/steady-floor.spec.mjs (51 tests)"
+      ],
+      "verification": {
+        "escalation": "full: the Floor redraws and the keys on the Floor changed",
+        "selected": [
+          "node tests/verify.mjs (337)",
+          "tests/smoke (323)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code. Every fix has a test that was seen failing before it, and the Missions wait has a test that fails without it.",
+        "result": "337 passed; 323 passed",
+        "verifier": "PASS in round 1. It noted that Escape during a press closed a visit that was not on the screen yet, and that no test protected the Missions wait; both fixed with tests in 19c4845. That last fix had no second review."
+      },
+      "findings": [
+        {
+          "where": "tests/smoke/keep-typing.spec.mjs:330 (title screen: the AI on/off button and a test result keep the text, cursor and focus)",
+          "what": "Fails now and then because the cursor is at the end instead of at 2 to 5: 2 of 15 runs on this branch and 2 of 15 on main. Probably the test result can arrive before the test has placed the cursor; not confirmed.",
+          "pattern": "flaky-test"
+        }
+      ]
+    },
+    {
+      "id": "F42",
+      "title": "Message for unreadable numbers",
+      "category": "ui",
+      "status": "done",
+      "created": "2026-12-24",
+      "description": "Text that is not a number in a Rack or Desk number box gives a message, like a number outside the limits does.",
+      "passes": true,
+      "notes": "From the F40 finding with the pattern number-not-validated. Reproduced 2026-12-25 on main 7216994 in Chromium: 1e, --4, - and . in the CPU limit box of the Rack and the Desk go back to 1 without a message, because the browser reports an empty box; it sets validity.badInput, which tells such text from an emptied box. Chromium blocks letters such as abc, so they leave an emptied box. Grilled 2026-12-25 (all recommendations accepted): Q1 F42 follows F41 (PR 25). Q2 the same message as for a number outside the limits; what was typed cannot be quoted. Q3 an emptied box stays without a message (F39 Q1). Q4 out of scope: a redraw while unreadable text is in the box brings the old number back at once. Q5 the checks in the contract. No new dependency, save change or ADR. Known limit: in a box that was already empty, which only an older save can have, the browser reports no change, so unreadable text gives no message and stays in the box; the file does not change.",
+      "steps": [
+        "Unreadable text restores the old number and shows a toast",
+        "Finish: README, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F40"
+      ],
+      "branch": "feature/F42-unreadable-numbers",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Unreadable text shows the message",
+          "status": "done",
+          "tests": [
+            "tests/smoke/valid-numbers.spec.mjs: unreadable, emptied, a good number right after unreadable text, older save (30 tests)"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "valid-numbers, typing and keep-typing specs"
+            ],
+            "why_sufficient": "The change is one check in the two number box handlers and a helper in js/keep-typing.js; these specs type in those boxes. 26 of the 30 new tests were seen failing first and pass now. The 2 emptied tests already passed and stay as guards. The 2 older save tests first expected a message; they now check only that the file does not change, because the browser reports no change there. All browser tests run in step 2.",
+            "result": "all passed"
+          },
+          "commit": "5d24216"
+        },
+        {
+          "n": 2,
+          "title": "Finish",
+          "status": "done",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "full: a helper shared by all typed fields changed",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "tests/smoke (353)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code.",
+            "result": "337 passed; 353 passed"
+          }
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 1e, --4, - and . show one message with the limits and the kept number; box and file keep the old number",
+          "check": "tests/smoke/valid-numbers.spec.mjs: unreadable"
+        },
+        {
+          "criterion": "A2 it works when leaving the box by Tab, Enter or a click elsewhere",
+          "check": "tests/smoke/valid-numbers.spec.mjs: unreadable"
+        },
+        {
+          "criterion": "A3 an emptied box goes back without a message",
+          "check": "tests/smoke/valid-numbers.spec.mjs: emptied"
+        },
+        {
+          "criterion": "A4 a good number right after unreadable text is accepted, without a second message",
+          "check": "tests/smoke/valid-numbers.spec.mjs: a good number right after unreadable text"
+        },
+        {
+          "criterion": "A5 unreadable text in a box that an older save left empty does not change the file",
+          "check": "tests/smoke/valid-numbers.spec.mjs: older save: unreadable text"
+        },
+        {
+          "criterion": "A6 F37 to F41 behavior is unchanged",
+          "check": "node tests/verify.mjs and tests/smoke in full"
+        }
+      ],
+      "completed": "2026-12-25",
+      "commit": "5d24216",
+      "files": [
+        "js/keep-typing.js",
+        "js/views/world-stations.js",
+        "js/views/world-terminal.js",
+        "README.md",
+        "tests/smoke/valid-numbers.spec.mjs"
+      ],
+      "tests": [
+        "tests/smoke/valid-numbers.spec.mjs (30 new tests)"
+      ],
+      "verification": {
+        "escalation": "full: a helper shared by all typed fields changed",
+        "selected": [
+          "node tests/verify.mjs (337)",
+          "tests/smoke (353)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code.",
+        "result": "337 passed; 353 passed",
+        "verifier": "PASS in round 1, with 12 extra checks, among them Back to Floor with 1e in the box, a decimal setting, and Dockerfile and Makefile settings. Remark: Escape with 1e in the box closes the window without a message and the file keeps its number."
+      },
+      "findings": []
+    },
+    {
+      "id": "F43",
+      "title": "Unknown setting names",
+      "category": "simulation",
+      "status": "done",
+      "created": "2026-12-24",
+      "description": "set and echo change a file only when the setting name exists in it.",
+      "passes": true,
+      "branch": "feature/F43-unknown-setting-names",
+      "notes": "From the F40 finding with the pattern set-unknown-key. Reproduced 2026-12-25 on 9b31331 by running commands: set or echo with CPU_LIMIT_CORES, cpu_limit_core or replicas adds an unused line to deployment.yaml and prints Working Tree updated, and CPU_LIMIT_CORES 99 gets past the F40 limits. Era 0 does the same in js/beginner-guide.js. The settings list has every name of all 10 files, and no two names differ only by case. Grilled 2026-12-25 (all recommendations accepted): Q1 a name in the wrong case is refused, not corrected, and the message gives the right name. Q2 a name unknown in any case is refused too and the message points to cat; no guessing at misspellings. Q3 Era 0 follows the same rule with the names its files start with; Dockerfile instructions work there in any case, and BASE_IMAGE still means FROM. Q4 a refused name counts as failed, so commands chained after it with && do not run. Q5 unused lines in older saves stay. Q6 out of scope: dropdown values typed in the command line, and read-only settings changed with set. Q7 F43 follows F42 (PR 26). Plan approved 2026-12-25 with one addition: Tab no longer suggests unused lines of older saves. No new dependency, save change or ADR.",
+      "steps": [
+        "Desk from Era 1: set and echo refuse a name the file does not have, and Tab offers only real names",
+        "Era 0 Foundations: the same rule and messages",
+        "Finish: README, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F40"
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Desk from Era 1",
+          "status": "done",
+          "tests": [
+            "tests/f43-setting-names.mjs (5 checks)"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "full: every edit of the Working Tree goes through the changed function",
+            "selected": [
+              "node tests/verify.mjs (342)"
+            ],
+            "why_sufficient": "The full suite ran. 4 of the 5 new checks were seen failing first; the check for real names already passed and stays as a guard. The F40 line that expected my_own_key to be accepted now expects a refusal, as agreed in Q2. The browser tests run in step 3.",
+            "result": "342 passed, 0 failed"
+          },
+          "commit": "322f799"
+        },
+        {
+          "n": 2,
+          "title": "Era 0 Foundations",
+          "status": "done",
+          "tests": [
+            "tests/f43-setting-names.mjs: step 2 (4 checks)"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (346)"
+            ],
+            "why_sufficient": "The change is the Era 0 set and echo and the names Tab offers; verify.mjs runs every Era 0 command and Tab test. 3 of the 4 new checks were seen failing first; the check for real names already passed and stays as a guard. The browser tests run in step 3.",
+            "result": "346 passed, 0 failed"
+          },
+          "commit": "85b2446"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "commit": "5472dbc",
+          "tests": [
+            "tests/f43-setting-names.mjs: step 3 (1 check)",
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "full: every edit of the Working Tree goes through the changed function",
+            "selected": [
+              "node tests/verify.mjs (347)",
+              "tests/smoke (353)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code, the browser tests in 4 parts with 1 worker each. An earlier browser run with 4 workers had 21 timeouts while closing the browser, with no failed assertion; the same 21 passed on a rerun.",
+            "result": "347 passed; 353 passed"
+          }
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 set and echo refuse a name in the wrong case, give the right name and keep the file",
+          "check": "tests/f43-setting-names.mjs: wrong case"
+        },
+        {
+          "criterion": "A2 a name unknown in any case is refused, among them FROM from Era 1, and the message points to cat",
+          "check": "tests/f43-setting-names.mjs: unknown"
+        },
+        {
+          "criterion": "A3 every real name still works and the F40 limits still apply",
+          "check": "tests/f43-setting-names.mjs: real names; tests/f40-valid-numbers.mjs"
+        },
+        {
+          "criterion": "A4 commands chained after a refused name do not run, in Era 0 and later",
+          "check": "tests/f43-setting-names.mjs: chained"
+        },
+        {
+          "criterion": "A5 Era 0 follows the same rule; from and BASE_IMAGE still work in its Dockerfile",
+          "check": "tests/f43-setting-names.mjs: Era 0"
+        },
+        {
+          "criterion": "A6 unused lines in older saves stay, and Tab does not suggest them",
+          "check": "tests/f43-setting-names.mjs: older save"
+        },
+        {
+          "criterion": "A7 everything else is unchanged",
+          "check": "node tests/verify.mjs and tests/smoke in full"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/world-shell.js (set, echo)",
+          "what": "A read-only setting can be changed in the command line. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh; cluster_name can be changed too.",
+          "pattern": "set-readonly-key"
+        },
+        {
+          "where": "js/views/world-terminal.js (world-file-edit)",
+          "what": "The file card checks Era 0 edits against the Era 1 settings list too. It works only because the card passes the short name Dockerfile, which is not in that list; with the full path FROM and CMD would be refused.",
+          "pattern": "era0-shared-check"
+        },
+        {
+          "where": "tests/smoke (20 s limit)",
+          "what": "With 4 workers and other work running, 21 tests ran out of time while closing the browser; all passed on a rerun. In 4 parts with 1 worker each and results on a local disk, none did.",
+          "pattern": "flaky-test"
+        }
+      ],
+      "completed": "2026-12-25",
+      "commit": "5472dbc",
+      "files": [
+        "js/file-editor-schema.js",
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "js/beginner-guide.js",
+        "README.md",
+        "tests/verify.mjs",
+        "tests/f40-valid-numbers.mjs",
+        "tests/f43-setting-names.mjs"
+      ],
+      "tests": [
+        "tests/f43-setting-names.mjs (10 checks)"
+      ],
+      "verification": {
+        "escalation": "full: every edit of the Working Tree goes through the changed function",
+        "selected": [
+          "node tests/verify.mjs (347)",
+          "tests/smoke (353)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code, the browser tests in 4 parts with 1 worker each. An earlier browser run with 4 workers had 21 timeouts while closing the browser, with no failed assertion; the same 21 passed on a rerun.",
+        "result": "347 passed; 353 passed",
+        "verifier": "PASS in round 1, with 702 comparisons against the base and 1,106 commands the game suggests. Of its remarks, the Era 0 text CLOUD_VM=full-vm and the README wording were fixed after the review; the third is in the findings."
+      }
+    },
+    {
+      "id": "F44",
+      "title": "Faster dialog test",
+      "category": "tooling",
+      "status": "open",
+      "created": "2026-12-24",
+      "description": "The slow teammate alert browser test finishes well inside its time limit and still checks every alert.",
+      "passes": false,
+      "notes": "From the F39 finding with the pattern flaky-test. In tests/smoke/dialog.spec.mjs, the test for every teammate alert at 1366 x 768 takes about 11 s of its 20 s limit with 4 workers and timed out once with 7. Measure the time first and set a target. Keep every alert covered. Not reproduced again or grilled yet: do both before planning. From F43 (2026-12-25): with 4 workers and other work running, 21 of the 353 browser tests ran out of their 20 s while closing the browser, with no failed assertion; all passed on a rerun. In 4 parts with 1 worker each and --output on a local disk, all 353 passed in under 5 minutes. Slow writes to the shared folder are a likely cause, not confirmed.",
+      "steps": [
+        "Measure the test, then make it faster or split it without dropping an alert",
+        "Finish: full browser suite, independent review"
+      ],
+      "dependsOn": [
+        "F39"
+      ]
+    },
+    {
+      "id": "F45",
+      "title": "Read-only settings",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-25",
+      "description": "set and echo cannot change a setting that the Desk shows as read-only.",
+      "passes": false,
+      "notes": "From the F43 finding with the pattern set-readonly-key. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh, so a player can skip that task; cluster_name in platform/terraform/main.tf can be changed too. Reproduced 2026-12-25 on 9b31331. Not grilled yet: do it before planning.",
+      "steps": [
+        "set and echo handle a read-only setting as agreed in the grilling",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F43"
+      ]
     }
   ]
 }
