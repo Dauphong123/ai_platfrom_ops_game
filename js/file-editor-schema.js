@@ -104,7 +104,7 @@
       { key: 'gitops_sync', label: 'GitOps Sync', type: 'select', options: ['manual', 'argocd'], hint: 'Auto-reconcile from origin/main' }
     ],
     'platform/terraform/main.tf': [
-      { key: 'cluster_name', label: 'Cluster Name', type: 'readonly', hint: 'Managed cluster identifier' },
+      { key: 'cluster_name', label: 'Cluster Name', type: 'readonly', hint: 'Managed cluster identifier', whenRefused: 'It identifies the managed cluster.' },
       { key: 'gpu_pool_instance_type', label: 'GPU Instance Type', type: 'select', options: ['g6.12xlarge', 'g5.12xlarge', 'p4d.24xlarge', 'p5.48xlarge'], hint: 'Cloud GPU node pool instance family' },
       { key: 'gpu_pool_min_size', label: 'Pool Min Nodes', type: 'number', min: 0, max: 64, step: 1, suggested: '1', hint: '>= 1 keeps warm serving capacity' },
       { key: 'gpu_pool_max_size', label: 'Pool Max Nodes', type: 'number', min: 0, max: 64, step: 1, suggested: '4', hint: 'Must be >= gpu_pool_min_size' },
@@ -176,7 +176,7 @@
       { key: 'uvicorn_keepalive_sec', label: 'Uvicorn Keepalive (s)', type: 'number', min: 1, max: 60, step: 1, suggested: '5', hint: 'Server keepalive ceiling' },
       { key: 'regression_test_10s', label: '10s Soak Test', type: 'select', options: ['false', 'true'], hint: 'Automated CI keepalive regression test' },
       { key: 'staff_70b_h100_count', label: '70B @ 500 H100s', type: 'number', min: 1, max: 64, step: 1, suggested: '16', hint: 'ceil(500/100*1.25)+1 = 8 replicas x 2 = 16' },
-      { key: 'fresh_account_rebuilt', label: 'Fresh Rebuild Proof', type: 'readonly', hint: 'Run make rebuild-fresh in Desk shell once green' }
+      { key: 'fresh_account_rebuilt', label: 'Fresh Rebuild Proof', type: 'readonly', hint: 'Run make rebuild-fresh in Desk shell once green', whenRefused: 'Run make rebuild-fresh in the Desk shell once every other check is green.' }
     ]
   };
 
@@ -229,6 +229,29 @@
     return [];
   }
 
+  // F43: what is wrong with a setting name, or '' when the file has it. Names are case-sensitive, as in real files.
+  function describeUnknownName(fileName, names, name) {
+    if (names.indexOf(name) !== -1) return '';
+    var low = String(name).toLowerCase();
+    var rightName = names.find(function (n) { return n.toLowerCase() === low; });
+    return fileName + ' has no setting ' + name + '. ' + (rightName
+      ? 'Names are case-sensitive: use ' + rightName + '.'
+      : 'Run cat ' + fileName + ' to see its settings.');
+  }
+
+  function getNameProblem(filePath, name) {
+    var fields = ERA_FILE_SCHEMAS[filePath];
+    return fields ? describeUnknownName(filePath, fields.map(function (f) { return f.key; }), name) : '';
+  }
+
+  // F45: why a setting cannot be edited, or '' when it can. The case of the name does not matter here, so a
+  // name in the wrong case is not first corrected and then refused.
+  function getReadOnlyProblem(filePath, name) {
+    var low = String(name).toLowerCase();
+    var field = (ERA_FILE_SCHEMAS[filePath] || []).find(function (f) { return f.type === 'readonly' && f.key.toLowerCase() === low; });
+    return field ? field.key + ' in ' + filePath + ' is read-only. ' + field.whenRefused : '';
+  }
+
   function getNumberField(filePath, key) {
     return (ERA_FILE_SCHEMAS[filePath] || []).find(function (f) { return f.key === key && f.type === 'number'; }) || null;
   }
@@ -254,6 +277,9 @@
     getStage0Fields: getStage0Fields,
     getEraFileFields: resolveEraFields,
     getValueSuggestions: getValueSuggestions,
+    describeUnknownName: describeUnknownName,
+    getNameProblem: getNameProblem,
+    getReadOnlyProblem: getReadOnlyProblem,
     getNumberField: getNumberField,
     getNumberProblem: getNumberProblem
   };

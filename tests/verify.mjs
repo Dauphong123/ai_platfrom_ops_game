@@ -598,6 +598,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   assert.equal(dbg.playerAnim.isMoving, true);
 
   // Verify WorldView pause toggle + walking auto-closes NPC dialog + prevents page scroll
+  require(path.join(ROOT, 'js/keep-typing.js'));
   const WorldView = require(path.join(ROOT, 'js/views/world.js'));
   const stNow = State.get();
   stNow.world = WorldSim.createDefaultWorld();
@@ -4527,7 +4528,7 @@ const F19_TF = 'platform/terraform/main.tf';
 function f19World(eraIdx = 2) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
 function f19Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
 function f19Set(w, key, val) { return f19Sh(w, `set ${F19_TF} ${key} ${val}`); }
-// For a pool size that set refuses since F40, such as one from an older save.
+// For a value that set refuses, such as a pool size (F40) or cluster name (F45) from an older save.
 function f19Write(w, key, val) { w.workingFiles[F19_TF] = WorldSim.setKeyInFile(w.workingFiles[F19_TF], key, val); }
 
 check('F19: main.tf has repo defaults and unlocks from Era 2 (Cluster & GitOps)', () => {
@@ -4567,7 +4568,7 @@ check('F19: plan diffs main.tf against state and apply updates the state', () =>
   assert.ok(/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'the first plan after an apply shows the scripted drift (step 2)');
   f19Sh(w, 'terraform apply');
   assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'plan is clean once the drift is reconciled');
-  f19Set(w, 'cluster_name', 'kestrel-ai-2');
+  f19Write(w, 'cluster_name', 'kestrel-ai-2');
   assert.ok(f19Sh(w, 'terraform plan').includes('Plan: 1 to add, 0 to change, 1 to destroy.'), 'renaming the cluster forces a replacement');
 });
 
@@ -6562,6 +6563,14 @@ runF35Checks({ check, WorldSim, WorldNpcs, WorldView: require(path.join(ROOT, 'j
 // F40: number settings accept only values inside their own limits
 const { runF40Checks } = await import('./f40-valid-numbers.mjs');
 runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
+
+// F43: set and echo change a file only when the setting name exists in it
+const { runF43Checks } = await import('./f43-setting-names.mjs');
+runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), BeginnerGuide });
+
+// F45: set and echo cannot change a setting the Desk shows as read-only
+const { runF45Checks } = await import('./f45-read-only-settings.mjs');
+runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(

@@ -183,17 +183,20 @@
         return [];
       }
       var fSrc = '';
+      var isSetting;
       if (s0Ctx) {
         fSrc = s0Ctx.resolveFileText(fToken);
+        isSetting = function (k) { return s0Ctx.hasSetting(fToken, k); };
       } else {
         var targetFile = resolveRepoFile(fToken, files);
         fSrc = (targetFile && ((world.workingFiles && world.workingFiles[targetFile]) || (world.files && world.files[targetFile]))) || '';
+        isSetting = function (k) { return !d.Schema || !(d.Schema.getNameProblem(targetFile, k) || d.Schema.getReadOnlyProblem(targetFile, k)); };
       }
       if (fSrc && d.Sim && d.Sim.parseKeyValues) {
         var kv = d.Sim.parseKeyValues(fSrc);
         var kTail = afterFile.toLowerCase();
         return Object.keys(kv)
-          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0; })
+          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0 && isSetting(k); })
           .map(function (k) { return 'set ' + fToken + ' ' + k; });
       }
       return [];
