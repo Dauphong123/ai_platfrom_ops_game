@@ -10,7 +10,7 @@ const READ_ONLY = [
   { file: MAIN_TF, key: CLUSTER, current: 'kestrel-ai', other: 'other', problem: `${CLUSTER} in ${MAIN_TF} is read-only. It identifies the managed cluster.` }
 ];
 
-export function runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema }) {
+export function runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema, WORLD_DATA }) {
   function worldInLastEra() {
     const world = WorldSim.createDefaultWorld();
     WorldSim.jumpToEra(world, 7);
@@ -75,5 +75,23 @@ export function runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema }) 
     assert.equal(run(world, `set ${MAIN_TF} ${CLUSTER} kestrel-ai`).ok, false);
     run(world, `git checkout -- ${MAIN_TF}`);
     assert.equal(settingIn(world, MAIN_TF, CLUSTER), 'kestrel-ai');
+  });
+
+  check('F45 step 2: Tab suggests the settings of a file without the read-only ones', () => {
+    const world = worldInLastEra();
+    for (const { file, key } of READ_ONLY) {
+      const editable = FileEditorSchema.ERA_FILE_SCHEMAS[file].map((field) => field.key).filter((name) => name !== key);
+      const suggested = [...WorldShell.autocomplete(`set ${file} `, world, 'desk')];
+      assert.deepEqual(suggested.sort(), editable.map((name) => `set ${file} ${name}`).sort());
+      assert.deepEqual([...WorldShell.autocomplete(`set ${file} ${key.slice(0, 5)}`, world, 'desk')], []);
+      assert.ok(outputOf(world, `cat ${file}`).includes(`${key}: `), 'cat still shows it');
+    }
+  });
+
+  check('F45 step 2: the comment in main.tf says cluster_name is read-only', () => {
+    const comments = WORLD_DATA.WORLD_REPO_DEFAULTS[MAIN_TF].split('\n').filter((line) => line.startsWith('#'));
+    const naming = comments.filter((line) => line.includes(CLUSTER));
+    assert.equal(naming.length, 1);
+    assert.match(naming[0], /cluster_name is read-only/);
   });
 }

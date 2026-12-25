@@ -528,7 +528,7 @@
 
     'platform/terraform/main.tf': [
       '# Era 1: cloud infrastructure as code (simulated terraform: init -> plan -> apply; state lives in the cloud, not in this file)',
-      '# Settings: cluster_name | gpu_pool_instance_type (g6.12xlarge, g5.12xlarge, p4d.24xlarge, p5.48xlarge)',
+      '# Settings: gpu_pool_instance_type (g6.12xlarge, g5.12xlarge, p4d.24xlarge, p5.48xlarge) | cluster_name is read-only',
       '#   gpu_pool_min_size / gpu_pool_max_size (whole numbers 0-64, min <= max) | gpu_pool_capacity_type: on-demand | spot',
       '# Edit with: set platform/terraform/main.tf <KEY> <VALUE>, then terraform plan and terraform apply',
       'cluster_name: kestrel-ai',

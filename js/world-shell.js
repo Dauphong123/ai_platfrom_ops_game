@@ -190,7 +190,7 @@
       } else {
         var targetFile = resolveRepoFile(fToken, files);
         fSrc = (targetFile && ((world.workingFiles && world.workingFiles[targetFile]) || (world.files && world.files[targetFile]))) || '';
-        isSetting = function (k) { return !d.Schema || !d.Schema.getNameProblem(targetFile, k); };
+        isSetting = function (k) { return !d.Schema || !(d.Schema.getNameProblem(targetFile, k) || d.Schema.getReadOnlyProblem(targetFile, k)); };
       }
       if (fSrc && d.Sim && d.Sim.parseKeyValues) {
         var kv = d.Sim.parseKeyValues(fSrc);

@@ -6570,7 +6570,7 @@ runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(
 
 // F45: set and echo cannot change a setting the Desk shows as read-only
 const { runF45Checks } = await import('./f45-read-only-settings.mjs');
-runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')) });
+runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
