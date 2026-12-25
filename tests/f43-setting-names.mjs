@@ -5,8 +5,9 @@ const DEPLOYMENT = 'platform/k8s/deployment.yaml';
 const DOCKERFILE = 'apps/proxy/Dockerfile';
 
 export function runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema, BeginnerGuide }) {
+  // F45 covers the read-only settings, which set and echo always refuse.
   const settings = Object.entries(FileEditorSchema.ERA_FILE_SCHEMAS).flatMap(([file, fields]) =>
-    fields.map(({ key }) => ({ file, key })));
+    fields.filter((field) => field.type !== 'readonly').map(({ key }) => ({ file, key })));
   const otherCase = (key) => (key === key.toUpperCase() ? key.toLowerCase() : key.toUpperCase());
 
   function worldInEra(eraIdx) {

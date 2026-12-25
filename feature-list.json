@@ -5224,17 +5224,52 @@
       "id": "F45",
       "title": "Read-only settings",
       "category": "simulation",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-25",
       "description": "set and echo cannot change a setting that the Desk shows as read-only.",
       "passes": false,
-      "notes": "From the F43 finding with the pattern set-readonly-key. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh, so a player can skip that task; cluster_name in platform/terraform/main.tf can be changed too. Reproduced 2026-12-25 on 9b31331. Not grilled yet: do it before planning.",
+      "notes": "From the F43 finding with the pattern set-readonly-key. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh, so a player can skip that task; cluster_name in platform/terraform/main.tf can be changed too. Reproduced 2026-12-25 on 9b31331. Grilled 2026-12-25 (all recommendations accepted): Q1 set and echo refuse both read-only settings, fresh_account_rebuilt and cluster_name; the Terraform replacement code stays for older saves. Q2 every value is refused, also the current one. Q3 the message says the setting is read-only and what to do instead. Q4 a read-only name in the wrong case gets the read-only message at once. Q5 a refused edit counts as failed, so commands chained after it with && do not run. Q6 Tab does not suggest read-only settings, and the comment in main.tf marks cluster_name as read-only. Q7 older saves stay as they are; git checkout -- and make rebuild-fresh still work. Q8 out of scope: dropdown values typed in the command line. F45 follows F44 (PR 28). No new dependency, save change or ADR.",
       "steps": [
-        "set and echo handle a read-only setting as agreed in the grilling",
-        "Finish: README if the behavior is described there, full suites, independent review"
+        "Step 1: set and echo refuse a read-only setting and say what to do instead",
+        "Step 2: Tab does not suggest read-only settings, and the main.tf comment marks cluster_name as read-only",
+        "Finish: README, full suites, independent review"
       ],
       "dependsOn": [
         "F43"
+      ],
+      "branch": "feature/F45-read-only-settings",
+      "contract": [
+        {
+          "criterion": "A1 set, config set and echo refuse both read-only settings with any value, in any case, say what to do instead and keep the file",
+          "check": "tests/f45-read-only-settings.mjs: refused"
+        },
+        {
+          "criterion": "A2 commands chained after the refused edit do not run",
+          "check": "tests/f45-read-only-settings.mjs: chained"
+        },
+        {
+          "criterion": "A3 make rebuild-fresh still marks the proof and git checkout -- still restores the file",
+          "check": "tests/f45-read-only-settings.mjs: game actions; tests/verify.mjs"
+        },
+        {
+          "criterion": "A4 every other setting still works",
+          "check": "tests/f43-setting-names.mjs: real names"
+        },
+        {
+          "criterion": "A5 a renamed cluster in an older save still loads, plans its replacement and can be restored",
+          "check": "tests/f45-read-only-settings.mjs: older save; tests/verify.mjs F19"
+        },
+        {
+          "criterion": "A6 Tab does not suggest a read-only setting, and the main.tf comment marks cluster_name as read-only",
+          "check": "tests/f45-read-only-settings.mjs: Tab and file text"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/world-sim.js:2382",
+          "what": "make rebuild-fresh writes the live file over the Working Tree, so unapplied edits in timeouts.yaml are lost without a message. Reproduced 2026-12-25.",
+          "pattern": "rebuild-drops-edits"
+        }
       ]
     }
   ]

@@ -2468,10 +2468,11 @@
     return typeof require === 'function' ? require('./file-editor-schema.js') : null;
   }
 
-  // The message for a name the file does not have (F43) or a number outside its limits (F40), or '' when the edit is fine.
+  // The message for a read-only setting (F45), a name the file does not have (F43) or a number outside its limits (F40),
+  // or '' when the edit is fine.
   function whyRefused(world, filePath, key, val) {
-    var unknownName = getSchema().getNameProblem(filePath, key);
-    if (unknownName) return unknownName;
+    var badName = getSchema().getReadOnlyProblem(filePath, key) || getSchema().getNameProblem(filePath, key);
+    if (badName) return badName;
     var problem = getSchema().getNumberProblem(filePath, key, val);
     if (!problem) return '';
     ensureWorkingTree(world);
@@ -2479,7 +2480,7 @@
     return problem + (kept ? ' Kept ' + kept + '.' : '');
   }
 
-  // Every edit the player makes comes through here, so this is where a bad name or number is refused.
+  // Every edit the player makes comes through here, so this is where a read-only setting and a bad name or number are refused.
   function editWorkingFileKey(world, filePath, key, val) {
     ensureWorkingTree(world);
     var refused = whyRefused(world, filePath, key, val);
