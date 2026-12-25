@@ -6566,7 +6566,7 @@ runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileEditorSchema: req
 
 // F43: set and echo change a file only when the setting name exists in it
 const { runF43Checks } = await import('./f43-setting-names.mjs');
-runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')) });
+runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), BeginnerGuide });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(

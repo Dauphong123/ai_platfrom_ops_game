@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const DEPLOYMENT = 'platform/k8s/deployment.yaml';
 const DOCKERFILE = 'apps/proxy/Dockerfile';
 
-export function runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema }) {
+export function runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema, BeginnerGuide }) {
   const settings = Object.entries(FileEditorSchema.ERA_FILE_SCHEMAS).flatMap(([file, fields]) =>
     fields.map(({ key }) => ({ file, key })));
   const otherCase = (key) => (key === key.toUpperCase() ? key.toLowerCase() : key.toUpperCase());
@@ -141,5 +141,12 @@ export function runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema }) 
     assert.equal(WorldShell.run(world, 's0-gateway', 'set gateway.yaml INGRESS gateway-api').ok, false, 'the old line does not make the name real');
     WorldShell.run(world, 's0-gateway', 'set gateway.yaml ingress gateway-api');
     assert.equal(world.s0Files['s0-gateway:0'], 'ingress: gateway-api\nroute_target: none\nINGRESS: gateway-api');
+  });
+
+  check('F43 step 3: the text of an Era 0 step names settings the way its file does', () => {
+    for (const { pad, names } of foundationFiles) {
+      const text = JSON.stringify(BeginnerGuide.getStage0Component(pad).steps);
+      for (const name of names) assert.ok(!text.includes(`${otherCase(name)}=`), `${pad} says ${otherCase(name)}=`);
+    }
   });
 }

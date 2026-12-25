@@ -311,7 +311,7 @@
           nudge: 'Run set worker-vm.yaml cloud_vm full-vm, then run nvidia-smi.',
           why: 'Shared containers cannot load custom NVIDIA kernel drivers—you need a full VM.',
           detail: 'Set cloud_vm: full-vm in worker-vm.yaml, then verify host GPU driver with nvidia-smi.',
-          output: NVSMI_LINE + ' healthy (CLOUD_VM=full-vm).' },
+          output: NVSMI_LINE + ' healthy (cloud_vm=full-vm).' },
         { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
           goal: 'Join this GPU worker node to the control plane API server.',
           nudge: 'Use kubeadm join <address> with the cluster token and CA hash (or click Show Command to fill it in).',
