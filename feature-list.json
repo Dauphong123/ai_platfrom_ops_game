@@ -5106,11 +5106,11 @@
       "id": "F44",
       "title": "Faster dialog test",
       "category": "tooling",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-24",
       "description": "The slow teammate alert browser test finishes well inside its time limit and still checks every alert.",
-      "passes": false,
-      "notes": "From the F39 finding with the pattern flaky-test. In tests/smoke/dialog.spec.mjs, the test for every teammate alert at 1366 x 768 takes about 11 s of its 20 s limit with 4 workers and timed out once with 7. Measure the time first and set a target. Keep every alert covered. Not reproduced again or grilled yet: do both before planning. From F43 (2026-12-25): with 4 workers and other work running, 21 of the 353 browser tests ran out of their 20 s while closing the browser, with no failed assertion; all passed on a rerun. In 4 parts with 1 worker each and --output on a local disk, all 353 passed in under 5 minutes. Slow writes to the shared folder are a likely cause, not confirmed. Measured 2026-12-25 on 9c1c618: the test shows 60 alerts and waits 4 frames after each, 4 s in all, while drawing takes 0.2 s; every alert has its final layout after 1 frame, also when watched for 8. It takes about 5 s alone and up to 9.8 s with 4 workers. Part 2/4 of the browser suite (88 tests, 4 workers): results in the shared folder 186 s, slowest 16.9 s, 22 tests over 10 s; on the local disk 101 s, 10.3 s, 1; local without traces 60 s, 6.4 s, 0. The timeouts did not come back. Grilled 2026-12-25 (all recommendations accepted): Q1 wait 2 frames, still all 60 alerts at both sizes. Q2 local runs write results to the computer's temp folder, GitHub keeps tests/smoke/test-results. Q3 traces stay on. Q4 target with 4 workers: the alert test at most 7 s, no test of part 2/4 over 12 s; measured, not an automatic check; the 20 s limit stays. Q5 out of scope: the 4-frame waits of the other dialog tests and the GitHub setup. No new dependency, game change or ADR.",
+      "passes": true,
+      "notes": "From the F39 finding with the pattern flaky-test. In tests/smoke/dialog.spec.mjs, the test for every teammate alert at 1366 x 768 takes about 11 s of its 20 s limit with 4 workers and timed out once with 7. Measure the time first and set a target. Keep every alert covered. Not reproduced again or grilled yet: do both before planning. From F43 (2026-12-25): with 4 workers and other work running, 21 of the 353 browser tests ran out of their 20 s while closing the browser, with no failed assertion; all passed on a rerun. In 4 parts with 1 worker each and --output on a local disk, all 353 passed in under 5 minutes. Slow writes to the shared folder are a likely cause, not confirmed. Measured 2026-12-25 on 9c1c618: the test shows 60 alerts and waits 4 frames after each, 4 s in all, while drawing takes 0.2 s; every alert has its final layout after 1 frame, also when watched for 8. It takes about 5 s alone and up to 9.8 s with 4 workers. Part 2/4 of the browser suite (88 tests, 4 workers): results in the shared folder 186 s, slowest 16.9 s, 22 tests over 10 s; on the local disk 101 s, 10.3 s, 1; local without traces 60 s, 6.4 s, 0. The timeouts did not come back. Grilled 2026-12-25 (all recommendations accepted): Q1 wait 2 frames, still all 60 alerts at both sizes. Q2 local runs write results to the computer's temp folder, GitHub keeps tests/smoke/test-results. Q3 traces stay on. Q4 target with 4 workers: the alert test at most 7 s, no test of part 2/4 over 12 s; measured, not an automatic check; the 20 s limit stays. Q5 out of scope: the 4-frame waits of the other dialog tests and the GitHub setup. No new dependency, game change or ADR. Change in step 3: with 2 frames the 1366 x 768 test still took 6.6 to 9.4 s with 4 workers, because a frame takes about 35 ms on a busy computer, so the 60 alerts are split into two halves of 30 (54 problems and 6 faults, so not by kind). Result with 4 workers: each alert test at most 4.3 s; part 2/4 took 74 s with the slowest test at 8.4 s; the whole suite took 295 s with the slowest at 6.9 s.",
       "steps": [
         "Alert test: wait 2 frames instead of 4 and prove it still finds a text that is too long",
         "Browser test results go to the local temp folder, and to tests/smoke/test-results on GitHub",
@@ -5154,18 +5154,34 @@
             ],
             "why_sufficient": "The check for local runs was seen failing first; the GitHub check guards what already worked and failed when that folder was changed. The full browser suite runs in step 3.",
             "result": "349 passed, 0 failed"
-          }
+          },
+          "commit": "a37dc26"
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-25",
+          "commit": "565c3d5",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: the config applies to every browser test",
+            "selected": [
+              "node tests/verify.mjs (349)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "Both suites ran in full; the browser suite as one run with 4 workers. After it only the way tests/f27-smoke.mjs reads an error changed, and verify.mjs ran again. With every alert made too long in a temporary copy, the two halves named all 60 alerts once at each size.",
+            "result": "349 passed; 355 passed"
+          }
         }
       ],
       "contract": [
         {
           "criterion": "A1 every alert is still checked at both window sizes, and a text that is too long fails the test",
-          "check": "tests/smoke/dialog.spec.mjs: every teammate alert; manual: Claude lengthens one alert and sees both sizes fail"
+          "check": "tests/smoke/dialog.spec.mjs: every teammate alert (2 halves); manual: Claude lengthens the alerts and sees every test fail"
         },
         {
           "criterion": "A2 local runs write results outside the project; GitHub writes them where the workflow uploads them",
@@ -5180,7 +5196,29 @@
           "check": "node tests/verify.mjs and tests/smoke in full"
         }
       ],
-      "findings": []
+      "findings": [],
+      "completed": "2026-12-25",
+      "commit": "565c3d5",
+      "files": [
+        "README.md",
+        "tests/f27-smoke.mjs",
+        "tests/smoke/dialog.spec.mjs",
+        "tests/smoke/playwright.config.mjs"
+      ],
+      "tests": [
+        "tests/smoke/dialog.spec.mjs: every teammate alert (2 halves at 2 sizes)",
+        "tests/f27-smoke.mjs: F44 step 2 (2 checks)"
+      ],
+      "verification": {
+        "escalation": "full: the config applies to every browser test",
+        "selected": [
+          "node tests/verify.mjs (349)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "Both suites ran in full; the browser suite as one run with 4 workers. After it only the way tests/f27-smoke.mjs reads an error changed, and verify.mjs ran again. With every alert made too long in a temporary copy, the two halves named all 60 alerts once at each size.",
+        "result": "349 passed; 355 passed",
+        "verifier": "PASS in round 1. It watched every alert for 12 frames, also with the CPU slowed 6 times: nothing changed after frame 2. Its remark that a Node warning failed the new checks was fixed after the review."
+      }
     },
     {
       "id": "F45",
