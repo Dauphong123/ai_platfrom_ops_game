@@ -4986,17 +4986,30 @@
             ],
             "why_sufficient": "The full suite ran. 4 of the 5 new checks were seen failing first; the check for real names already passed and stays as a guard. The F40 line that expected my_own_key to be accepted now expects a refusal, as agreed in Q2. The browser tests run in step 3.",
             "result": "342 passed, 0 failed"
-          }
+          },
+          "commit": "322f799"
         },
         {
           "n": 2,
           "title": "Era 0 Foundations",
-          "status": "in_progress"
+          "status": "done",
+          "tests": [
+            "tests/f43-setting-names.mjs: step 2 (4 checks)"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (346)"
+            ],
+            "why_sufficient": "The change is the Era 0 set and echo and the names Tab offers; verify.mjs runs every Era 0 command and Tab test. 3 of the 4 new checks were seen failing first; the check for real names already passed and stays as a guard. The browser tests run in step 3.",
+            "result": "346 passed, 0 failed"
+          }
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "contract": [

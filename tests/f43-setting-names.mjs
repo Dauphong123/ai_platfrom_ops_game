@@ -79,4 +79,67 @@ export function runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema }) 
     assert.ok(world.workingFiles[DEPLOYMENT].includes('\nCPU_LIMIT_CORES: 4'), 'the line stays');
     assert.equal(WorldSim.parseKeyValues(world.workingFiles[DEPLOYMENT]).cpu_limit_cores, '8');
   });
+
+  const foundationFiles = [
+    { pad: 's0-git', file: 'Makefile', names: ['REPO_FOLDERS', 'REBUILD_CMD'] },
+    { pad: 's0-k8s-worker', file: 'platform/k8s/worker-vm.yaml', names: ['cloud_vm', 'gpu_driver_enabled'] },
+    { pad: 's0-gateway', file: 'platform/k8s/gateway.yaml', names: ['ingress', 'route_target'] }
+  ];
+  const catFile = (world, pad, file) => [...WorldShell.run(world, pad, `cat ${file}`).output].join('\n');
+
+  function assertRefusedInEra0(pad, file, command, message) {
+    const world = WorldSim.createDefaultWorld();
+    const before = catFile(world, pad, file);
+    const result = WorldShell.run(world, pad, command);
+    assert.deepEqual([...result.output], [message], command);
+    assert.equal(result.ok, false, command);
+    assert.equal(result.infoOnly, false, `${command}: it counts as failed`);
+    assert.equal(catFile(world, pad, file), before, `${command}: the file stays the same`);
+  }
+
+  check('F43 step 2: Era 0 refuses a name in the wrong case or an unknown one, with the same messages', () => {
+    for (const { pad, file, names } of foundationFiles) {
+      const short = file.split('/').pop();
+      for (const name of names) {
+        const typed = otherCase(name);
+        const problem = `${file} has no setting ${typed}. Names are case-sensitive: use ${name}.`;
+        assertRefusedInEra0(pad, file, `set ${short} ${typed} x`, `set: ${problem}`);
+        assertRefusedInEra0(pad, file, `echo "${typed}=x" >> ${short}`, `echo: ${problem}`);
+      }
+      assertRefusedInEra0(pad, file, `set ${short} my_own_key x`, `set: ${file} has no setting my_own_key. Run cat ${file} to see its settings.`);
+    }
+    assertRefusedInEra0('s0-docker', DOCKERFILE, 'set Dockerfile USER 10001', `set: ${DOCKERFILE} has no setting USER. Run cat ${DOCKERFILE} to see its settings.`);
+  });
+
+  check('F43 step 2: every real Era 0 name still works, and Dockerfile instructions work in any case', () => {
+    for (const { pad, file, names } of foundationFiles) {
+      for (const name of names) {
+        const world = WorldSim.createDefaultWorld();
+        WorldShell.run(world, pad, `set ${file} ${name} new-value`);
+        assert.equal(WorldSim.parseKeyValues(catFile(world, pad, file))[name], 'new-value', `${file} ${name}`);
+      }
+    }
+    for (const name of ['FROM', 'from', 'BASE_IMAGE', 'CMD', 'cmd', 'APP_CMD']) {
+      const world = WorldSim.createDefaultWorld();
+      WorldShell.run(world, 's0-docker', `set Dockerfile ${name} new-value`);
+      const instruction = /cmd/i.test(name) ? 'CMD' : 'FROM';
+      const lines = catFile(world, 's0-docker', 'Dockerfile').split('\n').filter((line) => line.startsWith(`${instruction} `));
+      assert.deepEqual(lines, [`${instruction} new-value`], name);
+    }
+  });
+
+  check('F43 step 2: a refused name in Era 0 stops the commands chained after it', () => {
+    const world = WorldSim.createDefaultWorld();
+    WorldShell.run(world, 's0-gateway', 'set gateway.yaml INGRESS gateway-api && set gateway.yaml route_target llm-proxy');
+    assert.equal(WorldSim.parseKeyValues(catFile(world, 's0-gateway', 'gateway.yaml')).route_target, 'none');
+  });
+
+  check('F43 step 2: an unused line of an older Era 0 save stays, and Tab does not suggest it', () => {
+    const world = WorldSim.createDefaultWorld();
+    world.s0Files = { 's0-gateway:0': 'ingress: none\nroute_target: none\nINGRESS: gateway-api' };
+    assert.deepEqual([...WorldShell.autocomplete('set gateway.yaml ing', world, 's0-gateway')], ['set gateway.yaml ingress']);
+    assert.equal(WorldShell.run(world, 's0-gateway', 'set gateway.yaml INGRESS gateway-api').ok, false, 'the old line does not make the name real');
+    WorldShell.run(world, 's0-gateway', 'set gateway.yaml ingress gateway-api');
+    assert.equal(world.s0Files['s0-gateway:0'], 'ingress: gateway-api\nroute_target: none\nINGRESS: gateway-api');
+  });
 }
