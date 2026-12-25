@@ -62,7 +62,7 @@ When production degrades, **Escalation** follows in three tiers: a **Buzz** on t
 
 From Era 1 you work at **Stations** on the Floor:
 
-- **Desk**: the shell and Git repo, where you edit, build and ship. A number outside its setting's limits, or text that is not a number, is refused, here and in the GPU Server Aisle, and a message gives the limits. `set` and `echo` also refuse a setting name the file does not have, in Era 0 too, and give the right name when only upper and lower case differ.
+- **Desk**: the shell and Git repo, where you edit, build and ship. A number outside its setting's limits, or text that is not a number, is refused, here and in the GPU Server Aisle, and a message gives the limits. `set` and `echo` also refuse a setting name the file does not have, in Era 0 too, and give the right name when only upper and lower case differ. They refuse the settings the Desk shows as read-only too: only `make rebuild-fresh` marks the Fresh Rebuild Proof.
 - **GPU Server Aisle**: the live animated Topology and nodes.
 - **Glass Whiteboard**: formulas, blueprints and simulators.
 - **SEV-1 War Room**: Incident Labs and fault containment (opens in Era 7).
