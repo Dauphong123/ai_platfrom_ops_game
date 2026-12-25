@@ -4956,10 +4956,10 @@
       "id": "F43",
       "title": "Unknown setting names",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-24",
       "description": "set and echo change a file only when the setting name exists in it.",
-      "passes": false,
+      "passes": true,
       "branch": "feature/F43-unknown-setting-names",
       "notes": "From the F40 finding with the pattern set-unknown-key. Reproduced 2026-12-25 on 9b31331 by running commands: set or echo with CPU_LIMIT_CORES, cpu_limit_core or replicas adds an unused line to deployment.yaml and prints Working Tree updated, and CPU_LIMIT_CORES 99 gets past the F40 limits. Era 0 does the same in js/beginner-guide.js. The settings list has every name of all 10 files, and no two names differ only by case. Grilled 2026-12-25 (all recommendations accepted): Q1 a name in the wrong case is refused, not corrected, and the message gives the right name. Q2 a name unknown in any case is refused too and the message points to cat; no guessing at misspellings. Q3 Era 0 follows the same rule with the names its files start with; Dockerfile instructions work there in any case, and BASE_IMAGE still means FROM. Q4 a refused name counts as failed, so commands chained after it with && do not run. Q5 unused lines in older saves stay. Q6 out of scope: dropdown values typed in the command line, and read-only settings changed with set. Q7 F43 follows F42 (PR 26). Plan approved 2026-12-25 with one addition: Tab no longer suggests unused lines of older saves. No new dependency, save change or ADR.",
       "steps": [
@@ -5004,12 +5004,29 @@
             ],
             "why_sufficient": "The change is the Era 0 set and echo and the names Tab offers; verify.mjs runs every Era 0 command and Tab test. 3 of the 4 new checks were seen failing first; the check for real names already passed and stays as a guard. The browser tests run in step 3.",
             "result": "346 passed, 0 failed"
-          }
+          },
+          "commit": "85b2446"
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "commit": "5472dbc",
+          "tests": [
+            "tests/f43-setting-names.mjs: step 3 (1 check)",
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "full: every edit of the Working Tree goes through the changed function",
+            "selected": [
+              "node tests/verify.mjs (347)",
+              "tests/smoke (353)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code, the browser tests in 4 parts with 1 worker each. An earlier browser run with 4 workers had 21 timeouts while closing the browser, with no failed assertion; the same 21 passed on a rerun.",
+            "result": "347 passed; 353 passed"
+          }
         }
       ],
       "contract": [
@@ -5047,8 +5064,43 @@
           "where": "js/world-shell.js (set, echo)",
           "what": "A read-only setting can be changed in the command line. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh; cluster_name can be changed too.",
           "pattern": "set-readonly-key"
+        },
+        {
+          "where": "js/views/world-terminal.js (world-file-edit)",
+          "what": "The file card checks Era 0 edits against the Era 1 settings list too. It works only because the card passes the short name Dockerfile, which is not in that list; with the full path FROM and CMD would be refused.",
+          "pattern": "era0-shared-check"
+        },
+        {
+          "where": "tests/smoke (20 s limit)",
+          "what": "With 4 workers and other work running, 21 tests ran out of time while closing the browser; all passed on a rerun. In 4 parts with 1 worker each and results on a local disk, none did.",
+          "pattern": "flaky-test"
         }
-      ]
+      ],
+      "completed": "2026-12-25",
+      "commit": "5472dbc",
+      "files": [
+        "js/file-editor-schema.js",
+        "js/world-sim.js",
+        "js/world-shell.js",
+        "js/beginner-guide.js",
+        "README.md",
+        "tests/verify.mjs",
+        "tests/f40-valid-numbers.mjs",
+        "tests/f43-setting-names.mjs"
+      ],
+      "tests": [
+        "tests/f43-setting-names.mjs (10 checks)"
+      ],
+      "verification": {
+        "escalation": "full: every edit of the Working Tree goes through the changed function",
+        "selected": [
+          "node tests/verify.mjs (347)",
+          "tests/smoke (353)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code, the browser tests in 4 parts with 1 worker each. An earlier browser run with 4 workers had 21 timeouts while closing the browser, with no failed assertion; the same 21 passed on a rerun.",
+        "result": "347 passed; 353 passed",
+        "verifier": "PASS in round 1, with 702 comparisons against the base and 1,106 commands the game suggests. Of its remarks, the Era 0 text CLOUD_VM=full-vm and the README wording were fixed after the review; the third is in the findings."
+      }
     },
     {
       "id": "F44",
