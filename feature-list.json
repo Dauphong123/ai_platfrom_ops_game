@@ -5110,13 +5110,30 @@
       "created": "2026-12-24",
       "description": "The slow teammate alert browser test finishes well inside its time limit and still checks every alert.",
       "passes": false,
-      "notes": "From the F39 finding with the pattern flaky-test. In tests/smoke/dialog.spec.mjs, the test for every teammate alert at 1366 x 768 takes about 11 s of its 20 s limit with 4 workers and timed out once with 7. Measure the time first and set a target. Keep every alert covered. Not reproduced again or grilled yet: do both before planning.",
+      "notes": "From the F39 finding with the pattern flaky-test. In tests/smoke/dialog.spec.mjs, the test for every teammate alert at 1366 x 768 takes about 11 s of its 20 s limit with 4 workers and timed out once with 7. Measure the time first and set a target. Keep every alert covered. Not reproduced again or grilled yet: do both before planning. From F43 (2026-12-25): with 4 workers and other work running, 21 of the 353 browser tests ran out of their 20 s while closing the browser, with no failed assertion; all passed on a rerun. In 4 parts with 1 worker each and --output on a local disk, all 353 passed in under 5 minutes. Slow writes to the shared folder are a likely cause, not confirmed.",
       "steps": [
         "Measure the test, then make it faster or split it without dropping an alert",
         "Finish: full browser suite, independent review"
       ],
       "dependsOn": [
         "F39"
+      ]
+    },
+    {
+      "id": "F45",
+      "title": "Read-only settings",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-25",
+      "description": "set and echo cannot change a setting that the Desk shows as read-only.",
+      "passes": false,
+      "notes": "From the F43 finding with the pattern set-readonly-key. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh, so a player can skip that task; cluster_name in platform/terraform/main.tf can be changed too. Reproduced 2026-12-25 on 9b31331. Not grilled yet: do it before planning.",
+      "steps": [
+        "set and echo handle a read-only setting as agreed in the grilling",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F43"
       ]
     }
   ]
