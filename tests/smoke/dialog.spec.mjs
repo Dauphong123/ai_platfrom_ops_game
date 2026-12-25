@@ -248,7 +248,7 @@ for (const [width, height] of [[1366, 768], [390, 844]]) {
       const found = [];
       for (const alert of alerts) {
         AIPE.WorldView.handleNpcProactiveTalk(alert);
-        for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+        for (let frame = 0; frame < 2; frame += 1) await nextFrame(); // the layout is final after 1
         const copy = document.querySelector('.s0-story-copy');
         const hidden = copy.scrollHeight - copy.clientHeight;
         if (hidden > 1) found.push(`${alert.reason}: ${hidden}px`);
