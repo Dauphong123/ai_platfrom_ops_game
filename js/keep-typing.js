@@ -137,8 +137,13 @@
     return el.id || [el.getAttribute('data-file'), el.getAttribute('data-key')].join('|');
   }
 
+  // Text like "1e" in a number box: the browser gives an empty value and does not tell what was typed.
+  function isUnreadable(el) {
+    return !!(el.validity && el.validity.badInput);
+  }
+
   function isUnsaved(el) {
-    if (el.validity && el.validity.badInput) return false; // like "1e": the browser does not tell what was typed
+    if (isUnreadable(el)) return false;
     if (el.tagName !== 'SELECT') return el.value !== el.defaultValue;
     var chosen = el.options[el.selectedIndex];
     return !!chosen && !chosen.defaultSelected;
@@ -251,5 +256,5 @@
   }
 
   AIPE.KeepTyping = { redraw: redraw, replace: replace, done: done, afterPress: afterPress,
-    waitsForClick: waitsForClick, isEnterDown: isEnterDown };
+    waitsForClick: waitsForClick, isEnterDown: isEnterDown, isUnreadable: isUnreadable };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

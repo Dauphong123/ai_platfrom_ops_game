@@ -598,6 +598,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   assert.equal(dbg.playerAnim.isMoving, true);
 
   // Verify WorldView pause toggle + walking auto-closes NPC dialog + prevents page scroll
+  require(path.join(ROOT, 'js/keep-typing.js'));
   const WorldView = require(path.join(ROOT, 'js/views/world.js'));
   const stNow = State.get();
   stNow.world = WorldSim.createDefaultWorld();

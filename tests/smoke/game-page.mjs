@@ -63,3 +63,20 @@ export async function selectCpuLimit(game, id) {
   await cpuLimit(game).focus();
   await cpuLimit(game).press('Control+A');
 }
+
+// A press by mouse or by finger, in two halves so that something can happen in between.
+export const PRESS = {
+  mouse: async (game, target) => {
+    await target.scrollIntoViewIfNeeded();
+    await target.hover();
+    await game.mouse.down();
+    return () => game.mouse.up();
+  },
+  finger: async (game, target) => {
+    await target.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await target.boundingBox();
+    const cdp = await game.context().newCDPSession(game);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+    return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+};
