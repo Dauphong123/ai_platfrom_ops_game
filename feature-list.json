@@ -4956,17 +4956,85 @@
       "id": "F43",
       "title": "Unknown setting names",
       "category": "simulation",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-24",
-      "description": "set and echo no longer report success for a setting name in the wrong case.",
+      "description": "set and echo change a file only when the setting name exists in it.",
       "passes": false,
-      "notes": "From the F40 finding with the pattern set-unknown-key. In js/world-shell.js (set, echo), a name in the wrong case, such as CPU_LIMIT_CORES, is written as a new unused line and prints Working Tree updated. To decide: refuse the name or correct its case, and what happens to names that are unknown in any case. Not reproduced again or grilled yet: do both before planning.",
+      "branch": "feature/F43-unknown-setting-names",
+      "notes": "From the F40 finding with the pattern set-unknown-key. Reproduced 2026-12-25 on 9b31331 by running commands: set or echo with CPU_LIMIT_CORES, cpu_limit_core or replicas adds an unused line to deployment.yaml and prints Working Tree updated, and CPU_LIMIT_CORES 99 gets past the F40 limits. Era 0 does the same in js/beginner-guide.js. The settings list has every name of all 10 files, and no two names differ only by case. Grilled 2026-12-25 (all recommendations accepted): Q1 a name in the wrong case is refused, not corrected, and the message gives the right name. Q2 a name unknown in any case is refused too and the message points to cat; no guessing at misspellings. Q3 Era 0 follows the same rule with the names its files start with; Dockerfile instructions work there in any case, and BASE_IMAGE still means FROM. Q4 a refused name counts as failed, so commands chained after it with && do not run. Q5 unused lines in older saves stay. Q6 out of scope: dropdown values typed in the command line, and read-only settings changed with set. Q7 F43 follows F42 (PR 26). Plan approved 2026-12-25 with one addition: Tab no longer suggests unused lines of older saves. No new dependency, save change or ADR.",
       "steps": [
-        "set and echo handle a setting name in the wrong case as agreed in the grilling",
-        "Finish: README if the behavior is described there, full suites, independent review"
+        "Desk from Era 1: set and echo refuse a name the file does not have, and Tab offers only real names",
+        "Era 0 Foundations: the same rule and messages",
+        "Finish: README, full suites, independent review"
       ],
       "dependsOn": [
         "F40"
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Desk from Era 1",
+          "status": "done",
+          "tests": [
+            "tests/f43-setting-names.mjs (5 checks)"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "full: every edit of the Working Tree goes through the changed function",
+            "selected": [
+              "node tests/verify.mjs (342)"
+            ],
+            "why_sufficient": "The full suite ran. 4 of the 5 new checks were seen failing first; the check for real names already passed and stays as a guard. The F40 line that expected my_own_key to be accepted now expects a refusal, as agreed in Q2. The browser tests run in step 3.",
+            "result": "342 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Era 0 Foundations",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 set and echo refuse a name in the wrong case, give the right name and keep the file",
+          "check": "tests/f43-setting-names.mjs: wrong case"
+        },
+        {
+          "criterion": "A2 a name unknown in any case is refused, among them FROM from Era 1, and the message points to cat",
+          "check": "tests/f43-setting-names.mjs: unknown"
+        },
+        {
+          "criterion": "A3 every real name still works and the F40 limits still apply",
+          "check": "tests/f43-setting-names.mjs: real names; tests/f40-valid-numbers.mjs"
+        },
+        {
+          "criterion": "A4 commands chained after a refused name do not run, in Era 0 and later",
+          "check": "tests/f43-setting-names.mjs: chained"
+        },
+        {
+          "criterion": "A5 Era 0 follows the same rule; from and BASE_IMAGE still work in its Dockerfile",
+          "check": "tests/f43-setting-names.mjs: Era 0"
+        },
+        {
+          "criterion": "A6 unused lines in older saves stay, and Tab does not suggest them",
+          "check": "tests/f43-setting-names.mjs: older save"
+        },
+        {
+          "criterion": "A7 everything else is unchanged",
+          "check": "node tests/verify.mjs and tests/smoke in full"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/world-shell.js (set, echo)",
+          "what": "A read-only setting can be changed in the command line. set platform/gateway/timeouts.yaml fresh_account_rebuilt true marks the rebuild proof as done without make rebuild-fresh; cluster_name can be changed too.",
+          "pattern": "set-readonly-key"
+        }
       ]
     },
     {

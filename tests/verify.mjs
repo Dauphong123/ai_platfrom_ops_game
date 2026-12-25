@@ -6564,6 +6564,10 @@ runF35Checks({ check, WorldSim, WorldNpcs, WorldView: require(path.join(ROOT, 'j
 const { runF40Checks } = await import('./f40-valid-numbers.mjs');
 runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
 
+// F43: set and echo change a file only when the setting name exists in it
+const { runF43Checks } = await import('./f43-setting-names.mjs');
+runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')) });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

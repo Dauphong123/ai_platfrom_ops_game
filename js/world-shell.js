@@ -193,7 +193,7 @@
         var kv = d.Sim.parseKeyValues(fSrc);
         var kTail = afterFile.toLowerCase();
         return Object.keys(kv)
-          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0; })
+          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0 && !(targetFile && d.Schema && d.Schema.getNameProblem(targetFile, k)); })
           .map(function (k) { return 'set ' + fToken + ' ' + k; });
       }
       return [];
