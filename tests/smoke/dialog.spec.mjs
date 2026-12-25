@@ -229,36 +229,40 @@ const breakSomething = (game, ruleId) => game.evaluate((id) => {
 }, ruleId);
 
 // Every problem and fault alert, with the longest player name, in the biggest and smallest usual windows.
+// In two halves, because all of them in one test came close to the time limit on a busy computer.
 for (const [width, height] of [[1366, 768], [390, 844]]) {
-  test(`every teammate alert can be read without scrolling at ${width} x ${height}`, async ({ game }) => {
-    await game.setViewportSize({ width, height });
-    await startEra0(game);
-    await skipToEra1(game);
-    await expect(dialog(game)).toContainText('ERA 1');
+  for (const half of [1, 2]) {
+    test(`every teammate alert can be read without scrolling at ${width} x ${height}, half ${half} of 2`, async ({ game }) => {
+      await game.setViewportSize({ width, height });
+      await startEra0(game);
+      await skipToEra1(game);
+      await expect(dialog(game)).toContainText('ERA 1');
 
-    const { shown, cutOff } = await game.evaluate(async () => {
-      const { AIPE } = window;
-      const { profile } = AIPE.State.get();
-      profile.playerName = 'W'.repeat(24);
-      const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-      const alerts = [
-        ...AIPE.WorldSim.ISSUE_RULES.map((rule) => ({ kind: 'regression', npcId: rule.ownerNpc, reason: rule.title, symptom: rule.symptom, detail: rule.why, file: rule.file })),
-        ...AIPE.RECURRING_FAULTS.map((fault) => ({ kind: 'fault', npcId: fault.ownerNpc, reason: fault.title, symptom: fault.symptom, detail: fault.fixHint, file: fault.fileHint }))
-      ];
-      const found = [];
-      for (const alert of alerts) {
-        AIPE.WorldView.handleNpcProactiveTalk(alert);
-        for (let frame = 0; frame < 2; frame += 1) await nextFrame(); // the layout is final after 1
-        const copy = document.querySelector('.s0-story-copy');
-        const hidden = copy.scrollHeight - copy.clientHeight;
-        if (hidden > 1) found.push(`${alert.reason}: ${hidden}px`);
-      }
-      return { shown: alerts.length, cutOff: found };
+      const { total, cutOff } = await game.evaluate(async (shownHalf) => {
+        const { AIPE } = window;
+        const { profile } = AIPE.State.get();
+        profile.playerName = 'W'.repeat(24);
+        const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const alerts = [
+          ...AIPE.WorldSim.ISSUE_RULES.map((rule) => ({ kind: 'regression', npcId: rule.ownerNpc, reason: rule.title, symptom: rule.symptom, detail: rule.why, file: rule.file })),
+          ...AIPE.RECURRING_FAULTS.map((fault) => ({ kind: 'fault', npcId: fault.ownerNpc, reason: fault.title, symptom: fault.symptom, detail: fault.fixHint, file: fault.fileHint }))
+        ];
+        const found = [];
+        for (const [index, alert] of alerts.entries()) {
+          if (index % 2 !== shownHalf - 1) continue;
+          AIPE.WorldView.handleNpcProactiveTalk(alert);
+          for (let frame = 0; frame < 2; frame += 1) await nextFrame(); // the layout is final after 1
+          const copy = document.querySelector('.s0-story-copy');
+          const hidden = copy.scrollHeight - copy.clientHeight;
+          if (hidden > 1) found.push(`${alert.reason}: ${hidden}px`);
+        }
+        return { total: alerts.length, cutOff: found };
+      }, half);
+      expect(total).toBeGreaterThan(50);
+      expect(cutOff).toEqual([]);
+      await expect(dialog(game)).toBeInViewport({ ratio: 1 });
     });
-    expect(shown).toBeGreaterThan(50);
-    expect(cutOff).toEqual([]);
-    await expect(dialog(game)).toBeInViewport({ ratio: 1 });
-  });
+  }
 
   test(`Why? / Reply shows the full message in the chat at ${width} x ${height}`, async ({ game }) => {
     await game.setViewportSize({ width, height });
