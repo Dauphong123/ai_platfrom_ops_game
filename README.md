@@ -121,4 +121,4 @@ npm ci
 npm test
 ```
 
-Set `SMOKE_CHROME` to a browser's full path to use another Chromium-based browser. GitHub runs this test on the same pull requests and pushes (`.github/workflows/smoke.yml`) and keeps a screenshot and a trace of each failed test for 7 days.
+Set `SMOKE_CHROME` to a browser's full path to use another Chromium-based browser. Each failed test leaves a screenshot and a trace in `runbook-smoke-results` in your computer's temp folder until the next run. GitHub runs this test on the same pull requests and pushes (`.github/workflows/smoke.yml`) and keeps a screenshot and a trace of each failed test for 7 days.

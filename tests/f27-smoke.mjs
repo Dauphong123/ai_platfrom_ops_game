@@ -1,7 +1,9 @@
 // F27: the real-browser smoke test runs on GitHub. Called from tests/verify.mjs.
 // The browser tests themselves live in tests/smoke and need their own install.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export function runF27Checks({ check, ROOT }) {
@@ -48,5 +50,30 @@ export function runF27Checks({ check, ROOT }) {
     assert.match(devDependencies['@playwright/test'], /^\d+\.\d+\.\d+$/, 'Pinned to an exact version');
     assert.match(read('tests/smoke/playwright.config.mjs'), /^  retries: 0,$/m, 'An unreliable test must show up');
     assert.equal(fs.existsSync(path.join(ROOT, 'package.json')), false, 'The project root has no package.json');
+  });
+
+  // Runs the real config without Playwright, which is not installed here.
+  const resultsFolder = (CI) => {
+    const imported = "import { defineConfig } from '@playwright/test';";
+    const config = read('tests/smoke/playwright.config.mjs');
+    assert.ok(config.includes(imported), 'The config imports only defineConfig from Playwright');
+    const code = config.replace(imported, 'const defineConfig = (options) => options;').replace('export default', 'const options =');
+    const { stdout, stderr } = spawnSync(process.execPath, ['--input-type=module'], {
+      input: `${code}\nconsole.log(options.outputDir ?? 'test-results');`,
+      encoding: 'utf8',
+      env: { ...process.env, CI }
+    });
+    assert.equal(stderr, '');
+    return path.resolve(ROOT, 'tests/smoke', stdout.trim());
+  };
+
+  check('F44 step 2: on a computer the browser test results go to its temp folder, not to the project', () => {
+    const folder = resultsFolder('');
+    assert.equal(path.dirname(folder), path.resolve(os.tmpdir()), 'A folder of its own, because Playwright empties it before each run');
+  });
+
+  check('F44 step 2: on GitHub they go to the folder that the workflow uploads', () => {
+    const uploaded = read('.github/workflows/smoke.yml').match(/^          path: (.*)$/m)[1];
+    assert.equal(resultsFolder('true'), path.resolve(ROOT, uploaded));
   });
 }

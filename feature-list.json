@@ -5136,17 +5136,30 @@
             ],
             "why_sufficient": "Only the wait inside this one test changed. With one alert made too long in a temporary copy, both sizes failed and named that alert.",
             "result": "10 passed, 0 failed; about 3 s alone (was 5 s), 4.7-7.3 s with 4 workers all running this test (was 7.0-9.8 s)"
-          }
+          },
+          "commit": "fb8422e"
         },
         {
           "n": 2,
           "title": "Results folder",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-25",
+          "tests": [
+            "tests/f27-smoke.mjs: F44 step 2 (2 checks)"
+          ],
+          "verification": {
+            "escalation": "full: the config applies to every browser test",
+            "selected": [
+              "node tests/verify.mjs (349)"
+            ],
+            "why_sufficient": "The check for local runs was seen failing first; the GitHub check guards what already worked and failed when that folder was changed. The full browser suite runs in step 3.",
+            "result": "349 passed, 0 failed"
+          }
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "contract": [
