@@ -2248,9 +2248,37 @@
       ],
       "verification": "Full node tests/verify.mjs: 189/189 suites passed.",
       "stepStatus": [
-        { "n": 1, "title": "Fix Phone errorBudget/clock and openStation interception clear", "status": "done", "tests": ["F23: Phone errorBudget, shift clock, and openStation interception clear"], "date": "2026-12-10", "commit": "105f0f0", "verification": "Full node tests/verify.mjs: 187/187 passed." },
-        { "n": 2, "title": "Shuffle Practice Drill MCQ and terminal-hint options", "status": "done", "tests": ["F23: Practice Drill MCQ options shuffle and grade by original index"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 188/188 passed." },
-        { "n": 3, "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish", "status": "done", "tests": ["F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"], "date": "2026-12-10", "verification": "Full node tests/verify.mjs: 189/189 passed." }
+        {
+          "n": 1,
+          "title": "Fix Phone errorBudget/clock and openStation interception clear",
+          "status": "done",
+          "tests": [
+            "F23: Phone errorBudget, shift clock, and openStation interception clear"
+          ],
+          "date": "2026-12-10",
+          "commit": "105f0f0",
+          "verification": "Full node tests/verify.mjs: 187/187 passed."
+        },
+        {
+          "n": 2,
+          "title": "Shuffle Practice Drill MCQ and terminal-hint options",
+          "status": "done",
+          "tests": [
+            "F23: Practice Drill MCQ options shuffle and grade by original index"
+          ],
+          "date": "2026-12-10",
+          "verification": "Full node tests/verify.mjs: 188/188 passed."
+        },
+        {
+          "n": 3,
+          "title": "Rebalance Era 1-5 pacing, stagger alerts, HUD focus, and Era 2-5 plainEnglish",
+          "status": "done",
+          "tests": [
+            "F23: Era 1-5 pacing, staggered alerts, recurring faults, and Era 2-5 plainEnglish"
+          ],
+          "date": "2026-12-10",
+          "verification": "Full node tests/verify.mjs: 189/189 passed."
+        }
       ],
       "notes": "Ported cleanly onto origin/main (c4ae512). Original F23 Step 2 (NPC shellCmd/runbook fixes) was already delivered by F14 on main. Also fixed Windows CRLF tolerance in tests/verify.mjs:5164 (0f6964d)."
     },
@@ -2316,11 +2344,95 @@
         "result": "194 passed, 0 failed (8 eras)"
       },
       "stepStatus": [
-        { "n": 1, "title": "Author ADR-0012 (superseding ADR-0004) and update GLOSSARY.md", "status": "done", "tests": ["F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)"], "date": "2026-12-10", "commit": "04e531f", "verification": { "escalation": "none", "selected": ["node tests/verify.mjs (all 190 checks)"], "why_sufficient": "verify.mjs is the single ~1s suite covering ADRs and GLOSSARY; no CI exists.", "result": "190 passed, 0 failed" } },
-        { "n": 2, "title": "Expand WORLD_ERAS (Era 0-7), Canonical Stacks, WHITEBOARD_NOTES, RECURRING_FAULTS, ISSUE_RULES, Rank ladder, and WORLD_TOPOLOGY", "status": "done", "tests": ["F24: WORLD_ERAS defines 8 focused Eras (Era 0-7) with valid cumulative Canonical Stacks and split rule counts", "F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean playthrough reaches Staff Architect"], "date": "2026-12-10", "commit": "03fa7dd", "verification": { "escalation": "global constants + core world-sim; no CI", "selected": ["node tests/verify.mjs (all 192 checks)"], "why_sufficient": "Full suite ran after all edits and passed 192/192 with inventory showing 8 eras.", "result": "192 passed, 0 failed" } },
-        { "n": 3, "title": "Implement lossless v3->v4 (and chained v1->v4) save & checkpoint migration + 8-Era Codex unlocks", "status": "done", "tests": ["F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints"], "date": "2026-12-10", "commit": "cb84992", "verification": { "escalation": "save schemaVersion 3->4 migration; no CI", "selected": ["node tests/verify.mjs (all 193 checks)"], "why_sufficient": "Full suite ran after all edits and passed 193/193.", "result": "193 passed, 0 failed" } },
-        { "n": 4, "title": "Align HUD, Phone, Floor, Shell, Canvas, Nav, NPCs, BeginnerGuide, and Career Codex to Era 0-7", "status": "done", "tests": ["F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7"], "date": "2026-12-10", "commit": "6e766cf", "verification": { "escalation": "UI/shell/codex 8-Era alignment; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran after all edits and passed 194/194.", "result": "194 passed, 0 failed" } },
-        { "n": 5, "title": "Sync README.md, run final cleanup and full verification, and finalize bookkeeping", "status": "done", "tests": [], "date": "2026-12-10", "commit": null, "verification": { "escalation": "full branch verification; no CI", "selected": ["node tests/verify.mjs (all 194 checks)"], "why_sufficient": "Full suite ran over whole branch diff; 0 secrets/debug leftovers.", "result": "194 passed, 0 failed" } }
+        {
+          "n": 1,
+          "title": "Author ADR-0012 (superseding ADR-0004) and update GLOSSARY.md",
+          "status": "done",
+          "tests": [
+            "F24: ADR-0012 supersedes ADR-0004 and GLOSSARY defines 8 Eras (Era 0-7)"
+          ],
+          "date": "2026-12-10",
+          "commit": "04e531f",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (all 190 checks)"
+            ],
+            "why_sufficient": "verify.mjs is the single ~1s suite covering ADRs and GLOSSARY; no CI exists.",
+            "result": "190 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Expand WORLD_ERAS (Era 0-7), Canonical Stacks, WHITEBOARD_NOTES, RECURRING_FAULTS, ISSUE_RULES, Rank ladder, and WORLD_TOPOLOGY",
+          "status": "done",
+          "tests": [
+            "F24: WORLD_ERAS defines 8 focused Eras (Era 0-7) with valid cumulative Canonical Stacks and split rule counts",
+            "F24: Rank ladder scales to 7 production Eras (2/4/6) and 8-Era clean playthrough reaches Staff Architect"
+          ],
+          "date": "2026-12-10",
+          "commit": "03fa7dd",
+          "verification": {
+            "escalation": "global constants + core world-sim; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 192 checks)"
+            ],
+            "why_sufficient": "Full suite ran after all edits and passed 192/192 with inventory showing 8 eras.",
+            "result": "192 passed, 0 failed"
+          }
+        },
+        {
+          "n": 3,
+          "title": "Implement lossless v3->v4 (and chained v1->v4) save & checkpoint migration + 8-Era Codex unlocks",
+          "status": "done",
+          "tests": [
+            "F24: v3->v4 and chained v1->v4 save migration remaps Era indices, split outcomes, Timeline branches, missions, and Checkpoints"
+          ],
+          "date": "2026-12-10",
+          "commit": "cb84992",
+          "verification": {
+            "escalation": "save schemaVersion 3->4 migration; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 193 checks)"
+            ],
+            "why_sufficient": "Full suite ran after all edits and passed 193/193.",
+            "result": "193 passed, 0 failed"
+          }
+        },
+        {
+          "n": 4,
+          "title": "Align HUD, Phone, Floor, Shell, Canvas, Nav, NPCs, BeginnerGuide, and Career Codex to Era 0-7",
+          "status": "done",
+          "tests": [
+            "F24: HUD, Phone shift clock, Shell gates/hints, Canvas/Nav War Room, NPC prompts, BeginnerGuide, and Codex align to Era 0-7"
+          ],
+          "date": "2026-12-10",
+          "commit": "6e766cf",
+          "verification": {
+            "escalation": "UI/shell/codex 8-Era alignment; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 194 checks)"
+            ],
+            "why_sufficient": "Full suite ran after all edits and passed 194/194.",
+            "result": "194 passed, 0 failed"
+          }
+        },
+        {
+          "n": 5,
+          "title": "Sync README.md, run final cleanup and full verification, and finalize bookkeeping",
+          "status": "done",
+          "tests": [],
+          "date": "2026-12-10",
+          "commit": null,
+          "verification": {
+            "escalation": "full branch verification; no CI",
+            "selected": [
+              "node tests/verify.mjs (all 194 checks)"
+            ],
+            "why_sufficient": "Full suite ran over whole branch diff; 0 secrets/debug leftovers.",
+            "result": "194 passed, 0 failed"
+          }
+        }
       ],
       "notes": "Agreed Q1-Q7: branch off feature/F23-runtime-bugs-and-pacing-main (4352819); 8 Eras (0 Ground Zero, 1 Day 1 Loft, 2 Cluster & GitOps, 3 The GPU Aisle, 4 Distributed Training, 5 30-Team AI Gateway, 6 Enterprise Reckoning, 7 03:14 War Room & Staff Board); deployment.yaml stays in Era 1 unlockedFiles for image digest bumps while its 7 rules + main.tf unlock in Era 2; retrieval.yaml stays in Era 5; rule IDs e1-*..e5-* stay stable; rankCapFor scales to 2/4/6 across era-1..era-7 (jump cap 2); WORLD_SCHEMA_VERSION 3->4 lossless migration {0->0,1->1,2->3,3->4,4->6,5->7} with split outcomes; ADR-0012 supersedes ADR-0004."
     },
@@ -4849,17 +4961,69 @@
       "id": "F42",
       "title": "Message for unreadable numbers",
       "category": "ui",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-24",
       "description": "Text that is not a number in a Rack or Desk number box gives a message, like a number outside the limits does.",
       "passes": false,
-      "notes": "From the F40 finding with the pattern number-not-validated. In js/views/world-stations.js (world-topo-num) and js/views/world-terminal.js (world-file-edit), text such as 1e or --4 goes back to the old number without a message, because the browser reports an empty box. A box the player really emptied also keeps the old number without a message (F39 Q1). Not reproduced again or grilled yet: do both before planning.",
+      "notes": "From the F40 finding with the pattern number-not-validated. Reproduced 2026-12-25 on main 7216994 in Chromium: 1e, --4, - and . in the CPU limit box of the Rack and the Desk go back to 1 without a message, because the browser reports an empty box; it sets validity.badInput, which tells such text from an emptied box. Chromium blocks letters such as abc, so they leave an emptied box. Grilled 2026-12-25 (all recommendations accepted): Q1 F42 follows F41 (PR 25). Q2 the same message as for a number outside the limits; what was typed cannot be quoted. Q3 an emptied box stays without a message (F39 Q1). Q4 out of scope: a redraw while unreadable text is in the box brings the old number back at once. Q5 the checks in the contract. No new dependency, save change or ADR. Known limit: in a box that was already empty, which only an older save can have, the browser reports no change, so unreadable text gives no message and stays in the box; the file does not change.",
       "steps": [
         "Unreadable text restores the old number and shows a toast",
-        "Finish: browser tests, full suites, independent review"
+        "Finish: README, full suites, independent review"
       ],
       "dependsOn": [
         "F40"
+      ],
+      "branch": "feature/F42-unreadable-numbers",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Unreadable text shows the message",
+          "status": "done",
+          "tests": [
+            "tests/smoke/valid-numbers.spec.mjs: unreadable, emptied, a good number right after unreadable text, older save (30 tests)"
+          ],
+          "completed": "2026-12-25",
+          "verification": {
+            "escalation": "none",
+            "selected": [
+              "node tests/verify.mjs (337)",
+              "valid-numbers, typing and keep-typing specs"
+            ],
+            "why_sufficient": "The change is one check in the two number box handlers and a helper in js/keep-typing.js; these specs type in those boxes. 26 of the 30 new tests were seen failing first and pass now. The 2 emptied tests already passed and stay as guards. The 2 older save tests first expected a message; they now check only that the file does not change, because the browser reports no change there. All browser tests run in step 2.",
+            "result": "all passed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "contract": [
+        {
+          "criterion": "A1 1e, --4, - and . show one message with the limits and the kept number; box and file keep the old number",
+          "check": "tests/smoke/valid-numbers.spec.mjs: unreadable"
+        },
+        {
+          "criterion": "A2 it works when leaving the box by Tab, Enter or a click elsewhere",
+          "check": "tests/smoke/valid-numbers.spec.mjs: unreadable"
+        },
+        {
+          "criterion": "A3 an emptied box goes back without a message",
+          "check": "tests/smoke/valid-numbers.spec.mjs: emptied"
+        },
+        {
+          "criterion": "A4 a good number right after unreadable text is accepted, without a second message",
+          "check": "tests/smoke/valid-numbers.spec.mjs: a good number right after unreadable text"
+        },
+        {
+          "criterion": "A5 unreadable text in a box that an older save left empty does not change the file",
+          "check": "tests/smoke/valid-numbers.spec.mjs: older save: unreadable text"
+        },
+        {
+          "criterion": "A6 F37 to F41 behavior is unchanged",
+          "check": "node tests/verify.mjs and tests/smoke in full"
+        }
       ]
     },
     {

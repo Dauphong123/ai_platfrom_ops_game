@@ -62,7 +62,7 @@ When production degrades, **Escalation** follows in three tiers: a **Buzz** on t
 
 From Era 1 you work at **Stations** on the Floor:
 
-- **Desk**: the shell and Git repo, where you edit, build and ship. A number outside its setting's limits is refused, here and in the GPU Server Aisle, and a message gives the limits.
+- **Desk**: the shell and Git repo, where you edit, build and ship. A number outside its setting's limits, or text that is not a number, is refused, here and in the GPU Server Aisle, and a message gives the limits.
 - **GPU Server Aisle**: the live animated Topology and nodes.
 - **Glass Whiteboard**: formulas, blueprints and simulators.
 - **SEV-1 War Room**: Incident Labs and fault containment (opens in Era 7).
@@ -113,7 +113,7 @@ GitHub runs the same command on every pull request and on every push to `main` (
 
 ### Browser smoke test
 
-A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character, and at phone and tablet sizes that the Floor keeps its shape and every control can be reached. It also checks that Station windows open below the top bar and the **More** panel, that the Phone button covers none of their controls, and that turning a phone, alerts, lockdowns and late AI replies keep typed text. After you type a number in a Station window, it checks that one click or Tab confirms the number and also does what you clicked, and that a number outside its limits is refused. It checks that a click on the Floor's Era banner, Missions or a teammate's dialog still counts when a lockdown, alert or teammate visit arrives during it. It fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
+A second, smaller test opens the game in real Chrome and plays the first minute: **New Game**, a Primer task, walking the Floor and opening the Phone. It checks at several window sizes that a teammate's dialog never hides your character, and at phone and tablet sizes that the Floor keeps its shape and every control can be reached. It also checks that Station windows open below the top bar and the **More** panel, that the Phone button covers none of their controls, and that turning a phone, alerts, lockdowns and late AI replies keep typed text. After you type a number in a Station window, it checks that one click or Tab confirms the number and also does what you clicked, and that a number outside its limits, or text that is not a number, is refused. It checks that a click on the Floor's Era banner, Missions or a teammate's dialog still counts when a lockdown, alert or teammate visit arrives during it. It fails on any page error or missing file. It needs Node.js 20 or newer and Google Chrome, plus a one-time install (`npm ci`) that only the test uses:
 
 ```bash
 cd tests/smoke
