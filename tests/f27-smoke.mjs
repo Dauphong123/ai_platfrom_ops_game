@@ -58,12 +58,12 @@ export function runF27Checks({ check, ROOT }) {
     const config = read('tests/smoke/playwright.config.mjs');
     assert.ok(config.includes(imported), 'The config imports only defineConfig from Playwright');
     const code = config.replace(imported, 'const defineConfig = (options) => options;').replace('export default', 'const options =');
-    const { stdout, stderr } = spawnSync(process.execPath, ['--input-type=module'], {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['--input-type=module'], {
       input: `${code}\nconsole.log(options.outputDir ?? 'test-results');`,
       encoding: 'utf8',
       env: { ...process.env, CI }
     });
-    assert.equal(stderr, '');
+    assert.equal(status, 0, stderr);
     return path.resolve(ROOT, 'tests/smoke', stdout.trim());
   };
 
