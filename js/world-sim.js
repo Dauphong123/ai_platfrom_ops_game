@@ -2468,8 +2468,10 @@
     return typeof require === 'function' ? require('./file-editor-schema.js') : null;
   }
 
-  // F40: the message for a number outside its limits, or '' when the value is fine.
+  // The message for a name the file does not have (F43) or a number outside its limits (F40), or '' when the edit is fine.
   function whyRefused(world, filePath, key, val) {
+    var unknownName = getSchema().getNameProblem(filePath, key);
+    if (unknownName) return unknownName;
     var problem = getSchema().getNumberProblem(filePath, key, val);
     if (!problem) return '';
     ensureWorkingTree(world);
@@ -2477,7 +2479,7 @@
     return problem + (kept ? ' Kept ' + kept + '.' : '');
   }
 
-  // Every edit the player makes comes through here, so this is where a number outside its limits is refused.
+  // Every edit the player makes comes through here, so this is where a bad name or number is refused.
   function editWorkingFileKey(world, filePath, key, val) {
     ensureWorkingTree(world);
     var refused = whyRefused(world, filePath, key, val);
@@ -3492,9 +3494,15 @@
     world.postponedVisits = (world.postponedVisits || []).filter(function (visit) { return visit.issueId !== dialog.issueId; });
   }
 
-  function dismissProactiveDialog(world) {
+  // F41: shown is the visit the player answered. If a newer one took its place meanwhile, that one stays open.
+  function dismissProactiveDialog(world, shown) {
     if (!world) return null;
     var pd = world.proactiveDialog || null;
+    if (shown && shown !== pd) {
+      if (!pd) return null; // it was withdrawn
+      forgetPostponedVisit(world, shown);
+      return shown;
+    }
     world.proactiveDialog = null;
     if (pd) forgetPostponedVisit(world, pd);
     // The dialog can belong to an earlier visit. A teammate still on the way keeps coming.

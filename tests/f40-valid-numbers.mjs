@@ -103,7 +103,7 @@ export function runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileE
   check('F40 step 1: other settings, comments and the message for decimals work', () => {
     const world = worldInEra(7);
     assert.equal(WorldSim.editWorkingFileKey(world, DEPLOYMENT, 'gitops_sync', 'argocd').ok, true);
-    assert.equal(WorldSim.editWorkingFileKey(world, DEPLOYMENT, 'my_own_key', '-3').ok, true, 'a key without limits is free');
+    assert.equal(WorldSim.editWorkingFileKey(world, DEPLOYMENT, 'my_own_key', '-3').ok, false, 'a name the file does not have is refused (F43)');
     WorldShell.exec(world, `set ${DEPLOYMENT} cpu_limit_cores 4 # enough`);
     assert.equal(inFile(world, DEPLOYMENT, 'cpu_limit_cores'), '4', 'a comment after the number is fine');
     assert.equal(WorldShell.exec(world, `set ${DEPLOYMENT} cpu_limit_cores "8" # quoted`).ok, true);

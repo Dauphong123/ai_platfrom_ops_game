@@ -598,6 +598,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   assert.equal(dbg.playerAnim.isMoving, true);
 
   // Verify WorldView pause toggle + walking auto-closes NPC dialog + prevents page scroll
+  require(path.join(ROOT, 'js/keep-typing.js'));
   const WorldView = require(path.join(ROOT, 'js/views/world.js'));
   const stNow = State.get();
   stNow.world = WorldSim.createDefaultWorld();
@@ -6562,6 +6563,10 @@ runF35Checks({ check, WorldSim, WorldNpcs, WorldView: require(path.join(ROOT, 'j
 // F40: number settings accept only values inside their own limits
 const { runF40Checks } = await import('./f40-valid-numbers.mjs');
 runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
+
+// F43: set and echo change a file only when the setting name exists in it
+const { runF43Checks } = await import('./f43-setting-names.mjs');
+runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), BeginnerGuide });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
