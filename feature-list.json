@@ -5363,10 +5363,10 @@
       "id": "F46",
       "title": "Rebuild keeps edits",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-25",
       "description": "make rebuild-fresh does not silently discard unapplied edits in timeouts.yaml.",
-      "passes": false,
+      "passes": true,
       "notes": "From the F45 finding with the pattern rebuild-drops-edits. make rebuild-fresh writes the live file over the Working Tree (patchFileKey and applyConfigEdit in js/world-sim.js), so an unapplied edit in platform/gateway/timeouts.yaml is lost without a message. Reproduced 2026-12-25 on c82cfce by calling patchFileKey after an edit. Grilled 2026-12-26 (all recommendations accepted): Q1 the rebuild goes ahead and keeps the edits: the proof is marked in the Live Cluster and in the Working Tree, and the edits stay unapplied. Q2 one extra line names the files with unapplied edits; without any, the output stays as it was. Q3 timeouts.yaml stays staged or committed, so the next push sends the edit and the proof. Q4 only make rebuild-fresh changes; patchFileKey and the Era 0 steps stay as they are. Q5 the proof that Argo CD resets on a later push is a separate feature, F48. F46 follows F45 (PR 29). No new dependency, save change or ADR.",
       "steps": [
         "Step 1: make rebuild-fresh keeps unapplied edits in timeouts.yaml and marks the proof in both copies",
@@ -5440,14 +5440,51 @@
             ],
             "why_sufficient": "The check was seen failing first.",
             "result": "360 passed, 0 failed"
-          }
+          },
+          "commit": "82b7d54"
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (360)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "Both suites ran in full after the last code change; the browser suite in a temporary copy of the branch with Chromium.",
+            "result": "360 passed; 355 passed"
+          }
         }
-      ]
+      ],
+      "completed": "2026-12-26",
+      "commit": "82b7d54",
+      "files": [
+        "README.md",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/f46-rebuild-keeps-edits.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f46-rebuild-keeps-edits.mjs (5 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (360)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "Both suites ran in full after the last code change; the browser suite in a temporary copy of the branch with Chromium.",
+        "result": "360 passed; 355 passed",
+        "verifier": "PASS in round 1. Nine deliberate breaks of the code were each caught by a check. By hand it also checked sign-off with a pending edit, older saves, a second rebuild, git checkout and Argo CD. Note: edits in main.tf are kept but not named, because terraform applies them."
+      }
     },
     {
       "id": "F47",
@@ -5464,6 +5501,23 @@
       ],
       "dependsOn": [
         "F45"
+      ]
+    },
+    {
+      "id": "F48",
+      "title": "Argo CD keeps the rebuild proof",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-26",
+      "description": "A git push of another file after make rebuild-fresh does not silently reset the Fresh Rebuild Proof.",
+      "passes": false,
+      "notes": "From the F46 finding with the pattern argo-resets-proof. make rebuild-fresh marks fresh_account_rebuilt in the Live Cluster and the Working Tree, but not in origin/main. With Argo CD running, a later git push of another file syncs every file from origin/main and sets the live proof back to false (pushGitOps and syncFromOrigin in js/world-sim.js). Reproduced 2026-12-25. Not grilled yet: do it before planning.",
+      "steps": [
+        "The proof survives a later push, or the player is told to commit it, as agreed in the grilling",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F46"
       ]
     }
   ]
