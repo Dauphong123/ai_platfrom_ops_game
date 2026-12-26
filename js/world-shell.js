@@ -550,13 +550,13 @@
       var setParts = setBody.match(/^(\S+)\s+([A-Za-z0-9_.-]+)(?:\s*=\s*|\s+)(.+)$/);
       if (!setParts) {
         out.push('Usage: set <file> <KEY> <VALUE>  (e.g. set Makefile REBUILD_CMD make-down-up)');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var accFiles = getAccessibleFiles(world, d);
       var matchedSetFile = resolveRepoFile(setParts[1], accFiles);
       if (!matchedSetFile) {
         out.push('set: ' + setParts[1] + ': file not unlocked or not found (run ls).');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var sKey = setParts[2].trim();
       var sVal = setParts[3].trim().replace(/^["']|["']$/g, '');
@@ -577,18 +577,18 @@
       var echoMatch = cmd.match(/^echo\s+["']?([^"']+?)["']?\s*>>?\s*(\S+)$/i);
       if (!echoMatch) {
         out.push('Usage: echo "KEY=VALUE" >> <file>  (e.g. echo "RUN_USER=10001" >> apps/proxy/Dockerfile)');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var kvMatch = echoMatch[1].trim().match(/^([A-Za-z0-9_.-]+)\s*(?:=|:)\s*(.+)$/);
       if (!kvMatch) {
         out.push('echo: expected KEY=VALUE or key: value inside quotes.');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var echoFiles = getAccessibleFiles(world, d);
       var matchedEchoFile = resolveRepoFile(echoMatch[2], echoFiles);
       if (!matchedEchoFile) {
         out.push('echo: ' + echoMatch[2] + ': file not unlocked or not found (run ls).');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var eKey = kvMatch[1].trim();
       var eVal = kvMatch[2].trim().replace(/^["']|["']$/g, '');
@@ -1243,7 +1243,7 @@
     }
 
     out.push('Unknown command ' + cmd + '. Type help or click a quick CLI chip above.');
-    return { output: out, capturedEvidence: captured, stateChanged: false };
+    return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
   }
 
   AIPE.WorldShell = {
