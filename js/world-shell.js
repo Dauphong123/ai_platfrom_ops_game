@@ -643,7 +643,7 @@
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       out.push('cat: ' + target + ': No such file or runbook (run ls).');
-      return { output: out, capturedEvidence: captured, stateChanged: false };
+      return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
     }
 
     if (low === 'git status') {
@@ -697,6 +697,10 @@
       var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArg) : { ok: false, reason: 'Unavailable' };
       if (!stRes.ok) {
         out.push(stRes.reason);
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (!stRes.staged.length) {
+        out.push(stRes.note);
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       out.push('Staged ' + stRes.staged.length + ' file(s): ' + stRes.staged.join(', '));
@@ -1053,8 +1057,9 @@
       var ap = cmd.slice('kubectl apply -f '.length).trim();
       var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
       if (!apRes.ok) {
-        out.push(apRes.errCode === 'NotAManifest' ? apRes.reason : 'Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        var refusedLocally = apRes.errCode === 'NotAManifest' || apRes.errCode === 'PathNotFound';
+        out.push(refusedLocally ? apRes.reason : 'Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       if (!apRes.applied || !apRes.applied.length) {
         out.push(apRes.note || 'unchanged');

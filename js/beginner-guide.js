@@ -1619,7 +1619,7 @@
       var catTarget = raw.slice(4).trim();
       var matchCat = resolveStage0FileSpec(world, compId, catTarget);
       if (!matchCat) {
-        return formatStage0Result({ ok: false, infoOnly: true, output: 'cat: ' + catTarget + ': no such file in this Foundation (run ls).', reaction: '' });
+        return formatStage0Result({ ok: false, output: 'cat: ' + catTarget + ': no such file in this Foundation (run ls).', reaction: '' });
       }
       var curTxt = (world.s0Files && typeof world.s0Files[matchCat.key] === 'string')
         ? world.s0Files[matchCat.key]

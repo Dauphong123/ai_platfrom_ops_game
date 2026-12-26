@@ -5741,17 +5741,46 @@
       "id": "F49",
       "title": "Other failed commands stop the chain",
       "category": "simulation",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-26",
       "description": "Desk commands other than set and echo that fail count as failed, so commands chained after them do not run.",
       "passes": false,
-      "notes": "From the F47 finding with the pattern failed-command-continues. On the Desk, cat and git add with an unknown file, make down, make up and make rebuild-fresh with a Makefile error, terraform with a wrong subcommand and kubectl apply with an unknown file print an error but count as successful (js/world-shell.js). In Era 0, cat with an unknown file does not stop the chain either. Reproduced 2026-12-26. Decide for each command what counts as a failure. Not grilled yet: do it before planning.",
+      "notes": "From the F47 finding with the pattern failed-command-continues. On the Desk, cat and git add with an unknown file, make down, make up and make rebuild-fresh with a Makefile error, terraform with a wrong subcommand and kubectl apply with an unknown file print an error but count as successful (js/world-shell.js). In Era 0, cat with an unknown file does not stop the chain either. Reproduced 2026-12-26. Decide for each command what counts as a failure. Reproduced 2026-12-26 on dfe41c0. Grilled 2026-12-26 (all recommendations accepted): Q1 cat, git add and kubectl apply -f fail on a file that does not exist; an existing file or folder with nothing to stage or apply still succeeds. Q2 git add and kubectl apply say the file does not exist; other messages stay. Q3 terraform with a wrong or missing subcommand or a locked main.tf, make with a Makefile error and an aborted rebuild fail; evidence is still captured. Q4 curl with a cut-off stream (18) fails too; the 502 report succeeds. Q5 test, status and kubectl rollout status still succeed, because they report. Q6 in Era 0 only cat changes; hints stay hints. Q7 teammates quote the message of these commands. F49 follows F48. No new dependency, save change or ADR.",
       "steps": [
-        "The commands agreed in the grilling count as failed when they fail",
-        "Finish: README if the behavior is described there, full suites, independent review"
+        "Step 1: cat, git add and kubectl apply -f fail on a file that does not exist, cat in Era 0 too",
+        "Step 2: terraform, make and curl failures stop the chain and still capture evidence",
+        "Step 3: teammates quote the message of the command that failed",
+        "Finish: README, full suites, independent review"
       ],
       "dependsOn": [
         "F47"
+      ],
+      "branch": "feature/F49-failed-commands-stop",
+      "contract": [
+        {
+          "criterion": "A1 cat, git add and kubectl apply -f with an unknown file fail, say so, change nothing and stop the chain",
+          "check": "tests/f49-failed-commands-stop.mjs: an unknown file"
+        },
+        {
+          "criterion": "A2 an existing file or folder with nothing to stage or apply still succeeds",
+          "check": "tests/f49-failed-commands-stop.mjs: an existing file"
+        },
+        {
+          "criterion": "A3 in Era 0 cat with an unknown file stops the chain in every Foundation; hints do not",
+          "check": "tests/f49-failed-commands-stop.mjs: in Era 0"
+        },
+        {
+          "criterion": "A4 terraform, make and curl failures stop the chain and keep their messages and evidence",
+          "check": "tests/f49-failed-commands-stop.mjs: a failed tool"
+        },
+        {
+          "criterion": "A5 reports and working tools still let the chain run",
+          "check": "tests/f49-failed-commands-stop.mjs: reports"
+        },
+        {
+          "criterion": "A6 a teammate quotes the message of the command that failed, whatever words were typed",
+          "check": "tests/f49-failed-commands-stop.mjs: a teammate"
+        }
       ]
     }
   ]
