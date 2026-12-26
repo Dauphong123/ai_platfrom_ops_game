@@ -5741,11 +5741,11 @@
       "id": "F49",
       "title": "Other failed commands stop the chain",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-26",
       "description": "Desk commands other than set and echo that fail count as failed, so commands chained after them do not run.",
-      "passes": false,
-      "notes": "From the F47 finding with the pattern failed-command-continues. On the Desk, cat and git add with an unknown file, make down, make up and make rebuild-fresh with a Makefile error, terraform with a wrong subcommand and kubectl apply with an unknown file print an error but count as successful (js/world-shell.js). In Era 0, cat with an unknown file does not stop the chain either. Reproduced 2026-12-26. Decide for each command what counts as a failure. Reproduced 2026-12-26 on dfe41c0. Grilled 2026-12-26 (all recommendations accepted): Q1 cat, git add and kubectl apply -f fail on a file that does not exist; an existing file or folder with nothing to stage or apply still succeeds. Q2 git add and kubectl apply say the file does not exist; other messages stay. Q3 terraform with a wrong or missing subcommand or a locked main.tf, make with a Makefile error and an aborted rebuild fail; evidence is still captured. Q4 curl with a cut-off stream (18) fails too; the 502 report succeeds. Q5 test, status and kubectl rollout status still succeed, because they report. Q6 in Era 0 only cat changes; hints stay hints. Q7 teammates quote the message of these commands. F49 follows F48. No new dependency, save change or ADR.",
+      "passes": true,
+      "notes": "From the F47 finding with the pattern failed-command-continues. On the Desk, cat and git add with an unknown file, make down, make up and make rebuild-fresh with a Makefile error, terraform with a wrong subcommand and kubectl apply with an unknown file print an error but count as successful (js/world-shell.js). In Era 0, cat with an unknown file does not stop the chain either. Reproduced 2026-12-26. Decide for each command what counts as a failure. Reproduced 2026-12-26 on dfe41c0. Grilled 2026-12-26 (all recommendations accepted): Q1 cat, git add and kubectl apply -f fail on a file that does not exist; an existing file or folder with nothing to stage or apply still succeeds. Q2 git add and kubectl apply say the file does not exist; other messages stay. Q3 terraform with a wrong or missing subcommand or a locked main.tf, make with a Makefile error and an aborted rebuild fail; evidence is still captured. Q4 curl with a cut-off stream (18) fails too; the 502 report succeeds. Q5 test, status and kubectl rollout status still succeed, because they report. Q6 in Era 0 only cat changes; hints stay hints. Q7 teammates quote the message of these commands. F49 follows F48. No new dependency, save change or ADR. After the first review git add also takes quotes, flags and several files, and cat takes quotes and ./, because existing files were reported as missing.",
       "steps": [
         "Step 1: cat, git add and kubectl apply -f fail on a file that does not exist, cat in Era 0 too",
         "Step 2: terraform, make and curl failures stop the chain and still capture evidence",
@@ -5781,7 +5781,135 @@
           "criterion": "A6 a teammate quotes the message of the command that failed, whatever words were typed",
           "check": "tests/f49-failed-commands-stop.mjs: a teammate"
         }
-      ]
+      ],
+      "findings": [
+        {
+          "where": "js/world-npcs.js (diagnoseLastTerminalError)",
+          "what": "git checkout -- pending on the Desk and set pending A b in Era 0 still get an unrelated explanation, because the error repeats what was typed. Same cause as the two F47 findings.",
+          "pattern": "typed-words-misread"
+        },
+        {
+          "where": "js/world-npcs.js (diagnoseLastTerminalError)",
+          "what": "The explanations for 503 and Insufficient nvidia.com/gpu suggest applying manifests that exist only in Era 0, which fails on the Desk.",
+          "pattern": "desk-suggests-era0-file"
+        },
+        {
+          "where": "js/world-shell.js, js/world-sim.js",
+          "what": "kubectl apply -f with extra flags such as -n, git add with -v, -f, -p or patterns such as *.yaml, and cat with several files report a missing file. git add and git add -- without a path stage everything.",
+          "pattern": "unsupported-arguments"
+        },
+        {
+          "where": "js/world-shell.js, data/curriculum.js",
+          "what": "The curriculum teaches terraform plan -out=tfplan, but the Desk only prints the usage line.",
+          "pattern": "unsupported-arguments"
+        },
+        {
+          "where": "js/beginner-guide.js",
+          "what": "In Era 0, git add nope reports that the Makefile was staged.",
+          "pattern": "failed-command-continues"
+        }
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Unknown files",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f49-failed-commands-stop.mjs: step 1 (5 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (377)"
+            ],
+            "why_sufficient": "The new behavior was seen failing first; the check for existing files guards behavior that already worked.",
+            "result": "377 passed, 0 failed"
+          },
+          "commit": "842bb9a"
+        },
+        {
+          "n": 2,
+          "title": "terraform, make and curl",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f49-failed-commands-stop.mjs: step 2 (4 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (380)"
+            ],
+            "why_sufficient": "The failures were seen failing first; the evidence and report checks guard behavior that already worked.",
+            "result": "380 passed, 0 failed"
+          },
+          "commit": "d21eefd"
+        },
+        {
+          "n": 3,
+          "title": "Teammates",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f49-failed-commands-stop.mjs: step 3 (3 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (383)"
+            ],
+            "why_sufficient": "All three checks were seen failing first.",
+            "result": "383 passed, 0 failed"
+          },
+          "commit": "9088d2a"
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (385)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code; the browser suite in a temporary copy of the branch with Chromium.",
+            "result": "385 passed; 355 passed"
+          },
+          "commit": "33186fa"
+        }
+      ],
+      "completed": "2026-12-26",
+      "commit": "33186fa",
+      "files": [
+        "README.md",
+        "js/beginner-guide.js",
+        "js/terraform-sim.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/f49-failed-commands-stop.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f49-failed-commands-stop.mjs (12 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (385)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code; the browser suite in a temporary copy of the branch with Chromium.",
+        "result": "385 passed; 355 passed",
+        "verifier": "Round 1 failed: teammates misread typed words in make and terraform errors, a missing Dockerfile path was not reported as missing, and existing files were reported as missing. Round 2 failed: git add with a flag and a path staged every changed file, and an empty quoted path meant everything. All fixed test-first. PASS in round 3."
+      }
     }
   ]
 }
