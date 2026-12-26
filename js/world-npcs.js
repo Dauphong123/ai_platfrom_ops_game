@@ -750,6 +750,10 @@
     return hasAnyPhrase(qLower, ['unapplied', 'working tree', 'did not apply', "didn't apply", 'not applying', 'what did i change', 'how do i deploy', 'deploy my', 'push my']);
   }
 
+  function describeFailure(lastTerminal) {
+    return 'Your last command (`' + lastTerminal.cmd + '`) reported: ' + lastTerminal.output.split('\n')[0];
+  }
+
   function diagnoseLastTerminalError(world, wantCmd) {
     var lt = world && world.lastTerminal;
     if (!lt || !lt.output) return null;
@@ -757,7 +761,11 @@
     var msg = '';
     var cmd = '';
     var file = '';
-    if (outLow.indexOf('nothing added to commit') !== -1) {
+    // These messages repeat what the player typed, so words in them say nothing about the cause.
+    var repeatsInput = /^(unknown command|usage:|set:|echo:)/.test(outLow);
+    if (repeatsInput && !lt.ok) {
+      msg = describeFailure(lt);
+    } else if (outLow.indexOf('nothing added to commit') !== -1) {
       msg = 'Your last command `' + lt.cmd + '` failed because Git only commits files that were staged into the index first.';
       cmd = 'git add . && git commit -m "init base"';
       file = 'Makefile';
@@ -788,7 +796,7 @@
       msg = '`503 Service Unavailable` means `kestrel-gw` has no `HTTPRoute` pointing at `svc/llm-proxy` yet.';
       cmd = 'kubectl apply -f platform/k8s/gateway.yaml';
     } else if (!lt.ok) {
-      msg = 'Your last command (`' + lt.cmd + '`) reported: ' + lt.output.split('\n')[0];
+      msg = describeFailure(lt);
     } else {
       return null;
     }

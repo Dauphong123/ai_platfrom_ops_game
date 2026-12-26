@@ -74,10 +74,29 @@ export function runF47Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
     }
   });
 
-  check('F47 step 2: a teammate explains the failed command', () => {
+  const askWhy = (command) => {
     const world = worldWithUnappliedEdit();
-    run(world, 'set nope.yaml a 1');
-    const reply = WorldNpcs.buildInteractiveReply(world, 'maya', 'why did that fail?');
-    assert.ok(reply.text.includes(`set: ${NOT_FOUND}`), reply.text);
+    run(world, command);
+    return WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+  };
+
+  check('F47 step 2: a teammate quotes the message of a failed command, whatever words were typed', () => {
+    const failures = [
+      ['set nope.yaml a 1', `set: ${NOT_FOUND}`],
+      ['set nvidia-smi a 1', 'set: nvidia-smi: file not unlocked or not found (run ls).'],
+      ['echo "a=1" >> pending', 'echo: pending: file not unlocked or not found (run ls).'],
+      ['nvidia-smii', unknown('nvidia-smii')]
+    ];
+    for (const [command, message] of failures) {
+      const reply = askWhy(command);
+      assert.ok(reply.includes(`(\`${command}\`) reported: ${message}`), `${command}: ${reply}`);
+    }
+  });
+
+  check('F47 step 2: after a failed chain a teammate quotes the command that failed', () => {
+    for (const worked of ['ls', `set ${TIMEOUTS} ${KEY} 5`, 'help']) {
+      const reply = askWhy(`${worked} && sett x`);
+      assert.ok(reply.includes(`reported: ${unknown('sett x')}`), `${worked}: ${reply}`);
+    }
   });
 }

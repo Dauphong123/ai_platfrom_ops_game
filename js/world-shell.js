@@ -303,6 +303,7 @@
     var isS0 = ctx !== 'desk';
     var parts = splitShellChain(rawCmd);
     var finalRes;
+    var failedOutput = null;
 
     if (parts.length <= 1) {
       finalRes = runCommandUnit(d, world, ctx, isS0, rawCmd, hooks);
@@ -330,7 +331,10 @@
         if (r.allBuilt) anyAllBuilt = true;
         if (r.alertNpc) { lastAlert = r.alertNpc; lastDelta = r.trustDelta || 0; }
         if (r.ok) anyOk = true;
-        if (isS0 ? (!r.ok && !r.infoOnly) : !r.ok) break;
+        if (isS0 ? (!r.ok && !r.infoOnly) : !r.ok) {
+          failedOutput = r.output;
+          break;
+        }
       }
 
       if (!finalRes) {
@@ -355,7 +359,8 @@
 
     var trimmed = String(rawCmd || '').trim();
     if (world && trimmed) {
-      var summarySrc = finalRes.output.length ? finalRes.output : (finalRes.streamLines || []);
+      // Teammates explain the command that failed, not the ones that worked before it.
+      var summarySrc = failedOutput && failedOutput.length ? failedOutput : finalRes.output.length ? finalRes.output : (finalRes.streamLines || []);
       world.lastTerminal = {
         cmd: trimmed,
         output: summarySrc.join('\n').slice(0, 420),
