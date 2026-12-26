@@ -761,9 +761,9 @@
     var msg = '';
     var cmd = '';
     var file = '';
-    // These messages repeat what the player typed, so words in them say nothing about the cause.
-    var repeatsInput = /^(unknown command|usage:|set:|echo:)/.test(outLow);
-    if (repeatsInput && !lt.ok) {
+    // These messages repeat what the player typed or list open issues, so words in them say nothing about the cause.
+    var quoteAsIs = /^(unknown command|usage:|set:|echo:|cat:|fatal: pathspec|error: the path|make rebuild-fresh aborted)/.test(outLow);
+    if (quoteAsIs && !lt.ok) {
       msg = describeFailure(lt);
     } else if (outLow.indexOf('nothing added to commit') !== -1) {
       msg = 'Your last command `' + lt.cmd + '` failed because Git only commits files that were staged into the index first.';

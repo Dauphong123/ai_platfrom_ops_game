@@ -15,7 +15,7 @@ const noFileMessage = {
   'kubectl apply -f': (path) => `error: the path "${path}" does not exist (run ls).`
 };
 
-export function runF49Checks({ check, WorldSim, WorldShell }) {
+export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
   const run = (world, command) => WorldShell.run(world, 'desk', command);
   const text = (result) => [...result.output].join('\n');
 
@@ -134,5 +134,45 @@ export function runF49Checks({ check, WorldSim, WorldShell }) {
     };
     assert.match(text(run(streaming(), 'curl -w')), /9\/1000 HTTP 502/);
     ['curl -w', 'curl --direct'].forEach((command) => assertContinues(streaming, command));
+  });
+
+  check('F49 step 3: a teammate quotes the message of a failed command, whatever words were typed', () => {
+    const askWhy = (world) => WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+    // Words that have an explanation of their own when they come from a tool's output.
+    const misleadingWords = ['nvidia-smi', 'pending', '503', 'notready'];
+    const failures = misleadingWords.flatMap((word) => Object.entries(noFileMessage).map(([command, message]) => [deskWorld, `${command} ${word}`, message(word)]));
+    failures.push(
+      [deskWorld, 'terraform aply', TERRAFORM_USAGE],
+      [() => deskWorld({ era: 1 }), 'terraform plan', TERRAFORM_LOCKED],
+      [deskWorld, 'make up', MAKEFILE_ERROR],
+      [deskWorld, 'curl -N', STREAM_CUT]
+    );
+    for (const [makeWorld, command, message] of failures) {
+      for (const typed of [command, `ls && ${command} && ${NEXT}`]) {
+        const world = makeWorld();
+        run(world, typed);
+        const reply = askWhy(world);
+        assert.ok(reply.includes(`(\`${typed}\`) reported: ${message}`), `${typed}: ${reply}`);
+      }
+    }
+  });
+
+  check('F49 step 3: a teammate quotes an aborted rebuild, whatever the open issues are called', () => {
+    const world = deskWorld({ before: SCRIPTED_REBUILD });
+    run(world, 'make rebuild-fresh');
+    const [firstLine, ...issueLines] = world.lastTerminal.output.split('\n');
+    assert.ok(issueLines.length > 0, 'the output lists open issues');
+    world.lastTerminal.output = [firstLine, '  [platform/gpu/fleet.yaml] Pods stay Pending'].join('\n');
+    const reply = WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+    assert.ok(reply.includes(`reported: ${firstLine}`), reply);
+  });
+
+  check('F49 step 3: in Era 0 a teammate quotes a cat with an unknown file', () => {
+    for (const word of ['nope', 'nvidia-smi', 'pending']) {
+      const world = WorldSim.createDefaultWorld();
+      WorldShell.run(world, 's0-git', `cat ${word}`);
+      const reply = WorldNpcs.buildInteractiveReply(world, 'maya', 'why did that fail?').text;
+      assert.ok(reply.includes(`reported: cat: ${word}: no such file in this Foundation (run ls).`), `${word}: ${reply}`);
+    }
   });
 }
