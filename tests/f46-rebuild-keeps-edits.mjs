@@ -8,7 +8,7 @@ const EDITED = 'regression_test_10s';
 const GOVERNANCE = 'platform/ops/governance.yaml';
 const REBUILT = [
   'Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.',
-  `Marked ${PROOF}: true in ${TIMEOUTS}.`
+  `Marked ${PROOF}: true in ${TIMEOUTS} and pushed it to origin/main.`
 ];
 
 export function runF46Checks({ check, WorldSim, WorldShell }) {

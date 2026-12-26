@@ -6580,6 +6580,10 @@ runF46Checks({ check, WorldSim, WorldShell });
 const { runF47Checks } = await import('./f47-failed-set-stops.mjs');
 runF47Checks({ check, WorldSim, WorldShell, WorldNpcs });
 
+// F48: the Fresh Rebuild Proof is recorded in Origin, so Argo CD keeps it
+const { runF48Checks } = await import('./f48-argo-keeps-proof.mjs');
+runF48Checks({ check, WorldSim, WorldShell });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`

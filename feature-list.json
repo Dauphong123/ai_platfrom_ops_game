@@ -5627,17 +5627,70 @@
       "id": "F48",
       "title": "Argo CD keeps the rebuild proof",
       "category": "simulation",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-26",
       "description": "A git push of another file after make rebuild-fresh does not silently reset the Fresh Rebuild Proof.",
       "passes": false,
-      "notes": "From the F46 finding with the pattern argo-resets-proof. make rebuild-fresh marks fresh_account_rebuilt in the Live Cluster and the Working Tree, but not in origin/main. With Argo CD running, a later git push of another file syncs every file from origin/main and sets the live proof back to false (pushGitOps and syncFromOrigin in js/world-sim.js). Reproduced 2026-12-25. Not grilled yet: do it before planning.",
+      "notes": "From the F46 finding with the pattern argo-resets-proof. make rebuild-fresh marks fresh_account_rebuilt in the Live Cluster and the Working Tree, but not in origin/main. With Argo CD running, a later git push of another file syncs every file from origin/main and sets the live proof back to false (pushGitOps and syncFromOrigin in js/world-sim.js). Reproduced 2026-12-25. Reproduced 2026-12-26 on 85a0bf5, also when Argo CD is turned on after the rebuild. Grilled 2026-12-26 (all recommendations accepted): Q1 the rebuild records the proof in Origin itself, because the player cannot edit the setting by hand. Q2 also when Argo CD is not running. Q3 only the proof goes to Origin; unapplied, staged and committed edits stay as they are. Q4 the Marked line says it was pushed to origin/main. Q5 existing saves are not repaired: another rebuild, or committing and pushing the file, fixes them. Q6 Argo CD keeps reverting every other change that is not in Origin. F48 follows F47. No new dependency, save change or ADR.",
       "steps": [
-        "The proof survives a later push, or the player is told to commit it, as agreed in the grilling",
-        "Finish: README if the behavior is described there, full suites, independent review"
+        "Step 1: make rebuild-fresh records the proof in Origin and says so",
+        "Finish: README, full suites, independent review"
       ],
       "dependsOn": [
         "F46"
+      ],
+      "branch": "feature/F48-argo-keeps-proof",
+      "contract": [
+        {
+          "criterion": "A1 the proof survives a later push of another file while Argo CD runs",
+          "check": "tests/f48-argo-keeps-proof.mjs: a later git push"
+        },
+        {
+          "criterion": "A2 the proof survives turning Argo CD on after the rebuild",
+          "check": "tests/f48-argo-keeps-proof.mjs: turning Argo CD on"
+        },
+        {
+          "criterion": "A3 self-heal reverts another edit in timeouts.yaml and keeps the proof",
+          "check": "tests/f48-argo-keeps-proof.mjs: self-heal"
+        },
+        {
+          "criterion": "A4 only the proof reaches Origin; unapplied, staged and committed edits stay as they were",
+          "check": "tests/f48-argo-keeps-proof.mjs: only the proof reaches Origin"
+        },
+        {
+          "criterion": "A5 a refused rebuild leaves Origin unchanged",
+          "check": "tests/f48-argo-keeps-proof.mjs: a refused rebuild"
+        },
+        {
+          "criterion": "A6 the output says the proof was pushed, and git status is clean after a rebuild with no other edits",
+          "check": "tests/f48-argo-keeps-proof.mjs: the rebuild says"
+        }
+      ],
+      "findings": [],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Record the proof in Origin",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f48-argo-keeps-proof.mjs: 7 checks",
+            "tests/f46-rebuild-keeps-edits.mjs (new message)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (373)"
+            ],
+            "why_sufficient": "Six checks were seen failing first. The refused rebuild already worked; its check failed when the rebuild was made to write the proof before refusing.",
+            "result": "373 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Finish",
+          "status": "todo"
+        }
       ]
     },
     {

@@ -839,7 +839,7 @@
         d.Sim.markFreshRebuild(world, hooks);
         stateChanged = true;
         out.push('Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.');
-        out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml.');
+        out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml and pushed it to origin/main.');
         var notLive = d.Sim.getUnappliedFiles(world);
         if (notLive.length) out.push('Working Tree edits are not live (' + notLive.join(', ') + ') and were not part of this rebuild.');
       } else {

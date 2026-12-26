@@ -2621,11 +2621,15 @@
     world.workingFiles[filePath] = working;
   }
 
-  // Marks the Fresh Rebuild Proof in the Live Cluster and in the Working Tree, and keeps edits that are not live yet.
+  // Marks the Fresh Rebuild Proof in the Live Cluster, the Working Tree and Origin, and keeps edits that are not live
+  // or not pushed yet. Without the proof in Origin, the next Argo CD sync would reset it.
   function markFreshRebuild(world, hooks) {
     ensureWorkingTree(world);
-    applyLiveOnly(world, TIMEOUTS_PATH, setKeyInFile(world.files[TIMEOUTS_PATH], 'fresh_account_rebuilt', 'true'), hooks);
-    world.workingFiles[TIMEOUTS_PATH] = setKeyInFile(world.workingFiles[TIMEOUTS_PATH], 'fresh_account_rebuilt', 'true');
+    var origin = world.deployState.originFiles;
+    var marked = function (text) { return setKeyInFile(text, 'fresh_account_rebuilt', 'true'); };
+    applyLiveOnly(world, TIMEOUTS_PATH, marked(world.files[TIMEOUTS_PATH]), hooks);
+    world.workingFiles[TIMEOUTS_PATH] = marked(world.workingFiles[TIMEOUTS_PATH]);
+    if (typeof origin[TIMEOUTS_PATH] === 'string') origin[TIMEOUTS_PATH] = marked(origin[TIMEOUTS_PATH]);
   }
 
   function isArgoActive(world) {
