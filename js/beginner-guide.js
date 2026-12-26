@@ -1617,7 +1617,7 @@
     }
     if (low.indexOf('cat ') === 0) {
       var catTarget = raw.slice(4).trim();
-      var matchCat = resolveStage0FileSpec(world, compId, catTarget);
+      var matchCat = resolveStage0FileSpec(world, compId, getWorldSim().normalizeRepoPath(catTarget));
       if (!matchCat) {
         return formatStage0Result({ ok: false, output: 'cat: ' + catTarget + ': no such file in this Foundation (run ls).', reaction: '' });
       }

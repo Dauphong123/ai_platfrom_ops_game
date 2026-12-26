@@ -620,7 +620,7 @@
     }
 
     if (low.indexOf('cat ') === 0) {
-      var target = cmd.slice(4).trim();
+      var target = d.Sim.normalizeRepoPath(cmd.slice(4));
       var resolvedCat = resolveRepoFile(target, getAccessibleFiles(world, d)) || target;
       var catBody = (world.workingFiles && world.workingFiles[resolvedCat]) || (world.files && world.files[resolvedCat]);
       if (typeof catBody === 'string') {

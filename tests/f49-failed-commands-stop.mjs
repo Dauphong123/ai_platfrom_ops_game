@@ -53,7 +53,7 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
   check('F49 step 1: cat, git add and kubectl apply with an unknown file fail and stop the chain', () => {
     const worlds = [cleanWorld, () => deskWorld({ before: [EDIT] }), () => deskWorld({ before: [DOCKERFILE_EDIT] })];
     // The last two are typos of a real file and a real folder.
-    const unknownPaths = ['nope.yaml', 'platform/gateway/nope.yaml', 'platform/gateway/timeouts', 'platform/gate/'];
+    const unknownPaths = ['nope.yaml', 'platform/gateway/nope.yaml', 'platform/gateway/timeouts', 'platform/gate/', 'nope/Dockerfile'];
     for (const makeWorld of worlds) {
       for (const [command, message] of Object.entries(noFileMessage)) {
         unknownPaths.forEach((path) => assertStops(makeWorld, `${command} ${path}`, message(path)));
@@ -67,7 +67,8 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
       paths.forEach((path) => assertContinues(cleanWorld, `${command} ${path}`));
     }
     ['git add', 'git add -A', 'git add --all', 'git add runbooks/capacity-math.md'].forEach((command) => assertContinues(cleanWorld, command));
-    [`cat ${TIMEOUTS}`, 'cat timeouts.yaml', 'cat runbooks/capacity-math.md'].forEach((command) => assertContinues(cleanWorld, command));
+    ['git add', 'kubectl apply -f'].forEach((command) => assertContinues(() => deskWorld({ before: [EDIT] }), `${command} Makefile`));
+    [`cat ${TIMEOUTS}`, 'cat timeouts.yaml', 'cat ./Makefile', 'cat "Makefile"', 'cat runbooks/capacity-math.md'].forEach((command) => assertContinues(cleanWorld, command));
   });
 
   check('F49 step 1: a changed file is still staged and applied by path, name or folder', () => {
@@ -81,6 +82,18 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
     }
   });
 
+  check('F49 step 1: git add takes quotes, flags and several files, and stages nothing if one does not exist', () => {
+    for (const args of [`"${TIMEOUTS}"`, `Makefile ${TIMEOUTS}`, `-- ${TIMEOUTS}`, '-A .', '--all', '-u', '*']) {
+      const world = deskWorld({ before: [EDIT] });
+      assert.equal(run(world, `git add ${args}`).ok, true, args);
+      assert.ok(world.deployState.gitStaged.includes(TIMEOUTS), args);
+    }
+    assertStops(() => deskWorld({ before: [EDIT] }), `git add ${TIMEOUTS} nope.yaml`, noFileMessage['git add']('nope.yaml'));
+    const applied = deskWorld({ before: [EDIT] });
+    run(applied, `kubectl apply -f "${TIMEOUTS}"`);
+    assert.equal(WorldSim.parseKeyValues(applied.files[TIMEOUTS]).gateway_idle_timeout_sec, '4');
+  });
+
   check('F49 step 1: in Era 0 cat with an unknown file stops the chain, and hints do not', () => {
     const runEra0 = (foundation, command) => WorldShell.run(WorldSim.createDefaultWorld(), foundation, `${command} && whoami`);
     const whoamiRan = /platform-engineer/;
@@ -90,7 +103,7 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
       assert.equal(text(missing), 'cat: nope: no such file in this Foundation (run ls).', foundation);
       assert.match(text(runEra0(foundation, 'test')), whoamiRan, `${foundation}: test`);
     }
-    assert.match(text(runEra0('s0-git', 'cat Makefile')), whoamiRan);
+    ['cat Makefile', 'cat ./Makefile', 'cat "Makefile"'].forEach((command) => assert.match(text(runEra0('s0-git', command)), whoamiRan, command));
     assert.match(text(runEra0('s0-git', 'nvidia-smi')), whoamiRan);
     assert.match(text(runEra0('s0-docker', 'docker init')), whoamiRan);
   });
@@ -111,6 +124,27 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
     ['curl -N', 'curl -w', 'curl --direct'].forEach((command) => assertStops(deskWorld, command, STREAM_CUT));
   });
 
+  check('F49 step 2: errors that already stopped the chain still do', () => {
+    const MAIN_TF = 'platform/terraform/main.tf';
+    const withTerraform = (...commands) => () => deskWorld({ before: ['terraform init', ...commands] });
+    const noInit = 'Error: Backend initialization required, please run "terraform init".';
+    ['terraform plan', 'terraform apply'].forEach((command) => assertStops(deskWorld, command, noInit));
+    assertStops(withTerraform(), 'terraform apply', 'Error: No saved plan for this configuration. Run terraform plan, review it, then terraform apply.');
+    assertStops(withTerraform('terraform plan', `set ${MAIN_TF} gpu_pool_max_size 7`), 'terraform apply',
+      `Error: The saved plan is stale: ${MAIN_TF} changed since terraform plan. Run terraform plan again.`);
+    assertStops(withTerraform(`set ${MAIN_TF} gpu_pool_instance_type nope`), 'terraform plan',
+      `Error: Invalid value "nope" for gpu_pool_instance_type in ${MAIN_TF}: expected one of g6.12xlarge, g5.12xlarge, p4d.24xlarge, p5.48xlarge.`);
+    for (const [before, command, message] of [
+      [[], `kubectl apply -f ${DOCKERFILE}`, /^error: unable to decode/],
+      [['set platform/k8s/deployment.yaml image ghcr.io/kestrel/proxy:nope'], 'kubectl apply -f platform/k8s/deployment.yaml', /^Error from server/]
+    ]) {
+      const result = run(deskWorld({ before }), `${command} && ${NEXT}`);
+      assert.equal(result.ok, false, command);
+      assert.match(text(result), message);
+      assert.doesNotMatch(text(result), NEXT_RAN, command);
+    }
+  });
+
   check('F49 step 2: a failed make or curl still captures its evidence, also in a chain', () => {
     for (const [command, id] of [['make down', 'ev-day0-lab'], ['make rebuild-fresh', 'ev-day0-lab'], ['curl -N', 'ev-sse-drop']]) {
       for (const typed of [command, `${command} && ${NEXT}`]) {
@@ -124,6 +158,9 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
 
   check('F49 step 2: reports and working tools still let the chain run', () => {
     ['test', 'status', 'kubectl get pods', 'nvidia-smi', 'terraform init', 'curl localhost:6333/collections/docs'].forEach((command) => assertContinues(deskWorld, command));
+    const withPlan = (...edits) => () => deskWorld({ before: ['terraform init', ...edits, 'terraform plan'] });
+    const poolEdit = 'set platform/terraform/main.tf gpu_pool_max_size 7';
+    for (const makeWorld of [withPlan(), withPlan(poolEdit)]) ['terraform plan', 'terraform apply'].forEach((command) => assertContinues(makeWorld, command));
     assertContinues(() => deskWorld({ before: [EDIT] }), 'kubectl rollout status deploy/llm-proxy');
     ['make down', 'make up'].forEach((command) => assertContinues(() => deskWorld({ before: SCRIPTED_REBUILD }), command));
     const keepalive = [`set ${DOCKERFILE} SSE_KEEPALIVE_SEC 15`, `docker build -t ghcr.io/kestrel/proxy:v2 .`, 'docker push ghcr.io/kestrel/proxy:v2'];
@@ -147,6 +184,12 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
       [deskWorld, 'make up', MAKEFILE_ERROR],
       [deskWorld, 'curl -N', STREAM_CUT]
     );
+    for (const word of misleadingWords) {
+      failures.push(
+        [() => deskWorld({ before: [`set Makefile REBUILD_CMD ${word}`, 'kubectl apply -f Makefile'] }), 'make up', `Makefile error: REBUILD_CMD is ${word} `],
+        [() => deskWorld({ before: ['terraform init', `set main.tf gpu_pool_instance_type ${word}`] }), 'terraform plan', `Error: Invalid value "${word}"`]
+      );
+    }
     for (const [makeWorld, command, message] of failures) {
       for (const typed of [command, `ls && ${command} && ${NEXT}`]) {
         const world = makeWorld();

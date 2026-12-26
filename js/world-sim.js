@@ -2512,9 +2512,9 @@
     });
   }
 
-  // "./" is the repo root, so "./Makefile" and "Makefile" name the same file.
+  // Quotes and a leading "./" do not change which file a path names.
   function normalizeRepoPath(path) {
-    return String(path || '').trim().replace(/^(\.\/)+/, '') || '.';
+    return String(path || '').trim().replace(/^(["'])(.*)\1$/, '$2').replace(/^(\.\/)+/, '') || '.';
   }
 
   // path is a full path, a file name or a folder.
@@ -2528,21 +2528,27 @@
     return Object.keys(world.files).concat(Object.keys(runbooks)).some(function (f) { return matchesRepoPath(f, path); });
   }
 
+  var STAGE_EVERYTHING = ['.', '*', '-A', '--all', '-u', 'all'];
+
+  // target: one or more paths, or one of STAGE_EVERYTHING.
   // staged is empty when the target exists but has no changes; note then says so.
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
     var changed = getGitChangedFiles(world);
-    var t = normalizeRepoPath(target);
-    var everything = ['.', '-A', '--all', 'all'].indexOf(t) !== -1;
-    if (!everything && !repoPathExists(world, t)) {
-      return { ok: false, reason: 'fatal: pathspec "' + t + '" did not match any files (run ls).' };
+    var paths = String(target || '.').trim().split(/\s+/).filter(function (p) { return p !== '--'; }).map(normalizeRepoPath);
+    var isEverything = function (p) { return STAGE_EVERYTHING.indexOf(p) !== -1; };
+    var missing = paths.find(function (p) { return !isEverything(p) && !repoPathExists(world, p); });
+    if (missing) {
+      return { ok: false, reason: 'fatal: pathspec "' + missing + '" did not match any files (run ls).' };
     }
     if (!changed.length) {
       return { ok: true, staged: [], note: 'Working tree clean — nothing modified to stage.' };
     }
-    var matched = everything ? changed : changed.filter(function (f) { return matchesRepoPath(f, t); });
+    var matched = changed.filter(function (f) {
+      return paths.some(function (p) { return isEverything(p) || matchesRepoPath(f, p); });
+    });
     if (!matched.length) {
-      return { ok: true, staged: [], note: 'No modified file matching "' + t + '" in working tree.' };
+      return { ok: true, staged: [], note: 'No modified file matching "' + paths.join(' ') + '" in working tree.' };
     }
     matched.forEach(function (f) {
       if (world.deployState.gitStaged.indexOf(f) === -1) world.deployState.gitStaged.push(f);
@@ -2699,16 +2705,16 @@
   function applyWorkingFiles(world, targetSpec, hooks) {
     ensureWorkingTree(world);
     var spec = normalizeRepoPath(targetSpec);
+    var everything = spec === '.' || spec === 'all';
+    if (!everything && !repoPathExists(world, spec)) {
+      return { ok: false, errCode: 'PathNotFound', reason: 'error: the path "' + spec + '" does not exist (run ls).' };
+    }
     if (/Dockerfile$/.test(spec)) {
       return {
         ok: false,
         errCode: 'NotAManifest',
         reason: 'error: unable to decode "' + spec + '": Object \'Kind\' is missing. A Dockerfile is not a Kubernetes manifest: docker build, docker push, then bump image: in platform/k8s/deployment.yaml.'
       };
-    }
-    var everything = spec === '.' || spec === 'all';
-    if (!everything && !repoPathExists(world, spec)) {
-      return { ok: false, errCode: 'PathNotFound', reason: 'error: the path "' + spec + '" does not exist (run ls).' };
     }
     var unapplied = getUnappliedFiles(world).filter(function (f) { return f !== DOCKERFILE_PATH; });
     var targets = everything ? unapplied : unapplied.filter(function (f) { return matchesRepoPath(f, spec); });
@@ -3631,6 +3637,7 @@
     isImageDirty: isImageDirty,
     whyRefused: whyRefused,
     editWorkingFileKey: editWorkingFileKey,
+    normalizeRepoPath: normalizeRepoPath,
     stageWorkingFiles: stageWorkingFiles,
     commitStagedFiles: commitStagedFiles,
     buildWorkingImage: buildWorkingImage,
