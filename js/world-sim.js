@@ -2514,7 +2514,10 @@
 
   // Quotes and a leading "./" do not change which file a path names.
   function normalizeRepoPath(path) {
-    return String(path || '').trim().replace(/^(["'])(.*)\1$/, '$2').replace(/^(\.\/)+/, '') || '.';
+    var typed = String(path || '.').trim();
+    var unquoted = typed.replace(/^(["'])(.*)\1$/, '$2');
+    if (!unquoted) return typed; // "" names no file, so it must not mean the whole repo
+    return unquoted.replace(/^(\.\/)+/, '') || '.';
   }
 
   // path is a full path, a file name or a folder.
@@ -2528,14 +2531,17 @@
     return Object.keys(world.files).concat(Object.keys(runbooks)).some(function (f) { return matchesRepoPath(f, path); });
   }
 
-  var STAGE_EVERYTHING = ['.', '*', '-A', '--all', '-u', 'all'];
+  var STAGE_FLAGS = ['--', '-A', '--all', '-u'];
+  var STAGE_EVERYTHING = ['.', '*', 'all'];
 
-  // target: one or more paths, or one of STAGE_EVERYTHING.
+  // target: one or more paths. Flags without a path stage everything; with a path they add nothing to it.
   // staged is empty when the target exists but has no changes; note then says so.
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
     var changed = getGitChangedFiles(world);
-    var paths = String(target || '.').trim().split(/\s+/).filter(function (p) { return p !== '--'; }).map(normalizeRepoPath);
+    var paths = String(target || '').trim().split(/\s+/).map(normalizeRepoPath)
+      .filter(function (p) { return STAGE_FLAGS.indexOf(p) === -1; });
+    if (!paths.length) paths = ['.'];
     var isEverything = function (p) { return STAGE_EVERYTHING.indexOf(p) !== -1; };
     var missing = paths.find(function (p) { return !isEverything(p) && !repoPathExists(world, p); });
     if (missing) {

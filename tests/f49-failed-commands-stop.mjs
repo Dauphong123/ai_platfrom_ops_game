@@ -89,6 +89,15 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
       assert.ok(world.deployState.gitStaged.includes(TIMEOUTS), args);
     }
     assertStops(() => deskWorld({ before: [EDIT] }), `git add ${TIMEOUTS} nope.yaml`, noFileMessage['git add']('nope.yaml'));
+    for (const args of ['-u Makefile', '-A Makefile', '--all ./Makefile', '-u -- Makefile']) {
+      const world = deskWorld({ before: [EDIT, 'set Makefile REBUILD_CMD make-down-up'] });
+      run(world, `git add ${args}`);
+      assert.deepEqual([...world.deployState.gitStaged], ['Makefile'], `${args}: only the named file`);
+    }
+    for (const command of ['git add', 'kubectl apply -f']) {
+      const message = noFileMessage[command]('""');
+      assertStops(() => deskWorld({ before: [EDIT] }), `${command} ""`, message);
+    }
     const applied = deskWorld({ before: [EDIT] });
     run(applied, `kubectl apply -f "${TIMEOUTS}"`);
     assert.equal(WorldSim.parseKeyValues(applied.files[TIMEOUTS]).gateway_idle_timeout_sec, '4');
