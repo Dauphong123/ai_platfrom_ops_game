@@ -746,7 +746,7 @@
       var tfSim = terraformSim();
       if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
         out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 2).');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
       if (tfRes.drift) {
@@ -757,7 +757,7 @@
           summary: tfRes.drift.key + ' was changed in the cloud console from ' + tfRes.drift.from + ' to ' + tfRes.drift.to + '; main.tf still says ' + tfRes.drift.from + '.'
         }, captured);
       }
-      return { output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
+      return { ok: tfRes.ok, output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
     }
 
     if (low.indexOf('docker build') === 0) {
@@ -831,14 +831,14 @@
           source: cmd,
           summary: 'Cluster lacked `REBUILD_CMD=make-down-up` and `50 EUR` billing circuit breaker.'
         }, captured);
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       if (low === 'make rebuild-fresh') {
         var blocking = (m.issues || []).filter(function (i) { return i.id !== 'e5-fresh'; });
         if (blocking.length > 0) {
           out.push('make rebuild-fresh ABORTED: ' + blocking.length + ' open repo issue(s) remain:');
           blocking.slice(0, 4).forEach(function (b) { out.push('  [' + b.file + '] ' + b.title); });
-          return { output: out, capturedEvidence: captured, stateChanged: false };
+          return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
         }
         d.Sim.markFreshRebuild(world, hooks);
         stateChanged = true;
@@ -1085,7 +1085,9 @@
           source: cmd,
           summary: 'SSE_KEEPALIVE_SEC=0 caused upstream reverse proxy idle timeout mid-stream.'
         }, captured);
-      } else if ((world.eraIdx || 0) >= 7 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if ((world.eraIdx || 0) >= 7 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
         out.push('curl -> gateway path: 991/1000 HTTP 200, 9/1000 HTTP 502 (0.9% ECONNRESET: connection reset by peer)');
       } else {
         out.push('curl timing (-w): namelookup=2ms connect=4ms pretransfer=7ms starttransfer(TTFT)=' + m.ttftMs + 'ms total=1420ms HTTP=200 (direct_bypass=' + isDirect + ')');

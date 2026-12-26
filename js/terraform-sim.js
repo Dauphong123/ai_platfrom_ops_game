@@ -130,18 +130,18 @@
 
   function doInit(tf) {
     tf.initialized = true;
-    return { output: ['Initializing the backend...', 'Initializing provider plugins...', '- Installing hashicorp/aws...', '',
+    return { ok: true, output: ['Initializing the backend...', 'Initializing provider plugins...', '- Installing hashicorp/aws...', '',
       'Terraform has been successfully initialized!'], stateChanged: true };
   }
 
   function doPlan(tf, kv) {
     if (!tf.initialized) {
-      return { output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
+      return { ok: false, output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
     }
     var errs = validationErrors(kv);
     if (errs.length) {
       tf.plan = null;
-      return { output: errs, stateChanged: true };
+      return { ok: false, output: errs, stateChanged: true };
     }
     var wanted = pickSettings(kv);
     var drift = takeDrift(tf);
@@ -149,30 +149,30 @@
     var changes = diff(tf.applied, wanted);
     if (!changes.length) {
       tf.plan = { fingerprint: fingerprint(wanted), add: 0, change: 0, destroy: 0 };
-      return { output: head.concat(['No changes. Your infrastructure matches the configuration.']), stateChanged: true, drift: drift };
+      return { ok: true, output: head.concat(['No changes. Your infrastructure matches the configuration.']), stateChanged: true, drift: drift };
     }
     var rendered = renderPlan(changes);
     tf.plan = { fingerprint: fingerprint(wanted), add: rendered.add, change: rendered.change, destroy: rendered.destroy };
     rendered.lines.push('', 'Saved the plan. Review it, then run terraform apply.');
-    return { output: head.concat(rendered.lines), stateChanged: true, drift: drift };
+    return { ok: true, output: head.concat(rendered.lines), stateChanged: true, drift: drift };
   }
 
   function doApply(tf, kv) {
     if (!tf.initialized) {
-      return { output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
+      return { ok: false, output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
     }
     if (!tf.plan) {
-      return { output: ['Error: No saved plan for this configuration. Run terraform plan, review it, then terraform apply.'], stateChanged: false };
+      return { ok: false, output: ['Error: No saved plan for this configuration. Run terraform plan, review it, then terraform apply.'], stateChanged: false };
     }
     var wanted = pickSettings(kv);
     if (tf.plan.fingerprint !== fingerprint(wanted) || validationErrors(kv).length) {
-      return { output: ['Error: The saved plan is stale: ' + TF_PATH + ' changed since terraform plan. Run terraform plan again.'], stateChanged: false };
+      return { ok: false, output: ['Error: The saved plan is stale: ' + TF_PATH + ' changed since terraform plan. Run terraform plan again.'], stateChanged: false };
     }
     var p = tf.plan;
     tf.applied = wanted;
     tf.plan = null;
     if (!tf.driftDone) tf.driftPending = true;
-    return { output: ['Acquiring state lock. This may take a few moments...',
+    return { ok: true, output: ['Acquiring state lock. This may take a few moments...',
       'Apply complete! Resources: ' + p.add + ' added, ' + p.change + ' changed, ' + p.destroy + ' destroyed.'], stateChanged: true };
   }
 
@@ -183,7 +183,7 @@
     if (sub === 'init') return doInit(tf);
     if (sub === 'plan') return doPlan(tf, parseConfig(world, parseKV));
     if (sub === 'apply') return doApply(tf, parseConfig(world, parseKV));
-    return { output: [USAGE], stateChanged: false };
+    return { ok: false, output: [USAGE], stateChanged: false };
   }
 
   AIPE.TerraformSim = { TF_PATH: TF_PATH, SCHEMA: SCHEMA, ensureState: ensureState, run: run };

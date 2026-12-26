@@ -94,4 +94,45 @@ export function runF49Checks({ check, WorldSim, WorldShell }) {
     assert.match(text(runEra0('s0-git', 'nvidia-smi')), whoamiRan);
     assert.match(text(runEra0('s0-docker', 'docker init')), whoamiRan);
   });
+
+  const SCRIPTED_REBUILD = ['set Makefile REBUILD_CMD make-down-up', 'kubectl apply -f Makefile'];
+  const TERRAFORM_USAGE = 'Usage: terraform init | terraform plan | terraform apply';
+  const TERRAFORM_LOCKED = 'terraform: platform/terraform/main.tf is not unlocked yet (the cloud config arrives in Era 2).';
+  const MAKEFILE_ERROR = 'Makefile error: REBUILD_CMD is manual — no scripted 3-node kind/k3d target found.';
+  const STREAM_CUT = 'HTTP/1.1 200 SSE start... [hung 60s on quiet thinking pause] -> curl: (18) transfer closed with outstanding read data';
+
+  check('F49 step 2: a failed tool (terraform, make or curl) stops the chain', () => {
+    ['terraform', 'terraform destroy', 'terraform aply'].forEach((command) => assertStops(deskWorld, command, TERRAFORM_USAGE));
+    ['terraform', 'terraform init', 'terraform plan'].forEach((command) => assertStops(() => deskWorld({ era: 1 }), command, TERRAFORM_LOCKED));
+    ['make down', 'make up', 'make rebuild-fresh'].forEach((command) => assertStops(deskWorld, command, MAKEFILE_ERROR));
+    const scripted = () => deskWorld({ before: SCRIPTED_REBUILD });
+    const openIssues = scripted().metrics.issues.filter((issue) => issue.id !== 'e5-fresh').length;
+    assertStops(scripted, 'make rebuild-fresh', `make rebuild-fresh ABORTED: ${openIssues} open repo issue(s) remain:`);
+    ['curl -N', 'curl -w', 'curl --direct'].forEach((command) => assertStops(deskWorld, command, STREAM_CUT));
+  });
+
+  check('F49 step 2: a failed make or curl still captures its evidence, also in a chain', () => {
+    for (const [command, id] of [['make down', 'ev-day0-lab'], ['make rebuild-fresh', 'ev-day0-lab'], ['curl -N', 'ev-sse-drop']]) {
+      for (const typed of [command, `${command} && ${NEXT}`]) {
+        const world = deskWorld();
+        const result = run(world, typed);
+        assert.deepEqual([...result.capturedEvidence].map((evidence) => evidence.id), [id], typed);
+        assert.ok(world.evidence.some((evidence) => evidence.id === id), typed);
+      }
+    }
+  });
+
+  check('F49 step 2: reports and working tools still let the chain run', () => {
+    ['test', 'status', 'kubectl get pods', 'nvidia-smi', 'terraform init', 'curl localhost:6333/collections/docs'].forEach((command) => assertContinues(deskWorld, command));
+    assertContinues(() => deskWorld({ before: [EDIT] }), 'kubectl rollout status deploy/llm-proxy');
+    ['make down', 'make up'].forEach((command) => assertContinues(() => deskWorld({ before: SCRIPTED_REBUILD }), command));
+    const keepalive = [`set ${DOCKERFILE} SSE_KEEPALIVE_SEC 15`, `docker build -t ghcr.io/kestrel/proxy:v2 .`, 'docker push ghcr.io/kestrel/proxy:v2'];
+    const streaming = () => {
+      const world = deskWorld({ before: keepalive });
+      run(world, `set platform/k8s/deployment.yaml image ${world.deployState.lastPushedRef} && kubectl apply -f platform/k8s/deployment.yaml`);
+      return world;
+    };
+    assert.match(text(run(streaming(), 'curl -w')), /9\/1000 HTTP 502/);
+    ['curl -w', 'curl --direct'].forEach((command) => assertContinues(streaming, command));
+  });
 }
