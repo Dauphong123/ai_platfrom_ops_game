@@ -5,6 +5,11 @@ const TIMEOUTS = 'platform/gateway/timeouts.yaml';
 const DEPLOYMENT = 'platform/k8s/deployment.yaml';
 const PROOF = 'fresh_account_rebuilt';
 const EDITED = 'regression_test_10s';
+const GOVERNANCE = 'platform/ops/governance.yaml';
+const REBUILT = [
+  'Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.',
+  `Marked ${PROOF}: true in ${TIMEOUTS}.`
+];
 
 export function runF46Checks({ check, WorldSim, WorldShell }) {
   const run = (world, command) => WorldShell.run(world, 'desk', command);
@@ -29,7 +34,7 @@ export function runF46Checks({ check, WorldSim, WorldShell }) {
   function rebuild(world) {
     passEveryOtherCheck(world);
     const result = run(world, 'make rebuild-fresh');
-    assert.ok([...result.output].includes(`Marked ${PROOF}: true in ${TIMEOUTS}.`), 'the rebuild ran');
+    assert.ok([...result.output].includes(REBUILT[1]), 'the rebuild ran');
     return result;
   }
 
@@ -78,5 +83,18 @@ export function runF46Checks({ check, WorldSim, WorldShell }) {
     const before = JSON.stringify([world.files, world.workingFiles]);
     assert.match([...run(world, 'make rebuild-fresh').output].join('\n'), /ABORTED: 1 open/);
     assert.equal(JSON.stringify([world.files, world.workingFiles]), before);
+  });
+
+  check('F46 step 2: make rebuild-fresh names the files whose edits are not live, and adds nothing when there are none', () => {
+    const world = worldReadyToRebuild();
+    assert.deepEqual([...rebuild(world).output], REBUILT);
+    run(world, `set ${GOVERNANCE} audit_retention_months 7`);
+    assert.deepEqual([...rebuild(world).output], [...REBUILT, `Working Tree edits are not live (${GOVERNANCE}) and were not part of this rebuild.`]);
+    run(world, `set ${TIMEOUTS} ${EDITED} true`);
+    const named = WorldSim.getUnappliedFiles(world);
+    assert.deepEqual([...named].sort(), [TIMEOUTS, GOVERNANCE].sort());
+    assert.deepEqual([...rebuild(world).output], [...REBUILT, `Working Tree edits are not live (${named.join(', ')}) and were not part of this rebuild.`]);
+    run(world, 'kubectl apply -f .');
+    assert.deepEqual([...rebuild(world).output], REBUILT);
   });
 }

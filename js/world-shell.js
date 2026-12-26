@@ -835,6 +835,8 @@
         stateChanged = true;
         out.push('Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.');
         out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml.');
+        var notLive = d.Sim.getUnappliedFiles(world);
+        if (notLive.length) out.push('Working Tree edits are not live (' + notLive.join(', ') + ') and were not part of this rebuild.');
       } else {
         out.push('Recreated 3-node local kind cluster from platform/local/kind.yaml cleanly in 2m 38s.');
         recordEv(world, d, {

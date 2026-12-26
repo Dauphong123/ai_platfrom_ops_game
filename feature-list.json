@@ -5422,17 +5422,30 @@
             ],
             "why_sufficient": "Three checks were seen failing first. The fourth guards the refusal, which already worked, and failed when the refusal was made to write the proof.",
             "result": "359 passed, 0 failed"
-          }
+          },
+          "commit": "2ad1b8b"
         },
         {
           "n": 2,
           "title": "Name the edits that are not live",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f46-rebuild-keeps-edits.mjs: step 2 (1 check)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (360)"
+            ],
+            "why_sufficient": "The check was seen failing first.",
+            "result": "360 passed, 0 failed"
+          }
         },
         {
           "n": 3,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ]
     },
