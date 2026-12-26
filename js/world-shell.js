@@ -831,7 +831,7 @@
           blocking.slice(0, 4).forEach(function (b) { out.push('  [' + b.file + '] ' + b.title); });
           return { output: out, capturedEvidence: captured, stateChanged: false };
         }
-        d.Sim.patchFileKey(world, 'platform/gateway/timeouts.yaml', 'fresh_account_rebuilt', 'true', hooks);
+        d.Sim.markFreshRebuild(world, hooks);
         stateChanged = true;
         out.push('Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.');
         out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml.');

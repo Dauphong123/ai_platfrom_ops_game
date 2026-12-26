@@ -240,6 +240,7 @@
   var PINNED_BASE_IMAGE = 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3';
   var DOCKERFILE_PATH = 'apps/proxy/Dockerfile';
   var DEPLOYMENT_PATH = 'platform/k8s/deployment.yaml';
+  var TIMEOUTS_PATH = 'platform/gateway/timeouts.yaml';
   var PROXY_IMAGE_REPO = 'ghcr.io/kestrel/proxy';
   var DEFAULT_BUILD_REF = PROXY_IMAGE_REPO + ':v2';
   // Teammate visits: 60 s apart, and each problem is raised after 95 s open and at most every 95 s.
@@ -2620,6 +2621,13 @@
     world.workingFiles[filePath] = working;
   }
 
+  // Marks the Fresh Rebuild Proof in the Live Cluster and in the Working Tree, and keeps edits that are not live yet.
+  function markFreshRebuild(world, hooks) {
+    ensureWorkingTree(world);
+    applyLiveOnly(world, TIMEOUTS_PATH, setKeyInFile(world.files[TIMEOUTS_PATH], 'fresh_account_rebuilt', 'true'), hooks);
+    world.workingFiles[TIMEOUTS_PATH] = setKeyInFile(world.workingFiles[TIMEOUTS_PATH], 'fresh_account_rebuilt', 'true');
+  }
+
   function isArgoActive(world) {
     ensureWorkingTree(world);
     var live = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').gitops_sync;
@@ -3605,6 +3613,7 @@
     isArgoActive: isArgoActive,
     applyWorkingFiles: applyWorkingFiles,
     pushGitOps: pushGitOps,
+    markFreshRebuild: markFreshRebuild,
     revertWorkingFile: revertWorkingFile,
     updateTopology: updateTopology,
     recoverLockdown: recoverLockdown,

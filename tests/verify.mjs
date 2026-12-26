@@ -6572,6 +6572,10 @@ runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(
 const { runF45Checks } = await import('./f45-read-only-settings.mjs');
 runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
 
+// F46: make rebuild-fresh keeps the edits that are not live yet
+const { runF46Checks } = await import('./f46-rebuild-keeps-edits.mjs');
+runF46Checks({ check, WorldSim, WorldShell });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
