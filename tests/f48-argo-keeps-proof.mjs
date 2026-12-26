@@ -81,15 +81,17 @@ export function runF48Checks({ check, WorldSim, WorldShell }) {
     assertProofEverywhere(world);
   });
 
-  check('F48: only the proof reaches Origin; unapplied, staged and committed edits stay as they were', () => {
-    for (const state of ['unapplied', 'staged', 'committed']) {
+  check('F48: only the proof reaches Origin; unapplied, applied, staged and committed edits stay as they were', () => {
+    for (const state of ['unapplied', 'applied', 'staged', 'committed']) {
       const world = worldReadyToRebuild();
       const before = originFile(world);
       run(world, `set ${TIMEOUTS} ${EDITED} true`);
-      if (state !== 'unapplied') run(world, `git add ${TIMEOUTS}`);
+      if (state === 'applied') run(world, `kubectl apply -f ${TIMEOUTS}`);
+      if (state === 'staged' || state === 'committed') run(world, `git add ${TIMEOUTS}`);
       if (state === 'committed') run(world, 'git commit -m "add the test"');
       const { gitStaged, gitCommitted } = JSON.parse(JSON.stringify(world.deployState));
       rebuild(world);
+      assert.equal(values(world.files[TIMEOUTS])[EDITED] === 'true', state === 'applied', state);
       assert.equal(originFile(world), before.replace(`${PROOF}: false`, `${PROOF}: true`), state);
       assert.deepEqual([...world.deployState.gitStaged], gitStaged, state);
       assert.deepEqual([...world.deployState.gitCommitted], gitCommitted, state);

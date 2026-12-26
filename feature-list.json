@@ -5627,10 +5627,10 @@
       "id": "F48",
       "title": "Argo CD keeps the rebuild proof",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-26",
       "description": "A git push of another file after make rebuild-fresh does not silently reset the Fresh Rebuild Proof.",
-      "passes": false,
+      "passes": true,
       "notes": "From the F46 finding with the pattern argo-resets-proof. make rebuild-fresh marks fresh_account_rebuilt in the Live Cluster and the Working Tree, but not in origin/main. With Argo CD running, a later git push of another file syncs every file from origin/main and sets the live proof back to false (pushGitOps and syncFromOrigin in js/world-sim.js). Reproduced 2026-12-25. Reproduced 2026-12-26 on 85a0bf5, also when Argo CD is turned on after the rebuild. Grilled 2026-12-26 (all recommendations accepted): Q1 the rebuild records the proof in Origin itself, because the player cannot edit the setting by hand. Q2 also when Argo CD is not running. Q3 only the proof goes to Origin; unapplied, staged and committed edits stay as they are. Q4 the Marked line says it was pushed to origin/main. Q5 existing saves are not repaired: another rebuild, or committing and pushing the file, fixes them. Q6 Argo CD keeps reverting every other change that is not in Origin. F48 follows F47. No new dependency, save change or ADR.",
       "steps": [
         "Step 1: make rebuild-fresh records the proof in Origin and says so",
@@ -5654,7 +5654,7 @@
           "check": "tests/f48-argo-keeps-proof.mjs: self-heal"
         },
         {
-          "criterion": "A4 only the proof reaches Origin; unapplied, staged and committed edits stay as they were",
+          "criterion": "A4 only the proof reaches Origin; unapplied, applied, staged and committed edits stay as they were",
           "check": "tests/f48-argo-keeps-proof.mjs: only the proof reaches Origin"
         },
         {
@@ -5666,7 +5666,13 @@
           "check": "tests/f48-argo-keeps-proof.mjs: the rebuild says"
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/world-sim.js (revertWorkingFile)",
+          "what": "git checkout -- on a file without local edits writes the starter version straight to the Live Cluster, and self-heal does not revert it while Argo CD runs. Seen by the F48 reviewer 2026-12-26.",
+          "pattern": "checkout-changes-live"
+        }
+      ],
       "stepStatus": [
         {
           "n": 1,
@@ -5684,14 +5690,52 @@
             ],
             "why_sufficient": "Six checks were seen failing first. The refused rebuild already worked; its check failed when the rebuild was made to write the proof before refusing.",
             "result": "373 passed, 0 failed"
-          }
+          },
+          "commit": "7f349ba"
         },
         {
           "n": 2,
           "title": "Finish",
-          "status": "todo"
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (373)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "verify.mjs ran after the last change. The browser suite ran in a temporary copy of the branch with Chromium; only a test in verify.mjs changed after it.",
+            "result": "373 passed; 355 passed"
+          }
         }
-      ]
+      ],
+      "completed": "2026-12-26",
+      "commit": "7f349ba",
+      "files": [
+        "README.md",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/f46-rebuild-keeps-edits.mjs",
+        "tests/f48-argo-keeps-proof.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f48-argo-keeps-proof.mjs (7 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (373)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "verify.mjs ran after the last change. The browser suite ran in a temporary copy of the branch with Chromium; only a test in verify.mjs changed after it.",
+        "result": "373 passed; 355 passed",
+        "verifier": "PASS in round 1. Of 17 deliberate breaks, 15 were caught; the other two copied the live file to Origin. An applied edit was then added to the A4 check, which catches the timeouts.yaml copy. By hand it also checked a second rebuild, save and load, a failed Argo CD sync, checkpoints and git checkout."
+      }
     },
     {
       "id": "F49",
