@@ -5490,18 +5490,138 @@
       "id": "F47",
       "title": "Failed set stops the chain",
       "category": "simulation",
-      "status": "open",
+      "status": "done",
       "created": "2026-12-25",
       "description": "A set or echo command that changes nothing because it is mistyped counts as failed.",
-      "passes": false,
-      "notes": "From the F45 finding with the pattern malformed-set-continues. A set or echo that is malformed or names an unknown file prints a usage or not-found line and changes nothing, but counts as successful, so commands chained after it with && still run (js/world-shell.js). Seen by the F45 reviewer 2026-12-25; reproduce it first, and check Era 0 too. Not grilled yet: do it before planning.",
+      "passes": true,
+      "notes": "From the F45 finding with the pattern malformed-set-continues. A set or echo that is malformed or names an unknown file prints a usage or not-found line and changes nothing, but counts as successful, so commands chained after it with && still run (js/world-shell.js). Seen by the F45 reviewer 2026-12-25; reproduce it first, and check Era 0 too. Not grilled yet: do it before planning. Reproduced 2026-12-26 on e0b826e; Era 0 already stopped the chain. Grilled 2026-12-26 (all recommendations accepted): Q1 an unknown Desk command counts as failed too, including set, config set or echo on its own. Q2 echo without a file counts as failed, although a real shell prints the text. Q3 the messages stay as they are, with no extra line about the rest of the chain. Q4 the other commands that fail but count as successful are a separate feature, F49. F47 follows F46. No new dependency, save change or ADR. Added after the first review: teammates quote the command that failed.",
       "steps": [
-        "A mistyped set or echo and one with an unknown file count as failed, as agreed in the grilling",
-        "Finish: README if the behavior is described there, full suites, independent review"
+        "Step 1: a mistyped set or echo, one with an unknown file, and an unknown command count as failed and stop the chain",
+        "Step 2: Era 0 keeps stopping the chain, and teammates explain the command that failed",
+        "Finish: README, full suites, independent review, F49 in the backlog"
       ],
       "dependsOn": [
         "F45"
-      ]
+      ],
+      "branch": "feature/F47-failed-set-stops",
+      "contract": [
+        {
+          "criterion": "A1 a mistyped set, config set or echo, one with an unknown file, and echo without a file fail, change no file and stop the chain, with the same message as before",
+          "check": "tests/f47-failed-set-stops.mjs: a mistyped set or echo"
+        },
+        {
+          "criterion": "A2 an unknown Desk command does the same",
+          "check": "tests/f47-failed-set-stops.mjs: an unknown command"
+        },
+        {
+          "criterion": "A3 commands chained after a valid edit still run",
+          "check": "tests/f47-failed-set-stops.mjs: a valid set or echo"
+        },
+        {
+          "criterion": "A4 in Era 0 the same mistakes stop the chain in every Foundation",
+          "check": "tests/f47-failed-set-stops.mjs: in Era 0"
+        },
+        {
+          "criterion": "A5 a teammate quotes the message of the command that failed, also in a chain and whatever words were typed",
+          "check": "tests/f47-failed-set-stops.mjs: a teammate"
+        }
+      ],
+      "findings": [
+        {
+          "where": "js/world-shell.js",
+          "what": "cat and git add with an unknown file, make with a Makefile error, terraform with a wrong subcommand and kubectl apply with an unknown file count as successful, so commands chained after them still run. Reproduced 2026-12-26.",
+          "pattern": "failed-command-continues"
+        },
+        {
+          "where": "js/world-npcs.js:757",
+          "what": "git checkout -- nvidia-smi on the Desk gets the container-only explanation, because the error repeats what was typed. Seen by the F47 reviewer.",
+          "pattern": "typed-words-misread"
+        },
+        {
+          "where": "js/world-npcs.js:757",
+          "what": "In the Era 0 GPU worker Foundation an unknown command gets the nvidia-smi explanation. Seen by the F47 reviewer.",
+          "pattern": "typed-words-misread"
+        }
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Fail and stop the chain",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f47-failed-set-stops.mjs: step 1 (3 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (365)"
+            ],
+            "why_sufficient": "Two checks were seen failing first. The third guards valid edits, which already worked, and failed when a valid edit was made to stop the chain.",
+            "result": "365 passed, 0 failed"
+          },
+          "commit": "ad4be08"
+        },
+        {
+          "n": 2,
+          "title": "Era 0 and teammates",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "tests/f47-failed-set-stops.mjs: step 2 (3 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (366)"
+            ],
+            "why_sufficient": "The teammate checks were seen failing first. The Era 0 check guards behavior that already worked, and failed when an unknown file was made to count as information.",
+            "result": "366 passed, 0 failed"
+          },
+          "commit": "cf133fd"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-26",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (366)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "Both suites ran in full after the last code change; the browser suite in a temporary copy of the branch with Chromium.",
+            "result": "366 passed; 355 passed"
+          }
+        }
+      ],
+      "completed": "2026-12-26",
+      "commit": "cf133fd",
+      "files": [
+        "README.md",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "tests/f47-failed-set-stops.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f47-failed-set-stops.mjs (6 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (366)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "Both suites ran in full after the last code change; the browser suite in a temporary copy of the branch with Chromium.",
+        "result": "366 passed; 355 passed",
+        "verifier": "Round 1 failed the teammate criterion: words in a mistyped command led to a false explanation, and after a failed chain the teammate quoted a command that worked. Both were fixed test-first. PASS in round 2."
+      }
     },
     {
       "id": "F48",
@@ -5518,6 +5638,23 @@
       ],
       "dependsOn": [
         "F46"
+      ]
+    },
+    {
+      "id": "F49",
+      "title": "Other failed commands stop the chain",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-26",
+      "description": "Desk commands other than set and echo that fail count as failed, so commands chained after them do not run.",
+      "passes": false,
+      "notes": "From the F47 finding with the pattern failed-command-continues. On the Desk, cat and git add with an unknown file, make down, make up and make rebuild-fresh with a Makefile error, terraform with a wrong subcommand and kubectl apply with an unknown file print an error but count as successful (js/world-shell.js). In Era 0, cat with an unknown file does not stop the chain either. Reproduced 2026-12-26. Decide for each command what counts as a failure. Not grilled yet: do it before planning.",
+      "steps": [
+        "The commands agreed in the grilling count as failed when they fail",
+        "Finish: README if the behavior is described there, full suites, independent review"
+      ],
+      "dependsOn": [
+        "F47"
       ]
     }
   ]
