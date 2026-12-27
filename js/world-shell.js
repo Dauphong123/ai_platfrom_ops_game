@@ -253,6 +253,46 @@
     }
   }
 
+  // Reads a line the way a shell does: extra spaces outside quotes do not count and an unquoted # starts a comment.
+  function tidyCommandLine(raw) {
+    var s = String(raw || '').trim();
+    var out = '';
+    var q = null;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if ((ch === '"' || ch === "'") && s[i - 1] !== '\\') q = q === ch ? null : (q || ch);
+      var atWordStart = !out || out[out.length - 1] === ' ';
+      if (!q && ch === '#' && atWordStart) break;
+      if (q || !/\s/.test(ch)) out += ch;
+      else if (!atWordStart) out += ' ';
+    }
+    return out.trim();
+  }
+
+  // Commands the Desk only knows without further arguments.
+  var PLAIN_COMMANDS = [
+    'help', 'clear', 'tree', 'test', 'status', 'git status', 'git diff', 'make up', 'make down', 'make rebuild-fresh',
+    'ulimit -n', 'kubectl get pods', 'kubectl get netpol', 'kubectl get workloads', 'kubectl cost namespace', 'tcpdump',
+    'nvidia-smi', 'dcgmi dmon', 'dcgm dmon', 'dmesg', 'nccl-test', 'vllm metrics', 'guidellm bench', 'kueue list',
+    'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'opencost report', 'audit-log query'
+  ];
+
+  function unsupportedMessage(part, command, hint) {
+    return 'error: the Desk does not support "' + part + '" in ' + command + '. ' + hint;
+  }
+
+  // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
+  function whyUnsupported(cmd) {
+    var low = cmd.toLowerCase();
+    var restAfter = function (known) {
+      return low.indexOf(known) === 0 && /^[\s|<>;&]/.test(cmd.slice(known.length)) ? cmd.slice(known.length).trim() : '';
+    };
+    var checkoutRest = restAfter('git checkout');
+    if (checkoutRest) return unsupportedMessage(checkoutRest, 'git checkout', 'Use git checkout -- <file>.');
+    var known = PLAIN_COMMANDS.find(restAfter);
+    return known ? unsupportedMessage(restAfter(known), known, 'Run ' + known + ' on its own.') : '';
+  }
+
   function splitShellChain(raw) {
     var out = [];
     var cur = '';
@@ -319,12 +359,13 @@
     var d = deps();
     var ctx = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
     var isS0 = ctx !== 'desk';
-    var parts = splitShellChain(rawCmd);
+    var line = isS0 ? rawCmd : tidyCommandLine(rawCmd);
+    var parts = splitShellChain(line);
     var finalRes;
     var failedOutput = null;
 
     if (parts.length <= 1) {
-      finalRes = runCommandUnit(d, world, ctx, isS0, rawCmd, hooks);
+      finalRes = runCommandUnit(d, world, ctx, isS0, line, hooks);
     } else {
       var combinedOut = [];
       var combinedStream = [];
@@ -1271,7 +1312,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    out.push('Unknown command ' + cmd + '. Type help or click a quick CLI chip above.');
+    out.push(whyUnsupported(cmd) || 'Unknown command ' + cmd + '. Type help or click a quick CLI chip above.');
     return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
   }
 

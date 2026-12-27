@@ -6054,14 +6054,85 @@
       "id": "F51",
       "title": "Commands accept their usual arguments",
       "category": "simulation",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-27",
       "description": "The Desk accepts the common spellings and flags of the commands it teaches, or says which part it does not support.",
       "passes": false,
-      "notes": "From the F49 and F50 findings with the pattern unsupported-arguments. kubectl apply -f with extra flags such as -n, git add with -v, -f, -p or patterns such as *.yaml, and cat with several files report a missing file. git add and git add -- without a path stage everything. The curriculum teaches terraform plan -out=tfplan, but the Desk only prints the usage line. Extra spaces inside a command, such as git  checkout --, give Unknown command. Decide for each one: support it or name the unsupported part. F51 follows F50.",
-      "steps": [],
+      "notes": "From the F49 and F50 findings with the pattern unsupported-arguments. kubectl apply -f with extra flags such as -n, git add with -v, -f, -p or patterns such as *.yaml, and cat with several files report a missing file. git add and git add -- without a path stage everything. The curriculum teaches terraform plan -out=tfplan, but the Desk only prints the usage line. Extra spaces inside a command, such as git  checkout --, give Unknown command. Decide for each one: support it or name the unsupported part. F51 follows F50. Reproduced 2026-12-27 on 4aacd75. Grilled 2026-12-27 (all recommendations accepted): Q1 terraform plan -out=<name> saves the plan under that name and terraform apply <name> runs only that plan; plan then apply without a name still works; -auto-approve is accepted but a saved plan is still required. Q2 git add without a path stages nothing, says so and stops the chain; -A and -u still stage everything. Q3 accepted flags: git add -v and -f, cat -n, kubectl apply -R, --filename and several -f; every other flag is refused by name, changes nothing and stops the chain, also -n, -k and --dry-run. Q4 patterns work in git add, git checkout --, cat and kubectl apply -f; *.yaml matches in every folder; a pattern without a match fails. Q5 cat shows the files that exist and then fails; kubectl apply applies nothing. Q6 extra spaces outside quotes are ignored in every Desk command. Q7 a known command with extra arguments names the unsupported part. Q8 out of scope: Era 0, working pipes, terraform validate, fmt and destroy, and the main-tf-live-copy finding. The plan name is one optional field in the save. No new dependency or ADR.",
+      "steps": [
+        "Step 1: extra spaces are ignored and a known command names the part it does not support",
+        "Step 2: git add, git checkout, cat and kubectl apply take several files, patterns and common flags",
+        "Step 3: terraform plan -out and terraform apply with a plan file",
+        "Finish: README, help, full suites, independent review"
+      ],
       "dependsOn": [
         "F50"
+      ],
+      "branch": "feature/F51-usual-arguments",
+      "contract": [
+        {
+          "criterion": "A1 extra spaces outside quotes do not matter; spaces inside quotes stay",
+          "check": "tests/f51-usual-arguments.mjs: extra spaces"
+        },
+        {
+          "criterion": "A2 a known command with an unsupported argument or pipe names it, fails and changes nothing",
+          "check": "tests/f51-usual-arguments.mjs: unsupported part"
+        },
+        {
+          "criterion": "A3 git add without a path stages nothing and stops the chain; -A and -u stage everything",
+          "check": "tests/f51-usual-arguments.mjs: git add without a path"
+        },
+        {
+          "criterion": "A4 git add -v and -f, cat -n and kubectl apply -R, --filename and several -f work; other flags are refused by name and change nothing",
+          "check": "tests/f51-usual-arguments.mjs: flags"
+        },
+        {
+          "criterion": "A5 patterns work in git add, git checkout --, cat and kubectl apply -f; one without a match fails",
+          "check": "tests/f51-usual-arguments.mjs: patterns"
+        },
+        {
+          "criterion": "A6 cat shows the files that exist and fails on a missing one; kubectl apply applies nothing",
+          "check": "tests/f51-usual-arguments.mjs: several files"
+        },
+        {
+          "criterion": "A7 the terraform line in the curriculum works; a wrong plan name fails and keeps the plan; old saves still load",
+          "check": "tests/f51-usual-arguments.mjs: terraform"
+        }
+      ],
+      "findings": [],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Spaces and unsupported parts",
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "tests/f51-usual-arguments.mjs: step 1 (6 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (400)"
+            ],
+            "why_sufficient": "Four checks were seen failing first and the teammate check failed once the new message existed; the unknown-command check guards behavior that already worked.",
+            "result": "400 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Paths, flags and patterns",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Terraform plan files",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Finish",
+          "status": "todo"
+        }
       ]
     }
   ]
