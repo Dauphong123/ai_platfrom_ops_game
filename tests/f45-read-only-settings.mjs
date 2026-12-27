@@ -55,14 +55,14 @@ export function runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema, WO
     assert.ok(WorldSim.getUnappliedFiles(world).includes(TIMEOUTS), 'nothing was applied');
   });
 
-  check('F45 step 1: make rebuild-fresh still marks the proof and git checkout still restores the file', () => {
+  check('F45 step 1: make rebuild-fresh still marks the proof and git checkout keeps it', () => {
     const world = worldInLastEra();
     WorldSim.patchFileKey(world, 'Makefile', 'REBUILD_CMD', 'make-down-up');
     world.metrics = { ...world.metrics, issues: [] }; // every other check is green
     assert.match(outputOf(world, 'make rebuild-fresh'), /Marked fresh_account_rebuilt: true/);
     assert.equal(settingIn(world, TIMEOUTS, PROOF), 'true');
     run(world, `git checkout -- ${TIMEOUTS}`);
-    assert.equal(settingIn(world, TIMEOUTS, PROOF), 'false');
+    assert.equal(settingIn(world, TIMEOUTS, PROOF), 'true');
   });
 
   check('F45 step 1: a cluster renamed in an older save keeps its name until the file is restored', () => {

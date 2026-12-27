@@ -140,6 +140,24 @@
     return null;
   }
 
+  // What git checkout -- did to one file. main.tf is applied with terraform, so the Live Cluster does not run it.
+  function describeCheckout(reverted) {
+    var file = reverted.filePath;
+    var isTerraform = /\.tf$/.test(file);
+    var said;
+    if (!reverted.hadLocal) {
+      said = 'Nothing to discard: ' + file + (isTerraform ? ' has no edits.' : ' already matches the Live Cluster.');
+    } else if (isTerraform) {
+      said = 'Discarded the edits in ' + file + '. The cloud only changes with terraform apply.';
+    } else {
+      said = 'Discarded unapplied Working Tree edits in ' + file + '.';
+    }
+    if (reverted.wasStaged) said += ' The staged change was dropped too.';
+    if (reverted.wasCommitted) said += ' The local commit was dropped too.';
+    if (reverted.differsFromOrigin) said += ' It differs from origin/main.';
+    return said;
+  }
+
   function autocomplete(prefix, world, contextId) {
     var d = deps();
     var ctx = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
@@ -815,9 +833,9 @@
       if (!d.DEFAULTS[resetPath]) {
         out.push('error: pathspec ' + resetArg + ' did not match any known config file.');
       } else if (d.Sim && d.Sim.revertWorkingFile) {
-        var rv = d.Sim.revertWorkingFile(world, resetPath, hooks);
-        out.push(rv.hadLocal ? ('Discarded unapplied Working Tree edits in ' + resetPath + '.') : ('Restored ' + resetPath + ' from starter baseline.'));
-        stateChanged = true;
+        var rv = d.Sim.revertWorkingFile(world, resetPath);
+        out.push(describeCheckout(rv));
+        stateChanged = rv.hadLocal;
       }
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
     }

@@ -2773,25 +2773,33 @@
     return { ok: true, synced: true, pushed: pushed, applied: synced.applied, metrics: world.metrics };
   }
 
-  function revertWorkingFile(world, filePath, hooks) {
+  // git checkout -- <file>: puts the Working Tree copy back to the version in the Live Cluster and changes nothing else.
+  // Not to Origin: an Era jump does not update Origin, so that would wipe the settings the jump filled in.
+  function revertWorkingFile(world, filePath) {
     ensureWorkingTree(world);
-    var data = getErasData();
-    if (!filePath || !world.files || typeof world.files[filePath] !== 'string') {
+    if (!filePath || typeof world.files[filePath] !== 'string') {
       return { ok: false, reason: 'Unknown file ' + filePath };
     }
+    var ds = world.deployState;
     var hadLocal = world.workingFiles[filePath] !== world.files[filePath];
-    if (hadLocal) {
-      world.workingFiles[filePath] = world.files[filePath];
-    } else if (data.DEFAULTS[filePath]) {
-      applyConfigEdit(world, filePath, data.DEFAULTS[filePath], hooks);
-    }
-    world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
-    world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
+    var origin = ds.originFiles[filePath];
+    var result = {
+      ok: true,
+      filePath: filePath,
+      hadLocal: hadLocal,
+      wasStaged: hadLocal && ds.gitStaged.indexOf(filePath) !== -1,
+      wasCommitted: hadLocal && ds.gitCommitted.indexOf(filePath) !== -1,
+      differsFromOrigin: typeof origin === 'string' && world.files[filePath] !== origin
+    };
+    if (!hadLocal) return result;
+    world.workingFiles[filePath] = world.files[filePath];
+    ds.gitStaged = ds.gitStaged.filter(function (f) { return f !== filePath; });
+    ds.gitCommitted = ds.gitCommitted.filter(function (f) { return f !== filePath; });
     if (filePath === DOCKERFILE_PATH) {
-      world.deployState.imageBuilt = false;
-      world.deployState.imagePushed = false;
+      ds.imageBuilt = false;
+      ds.imagePushed = false;
     }
-    return { ok: true, hadLocal: hadLocal, filePath: filePath };
+    return result;
   }
 
   function updateTopology(world, action, payload, hooks) {

@@ -5910,6 +5910,72 @@
         "result": "385 passed; 355 passed",
         "verifier": "Round 1 failed: teammates misread typed words in make and terraform errors, a missing Dockerfile path was not reported as missing, and existing files were reported as missing. Round 2 failed: git add with a flag and a path staged every changed file, and an empty quoted path meant everything. All fixed test-first. PASS in round 3."
       }
+    },
+    {
+      "id": "F50",
+      "title": "Safe git checkout",
+      "category": "simulation",
+      "status": "in_progress",
+      "created": "2026-12-26",
+      "description": "git checkout -- <file> on the Desk only changes the Working Tree and never the Live Cluster.",
+      "passes": false,
+      "notes": "From the F48 finding with the pattern checkout-changes-live. On a file without unapplied edits, git checkout -- writes the starter version straight to the Live Cluster (revertWorkingFile in js/world-sim.js). Reproduced 2026-12-26 on 41d40f8 in Era 7: on deployment.yaml it also turns Argo CD off. F50 follows F49. Grilled 2026-12-27 (all recommendations accepted): Q1 checkout restores the version in the Live Cluster, not Origin, because an Era jump does not update Origin and restoring it could wipe the skipped Eras' settings. Q2 a file that already matches the Live Cluster is left alone, with its staged and committed state and built image; it succeeds, says there is nothing to discard and says when the file differs from origin/main. Q3 staged or committed edits that are not live are still discarded, and the output says so, because the game has no git reset. Q4 checkout takes the same paths as git add (./, quotes, several files, folders and .); one unknown path fails the command and discards nothing. Q5 out of scope: git restore, checkout without --, branches and teammates misreading typed words. No new dependency, save change or ADR.",
+      "steps": [
+        "Step 1: checkout never touches the Live Cluster and says what it discarded",
+        "Step 2: checkout takes the same paths as git add",
+        "Finish: README, full suites, independent review"
+      ],
+      "contract": [
+        {
+          "criterion": "A1 no checkout changes the Live Cluster, Origin or Argo CD, whichever file it names",
+          "check": "tests/f50-safe-git-checkout.mjs: never changes the Live Cluster"
+        },
+        {
+          "criterion": "A2 a file that matches the Live Cluster keeps its staged and committed state and built image; the output says there is nothing to discard and when the file differs from Origin",
+          "check": "tests/f50-safe-git-checkout.mjs: nothing to discard"
+        },
+        {
+          "criterion": "A3 unapplied edits go back to the live version, also after an Era jump",
+          "check": "tests/f50-safe-git-checkout.mjs: discards unapplied edits"
+        },
+        {
+          "criterion": "A4 discarding a staged or committed edit removes it from that list and the output says so",
+          "check": "tests/f50-safe-git-checkout.mjs: staged and committed"
+        },
+        {
+          "criterion": "A5 ./, quotes, several files, folders and . work; one unknown or missing path fails the command, discards nothing and stops the chain",
+          "check": "tests/f50-safe-git-checkout.mjs: paths"
+        },
+        {
+          "criterion": "A6 for main.tf the message says the cloud only changes with terraform apply",
+          "check": "tests/f50-safe-git-checkout.mjs: main.tf"
+        }
+      ],
+      "findings": [],
+      "dependsOn": [
+        "F49"
+      ],
+      "branch": "feature/F50-safe-git-checkout",
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Checkout never touches the Live Cluster",
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "tests/f50-safe-git-checkout.mjs: step 1 (5 checks)",
+            "tests/f45-read-only-settings.mjs (checkout keeps the proof)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (390)"
+            ],
+            "why_sufficient": "All five new checks and the changed F45 check were seen failing first.",
+            "result": "390 passed, 0 failed"
+          }
+        }
+      ]
     }
   ]
 }

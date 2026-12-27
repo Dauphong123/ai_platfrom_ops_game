@@ -6588,6 +6588,10 @@ runF48Checks({ check, WorldSim, WorldShell });
 const { runF49Checks } = await import('./f49-failed-commands-stop.mjs');
 runF49Checks({ check, WorldSim, WorldShell, WorldNpcs });
 
+// F50: git checkout changes only the Working Tree, never the Live Cluster
+const { runF50Checks } = await import('./f50-safe-git-checkout.mjs');
+runF50Checks({ check, WorldSim, WorldShell });
+
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
   `Inventory: ${(WORLD_DATA.ERAS || WORLD_DATA.WORLD_ERAS || []).length} eras | ${MODULES.length} modules | ${ALL_QUESTIONS.length} campaign Qs | ${INCIDENTS.length} incidents | ${MATH_DRILLS.length} math drills | ${BLUEPRINTS.length} blueprints | ${INTERVIEWS.length} interview Qs | ${LIGHTNING_CARDS.length} lightning cards.`
