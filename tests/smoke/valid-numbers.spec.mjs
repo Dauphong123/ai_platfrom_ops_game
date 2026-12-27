@@ -1,10 +1,13 @@
 // F40: a number box in the Rack and the Desk refuses a value outside its limits and says why.
+// F42: so does text that is not a number, which the browser reports as an empty box.
 import {
   DEPLOYMENT, backToFloor, commandLine, cpuLimit, cpuLimitInFile, expect, openWindow, selectCpuLimit, startEra1, test
 } from './game-page.mjs';
 
 const toast = (game) => game.locator('#toast-host .toast');
 const REFUSED = 'CPU Limit (cores) must be a whole number from 1 to 16. Kept 1.';
+
+const isUnreadable = (game) => cpuLimit(game).evaluate((box) => box.validity.badInput);
 
 const LEAVE_THE_BOX = {
   Tab: (game) => game.keyboard.press('Tab'),
@@ -34,6 +37,61 @@ for (const id of ['rack', 'desk']) {
       expect(await cpuLimitInFile(game)).toBe('1');
     });
   }
+
+  for (const [name, leave] of Object.entries(LEAVE_THE_BOX)) {
+    for (const text of ['1e', '--4', '-', '.']) {
+      test(`unreadable: ${text} in the ${id} window after ${name}`, async ({ game }) => {
+        await selectCpuLimit(game, id);
+        await game.keyboard.type(text);
+        await leave(game);
+        await expect(toast(game)).toHaveText(REFUSED);
+        await expect(cpuLimit(game)).toHaveValue('1');
+        expect(await isUnreadable(game), 'the text is gone').toBe(false);
+        expect(await cpuLimitInFile(game)).toBe('1');
+      });
+    }
+  }
+
+  test(`emptied: the ${id} window shows the old number again without a message`, async ({ game }) => {
+    await selectCpuLimit(game, id);
+    await game.keyboard.press('Delete');
+    await expect(cpuLimit(game)).toHaveValue('');
+    await game.keyboard.press('Tab');
+    await expect(cpuLimit(game)).toHaveValue('1');
+    expect(await cpuLimitInFile(game)).toBe('1');
+    await expect(toast(game)).toHaveCount(0);
+  });
+
+  test(`a good number right after unreadable text is accepted in the ${id} window`, async ({ game }) => {
+    await selectCpuLimit(game, id);
+    await game.keyboard.type('1e');
+    await game.keyboard.press('Tab');
+    await expect(toast(game)).toHaveText(REFUSED);
+    await cpuLimit(game).fill('16');
+    await cpuLimit(game).press('Tab');
+    await expect.poll(() => cpuLimitInFile(game)).toBe('16');
+    await expect(cpuLimit(game)).toHaveValue('16');
+    await expect(toast(game), 'only the unreadable text has a message').toHaveCount(1);
+  });
+
+  test(`older save: unreadable text in an empty box of the ${id} window does not change the file`, async ({ game }) => {
+    await startEra1(game);
+    const fileText = () => game.evaluate((file) => window.AIPE.State.get().world.workingFiles[file], DEPLOYMENT);
+    await game.evaluate((file) => {
+      const { world } = window.AIPE.State.get();
+      world.workingFiles[file] = window.AIPE.WorldSim.setKeyInFile(world.workingFiles[file], 'cpu_limit_cores', '');
+    }, DEPLOYMENT);
+    const before = await fileText();
+    await openWindow(game, id);
+    if (id === 'desk') await game.locator(`[data-action="world-file-tab"][data-file="${DEPLOYMENT}"]`).click();
+    await expect(cpuLimit(game)).toHaveValue('');
+    await cpuLimit(game).focus();
+    await game.keyboard.type('1e');
+    expect(await isUnreadable(game)).toBe(true);
+    await game.keyboard.press('Tab');
+    // No message: for the browser the box was empty and still is, so it reports no change.
+    expect(await fileText()).toBe(before);
+  });
 
   test(`a good number right after a refused one is accepted in the ${id} window`, async ({ game }) => {
     await selectCpuLimit(game, id);

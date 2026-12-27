@@ -1,5 +1,5 @@
 // F39: a Station window keeps its place, its scrolled areas and the player's click when it is drawn again.
-import { DEPLOYMENT, commandLine, cpuLimit, cpuLimitInFile, expect, openWindow, selectCpuLimit, startEra1, test } from './game-page.mjs';
+import { DEPLOYMENT, PRESS, commandLine, cpuLimit, cpuLimitInFile, expect, openWindow, selectCpuLimit, startEra1, test } from './game-page.mjs';
 
 const LEAVE_THE_BOX = {
   Tab: (game) => game.keyboard.press('Tab'),
@@ -193,23 +193,6 @@ const drawPhone = (game) => game.evaluate(() => window.AIPE.PhoneView.render());
 const openPhone = (game) => game.locator('[data-action="phone-toggle"]:visible').first().click();
 const phoneTab = (game) => game.locator('.phone-panel [data-action="phone-tab"][data-tab="settings"]:visible').first();
 const settingsShown = (game) => expect(game.locator('#phone-llm-provider')).toBeVisible();
-
-// A press by mouse or by finger, in two halves so that something can happen in between.
-const PRESS = {
-  mouse: async (game, target) => {
-    await target.scrollIntoViewIfNeeded();
-    await target.hover();
-    await game.mouse.down();
-    return () => game.mouse.up();
-  },
-  finger: async (game, target) => {
-    await target.scrollIntoViewIfNeeded();
-    const { x, y, width, height } = await target.boundingBox();
-    const cdp = await game.context().newCDPSession(game);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
-    return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  }
-};
 
 for (const [how, press] of Object.entries(PRESS)) {
   test.describe(`by ${how}`, () => {

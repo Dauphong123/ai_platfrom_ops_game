@@ -240,6 +240,7 @@
   var PINNED_BASE_IMAGE = 'python:3.12-slim@sha256:4c7f1a2e9b3d58f06e1a7c9d2b4f8e30a5c6d7e8f9012a3b4c5d6e7f8091a2b3';
   var DOCKERFILE_PATH = 'apps/proxy/Dockerfile';
   var DEPLOYMENT_PATH = 'platform/k8s/deployment.yaml';
+  var TIMEOUTS_PATH = 'platform/gateway/timeouts.yaml';
   var PROXY_IMAGE_REPO = 'ghcr.io/kestrel/proxy';
   var DEFAULT_BUILD_REF = PROXY_IMAGE_REPO + ':v2';
   // Teammate visits: 60 s apart, and each problem is raised after 95 s open and at most every 95 s.
@@ -2468,8 +2469,11 @@
     return typeof require === 'function' ? require('./file-editor-schema.js') : null;
   }
 
-  // F40: the message for a number outside its limits, or '' when the value is fine.
+  // The message for a read-only setting (F45), a name the file does not have (F43) or a number outside its limits (F40),
+  // or '' when the edit is fine.
   function whyRefused(world, filePath, key, val) {
+    var badName = getSchema().getReadOnlyProblem(filePath, key) || getSchema().getNameProblem(filePath, key);
+    if (badName) return badName;
     var problem = getSchema().getNumberProblem(filePath, key, val);
     if (!problem) return '';
     ensureWorkingTree(world);
@@ -2477,7 +2481,7 @@
     return problem + (kept ? ' Kept ' + kept + '.' : '');
   }
 
-  // Every edit the player makes comes through here, so this is where a number outside its limits is refused.
+  // Every edit the player makes comes through here, so this is where a read-only setting and a bad name or number are refused.
   function editWorkingFileKey(world, filePath, key, val) {
     ensureWorkingTree(world);
     var refused = whyRefused(world, filePath, key, val);
@@ -2508,18 +2512,57 @@
     });
   }
 
+  // Quotes and a leading "./" do not change which file a path names.
+  function normalizeRepoPath(path) {
+    var typed = String(path || '.').trim();
+    var unquoted = typed.replace(/^(["'])(.*)\1$/, '$2');
+    if (!unquoted) return typed; // "" names no file, so it must not mean the whole repo
+    return unquoted.replace(/^(\.\/)+/, '') || '.';
+  }
+
+  // path is a full path, a file name or a folder.
+  function matchesRepoPath(file, path) {
+    var folder = path.replace(/\/+$/, '') + '/';
+    return file === path || file.split('/').pop() === path || file.indexOf(folder) === 0;
+  }
+
+  function repoPathExists(world, path) {
+    var runbooks = AIPE.WORLD_RUNBOOKS || {};
+    return Object.keys(world.files).concat(Object.keys(runbooks)).some(function (f) { return matchesRepoPath(f, path); });
+  }
+
+  var STAGE_FLAGS = ['--', '-A', '--all', '-u'];
+  var EVERY_FILE = ['.', '*', 'all'];
+
+  function splitRepoPaths(target) {
+    return String(target || '').trim().split(/\s+/).map(normalizeRepoPath);
+  }
+
+  function matchesAnyRepoPath(file, paths) {
+    return paths.some(function (p) { return EVERY_FILE.indexOf(p) !== -1 || matchesRepoPath(file, p); });
+  }
+
+  // Git's message for the first path that names nothing in the repo, or '' when every path exists.
+  function whyUnknownPath(world, paths) {
+    var missing = paths.find(function (p) { return EVERY_FILE.indexOf(p) === -1 && !repoPathExists(world, p); });
+    return missing ? 'fatal: pathspec "' + missing + '" did not match any files (run ls).' : '';
+  }
+
+  // target: one or more paths. Flags without a path stage everything; with a path they add nothing to it.
+  // staged is empty when the target exists but has no changes; note then says so.
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
     var changed = getGitChangedFiles(world);
+    var paths = splitRepoPaths(target).filter(function (p) { return STAGE_FLAGS.indexOf(p) === -1; });
+    if (!paths.length) paths = ['.'];
+    var unknown = whyUnknownPath(world, paths);
+    if (unknown) return { ok: false, reason: unknown };
     if (!changed.length) {
-      return { ok: false, reason: 'Working tree clean — nothing modified to stage.' };
+      return { ok: true, staged: [], note: 'Working tree clean — nothing modified to stage.' };
     }
-    var t = String(target || '.').trim();
-    var matched = (t === '.' || t === '-A' || t === 'all')
-      ? changed
-      : changed.filter(function (f) { return f === t || f.split('/').pop() === t || f.indexOf(t) === 0; });
+    var matched = changed.filter(function (f) { return matchesAnyRepoPath(f, paths); });
     if (!matched.length) {
-      return { ok: false, reason: 'No modified file matching "' + t + '" in working tree.' };
+      return { ok: true, staged: [], note: 'No modified file matching "' + paths.join(' ') + '" in working tree.' };
     }
     matched.forEach(function (f) {
       if (world.deployState.gitStaged.indexOf(f) === -1) world.deployState.gitStaged.push(f);
@@ -2617,6 +2660,17 @@
     world.workingFiles[filePath] = working;
   }
 
+  // Marks the Fresh Rebuild Proof in the Live Cluster, the Working Tree and Origin, and keeps edits that are not live
+  // or not pushed yet. Without the proof in Origin, the next Argo CD sync would reset it.
+  function markFreshRebuild(world, hooks) {
+    ensureWorkingTree(world);
+    var origin = world.deployState.originFiles;
+    var marked = function (text) { return setKeyInFile(text, 'fresh_account_rebuilt', 'true'); };
+    applyLiveOnly(world, TIMEOUTS_PATH, marked(world.files[TIMEOUTS_PATH]), hooks);
+    world.workingFiles[TIMEOUTS_PATH] = marked(world.workingFiles[TIMEOUTS_PATH]);
+    if (typeof origin[TIMEOUTS_PATH] === 'string') origin[TIMEOUTS_PATH] = marked(origin[TIMEOUTS_PATH]);
+  }
+
   function isArgoActive(world) {
     ensureWorkingTree(world);
     var live = parseKeyValues(world.files[DEPLOYMENT_PATH] || '').gitops_sync;
@@ -2664,7 +2718,11 @@
 
   function applyWorkingFiles(world, targetSpec, hooks) {
     ensureWorkingTree(world);
-    var spec = String(targetSpec || '.').trim();
+    var spec = normalizeRepoPath(targetSpec);
+    var everything = spec === '.' || spec === 'all';
+    if (!everything && !repoPathExists(world, spec)) {
+      return { ok: false, errCode: 'PathNotFound', reason: 'error: the path "' + spec + '" does not exist (run ls).' };
+    }
     if (/Dockerfile$/.test(spec)) {
       return {
         ok: false,
@@ -2673,9 +2731,7 @@
       };
     }
     var unapplied = getUnappliedFiles(world).filter(function (f) { return f !== DOCKERFILE_PATH; });
-    var targets = (spec === '.' || spec === 'all' || !spec)
-      ? unapplied
-      : unapplied.filter(function (f) { return f === spec || f.split('/').pop() === spec || f.indexOf(spec) === 0; });
+    var targets = everything ? unapplied : unapplied.filter(function (f) { return matchesRepoPath(f, spec); });
     if (!targets.length) {
       var idle = isImageDirty(world) ? dockerfileNote(world) : (unapplied.length ? 'No unapplied changes match "' + spec + '".' : 'Live Cluster already matches Working Tree.');
       return { ok: true, applied: [], note: idle };
@@ -2725,25 +2781,51 @@
     return { ok: true, synced: true, pushed: pushed, applied: synced.applied, metrics: world.metrics };
   }
 
-  function revertWorkingFile(world, filePath, hooks) {
-    ensureWorkingTree(world);
-    var data = getErasData();
-    if (!filePath || !world.files || typeof world.files[filePath] !== 'string') {
-      return { ok: false, reason: 'Unknown file ' + filePath };
-    }
+  // Puts the Working Tree copy back to the version in the Live Cluster and changes nothing else.
+  // Not to Origin: an Era jump does not update Origin, so that would wipe the settings the jump filled in.
+  function revertWorkingFile(world, filePath) {
+    var ds = world.deployState;
     var hadLocal = world.workingFiles[filePath] !== world.files[filePath];
-    if (hadLocal) {
-      world.workingFiles[filePath] = world.files[filePath];
-    } else if (data.DEFAULTS[filePath]) {
-      applyConfigEdit(world, filePath, data.DEFAULTS[filePath], hooks);
-    }
-    world.deployState.gitStaged = world.deployState.gitStaged.filter(function (f) { return f !== filePath; });
-    world.deployState.gitCommitted = world.deployState.gitCommitted.filter(function (f) { return f !== filePath; });
+    var origin = ds.originFiles[filePath];
+    var result = {
+      filePath: filePath,
+      hadLocal: hadLocal,
+      wasStaged: hadLocal && ds.gitStaged.indexOf(filePath) !== -1,
+      wasCommitted: hadLocal && ds.gitCommitted.indexOf(filePath) !== -1,
+      differsFromOrigin: typeof origin === 'string' && world.files[filePath] !== origin
+    };
+    if (!hadLocal) return result;
+    world.workingFiles[filePath] = world.files[filePath];
+    ds.gitStaged = ds.gitStaged.filter(function (f) { return f !== filePath; });
+    ds.gitCommitted = ds.gitCommitted.filter(function (f) { return f !== filePath; });
     if (filePath === DOCKERFILE_PATH) {
-      world.deployState.imageBuilt = false;
-      world.deployState.imagePushed = false;
+      ds.imageBuilt = false;
+      ds.imagePushed = false;
     }
-    return { ok: true, hadLocal: hadLocal, filePath: filePath };
+    return result;
+  }
+
+  // git checkout -- <paths>: takes the paths git add takes, and a file name in any case.
+  // discarded lists the files that had edits; unchanged lists the files named one by one that had none.
+  function checkoutWorkingFiles(world, target) {
+    ensureWorkingTree(world);
+    var files = Object.keys(world.files);
+    var paths = splitRepoPaths(target).map(function (p) {
+      if (repoPathExists(world, p)) return p;
+      var low = p.toLowerCase();
+      return files.find(function (f) { return f.toLowerCase() === low || f.split('/').pop().toLowerCase() === low; }) || p;
+    });
+    var unknown = whyUnknownPath(world, paths);
+    if (unknown) return { ok: false, reason: unknown };
+    var results = files.filter(function (f) { return matchesAnyRepoPath(f, paths); })
+      .map(function (f) { return revertWorkingFile(world, f); });
+    return {
+      ok: true,
+      discarded: results.filter(function (r) { return r.hadLocal; }),
+      unchanged: results.filter(function (r) {
+        return !r.hadLocal && (paths.indexOf(r.filePath) !== -1 || paths.indexOf(r.filePath.split('/').pop()) !== -1);
+      })
+    };
   }
 
   function updateTopology(world, action, payload, hooks) {
@@ -3492,9 +3574,15 @@
     world.postponedVisits = (world.postponedVisits || []).filter(function (visit) { return visit.issueId !== dialog.issueId; });
   }
 
-  function dismissProactiveDialog(world) {
+  // F41: shown is the visit the player answered. If a newer one took its place meanwhile, that one stays open.
+  function dismissProactiveDialog(world, shown) {
     if (!world) return null;
     var pd = world.proactiveDialog || null;
+    if (shown && shown !== pd) {
+      if (!pd) return null; // it was withdrawn
+      forgetPostponedVisit(world, shown);
+      return shown;
+    }
     world.proactiveDialog = null;
     if (pd) forgetPostponedVisit(world, pd);
     // The dialog can belong to an earlier visit. A teammate still on the way keeps coming.
@@ -3589,6 +3677,7 @@
     isImageDirty: isImageDirty,
     whyRefused: whyRefused,
     editWorkingFileKey: editWorkingFileKey,
+    normalizeRepoPath: normalizeRepoPath,
     stageWorkingFiles: stageWorkingFiles,
     commitStagedFiles: commitStagedFiles,
     buildWorkingImage: buildWorkingImage,
@@ -3596,7 +3685,8 @@
     isArgoActive: isArgoActive,
     applyWorkingFiles: applyWorkingFiles,
     pushGitOps: pushGitOps,
-    revertWorkingFile: revertWorkingFile,
+    markFreshRebuild: markFreshRebuild,
+    checkoutWorkingFiles: checkoutWorkingFiles,
     updateTopology: updateTopology,
     recoverLockdown: recoverLockdown,
     computeEnding: computeEnding,
