@@ -5974,6 +5974,23 @@
             "why_sufficient": "All five new checks and the changed F45 check were seen failing first.",
             "result": "390 passed, 0 failed"
           }
+        },
+        {
+          "n": 2,
+          "title": "Same paths as git add",
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "tests/f50-safe-git-checkout.mjs: step 2 (3 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (393)"
+            ],
+            "why_sufficient": "All three checks were seen failing first, and so was the uppercase folder found in self-review. The F49 checks cover git add, whose path code is now shared.",
+            "result": "393 passed, 0 failed"
+          }
         }
       ]
     }

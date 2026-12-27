@@ -827,17 +827,16 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
+    if (low === 'git checkout --') {
+      return { ok: false, output: ['usage: git checkout -- <file> (or . for every file).'], capturedEvidence: captured, stateChanged: false };
+    }
     if (low.indexOf('git checkout -- ') === 0) {
-      var resetArg = cmd.slice('git checkout -- '.length).trim();
-      var resetPath = resolveRepoFile(resetArg, getAccessibleFiles(world, d)) || resetArg;
-      if (!d.DEFAULTS[resetPath]) {
-        out.push('error: pathspec ' + resetArg + ' did not match any known config file.');
-      } else if (d.Sim && d.Sim.revertWorkingFile) {
-        var rv = d.Sim.revertWorkingFile(world, resetPath);
-        out.push(describeCheckout(rv));
-        stateChanged = rv.hadLocal;
-      }
-      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+      var checkoutArg = cmd.slice('git checkout -- '.length).trim();
+      var coRes = d.Sim && d.Sim.checkoutWorkingFiles ? d.Sim.checkoutWorkingFiles(world, checkoutArg) : { ok: false, reason: 'Unavailable' };
+      if (!coRes.ok) return { ok: false, output: [coRes.reason], capturedEvidence: captured, stateChanged: false };
+      out = coRes.discarded.concat(coRes.unchanged).map(describeCheckout);
+      if (!out.length) out.push('Nothing to discard in ' + (/^(\.\/?|\*)$/.test(checkoutArg) ? 'the Working Tree' : checkoutArg) + '.');
+      return { output: out, capturedEvidence: captured, stateChanged: coRes.discarded.length > 0 };
     }
 
     if (low === 'make down' || low === 'make up' || low === 'make rebuild-fresh') {

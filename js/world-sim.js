@@ -2532,27 +2532,35 @@
   }
 
   var STAGE_FLAGS = ['--', '-A', '--all', '-u'];
-  var STAGE_EVERYTHING = ['.', '*', 'all'];
+  var EVERY_FILE = ['.', '*', 'all'];
+
+  function splitRepoPaths(target) {
+    return String(target || '').trim().split(/\s+/).map(normalizeRepoPath);
+  }
+
+  function matchesAnyRepoPath(file, paths) {
+    return paths.some(function (p) { return EVERY_FILE.indexOf(p) !== -1 || matchesRepoPath(file, p); });
+  }
+
+  // Git's message for the first path that names nothing in the repo, or '' when every path exists.
+  function whyUnknownPath(world, paths) {
+    var missing = paths.find(function (p) { return EVERY_FILE.indexOf(p) === -1 && !repoPathExists(world, p); });
+    return missing ? 'fatal: pathspec "' + missing + '" did not match any files (run ls).' : '';
+  }
 
   // target: one or more paths. Flags without a path stage everything; with a path they add nothing to it.
   // staged is empty when the target exists but has no changes; note then says so.
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
     var changed = getGitChangedFiles(world);
-    var paths = String(target || '').trim().split(/\s+/).map(normalizeRepoPath)
-      .filter(function (p) { return STAGE_FLAGS.indexOf(p) === -1; });
+    var paths = splitRepoPaths(target).filter(function (p) { return STAGE_FLAGS.indexOf(p) === -1; });
     if (!paths.length) paths = ['.'];
-    var isEverything = function (p) { return STAGE_EVERYTHING.indexOf(p) !== -1; };
-    var missing = paths.find(function (p) { return !isEverything(p) && !repoPathExists(world, p); });
-    if (missing) {
-      return { ok: false, reason: 'fatal: pathspec "' + missing + '" did not match any files (run ls).' };
-    }
+    var unknown = whyUnknownPath(world, paths);
+    if (unknown) return { ok: false, reason: unknown };
     if (!changed.length) {
       return { ok: true, staged: [], note: 'Working tree clean — nothing modified to stage.' };
     }
-    var matched = changed.filter(function (f) {
-      return paths.some(function (p) { return isEverything(p) || matchesRepoPath(f, p); });
-    });
+    var matched = changed.filter(function (f) { return matchesAnyRepoPath(f, paths); });
     if (!matched.length) {
       return { ok: true, staged: [], note: 'No modified file matching "' + paths.join(' ') + '" in working tree.' };
     }
@@ -2773,18 +2781,13 @@
     return { ok: true, synced: true, pushed: pushed, applied: synced.applied, metrics: world.metrics };
   }
 
-  // git checkout -- <file>: puts the Working Tree copy back to the version in the Live Cluster and changes nothing else.
+  // Puts the Working Tree copy back to the version in the Live Cluster and changes nothing else.
   // Not to Origin: an Era jump does not update Origin, so that would wipe the settings the jump filled in.
   function revertWorkingFile(world, filePath) {
-    ensureWorkingTree(world);
-    if (!filePath || typeof world.files[filePath] !== 'string') {
-      return { ok: false, reason: 'Unknown file ' + filePath };
-    }
     var ds = world.deployState;
     var hadLocal = world.workingFiles[filePath] !== world.files[filePath];
     var origin = ds.originFiles[filePath];
     var result = {
-      ok: true,
       filePath: filePath,
       hadLocal: hadLocal,
       wasStaged: hadLocal && ds.gitStaged.indexOf(filePath) !== -1,
@@ -2800,6 +2803,29 @@
       ds.imagePushed = false;
     }
     return result;
+  }
+
+  // git checkout -- <paths>: takes the paths git add takes, and a file name in any case.
+  // discarded lists the files that had edits; unchanged lists the files named one by one that had none.
+  function checkoutWorkingFiles(world, target) {
+    ensureWorkingTree(world);
+    var files = Object.keys(world.files);
+    var paths = splitRepoPaths(target).map(function (p) {
+      if (repoPathExists(world, p)) return p;
+      var low = p.toLowerCase();
+      return files.find(function (f) { return f.toLowerCase() === low || f.split('/').pop().toLowerCase() === low; }) || p;
+    });
+    var unknown = whyUnknownPath(world, paths);
+    if (unknown) return { ok: false, reason: unknown };
+    var results = files.filter(function (f) { return matchesAnyRepoPath(f, paths); })
+      .map(function (f) { return revertWorkingFile(world, f); });
+    return {
+      ok: true,
+      discarded: results.filter(function (r) { return r.hadLocal; }),
+      unchanged: results.filter(function (r) {
+        return !r.hadLocal && (paths.indexOf(r.filePath) !== -1 || paths.indexOf(r.filePath.split('/').pop()) !== -1);
+      })
+    };
   }
 
   function updateTopology(world, action, payload, hooks) {
@@ -3660,7 +3686,7 @@
     applyWorkingFiles: applyWorkingFiles,
     pushGitOps: pushGitOps,
     markFreshRebuild: markFreshRebuild,
-    revertWorkingFile: revertWorkingFile,
+    checkoutWorkingFiles: checkoutWorkingFiles,
     updateTopology: updateTopology,
     recoverLockdown: recoverLockdown,
     computeEnding: computeEnding,

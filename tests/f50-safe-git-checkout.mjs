@@ -14,6 +14,7 @@ export function runF50Checks({ check, WorldSim, WorldShell }) {
   const checkout = (world, path) => outputOf(world, `git checkout -- ${path}`);
   const settingIn = (text, key) => WorldSim.parseKeyValues(text)[key];
   const copyOf = (value) => JSON.parse(JSON.stringify(value));
+  const editedFiles = (world) => [...WorldSim.getUnappliedFiles(world)].sort();
   const editTimeouts = (world) => run(world, `set ${TIMEOUTS} ${EDITED} true`);
 
   // Era 7 with every file in Git and live alike, but not equal to the starter version.
@@ -103,5 +104,58 @@ export function runF50Checks({ check, WorldSim, WorldShell }) {
     assert.equal(checkout(world, MAIN_TF), `Discarded the edits in ${MAIN_TF}. The cloud only changes with terraform apply.`);
     assert.equal(settingIn(world.workingFiles[MAIN_TF], 'gpu_pool_max_size'), '2');
     assert.equal(world.deployState.tf.applied.gpu_pool_max_size, '3');
+  });
+
+  // Two edited files in different folders.
+  function worldWithEdits() {
+    const world = worldInLastEra();
+    editTimeouts(world);
+    run(world, `set ${GOVERNANCE} audit_retention_months 9`);
+    assert.deepEqual(editedFiles(world), [TIMEOUTS, GOVERNANCE].sort());
+    return world;
+  }
+
+  check('F50 step 2: git checkout takes the same paths as git add', () => {
+    const onlyTimeouts = [`./${TIMEOUTS}`, `"${TIMEOUTS}"`, `'./${TIMEOUTS}'`, 'timeouts.yaml', 'TIMEOUTS.YAML', TIMEOUTS.toUpperCase(), 'platform/gateway', './platform/gateway/', `${TIMEOUTS} Makefile`];
+    for (const path of onlyTimeouts) {
+      const world = worldWithEdits();
+      const result = run(world, `git checkout -- ${path}`);
+      assert.notEqual(result.ok, false, path);
+      assert.equal(result.output[0], `Discarded unapplied Working Tree edits in ${TIMEOUTS}.`, path);
+      assert.deepEqual(editedFiles(world), [GOVERNANCE], path);
+    }
+    for (const path of ['.', './', '*', 'platform', `${TIMEOUTS} ${GOVERNANCE}`]) {
+      const world = worldWithEdits();
+      assert.equal(run(world, `git checkout -- ${path}`).output.length, 2, `${path} lists only the discarded files`);
+      assert.deepEqual(editedFiles(world), [], path);
+    }
+  });
+
+  check('F50 step 2: git checkout of a named file, a folder or everything says when there is nothing to discard', () => {
+    const world = worldInLastEra();
+    editTimeouts(world);
+    assert.deepEqual([...run(world, `git checkout -- Makefile ${TIMEOUTS}`).output], [
+      `Discarded unapplied Working Tree edits in ${TIMEOUTS}.`,
+      'Nothing to discard: Makefile already matches the Live Cluster.'
+    ]);
+    assert.equal(checkout(world, 'platform/gateway'), 'Nothing to discard in platform/gateway.');
+    assert.equal(checkout(world, '.'), 'Nothing to discard in the Working Tree.');
+  });
+
+  check('F50 step 2: one unknown or missing path fails git checkout, discards nothing and stops the chain', () => {
+    for (const [path, unknown] of [['nope', 'nope'], ['PLATFORM', 'PLATFORM'], [`${TIMEOUTS} nope`, 'nope'], ['""', '""'], ['-A', '-A'], [`-- ${TIMEOUTS}`, '--']]) {
+      const world = worldWithEdits();
+      const before = copyOf(world.workingFiles);
+      const result = run(world, `git checkout -- ${path} && kubectl apply -f .`);
+      assert.equal(result.ok, false, path);
+      assert.deepEqual([...result.output].filter((line) => line.includes('pathspec')), [`fatal: pathspec "${unknown}" did not match any files (run ls).`], path);
+      assert.deepEqual(copyOf(world.workingFiles), before, path);
+      assert.deepEqual(editedFiles(world), [TIMEOUTS, GOVERNANCE].sort(), 'nothing was applied');
+    }
+    const world = worldWithEdits();
+    const result = run(world, 'git checkout -- && kubectl apply -f .');
+    assert.equal(result.ok, false);
+    assert.match([...result.output].join('\n'), /usage: git checkout -- <file>/);
+    assert.equal(editedFiles(world).length, 2);
   });
 }
