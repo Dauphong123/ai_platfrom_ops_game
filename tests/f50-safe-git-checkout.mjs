@@ -74,10 +74,22 @@ export function runF50Checks({ check, WorldSim, WorldShell }) {
     WorldSim.jumpToEra(jumped, 7);
     const filledIn = jumped.files[GOVERNANCE];
     assert.notEqual(filledIn, jumped.deployState.originFiles[GOVERNANCE], 'the jump did not update Origin');
+    const originBefore = copyOf(jumped.deployState.originFiles);
     run(jumped, `set ${GOVERNANCE} audit_retention_months 9`);
     assert.notEqual(jumped.workingFiles[GOVERNANCE], filledIn);
     assert.match(checkout(jumped, GOVERNANCE), /^Discarded .* It differs from origin\/main\.$/);
     assert.equal(jumped.workingFiles[GOVERNANCE], filledIn);
+    assert.deepEqual(copyOf(jumped.deployState.originFiles), originBefore, 'Origin still differs');
+  });
+
+  check('F50 step 1: git checkout reports a change only when it discards one, and a discarded Dockerfile needs a new build', () => {
+    const world = worldInLastEra();
+    assert.equal(run(world, `git checkout -- ${DOCKERFILE}`).stateChanged, false);
+    world.workingFiles[DOCKERFILE] += '\n# local edit';
+    world.deployState.imageBuilt = true;
+    world.deployState.imagePushed = true;
+    assert.equal(run(world, `git checkout -- ${DOCKERFILE}`).stateChanged, true);
+    assert.deepEqual([world.deployState.imageBuilt, world.deployState.imagePushed], [false, false]);
   });
 
   check('F50 step 1: discarding staged and committed edits drops them from Git and says so', () => {
