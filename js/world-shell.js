@@ -668,11 +668,11 @@
 
     if (low === 'help') {
       out.push('Available commands:');
-      out.push('  Working Tree:   ls | cat <file|runbook> | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
+      out.push('  Working Tree:   ls | cat <file|runbook>... | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
       out.push('  Deploy Loop:    git status | git diff | git add . | git commit -m "msg" | git push');
       out.push('                  docker build -t ghcr.io/kestrel/proxy:v2 . | docker push ghcr.io/kestrel/proxy:v2');
       out.push('                  kubectl apply -f <file|platform/k8s/|.> | kubectl rollout status deploy/llm-proxy');
-      out.push('  Cloud (IaC):    terraform init | terraform plan | terraform apply   (edit platform/terraform/main.tf)');
+      out.push('  Cloud (IaC):    terraform init | terraform plan -out=tfplan | terraform apply tfplan   (edit platform/terraform/main.tf)');
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
       out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
       out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
@@ -885,7 +885,13 @@
         out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 2).');
         return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
-      var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
+      var tfArgs = cmd.slice('terraform'.length);
+      var tfPipe = findShellOperator(tfArgs);
+      if (tfPipe) {
+        var tfCommand = 'terraform' + tfArgs.slice(0, tfArgs.length - tfPipe.length).trimEnd();
+        return { ok: false, output: [unsupportedMessage(tfPipe, tfCommand, 'Run ' + tfCommand + ' on its own.')], capturedEvidence: captured, stateChanged: false };
+      }
+      var tfRes = tfSim.run(world, tfArgs, d.Sim.parseKeyValues);
       if (tfRes.drift) {
         recordEv(world, d, {
           id: 'ev-tf-drift',

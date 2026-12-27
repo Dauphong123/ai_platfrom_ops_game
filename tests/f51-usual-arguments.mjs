@@ -6,9 +6,10 @@ const DEPLOYMENT = 'platform/k8s/deployment.yaml';
 const GOVERNANCE = 'platform/ops/governance.yaml';
 const DOCKERFILE = 'apps/proxy/Dockerfile';
 const CAPACITY = 'runbooks/capacity-math.md';
+const MAIN_TF = 'platform/terraform/main.tf';
 const EDITED = 'regression_test_10s';
 
-export function runF51Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
+export function runF51Checks({ check, WorldSim, WorldShell, WorldNpcs, MODULES }) {
   const run = (world, command) => WorldShell.run(world, 'desk', command);
   const outputOf = (world, command) => [...run(world, command).output].join('\n');
   const copyOf = (value) => JSON.parse(JSON.stringify(value));
@@ -252,5 +253,108 @@ export function runF51Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
       ['kubectl apply -f . | tee log', '| tee log', 'kubectl apply', 'Use kubectl apply -f <file>.']
     ];
     for (const [command, part, known, hint] of cases) assertRefused(command, `error: the Desk does not support "${part}" in ${known}. ${hint}`);
+  });
+
+  // An edited node pool, ready for terraform plan.
+  function worldForTerraform() {
+    const world = cleanWorld();
+    run(world, 'terraform init');
+    run(world, `set ${MAIN_TF} gpu_pool_max_size 3`);
+    return world;
+  }
+  const poolSize = (world) => world.deployState.tf.applied.gpu_pool_max_size;
+
+  check('F51 step 3: the terraform line in the curriculum works as written', () => {
+    const line = MODULES.flatMap((module) => module.formulasOrCommands || []).find((text) => text.startsWith('terraform init'));
+    assert.ok(line.includes('-out=tfplan'), line);
+    const world = worldForTerraform();
+    const result = run(world, line);
+    assert.equal(result.ok, true, [...result.output].join('\n'));
+    assert.match([...result.output].join('\n'), /Saved the plan to "tfplan"\. Review it, then run terraform apply tfplan\.[\s\S]*Apply complete!/);
+    assert.equal(poolSize(world), '3');
+  });
+
+  check('F51 step 3: terraform plan takes -out in every usual spelling, and a plan without it works as before', () => {
+    for (const args of ['-out=tfplan', '-out tfplan', '--out=tfplan', '-out="tfplan"', '-out=./tfplan']) {
+      for (const apply of ['tfplan', '"tfplan"', './tfplan', '-auto-approve tfplan', '', '-auto-approve']) {
+        const world = worldForTerraform();
+        assert.equal(run(world, `terraform plan ${args}`).ok, true, args);
+        assert.match(outputOf(world, `terraform apply ${apply}`), /Apply complete!/, `${args}, then apply ${apply}`);
+      }
+    }
+    const world = worldForTerraform();
+    assert.match(outputOf(world, 'terraform plan'), /\nSaved the plan\. Review it, then run terraform apply\.$/);
+    assert.match(outputOf(world, 'terraform apply'), /Apply complete!/);
+  });
+
+  check('F51 step 3: terraform apply with another plan name fails, keeps the plan and stops the chain', () => {
+    for (const [plan, name] of [['terraform plan -out=tfplan', 'other'], ['terraform plan -out=tfplan', 'TFPLAN'], ['terraform plan', 'tfplan'], ['terraform plan', '""']]) {
+      const world = worldForTerraform();
+      run(world, plan);
+      const before = copyOf(world.deployState.tf);
+      const result = run(world, `terraform apply ${name} && git add .`);
+      assert.equal(result.ok, false);
+      const message = `Error: No plan file "${name}". The Desk keeps only the last plan: run terraform plan -out=${name} first.`;
+      assert.deepEqual([...result.output], [message]);
+      assert.deepEqual(copyOf(world.deployState.tf), before);
+      assert.match(outputOf(world, 'terraform apply'), /Apply complete!/);
+    }
+  });
+
+  check('F51 step 3: a plan file is used once and goes stale when main.tf changes', () => {
+    const world = worldForTerraform();
+    run(world, 'terraform plan -out=tfplan');
+    run(world, `set ${MAIN_TF} gpu_pool_max_size 5`);
+    assert.match(outputOf(world, 'terraform apply tfplan'), /^Error: The saved plan is stale/);
+    run(world, 'terraform plan -out=tfplan');
+    assert.match(outputOf(world, 'terraform apply tfplan'), /Apply complete!/);
+    assert.equal(run(world, 'terraform apply tfplan').ok, false);
+    assert.match(outputOf(world, 'terraform apply -auto-approve'), /^Error: No saved plan/, '-auto-approve does not skip the plan');
+  });
+
+  check('F51 step 3: a plan without changes is saved under its name too', () => {
+    const world = cleanWorld();
+    run(world, 'terraform init');
+    assert.match(outputOf(world, 'terraform plan -out=tfplan'), /^No changes\..*\nSaved the plan to "tfplan"\./);
+    assert.match(outputOf(world, 'terraform apply tfplan'), /Apply complete!/);
+  });
+
+  check('F51 step 3: terraform names the part it does not support and changes nothing', () => {
+    const cases = [
+      ['init -upgrade', '-upgrade', 'init', 'terraform init'],
+      ['plan -destroy', '-destroy', 'plan', 'terraform plan -out=<name>'],
+      ['plan tfplan', 'tfplan', 'plan', 'terraform plan -out=<name>'],
+      ['plan -out=tfplan -var x=1', '-var', 'plan', 'terraform plan -out=<name>'],
+      ['apply -target=x', '-target=x', 'apply', 'terraform apply <name>'],
+      ['apply a b', 'b', 'apply', 'terraform apply <name>']
+    ];
+    for (const [args, part, sub, usage] of cases) {
+      assertRefused(`terraform ${args}`, `error: the Desk does not support "${part}" in terraform ${sub}. Use ${usage}.`);
+    }
+    assertRefused('terraform plan -out=a | grep add', 'error: the Desk does not support "| grep add" in terraform plan -out=a. Run terraform plan -out=a on its own.');
+    for (const args of ['plan -out', 'plan -out=', 'plan -out=""', 'plan -out -destroy']) {
+      assertRefused(`terraform ${args}`, 'error: -out needs a name. Use terraform plan -out=<name>.');
+    }
+    assertRefused('terraform validate -json', 'Usage: terraform init | terraform plan [-out=<name>] | terraform apply [<name>]');
+  });
+
+  check('F51 step 3: a teammate quotes the message about a missing plan file', () => {
+    const world = worldForTerraform();
+    run(world, 'terraform apply pending');
+    const reply = WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+    assert.ok(reply.includes('reported: Error: No plan file "pending".'), reply);
+  });
+
+  check('F51 step 3: saves keep the plan name; a save without one or with a broken one still loads', () => {
+    const reload = (world) => WorldSim.hydrateWorld(copyOf(world));
+    const world = worldForTerraform();
+    run(world, 'terraform plan -out=tfplan');
+    assert.match(outputOf(reload(world), 'terraform apply tfplan'), /Apply complete!/);
+    for (const file of [undefined, 7, null]) {
+      const old = copyOf(world);
+      old.deployState.tf.plan.file = file;
+      assert.match(outputOf(reload(old), 'terraform apply tfplan'), /^Error: No plan file "tfplan"/);
+      assert.match(outputOf(reload(old), 'terraform apply'), /Apply complete!/);
+    }
   });
 }

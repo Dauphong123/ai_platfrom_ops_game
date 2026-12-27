@@ -6594,7 +6594,7 @@ runF50Checks({ check, WorldSim, WorldShell });
 
 // F51: Desk commands accept their usual arguments or name the part they do not support
 const { runF51Checks } = await import('./f51-usual-arguments.mjs');
-runF51Checks({ check, WorldSim, WorldShell, WorldNpcs });
+runF51Checks({ check, WorldSim, WorldShell, WorldNpcs, MODULES });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(

@@ -10,7 +10,8 @@
   var MAX_POOL_SIZE = 64;
   var INSTANCE_TYPES = ['g6.12xlarge', 'g5.12xlarge', 'p4d.24xlarge', 'p5.48xlarge'];
   var CAPACITY_TYPES = ['on-demand', 'spot'];
-  var USAGE = 'Usage: terraform init | terraform plan | terraform apply';
+  var USAGE = 'Usage: terraform init | terraform plan [-out=<name>] | terraform apply [<name>]';
+  var COMMAND_USAGE = { init: 'terraform init', plan: 'terraform plan -out=<name>', apply: 'terraform apply <name>' };
 
   function isWholeNumber(v) { return /^\d+$/.test(v) && parseInt(v, 10) <= MAX_POOL_SIZE; }
 
@@ -69,6 +70,7 @@
     tf.driftPending = tf.driftPending === true;
     tf.driftDone = tf.driftDone === true;
     if (!tf.plan || typeof tf.plan !== 'object' || typeof tf.plan.fingerprint !== 'string') tf.plan = null;
+    if (tf.plan && typeof tf.plan.file !== 'string') delete tf.plan.file;
     world.deployState.tf = tf;
     return tf;
   }
@@ -134,7 +136,15 @@
       'Terraform has been successfully initialized!'], stateChanged: true };
   }
 
-  function doPlan(tf, kv) {
+  // Keeps the plan, under planFile when -out gave a name, and returns what to do next.
+  function savePlan(tf, plan, planFile) {
+    tf.plan = plan;
+    if (!planFile) return 'Saved the plan. Review it, then run terraform apply.';
+    tf.plan.file = planFile;
+    return 'Saved the plan to "' + planFile + '". Review it, then run terraform apply ' + planFile + '.';
+  }
+
+  function doPlan(tf, kv, planFile) {
     if (!tf.initialized) {
       return { ok: false, output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
     }
@@ -148,18 +158,22 @@
     var head = drift ? renderDrift(drift) : [];
     var changes = diff(tf.applied, wanted);
     if (!changes.length) {
-      tf.plan = { fingerprint: fingerprint(wanted), add: 0, change: 0, destroy: 0 };
-      return { ok: true, output: head.concat(['No changes. Your infrastructure matches the configuration.']), stateChanged: true, drift: drift };
+      var saved = savePlan(tf, { fingerprint: fingerprint(wanted), add: 0, change: 0, destroy: 0 }, planFile);
+      var noChanges = ['No changes. Your infrastructure matches the configuration.'].concat(planFile ? [saved] : []);
+      return { ok: true, output: head.concat(noChanges), stateChanged: true, drift: drift };
     }
     var rendered = renderPlan(changes);
-    tf.plan = { fingerprint: fingerprint(wanted), add: rendered.add, change: rendered.change, destroy: rendered.destroy };
-    rendered.lines.push('', 'Saved the plan. Review it, then run terraform apply.');
+    var plan = { fingerprint: fingerprint(wanted), add: rendered.add, change: rendered.change, destroy: rendered.destroy };
+    rendered.lines.push('', savePlan(tf, plan, planFile));
     return { ok: true, output: head.concat(rendered.lines), stateChanged: true, drift: drift };
   }
 
-  function doApply(tf, kv) {
+  function doApply(tf, kv, planFile) {
     if (!tf.initialized) {
       return { ok: false, output: ['Error: Backend initialization required, please run "terraform init".'], stateChanged: false };
+    }
+    if (planFile && (!tf.plan || tf.plan.file !== planFile)) {
+      return { ok: false, output: ['Error: No plan file "' + planFile + '". The Desk keeps only the last plan: run terraform plan -out=' + planFile + ' first.'], stateChanged: false };
     }
     if (!tf.plan) {
       return { ok: false, output: ['Error: No saved plan for this configuration. Run terraform plan, review it, then terraform apply.'], stateChanged: false };
@@ -176,14 +190,42 @@
       'Apply complete! Resources: ' + p.add + ' added, ' + p.change + ' changed, ' + p.destroy + ' destroyed.'], stateChanged: true };
   }
 
+  // Quotes and a leading ./ do not change which plan file a name means.
+  function cleanPlanName(name) {
+    return String(name || '').replace(/^(["'])(.*)\1$/, '$2').replace(/^(\.\/)+/, '');
+  }
+
+  // The words after init, plan or apply. planFile is the plan's name or ''; problem says why the command is refused, or ''.
+  function parseArguments(sub, words) {
+    var planFile = '';
+    for (var i = 0; i < words.length; i++) {
+      var word = words[i];
+      var out = sub === 'plan' && word.match(/^--?out(?:=(.*))?$/);
+      if (out) {
+        var next = words[i + 1];
+        if (out[1] == null && next && next[0] !== '-') i++;
+        planFile = cleanPlanName(out[1] != null ? out[1] : (next && next[0] !== '-' ? next : ''));
+        if (!planFile) return { planFile: '', problem: 'error: -out needs a name. Use ' + COMMAND_USAGE.plan + '.' };
+      } else if (sub === 'apply' && !planFile && word[0] !== '-') {
+        planFile = cleanPlanName(word) || word;
+      } else if (!(sub === 'apply' && /^--?auto-approve$/.test(word))) {
+        return { planFile: '', problem: 'error: the Desk does not support "' + word + '" in terraform ' + sub + '. Use ' + COMMAND_USAGE[sub] + '.' };
+      }
+    }
+    return { planFile: planFile, problem: '' };
+  }
+
   // args: the text after "terraform". parseKV: WorldSim.parseKeyValues.
   function run(world, args, parseKV) {
+    var words = String(args || '').split(/\s+/).filter(Boolean);
+    var sub = (words.shift() || '').toLowerCase();
+    if (['init', 'plan', 'apply'].indexOf(sub) === -1) return { ok: false, output: [USAGE], stateChanged: false };
+    var parsed = parseArguments(sub, words);
+    if (parsed.problem) return { ok: false, output: [parsed.problem], stateChanged: false };
     var tf = ensureState(world, parseKV);
-    var sub = String(args || '').trim().toLowerCase();
     if (sub === 'init') return doInit(tf);
-    if (sub === 'plan') return doPlan(tf, parseConfig(world, parseKV));
-    if (sub === 'apply') return doApply(tf, parseConfig(world, parseKV));
-    return { ok: false, output: [USAGE], stateChanged: false };
+    var config = parseConfig(world, parseKV);
+    return sub === 'plan' ? doPlan(tf, config, parsed.planFile) : doApply(tf, config, parsed.planFile);
   }
 
   AIPE.TerraformSim = { TF_PATH: TF_PATH, SCHEMA: SCHEMA, ensureState: ensureState, run: run };

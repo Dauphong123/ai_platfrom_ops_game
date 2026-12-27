@@ -118,7 +118,7 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
   });
 
   const SCRIPTED_REBUILD = ['set Makefile REBUILD_CMD make-down-up', 'kubectl apply -f Makefile'];
-  const TERRAFORM_USAGE = 'Usage: terraform init | terraform plan | terraform apply';
+  const TERRAFORM_USAGE = 'Usage: terraform init | terraform plan [-out=<name>] | terraform apply [<name>]';
   const TERRAFORM_LOCKED = 'terraform: platform/terraform/main.tf is not unlocked yet (the cloud config arrives in Era 2).';
   const MAKEFILE_ERROR = 'Makefile error: REBUILD_CMD is manual — no scripted 3-node kind/k3d target found.';
   const STREAM_CUT = 'HTTP/1.1 200 SSE start... [hung 60s on quiet thinking pause] -> curl: (18) transfer closed with outstanding read data';

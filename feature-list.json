@@ -6099,7 +6099,13 @@
           "check": "tests/f51-usual-arguments.mjs: terraform"
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/world-shell.js (git commit, git push, docker build, docker push, kubectl rollout, describe, logs, delete pod, curl)",
+          "what": "These commands match only their first words and ignore everything after them, so git push --dry-run really pushes, kubectl delete pod --dry-run really deletes and git commit -am says nothing was added. Older than F51.",
+          "pattern": "ignored-arguments"
+        }
+      ],
       "stepStatus": [
         {
           "n": 1,
@@ -6134,17 +6140,30 @@
             ],
             "why_sufficient": "Eleven checks were seen failing first; the check for a pattern without a match guards messages that must stay. The F49 check for git add without a path was changed on purpose (Q2). The F49 and F50 checks cover the shared path code.",
             "result": "412 passed, 0 failed"
-          }
+          },
+          "commit": "28f8af4"
         },
         {
           "n": 3,
           "title": "Terraform plan files",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "tests/f51-usual-arguments.mjs: step 3 (8 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (420)"
+            ],
+            "why_sufficient": "All eight checks were seen failing first. The usage line in the F49 checks was updated. The F19 checks cover the unchanged plan and apply rules.",
+            "result": "420 passed, 0 failed"
+          }
         },
         {
           "n": 4,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ]
     }
