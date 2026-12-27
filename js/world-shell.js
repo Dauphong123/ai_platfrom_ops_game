@@ -281,6 +281,53 @@
     return 'error: the Desk does not support "' + part + '" in ' + command + '. ' + hint;
   }
 
+  var KUBECTL_APPLY_HINT = 'Use kubectl apply -f <file>.';
+  var GIT_ADD_HINT = 'Use git add <file>, or git add . for every file.';
+  var GIT_CHECKOUT_HINT = 'Use git checkout -- <file>.';
+  var CAT_HINT = 'Use cat <file>.';
+
+  // The first pipe, redirect or separator outside quotes and everything after it, or ''.
+  function findShellOperator(args) {
+    var unquoted = args.replace(/"[^"]*"|'[^']*'/g, function (quoted) { return quoted.replace(/./g, 'x'); });
+    var at = unquoted.search(/[|<>;&]/);
+    return at === -1 ? '' : args.slice(at);
+  }
+
+  // Splits the text after a command into words. flags maps each supported flag to the name it gets in found.
+  // unsupported is the first part the Desk does not support, or ''. After -- every word is a path.
+  function parseArguments(args, flags) {
+    var parsed = { words: [], found: {}, unsupported: findShellOperator(args) };
+    if (parsed.unsupported) return parsed;
+    var onlyPaths = false;
+    args.split(/\s+/).filter(Boolean).forEach(function (word) {
+      if (onlyPaths || word[0] !== '-') { parsed.words.push(word); return; }
+      if (word === '--') { onlyPaths = true; return; }
+      // -Av means -A -v.
+      var parts = /^-[a-z]{2,}$/i.test(word) ? word.slice(1).split('').map(function (letter) { return '-' + letter; }) : [word];
+      var isKnown = parts.every(function (part) { return Object.prototype.hasOwnProperty.call(flags, part); });
+      if (isKnown) parts.forEach(function (part) { parsed.found[flags[part]] = true; });
+      else if (!parsed.unsupported) parsed.unsupported = word;
+    });
+    return parsed;
+  }
+
+  // The files kubectl apply names with -f or --filename. unsupported is the first part the Desk does not support, or ''.
+  function parseApplyArguments(args) {
+    var parsed = { files: [], unsupported: findShellOperator(args) };
+    var words = args.split(/\s+/).filter(Boolean);
+    for (var i = 0; i < words.length && !parsed.unsupported; i++) {
+      var word = words[i];
+      var withValue = word.match(/^(?:-f|--filename)=(.*)$/);
+      var value = '';
+      if (withValue) value = withValue[1];
+      else if (word === '-f' || word === '--filename') {
+        if (words[i + 1] && words[i + 1][0] !== '-') value = words[++i];
+      } else if (word !== '-R' && word !== '--recursive') parsed.unsupported = word;
+      parsed.files = parsed.files.concat(value.split(',').filter(Boolean));
+    }
+    return parsed;
+  }
+
   // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
   function whyUnsupported(cmd) {
     var low = cmd.toLowerCase();
@@ -288,7 +335,7 @@
       return low.indexOf(known) === 0 && /^[\s|<>;&]/.test(cmd.slice(known.length)) ? cmd.slice(known.length).trim() : '';
     };
     var checkoutRest = restAfter('git checkout');
-    if (checkoutRest) return unsupportedMessage(checkoutRest, 'git checkout', 'Use git checkout -- <file>.');
+    if (checkoutRest) return unsupportedMessage(checkoutRest, 'git checkout', GIT_CHECKOUT_HINT);
     var known = PLAIN_COMMANDS.find(restAfter);
     return known ? unsupportedMessage(restAfter(known), known, 'Run ' + known + ' on its own.') : '';
   }
@@ -326,6 +373,7 @@
       infoOnly: !!(r && r.infoOnly),
       clear: !!(r && (r.clear || r.clearLog)),
       output: outArr,
+      failure: (r && r.failure) || '',
       streamLines: (r && r.streamLines && r.streamLines.length) ? r.streamLines.slice() : null,
       reaction: (r && r.reaction) || '',
       capturedEvidence: (r && r.capturedEvidence) || [],
@@ -366,6 +414,7 @@
 
     if (parts.length <= 1) {
       finalRes = runCommandUnit(d, world, ctx, isS0, line, hooks);
+      if (finalRes.failure) failedOutput = [finalRes.failure];
     } else {
       var combinedOut = [];
       var combinedStream = [];
@@ -391,7 +440,7 @@
         if (r.alertNpc) { lastAlert = r.alertNpc; lastDelta = r.trustDelta || 0; }
         if (r.ok) anyOk = true;
         if (isS0 ? (!r.ok && !r.infoOnly) : !r.ok) {
-          failedOutput = r.output;
+          failedOutput = r.failure ? [r.failure] : r.output;
           break;
         }
       }
@@ -548,6 +597,48 @@
     };
   }
 
+  // The text cat shows for one file or runbook as { path, note, body }, or null when it does not exist.
+  function readRepoFile(world, d, path) {
+    var file = resolveRepoFile(path, getAccessibleFiles(world, d)) || path;
+    var body = (world.workingFiles && world.workingFiles[file]) || (world.files && world.files[file]);
+    if (typeof body === 'string') {
+      var isEdited = world.files && world.files[file] !== body;
+      return { path: file, note: isEdited ? ' [WORKING TREE — UNAPPLIED]' : '', body: body };
+    }
+    return d.RUNBOOKS[path] ? { path: path, note: '', body: d.RUNBOOKS[path] } : null;
+  }
+
+  // cat: shows every file that exists. A missing one fails the command, but the others are still shown.
+  function showFiles(world, d, words, isNumbered) {
+    var out = [];
+    var captured = [];
+    var failure = '';
+    var available = getAccessibleFiles(world, d).concat(Object.keys(d.RUNBOOKS));
+    words.map(d.Sim.normalizeRepoPath).forEach(function (path) {
+      var matches = d.Sim.isRepoPattern(path) ? available.filter(function (f) { return d.Sim.matchesRepoPath(f, path); }) : [];
+      (matches.length ? matches : [path]).forEach(function (name) {
+        var shown = readRepoFile(world, d, name);
+        if (!shown) {
+          var missing = 'cat: ' + name + ': No such file or runbook (run ls).';
+          failure = failure || missing;
+          out.push(missing);
+          return;
+        }
+        out.push('--- ' + shown.path + shown.note + ' ---');
+        shown.body.split(/\r?\n/).forEach(function (line, i) { out.push(isNumbered ? String(i + 1).padStart(6) + '  ' + line : line); });
+        if (shown.path === 'runbooks/capacity-math.md') {
+          recordEv(world, d, {
+            id: 'ev-kv-math',
+            title: 'VRAM & KV Math Runbook',
+            source: 'cat runbooks/capacity-math.md',
+            summary: 'L4 8B INT4+FP8 KV fits ~60 users at 4k (64 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
+          }, captured);
+        }
+      });
+    });
+    return { ok: !failure, failure: failure, output: out, capturedEvidence: captured, stateChanged: false };
+  }
+
   function execSingle(world, rawCmd, hooks) {
     var d = deps();
     var cmd = String(rawCmd || '').trim();
@@ -678,31 +769,12 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('cat ') === 0) {
-      var target = d.Sim.normalizeRepoPath(cmd.slice(4));
-      var resolvedCat = resolveRepoFile(target, getAccessibleFiles(world, d)) || target;
-      var catBody = (world.workingFiles && world.workingFiles[resolvedCat]) || (world.files && world.files[resolvedCat]);
-      if (typeof catBody === 'string') {
-        var isMod = world.files && world.files[resolvedCat] !== catBody;
-        out.push('--- ' + resolvedCat + (isMod ? ' [WORKING TREE — UNAPPLIED]' : '') + ' ---');
-        catBody.split(/\r?\n/).forEach(function (l) { out.push(l); });
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      if (d.RUNBOOKS[target]) {
-        out.push('--- ' + target + ' ---');
-        d.RUNBOOKS[target].split(/\r?\n/).forEach(function (l) { out.push(l); });
-        if (target === 'runbooks/capacity-math.md') {
-          recordEv(world, d, {
-            id: 'ev-kv-math',
-            title: 'VRAM & KV Math Runbook',
-            source: 'cat runbooks/capacity-math.md',
-            summary: 'L4 8B INT4+FP8 KV fits ~60 users at 4k (64 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
-          }, captured);
-        }
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      out.push('cat: ' + target + ': No such file or runbook (run ls).');
-      return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+    if (low === 'cat' || low.indexOf('cat ') === 0) {
+      var catArgs = parseArguments(cmd.slice('cat'.length), { '-n': 'numbered', '--number': 'numbered' });
+      if (catArgs.unsupported) out.push(unsupportedMessage(catArgs.unsupported, 'cat', CAT_HINT));
+      else if (!catArgs.words.length) out.push('usage: cat <file> (run ls for the files).');
+      if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      return showFiles(world, d, catArgs.words, !!catArgs.found.numbered);
     }
 
     if (low === 'git status') {
@@ -751,9 +823,15 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('git add') === 0) {
-      var addArg = cmd.slice(7).trim() || '.';
-      var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArg) : { ok: false, reason: 'Unavailable' };
+    if (low === 'git add' || low.indexOf('git add ') === 0) {
+      var addArgs = parseArguments(cmd.slice('git add'.length), {
+        '-A': 'everything', '--all': 'everything', '-u': 'everything', '--update': 'everything',
+        '-v': 'verbose', '--verbose': 'verbose', '-f': 'force', '--force': 'force'
+      });
+      if (addArgs.unsupported) out.push(unsupportedMessage(addArgs.unsupported, 'git add', GIT_ADD_HINT));
+      else if (!addArgs.words.length && !addArgs.found.everything) out.push('Nothing specified, nothing added. Name a file, or use git add . for every file.');
+      if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArgs.words.join(' ') || '.') : { ok: false, reason: 'Unavailable' };
       if (!stRes.ok) {
         out.push(stRes.reason);
         return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
@@ -868,11 +946,13 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'git checkout --') {
+    if (low === 'git checkout' || low === 'git checkout --') {
       return { ok: false, output: ['usage: git checkout -- <file> (or . for every file).'], capturedEvidence: captured, stateChanged: false };
     }
     if (low.indexOf('git checkout -- ') === 0) {
       var checkoutArg = cmd.slice('git checkout -- '.length).trim();
+      var checkoutPipe = findShellOperator(checkoutArg);
+      if (checkoutPipe) return { ok: false, output: [unsupportedMessage(checkoutPipe, 'git checkout', GIT_CHECKOUT_HINT)], capturedEvidence: captured, stateChanged: false };
       var coRes = d.Sim && d.Sim.checkoutWorkingFiles ? d.Sim.checkoutWorkingFiles(world, checkoutArg) : { ok: false, reason: 'Unavailable' };
       if (!coRes.ok) return { ok: false, output: [coRes.reason], capturedEvidence: captured, stateChanged: false };
       out = coRes.discarded.concat(coRes.unchanged).map(describeCheckout);
@@ -1111,8 +1191,12 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('kubectl apply -f ') === 0) {
-      var ap = cmd.slice('kubectl apply -f '.length).trim();
+    if (low === 'kubectl apply' || low.indexOf('kubectl apply ') === 0) {
+      var applyArgs = parseApplyArguments(cmd.slice('kubectl apply'.length));
+      if (applyArgs.unsupported) out.push(unsupportedMessage(applyArgs.unsupported, 'kubectl apply', KUBECTL_APPLY_HINT));
+      else if (!applyArgs.files.length) out.push('error: must specify a file. ' + KUBECTL_APPLY_HINT);
+      if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      var ap = applyArgs.files.join(' ');
       var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
       if (!apRes.ok) {
         var refusedLocally = apRes.errCode === 'NotAManifest' || apRes.errCode === 'PathNotFound';

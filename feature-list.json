@@ -6116,17 +6116,30 @@
             ],
             "why_sufficient": "Four checks were seen failing first and the teammate check failed once the new message existed; the unknown-command check guards behavior that already worked.",
             "result": "400 passed, 0 failed"
-          }
+          },
+          "commit": "99b1906"
         },
         {
           "n": 2,
           "title": "Paths, flags and patterns",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "tests/f51-usual-arguments.mjs: step 2 (12 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (412)"
+            ],
+            "why_sufficient": "Eleven checks were seen failing first; the check for a pattern without a match guards messages that must stay. The F49 check for git add without a path was changed on purpose (Q2). The F49 and F50 checks cover the shared path code.",
+            "result": "412 passed, 0 failed"
+          }
         },
         {
           "n": 3,
           "title": "Terraform plan files",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,

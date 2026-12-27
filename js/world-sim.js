@@ -2520,8 +2520,20 @@
     return unquoted.replace(/^(\.\/)+/, '') || '.';
   }
 
-  // path is a full path, a file name or a folder.
+  function isRepoPattern(path) { return /[*?]/.test(path); }
+
+  // As in a Git path, * also matches a slash, so *.yaml finds files in every folder.
+  function repoPatternToRegExp(pattern) {
+    var escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('^' + escaped.replace(/\*+/g, '.*').replace(/\?/g, '.') + '$');
+  }
+
+  // path is a full path, a file name, a folder or a pattern with * or ?.
   function matchesRepoPath(file, path) {
+    if (isRepoPattern(path)) {
+      var pattern = repoPatternToRegExp(path);
+      return pattern.test(file) || pattern.test(file.split('/').pop());
+    }
     var folder = path.replace(/\/+$/, '') + '/';
     return file === path || file.split('/').pop() === path || file.indexOf(folder) === 0;
   }
@@ -2531,7 +2543,6 @@
     return Object.keys(world.files).concat(Object.keys(runbooks)).some(function (f) { return matchesRepoPath(f, path); });
   }
 
-  var STAGE_FLAGS = ['--', '-A', '--all', '-u'];
   var EVERY_FILE = ['.', '*', 'all'];
 
   function splitRepoPaths(target) {
@@ -2542,19 +2553,23 @@
     return paths.some(function (p) { return EVERY_FILE.indexOf(p) !== -1 || matchesRepoPath(file, p); });
   }
 
+  // The first path that names nothing in the repo, or undefined when every path exists.
+  function findUnknownPath(world, paths) {
+    return paths.find(function (p) { return EVERY_FILE.indexOf(p) === -1 && !repoPathExists(world, p); });
+  }
+
   // Git's message for the first path that names nothing in the repo, or '' when every path exists.
   function whyUnknownPath(world, paths) {
-    var missing = paths.find(function (p) { return EVERY_FILE.indexOf(p) === -1 && !repoPathExists(world, p); });
+    var missing = findUnknownPath(world, paths);
     return missing ? 'fatal: pathspec "' + missing + '" did not match any files (run ls).' : '';
   }
 
-  // target: one or more paths. Flags without a path stage everything; with a path they add nothing to it.
+  // target: one or more paths.
   // staged is empty when the target exists but has no changes; note then says so.
   function stageWorkingFiles(world, target) {
     ensureWorkingTree(world);
     var changed = getGitChangedFiles(world);
-    var paths = splitRepoPaths(target).filter(function (p) { return STAGE_FLAGS.indexOf(p) === -1; });
-    if (!paths.length) paths = ['.'];
+    var paths = splitRepoPaths(target);
     var unknown = whyUnknownPath(world, paths);
     if (unknown) return { ok: false, reason: unknown };
     if (!changed.length) {
@@ -2716,24 +2731,26 @@
       : '';
   }
 
+  // targetSpec: one or more paths. One that is unknown or a Dockerfile applies nothing.
   function applyWorkingFiles(world, targetSpec, hooks) {
     ensureWorkingTree(world);
-    var spec = normalizeRepoPath(targetSpec);
-    var everything = spec === '.' || spec === 'all';
-    if (!everything && !repoPathExists(world, spec)) {
-      return { ok: false, errCode: 'PathNotFound', reason: 'error: the path "' + spec + '" does not exist (run ls).' };
+    var paths = splitRepoPaths(targetSpec);
+    var unknown = findUnknownPath(world, paths);
+    if (unknown) {
+      return { ok: false, errCode: 'PathNotFound', reason: 'error: the path "' + unknown + '" does not exist (run ls).' };
     }
-    if (/Dockerfile$/.test(spec)) {
+    var dockerfile = paths.find(function (p) { return /Dockerfile$/.test(p); });
+    if (dockerfile) {
       return {
         ok: false,
         errCode: 'NotAManifest',
-        reason: 'error: unable to decode "' + spec + '": Object \'Kind\' is missing. A Dockerfile is not a Kubernetes manifest: docker build, docker push, then bump image: in platform/k8s/deployment.yaml.'
+        reason: 'error: unable to decode "' + dockerfile + '": Object \'Kind\' is missing. A Dockerfile is not a Kubernetes manifest: docker build, docker push, then bump image: in platform/k8s/deployment.yaml.'
       };
     }
     var unapplied = getUnappliedFiles(world).filter(function (f) { return f !== DOCKERFILE_PATH; });
-    var targets = everything ? unapplied : unapplied.filter(function (f) { return matchesRepoPath(f, spec); });
+    var targets = unapplied.filter(function (f) { return matchesAnyRepoPath(f, paths); });
     if (!targets.length) {
-      var idle = isImageDirty(world) ? dockerfileNote(world) : (unapplied.length ? 'No unapplied changes match "' + spec + '".' : 'Live Cluster already matches Working Tree.');
+      var idle = isImageDirty(world) ? dockerfileNote(world) : (unapplied.length ? 'No unapplied changes match "' + paths.join(' ') + '".' : 'Live Cluster already matches Working Tree.');
       return { ok: true, applied: [], note: idle };
     }
     var res = rolloutManifests(world, targets, hooks);
@@ -3684,6 +3701,8 @@
     pushWorkingImage: pushWorkingImage,
     isArgoActive: isArgoActive,
     applyWorkingFiles: applyWorkingFiles,
+    isRepoPattern: isRepoPattern,
+    matchesRepoPath: matchesRepoPath,
     pushGitOps: pushGitOps,
     markFreshRebuild: markFreshRebuild,
     checkoutWorkingFiles: checkoutWorkingFiles,

@@ -66,7 +66,7 @@ export function runF49Checks({ check, WorldSim, WorldShell, WorldNpcs }) {
     for (const command of ['git add', 'kubectl apply -f']) {
       paths.forEach((path) => assertContinues(cleanWorld, `${command} ${path}`));
     }
-    ['git add', 'git add -A', 'git add --all', 'git add runbooks/capacity-math.md'].forEach((command) => assertContinues(cleanWorld, command));
+    ['git add .', 'git add -A', 'git add --all', 'git add runbooks/capacity-math.md'].forEach((command) => assertContinues(cleanWorld, command));
     ['git add', 'kubectl apply -f'].forEach((command) => assertContinues(() => deskWorld({ before: [EDIT] }), `${command} Makefile`));
     [`cat ${TIMEOUTS}`, 'cat timeouts.yaml', 'cat ./Makefile', 'cat "Makefile"', 'cat runbooks/capacity-math.md'].forEach((command) => assertContinues(cleanWorld, command));
   });
