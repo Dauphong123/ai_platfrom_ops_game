@@ -357,4 +357,48 @@ export function runF51Checks({ check, WorldSim, WorldShell, WorldNpcs, MODULES }
       assert.match(outputOf(reload(old), 'terraform apply'), /Apply complete!/);
     }
   });
+
+  check('F51 review: lines in Era 0 are not tidied', () => {
+    const world = WorldSim.createDefaultWorld();
+    const result = WorldShell.run(world, 's0-git', 'cat nope  # note');
+    assert.equal([...result.output][0], 'cat: nope  # note: no such file in this Foundation (run ls).');
+  });
+
+  check('F51 review: an escaped quote does not open a quoted part', () => {
+    assertRefused('cat \\"x   # note', 'cat: \\"x: No such file or runbook (run ls).');
+  });
+
+  check('F51 review: every command without arguments names an unsupported part', () => {
+    const commands = [
+      'help', 'clear', 'tree', 'test', 'status', 'git status', 'git diff', 'make up', 'make down', 'make rebuild-fresh', 'ulimit -n',
+      'kubectl get pods', 'kubectl get netpol', 'kubectl get workloads', 'kubectl cost namespace', 'tcpdump', 'nvidia-smi', 'dcgmi dmon',
+      'dcgm dmon', 'dmesg', 'nccl-test', 'vllm metrics', 'guidellm bench', 'kueue list', 'mlflow inspect', 'promptfoo eval',
+      'litellm top-spenders', 'opencost report', 'audit-log query'
+    ];
+    for (const command of commands) assertRefused(`${command} --nope`, `error: the Desk does not support "--nope" in ${command}. Run ${command} on its own.`);
+  });
+
+  check('F51 review: every shell operator is named, also without a space; one inside quotes is text', () => {
+    for (const operator of ['|', '>', '<', ';', '&']) {
+      assertRefused(`cat${operator}x`, `error: the Desk does not support "${operator}x" in cat. Use cat <file>.`);
+      assertRefused(`git add${operator}x`, `error: the Desk does not support "${operator}x" in git add. Use git add <file>, or git add . for every file.`);
+      assertRefused(`kubectl apply${operator}x`, `error: the Desk does not support "${operator}x" in kubectl apply. Use kubectl apply -f <file>.`);
+      assertRefused(`cat "a${operator}b"`, `cat: a${operator}b: No such file or runbook (run ls).`);
+    }
+    for (const command of ['terraform|x', 'terraform validate | x']) {
+      assertRefused(command, 'Usage: terraform init | terraform plan [-out=<name>] | terraform apply [<name>]');
+    }
+  });
+
+  check('F51 review: kubectl apply refuses -f without a file, also next to one that has a file', () => {
+    for (const args of [`-f ${TIMEOUTS} -f`, `-f -f ${TIMEOUTS}`, `-f ${TIMEOUTS} --filename=`]) {
+      assertRefused(`kubectl apply ${args}`, 'error: must specify a file. Use kubectl apply -f <file>.');
+    }
+  });
+
+  check('F51 review: a long pattern is matched without a noticeable wait', () => {
+    const start = Date.now();
+    assertRefused(`cat ${'*?'.repeat(9)}zz`, `cat: ${'*?'.repeat(9)}zz: No such file or runbook (run ls).`);
+    assert.ok(Date.now() - start < 300, `${Date.now() - start} ms`);
+  });
 }

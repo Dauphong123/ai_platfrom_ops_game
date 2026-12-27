@@ -2522,18 +2522,34 @@
 
   function isRepoPattern(path) { return /[*?]/.test(path); }
 
-  // As in a Git path, * also matches a slash, so *.yaml finds files in every folder.
-  function repoPatternToRegExp(pattern) {
-    var escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('^' + escaped.replace(/\*+/g, '.*').replace(/\?/g, '.') + '$');
+  // As in a Git path, * also matches a slash, so *.yaml finds files in every folder. Only the last * is ever
+  // retried, so a long pattern stays fast; a regular expression would try every combination.
+  function matchesPattern(text, pattern) {
+    var t = 0;
+    var p = 0;
+    var lastStar = -1;
+    var starEnd = 0;
+    while (t < text.length) {
+      if (pattern[p] === '*') {
+        lastStar = p++;
+        starEnd = t;
+      } else if (p < pattern.length && (pattern[p] === '?' || pattern[p] === text[t])) {
+        p++;
+        t++;
+      } else if (lastStar !== -1) {
+        p = lastStar + 1;
+        t = ++starEnd;
+      } else {
+        return false;
+      }
+    }
+    while (pattern[p] === '*') p++;
+    return p === pattern.length;
   }
 
   // path is a full path, a file name, a folder or a pattern with * or ?.
   function matchesRepoPath(file, path) {
-    if (isRepoPattern(path)) {
-      var pattern = repoPatternToRegExp(path);
-      return pattern.test(file) || pattern.test(file.split('/').pop());
-    }
+    if (isRepoPattern(path)) return matchesPattern(file, path) || matchesPattern(file.split('/').pop(), path);
     var folder = path.replace(/\/+$/, '') + '/';
     return file === path || file.split('/').pop() === path || file.indexOf(folder) === 0;
   }

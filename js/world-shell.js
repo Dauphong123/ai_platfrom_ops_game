@@ -311,28 +311,37 @@
     return parsed;
   }
 
-  // The files kubectl apply names with -f or --filename. unsupported is the first part the Desk does not support, or ''.
+  // The files kubectl apply names with -f or --filename; none when one of them has no file.
+  // unsupported is the first part the Desk does not support, or ''.
   function parseApplyArguments(args) {
     var parsed = { files: [], unsupported: findShellOperator(args) };
+    var isFileMissing = false;
     var words = args.split(/\s+/).filter(Boolean);
     for (var i = 0; i < words.length && !parsed.unsupported; i++) {
       var word = words[i];
       var withValue = word.match(/^(?:-f|--filename)=(.*)$/);
-      var value = '';
+      var value = null;
       if (withValue) value = withValue[1];
       else if (word === '-f' || word === '--filename') {
-        if (words[i + 1] && words[i + 1][0] !== '-') value = words[++i];
+        value = words[i + 1] && words[i + 1][0] !== '-' ? words[++i] : '';
       } else if (word !== '-R' && word !== '--recursive') parsed.unsupported = word;
-      parsed.files = parsed.files.concat(value.split(',').filter(Boolean));
+      if (value === '') isFileMissing = true;
+      if (value) parsed.files = parsed.files.concat(value.split(',').filter(Boolean));
     }
+    if (isFileMissing) parsed.files = [];
     return parsed;
+  }
+
+  // True when low is the command itself or the command with something after it.
+  function isCommand(low, name) {
+    return low.indexOf(name) === 0 && (low.length === name.length || /[\s|<>;&]/.test(low[name.length]));
   }
 
   // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
   function whyUnsupported(cmd) {
     var low = cmd.toLowerCase();
     var restAfter = function (known) {
-      return low.indexOf(known) === 0 && /^[\s|<>;&]/.test(cmd.slice(known.length)) ? cmd.slice(known.length).trim() : '';
+      return isCommand(low, known) ? cmd.slice(known.length).trim() : '';
     };
     var checkoutRest = restAfter('git checkout');
     if (checkoutRest) return unsupportedMessage(checkoutRest, 'git checkout', GIT_CHECKOUT_HINT);
@@ -769,7 +778,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'cat' || low.indexOf('cat ') === 0) {
+    if (isCommand(low, 'cat')) {
       var catArgs = parseArguments(cmd.slice('cat'.length), { '-n': 'numbered', '--number': 'numbered' });
       if (catArgs.unsupported) out.push(unsupportedMessage(catArgs.unsupported, 'cat', CAT_HINT));
       else if (!catArgs.words.length) out.push('usage: cat <file> (run ls for the files).');
@@ -823,7 +832,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'git add' || low.indexOf('git add ') === 0) {
+    if (isCommand(low, 'git add')) {
       var addArgs = parseArguments(cmd.slice('git add'.length), {
         '-A': 'everything', '--all': 'everything', '-u': 'everything', '--update': 'everything',
         '-v': 'verbose', '--verbose': 'verbose', '-f': 'force', '--force': 'force'
@@ -879,7 +888,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low === 'terraform' || low.indexOf('terraform ') === 0) {
+    if (isCommand(low, 'terraform')) {
       var tfSim = terraformSim();
       if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
         out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 2).');
@@ -887,7 +896,7 @@
       }
       var tfArgs = cmd.slice('terraform'.length);
       var tfPipe = findShellOperator(tfArgs);
-      if (tfPipe) {
+      if (tfPipe && /^\s+(init|plan|apply)\b/i.test(tfArgs)) {
         var tfCommand = 'terraform' + tfArgs.slice(0, tfArgs.length - tfPipe.length).trimEnd();
         return { ok: false, output: [unsupportedMessage(tfPipe, tfCommand, 'Run ' + tfCommand + ' on its own.')], capturedEvidence: captured, stateChanged: false };
       }
@@ -1197,7 +1206,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kubectl apply' || low.indexOf('kubectl apply ') === 0) {
+    if (isCommand(low, 'kubectl apply')) {
       var applyArgs = parseApplyArguments(cmd.slice('kubectl apply'.length));
       if (applyArgs.unsupported) out.push(unsupportedMessage(applyArgs.unsupported, 'kubectl apply', KUBECTL_APPLY_HINT));
       else if (!applyArgs.files.length) out.push('error: must specify a file. ' + KUBECTL_APPLY_HINT);
