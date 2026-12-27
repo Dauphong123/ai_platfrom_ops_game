@@ -6049,6 +6049,20 @@
         "result": "394 passed; 355 passed",
         "verifier": "PASS in round 1. git add was compared with 41d40f8 over 20,460 runs and is identical. Of 15 deliberate breaks, 12 were caught; checks were then added for the other three (Origin overwritten on a discard, image flags kept on a discarded Dockerfile, stateChanged always false)."
       }
+    },
+    {
+      "id": "F51",
+      "title": "Commands accept their usual arguments",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-27",
+      "description": "The Desk accepts the common spellings and flags of the commands it teaches, or says which part it does not support.",
+      "passes": false,
+      "notes": "From the F49 and F50 findings with the pattern unsupported-arguments. kubectl apply -f with extra flags such as -n, git add with -v, -f, -p or patterns such as *.yaml, and cat with several files report a missing file. git add and git add -- without a path stage everything. The curriculum teaches terraform plan -out=tfplan, but the Desk only prints the usage line. Extra spaces inside a command, such as git  checkout --, give Unknown command. Decide for each one: support it or name the unsupported part. F51 follows F50.",
+      "steps": [],
+      "dependsOn": [
+        "F50"
+      ]
     }
   ]
 }
