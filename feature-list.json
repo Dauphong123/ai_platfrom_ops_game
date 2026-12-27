@@ -6054,11 +6054,11 @@
       "id": "F51",
       "title": "Commands accept their usual arguments",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-27",
       "description": "The Desk accepts the common spellings and flags of the commands it teaches, or says which part it does not support.",
-      "passes": false,
-      "notes": "From the F49 and F50 findings with the pattern unsupported-arguments. kubectl apply -f with extra flags such as -n, git add with -v, -f, -p or patterns such as *.yaml, and cat with several files report a missing file. git add and git add -- without a path stage everything. The curriculum teaches terraform plan -out=tfplan, but the Desk only prints the usage line. Extra spaces inside a command, such as git  checkout --, give Unknown command. Decide for each one: support it or name the unsupported part. F51 follows F50. Reproduced 2026-12-27 on 4aacd75. Grilled 2026-12-27 (all recommendations accepted): Q1 terraform plan -out=<name> saves the plan under that name and terraform apply <name> runs only that plan; plan then apply without a name still works; -auto-approve is accepted but a saved plan is still required. Q2 git add without a path stages nothing, says so and stops the chain; -A and -u still stage everything. Q3 accepted flags: git add -v and -f, cat -n, kubectl apply -R, --filename and several -f; every other flag is refused by name, changes nothing and stops the chain, also -n, -k and --dry-run. Q4 patterns work in git add, git checkout --, cat and kubectl apply -f; *.yaml matches in every folder; a pattern without a match fails. Q5 cat shows the files that exist and then fails; kubectl apply applies nothing. Q6 extra spaces outside quotes are ignored in every Desk command. Q7 a known command with extra arguments names the unsupported part. Q8 out of scope: Era 0, working pipes, terraform validate, fmt and destroy, and the main-tf-live-copy finding. The plan name is one optional field in the save. No new dependency or ADR.",
+      "passes": true,
+      "notes": "From the F49 and F50 findings with the pattern unsupported-arguments. kubectl apply -f with extra flags such as -n, git add with -v, -f, -p or patterns such as *.yaml, and cat with several files report a missing file. git add and git add -- without a path stage everything. The curriculum teaches terraform plan -out=tfplan, but the Desk only prints the usage line. Extra spaces inside a command, such as git  checkout --, give Unknown command. Decide for each one: support it or name the unsupported part. F51 follows F50. Reproduced 2026-12-27 on 4aacd75. Grilled 2026-12-27 (all recommendations accepted): Q1 terraform plan -out=<name> saves the plan under that name and terraform apply <name> runs only that plan; plan then apply without a name still works; -auto-approve is accepted but a saved plan is still required. Q2 git add without a path stages nothing, says so and stops the chain; -A and -u still stage everything. Q3 accepted flags: git add -v and -f, cat -n, kubectl apply -R, --filename and several -f; every other flag is refused by name, changes nothing and stops the chain, also -n, -k and --dry-run. Q4 patterns work in git add, git checkout --, cat and kubectl apply -f; *.yaml matches in every folder; a pattern without a match fails. Q5 cat shows the files that exist and then fails; kubectl apply applies nothing. Q6 extra spaces outside quotes are ignored in every Desk command. Q7 a known command with extra arguments names the unsupported part. Q8 out of scope: Era 0, working pipes, terraform validate, fmt and destroy, and the main-tf-live-copy finding. The plan name is one optional field in the save. No new dependency or ADR. Added while building, because the curriculum line ends in a comment: an unquoted # at the start of a word begins a comment on the Desk, as in a real shell, so set Makefile REBUILD_CMD x # y now sets x. Known limits: a quoted path or plan name cannot hold a space, and kubectl apply -Rf must be written -R -f.",
       "steps": [
         "Step 1: extra spaces are ignored and a known command names the part it does not support",
         "Step 2: git add, git checkout, cat and kubectl apply take several files, patterns and common flags",
@@ -6101,7 +6101,7 @@
       ],
       "findings": [
         {
-          "where": "js/world-shell.js (git commit, git push, docker build, docker push, kubectl rollout, describe, logs, delete pod, curl)",
+          "where": "js/world-shell.js (git commit, git push, docker build, docker push, docker inspect, ls, kubectl rollout, describe, logs, delete pod, curl)",
           "what": "These commands match only their first words and ignore everything after them, so git push --dry-run really pushes, kubectl delete pod --dry-run really deletes and git commit -am says nothing was added. Older than F51.",
           "pattern": "ignored-arguments"
         }
@@ -6158,14 +6158,56 @@
             ],
             "why_sufficient": "All eight checks were seen failing first. The usage line in the F49 checks was updated. The F19 checks cover the unchanged plan and apply rules.",
             "result": "420 passed, 0 failed"
-          }
+          },
+          "commit": "0e2ebc0"
         },
         {
           "n": 4,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "tests/f51-usual-arguments.mjs: review (6 checks)",
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (426)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "Both suites ran in full on the final code; the browser suite in a temporary copy of the branch with Chromium.",
+            "result": "426 passed; 355 passed"
+          },
+          "commit": "57daf2a"
         }
-      ]
+      ],
+      "completed": "2026-12-27",
+      "commit": "57daf2a",
+      "files": [
+        "README.md",
+        "js/terraform-sim.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/f49-failed-commands-stop.mjs",
+        "tests/f51-usual-arguments.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f51-usual-arguments.mjs (32 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (426)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "Both suites ran in full on the final code; the browser suite in a temporary copy of the branch with Chromium.",
+        "result": "426 passed; 355 passed",
+        "verifier": "PASS in round 1 on A1-A7 (5229 runs compared with 4aacd75; Era 0 is identical). It found a bare -f that was ignored, pipes without a space reported as unknown commands, slow patterns, a misleading terraform hint and six breaks no check caught. All fixed after the review with tests; the six breaks are caught now. No second review round."
+      }
     }
   ]
 }
