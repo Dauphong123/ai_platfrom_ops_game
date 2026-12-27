@@ -5915,10 +5915,10 @@
       "id": "F50",
       "title": "Safe git checkout",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-26",
       "description": "git checkout -- <file> on the Desk only changes the Working Tree and never the Live Cluster.",
-      "passes": false,
+      "passes": true,
       "notes": "From the F48 finding with the pattern checkout-changes-live. On a file without unapplied edits, git checkout -- writes the starter version straight to the Live Cluster (revertWorkingFile in js/world-sim.js). Reproduced 2026-12-26 on 41d40f8 in Era 7: on deployment.yaml it also turns Argo CD off. F50 follows F49. Grilled 2026-12-27 (all recommendations accepted): Q1 checkout restores the version in the Live Cluster, not Origin, because an Era jump does not update Origin and restoring it could wipe the skipped Eras' settings. Q2 a file that already matches the Live Cluster is left alone, with its staged and committed state and built image; it succeeds, says there is nothing to discard and says when the file differs from origin/main. Q3 staged or committed edits that are not live are still discarded, and the output says so, because the game has no git reset. Q4 checkout takes the same paths as git add (./, quotes, several files, folders and .); one unknown path fails the command and discards nothing. Q5 out of scope: git restore, checkout without --, branches and teammates misreading typed words. No new dependency, save change or ADR.",
       "steps": [
         "Step 1: checkout never touches the Live Cluster and says what it discarded",
@@ -5951,7 +5951,18 @@
           "check": "tests/f50-safe-git-checkout.mjs: main.tf"
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "where": "js/world-sim.js (revertWorkingFile), js/terraform-sim.js",
+          "what": "terraform apply and git push do not update the live copy of main.tf, so git checkout -- main.tf also discards an edit that was already applied or pushed. Older than F50.",
+          "pattern": "main-tf-live-copy"
+        },
+        {
+          "where": "js/world-shell.js",
+          "what": "Extra spaces inside a command, such as git  checkout --, give Unknown command.",
+          "pattern": "unsupported-arguments"
+        }
+      ],
       "dependsOn": [
         "F49"
       ],
@@ -5973,7 +5984,8 @@
             ],
             "why_sufficient": "All five new checks and the changed F45 check were seen failing first.",
             "result": "390 passed, 0 failed"
-          }
+          },
+          "commit": "069741b"
         },
         {
           "n": 2,
@@ -5990,9 +6002,53 @@
             ],
             "why_sufficient": "All three checks were seen failing first, and so was the uppercase folder found in self-review. The F49 checks cover git add, whose path code is now shared.",
             "result": "393 passed, 0 failed"
-          }
+          },
+          "commit": "434e9dd"
+        },
+        {
+          "n": 3,
+          "title": "Finish",
+          "status": "done",
+          "completed": "2026-12-27",
+          "tests": [
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (394)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "verify.mjs ran after the last change. The browser suite ran in a temporary copy of the branch with Chromium; only README.md and a test in verify.mjs changed after it.",
+            "result": "394 passed; 355 passed"
+          },
+          "commit": "fe0e940"
         }
-      ]
+      ],
+      "completed": "2026-12-27",
+      "commit": "fe0e940",
+      "files": [
+        "README.md",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/f45-read-only-settings.mjs",
+        "tests/f50-safe-git-checkout.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f50-safe-git-checkout.mjs (9 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (394)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "verify.mjs ran after the last change. The browser suite ran in a temporary copy of the branch with Chromium; only README.md and a test in verify.mjs changed after it.",
+        "result": "394 passed; 355 passed",
+        "verifier": "PASS in round 1. git add was compared with 41d40f8 over 20,460 runs and is identical. Of 15 deliberate breaks, 12 were caught; checks were then added for the other three (Origin overwritten on a discard, image flags kept on a discarded Dockerfile, stateChanged always false)."
+      }
     }
   ]
 }
