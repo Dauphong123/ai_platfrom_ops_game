@@ -311,7 +311,7 @@
           nudge: 'Run set worker-vm.yaml cloud_vm full-vm, then run nvidia-smi.',
           why: 'Shared containers cannot load custom NVIDIA kernel drivers—you need a full VM.',
           detail: 'Set cloud_vm: full-vm in worker-vm.yaml, then verify host GPU driver with nvidia-smi.',
-          output: NVSMI_LINE + ' healthy (CLOUD_VM=full-vm).' },
+          output: NVSMI_LINE + ' healthy (cloud_vm=full-vm).' },
         { title: 'Join GPU Worker Node to Cluster', cmd: 'kubeadm join 10.0.0.1:6443 --token kestrel --discovery-token-ca-cert-hash sha256:$CA_HASH',
           goal: 'Join this GPU worker node to the control plane API server.',
           nudge: 'Use kubeadm join <address> with the cluster token and CA hash (or click Show Command to fill it in).',
@@ -1182,6 +1182,25 @@
     return codec && codec.parseKeyValues ? codec.parseKeyValues(text) : {};
   }
 
+  function getFileSchema() {
+    if (AIPE.FileEditorSchema) return AIPE.FileEditorSchema;
+    return typeof require === 'function' ? require('./file-editor-schema.js') : null;
+  }
+
+  // F43: what is wrong with a setting name in a Foundation file, or '' when the file has it. The names are those the
+  // file starts with, so an unused line in an older save does not count.
+  function getStage0NameProblem(spec, name) {
+    var names = Object.keys(parseConfig(spec.starterText));
+    var wanted = name;
+    if (/Dockerfile$/.test(spec.fileName)) {
+      // Dockerfile instructions work in any case, and the names Era 1 uses for two of them work here too.
+      var instruction = name.toUpperCase();
+      wanted = { BASE_IMAGE: 'FROM', APP_CMD: 'CMD' }[instruction] || instruction;
+      if (names.indexOf(wanted) === -1) wanted = name;
+    }
+    return getFileSchema().describeUnknownName(spec.fileName, names, wanted);
+  }
+
   function patchConfig(baseText, key, val) {
     var codec = getSimCodec();
     return (codec && codec.setKeyInFile)
@@ -1598,9 +1617,9 @@
     }
     if (low.indexOf('cat ') === 0) {
       var catTarget = raw.slice(4).trim();
-      var matchCat = resolveStage0FileSpec(world, compId, catTarget);
+      var matchCat = resolveStage0FileSpec(world, compId, getWorldSim().normalizeRepoPath(catTarget));
       if (!matchCat) {
-        return formatStage0Result({ ok: false, infoOnly: true, output: 'cat: ' + catTarget + ': no such file in this Foundation (run ls).', reaction: '' });
+        return formatStage0Result({ ok: false, output: 'cat: ' + catTarget + ': no such file in this Foundation (run ls).', reaction: '' });
       }
       var curTxt = (world.s0Files && typeof world.s0Files[matchCat.key] === 'string')
         ? world.s0Files[matchCat.key]
@@ -1693,6 +1712,10 @@
       var resolvedSpec = resolveStage0FileSpec(world, compId, fTarget);
       if (!resolvedSpec) {
         return formatStage0Result({ ok: false, output: 'File "' + fTarget + '" not found in this Foundation (run ls).', reaction: leadName + ': Run ls to see which file belongs to this Foundation.' });
+      }
+      var nameProblem = getStage0NameProblem(resolvedSpec.spec, kName);
+      if (nameProblem) {
+        return formatStage0Result({ ok: false, output: low.split(' ')[0] + ': ' + nameProblem, reaction: leadName + ': That name is not in the file, so nothing changed.' });
       }
       if (!world.s0Files) world.s0Files = {};
       var baseText = typeof world.s0Files[resolvedSpec.key] === 'string'
@@ -1825,6 +1848,10 @@
         var resolved = resolveStage0FileSpec(world, compId, fToken);
         if (!resolved) return '';
         return (world && world.s0Files && world.s0Files[resolved.key]) || resolved.spec.starterText || '';
+      },
+      hasSetting: function (fToken, name) {
+        var resolved = resolveStage0FileSpec(world, compId, fToken);
+        return !!resolved && !getStage0NameProblem(resolved.spec, name);
       },
       commands: padCmds.concat(baseCmds)
     };

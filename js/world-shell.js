@@ -140,6 +140,24 @@
     return null;
   }
 
+  // What git checkout -- did to one file. main.tf is applied with terraform, so the Live Cluster does not run it.
+  function describeCheckout(reverted) {
+    var file = reverted.filePath;
+    var isTerraform = /\.tf$/.test(file);
+    var said;
+    if (!reverted.hadLocal) {
+      said = 'Nothing to discard: ' + file + (isTerraform ? ' has no edits.' : ' already matches the Live Cluster.');
+    } else if (isTerraform) {
+      said = 'Discarded the edits in ' + file + '. The cloud only changes with terraform apply.';
+    } else {
+      said = 'Discarded unapplied Working Tree edits in ' + file + '.';
+    }
+    if (reverted.wasStaged) said += ' The staged change was dropped too.';
+    if (reverted.wasCommitted) said += ' The local commit was dropped too.';
+    if (reverted.differsFromOrigin) said += ' It differs from origin/main.';
+    return said;
+  }
+
   function autocomplete(prefix, world, contextId) {
     var d = deps();
     var ctx = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
@@ -183,17 +201,20 @@
         return [];
       }
       var fSrc = '';
+      var isSetting;
       if (s0Ctx) {
         fSrc = s0Ctx.resolveFileText(fToken);
+        isSetting = function (k) { return s0Ctx.hasSetting(fToken, k); };
       } else {
         var targetFile = resolveRepoFile(fToken, files);
         fSrc = (targetFile && ((world.workingFiles && world.workingFiles[targetFile]) || (world.files && world.files[targetFile]))) || '';
+        isSetting = function (k) { return !d.Schema || !(d.Schema.getNameProblem(targetFile, k) || d.Schema.getReadOnlyProblem(targetFile, k)); };
       }
       if (fSrc && d.Sim && d.Sim.parseKeyValues) {
         var kv = d.Sim.parseKeyValues(fSrc);
         var kTail = afterFile.toLowerCase();
         return Object.keys(kv)
-          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0; })
+          .filter(function (k) { return k.toLowerCase().indexOf(kTail) === 0 && isSetting(k); })
           .map(function (k) { return 'set ' + fToken + ' ' + k; });
       }
       return [];
@@ -232,6 +253,102 @@
     }
   }
 
+  // Reads a line the way a shell does: extra spaces outside quotes do not count and an unquoted # starts a comment.
+  function tidyCommandLine(raw) {
+    var s = String(raw || '').trim();
+    var out = '';
+    var q = null;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if ((ch === '"' || ch === "'") && s[i - 1] !== '\\') q = q === ch ? null : (q || ch);
+      var atWordStart = !out || out[out.length - 1] === ' ';
+      if (!q && ch === '#' && atWordStart) break;
+      if (q || !/\s/.test(ch)) out += ch;
+      else if (!atWordStart) out += ' ';
+    }
+    return out.trim();
+  }
+
+  // Commands the Desk only knows without further arguments.
+  var PLAIN_COMMANDS = [
+    'help', 'clear', 'tree', 'test', 'status', 'git status', 'git diff', 'make up', 'make down', 'make rebuild-fresh',
+    'ulimit -n', 'kubectl get pods', 'kubectl get netpol', 'kubectl get workloads', 'kubectl cost namespace', 'tcpdump',
+    'nvidia-smi', 'dcgmi dmon', 'dcgm dmon', 'dmesg', 'nccl-test', 'vllm metrics', 'guidellm bench', 'kueue list',
+    'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'opencost report', 'audit-log query'
+  ];
+
+  function unsupportedMessage(part, command, hint) {
+    return 'error: the Desk does not support "' + part + '" in ' + command + '. ' + hint;
+  }
+
+  var KUBECTL_APPLY_HINT = 'Use kubectl apply -f <file>.';
+  var GIT_ADD_HINT = 'Use git add <file>, or git add . for every file.';
+  var GIT_CHECKOUT_HINT = 'Use git checkout -- <file>.';
+  var CAT_HINT = 'Use cat <file>.';
+
+  // The first pipe, redirect or separator outside quotes and everything after it, or ''.
+  function findShellOperator(args) {
+    var unquoted = args.replace(/"[^"]*"|'[^']*'/g, function (quoted) { return quoted.replace(/./g, 'x'); });
+    var at = unquoted.search(/[|<>;&]/);
+    return at === -1 ? '' : args.slice(at);
+  }
+
+  // Splits the text after a command into words. flags maps each supported flag to the name it gets in found.
+  // unsupported is the first part the Desk does not support, or ''. After -- every word is a path.
+  function parseArguments(args, flags) {
+    var parsed = { words: [], found: {}, unsupported: findShellOperator(args) };
+    if (parsed.unsupported) return parsed;
+    var onlyPaths = false;
+    args.split(/\s+/).filter(Boolean).forEach(function (word) {
+      if (onlyPaths || word[0] !== '-') { parsed.words.push(word); return; }
+      if (word === '--') { onlyPaths = true; return; }
+      // -Av means -A -v.
+      var parts = /^-[a-z]{2,}$/i.test(word) ? word.slice(1).split('').map(function (letter) { return '-' + letter; }) : [word];
+      var isKnown = parts.every(function (part) { return Object.prototype.hasOwnProperty.call(flags, part); });
+      if (isKnown) parts.forEach(function (part) { parsed.found[flags[part]] = true; });
+      else if (!parsed.unsupported) parsed.unsupported = word;
+    });
+    return parsed;
+  }
+
+  // The files kubectl apply names with -f or --filename; none when one of them has no file.
+  // unsupported is the first part the Desk does not support, or ''.
+  function parseApplyArguments(args) {
+    var parsed = { files: [], unsupported: findShellOperator(args) };
+    var isFileMissing = false;
+    var words = args.split(/\s+/).filter(Boolean);
+    for (var i = 0; i < words.length && !parsed.unsupported; i++) {
+      var word = words[i];
+      var withValue = word.match(/^(?:-f|--filename)=(.*)$/);
+      var value = null;
+      if (withValue) value = withValue[1];
+      else if (word === '-f' || word === '--filename') {
+        value = words[i + 1] && words[i + 1][0] !== '-' ? words[++i] : '';
+      } else if (word !== '-R' && word !== '--recursive') parsed.unsupported = word;
+      if (value === '') isFileMissing = true;
+      if (value) parsed.files = parsed.files.concat(value.split(',').filter(Boolean));
+    }
+    if (isFileMissing) parsed.files = [];
+    return parsed;
+  }
+
+  // True when low is the command itself or the command with something after it.
+  function isCommand(low, name) {
+    return low.indexOf(name) === 0 && (low.length === name.length || /[\s|<>;&]/.test(low[name.length]));
+  }
+
+  // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
+  function whyUnsupported(cmd) {
+    var low = cmd.toLowerCase();
+    var restAfter = function (known) {
+      return isCommand(low, known) ? cmd.slice(known.length).trim() : '';
+    };
+    var checkoutRest = restAfter('git checkout');
+    if (checkoutRest) return unsupportedMessage(checkoutRest, 'git checkout', GIT_CHECKOUT_HINT);
+    var known = PLAIN_COMMANDS.find(restAfter);
+    return known ? unsupportedMessage(restAfter(known), known, 'Run ' + known + ' on its own.') : '';
+  }
+
   function splitShellChain(raw) {
     var out = [];
     var cur = '';
@@ -265,6 +382,7 @@
       infoOnly: !!(r && r.infoOnly),
       clear: !!(r && (r.clear || r.clearLog)),
       output: outArr,
+      failure: (r && r.failure) || '',
       streamLines: (r && r.streamLines && r.streamLines.length) ? r.streamLines.slice() : null,
       reaction: (r && r.reaction) || '',
       capturedEvidence: (r && r.capturedEvidence) || [],
@@ -298,11 +416,14 @@
     var d = deps();
     var ctx = (contextId && String(contextId).indexOf('s0-') === 0) ? String(contextId) : 'desk';
     var isS0 = ctx !== 'desk';
-    var parts = splitShellChain(rawCmd);
+    var line = isS0 ? rawCmd : tidyCommandLine(rawCmd);
+    var parts = splitShellChain(line);
     var finalRes;
+    var failedOutput = null;
 
     if (parts.length <= 1) {
-      finalRes = runCommandUnit(d, world, ctx, isS0, rawCmd, hooks);
+      finalRes = runCommandUnit(d, world, ctx, isS0, line, hooks);
+      if (finalRes.failure) failedOutput = [finalRes.failure];
     } else {
       var combinedOut = [];
       var combinedStream = [];
@@ -327,7 +448,10 @@
         if (r.allBuilt) anyAllBuilt = true;
         if (r.alertNpc) { lastAlert = r.alertNpc; lastDelta = r.trustDelta || 0; }
         if (r.ok) anyOk = true;
-        if (isS0 ? (!r.ok && !r.infoOnly) : !r.ok) break;
+        if (isS0 ? (!r.ok && !r.infoOnly) : !r.ok) {
+          failedOutput = r.failure ? [r.failure] : r.output;
+          break;
+        }
       }
 
       if (!finalRes) {
@@ -352,7 +476,8 @@
 
     var trimmed = String(rawCmd || '').trim();
     if (world && trimmed) {
-      var summarySrc = finalRes.output.length ? finalRes.output : (finalRes.streamLines || []);
+      // Teammates explain the command that failed, not the ones that worked before it.
+      var summarySrc = failedOutput && failedOutput.length ? failedOutput : finalRes.output.length ? finalRes.output : (finalRes.streamLines || []);
       world.lastTerminal = {
         cmd: trimmed,
         output: summarySrc.join('\n').slice(0, 420),
@@ -481,6 +606,48 @@
     };
   }
 
+  // The text cat shows for one file or runbook as { path, note, body }, or null when it does not exist.
+  function readRepoFile(world, d, path) {
+    var file = resolveRepoFile(path, getAccessibleFiles(world, d)) || path;
+    var body = (world.workingFiles && world.workingFiles[file]) || (world.files && world.files[file]);
+    if (typeof body === 'string') {
+      var isEdited = world.files && world.files[file] !== body;
+      return { path: file, note: isEdited ? ' [WORKING TREE — UNAPPLIED]' : '', body: body };
+    }
+    return d.RUNBOOKS[path] ? { path: path, note: '', body: d.RUNBOOKS[path] } : null;
+  }
+
+  // cat: shows every file that exists. A missing one fails the command, but the others are still shown.
+  function showFiles(world, d, words, isNumbered) {
+    var out = [];
+    var captured = [];
+    var failure = '';
+    var available = getAccessibleFiles(world, d).concat(Object.keys(d.RUNBOOKS));
+    words.map(d.Sim.normalizeRepoPath).forEach(function (path) {
+      var matches = d.Sim.isRepoPattern(path) ? available.filter(function (f) { return d.Sim.matchesRepoPath(f, path); }) : [];
+      (matches.length ? matches : [path]).forEach(function (name) {
+        var shown = readRepoFile(world, d, name);
+        if (!shown) {
+          var missing = 'cat: ' + name + ': No such file or runbook (run ls).';
+          failure = failure || missing;
+          out.push(missing);
+          return;
+        }
+        out.push('--- ' + shown.path + shown.note + ' ---');
+        shown.body.split(/\r?\n/).forEach(function (line, i) { out.push(isNumbered ? String(i + 1).padStart(6) + '  ' + line : line); });
+        if (shown.path === 'runbooks/capacity-math.md') {
+          recordEv(world, d, {
+            id: 'ev-kv-math',
+            title: 'VRAM & KV Math Runbook',
+            source: 'cat runbooks/capacity-math.md',
+            summary: 'L4 8B INT4+FP8 KV fits ~60 users at 4k (64 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
+          }, captured);
+        }
+      });
+    });
+    return { ok: !failure, failure: failure, output: out, capturedEvidence: captured, stateChanged: false };
+  }
+
   function execSingle(world, rawCmd, hooks) {
     var d = deps();
     var cmd = String(rawCmd || '').trim();
@@ -510,11 +677,11 @@
 
     if (low === 'help') {
       out.push('Available commands:');
-      out.push('  Working Tree:   ls | cat <file|runbook> | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
+      out.push('  Working Tree:   ls | cat <file|runbook>... | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
       out.push('  Deploy Loop:    git status | git diff | git add . | git commit -m "msg" | git push');
       out.push('                  docker build -t ghcr.io/kestrel/proxy:v2 . | docker push ghcr.io/kestrel/proxy:v2');
       out.push('                  kubectl apply -f <file|platform/k8s/|.> | kubectl rollout status deploy/llm-proxy');
-      out.push('  Cloud (IaC):    terraform init | terraform plan | terraform apply   (edit platform/terraform/main.tf)');
+      out.push('  Cloud (IaC):    terraform init | terraform plan -out=tfplan | terraform apply tfplan   (edit platform/terraform/main.tf)');
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
       out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
       out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
@@ -547,13 +714,13 @@
       var setParts = setBody.match(/^(\S+)\s+([A-Za-z0-9_.-]+)(?:\s*=\s*|\s+)(.+)$/);
       if (!setParts) {
         out.push('Usage: set <file> <KEY> <VALUE>  (e.g. set Makefile REBUILD_CMD make-down-up)');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var accFiles = getAccessibleFiles(world, d);
       var matchedSetFile = resolveRepoFile(setParts[1], accFiles);
       if (!matchedSetFile) {
         out.push('set: ' + setParts[1] + ': file not unlocked or not found (run ls).');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var sKey = setParts[2].trim();
       var sVal = setParts[3].trim().replace(/^["']|["']$/g, '');
@@ -574,18 +741,18 @@
       var echoMatch = cmd.match(/^echo\s+["']?([^"']+?)["']?\s*>>?\s*(\S+)$/i);
       if (!echoMatch) {
         out.push('Usage: echo "KEY=VALUE" >> <file>  (e.g. echo "RUN_USER=10001" >> apps/proxy/Dockerfile)');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var kvMatch = echoMatch[1].trim().match(/^([A-Za-z0-9_.-]+)\s*(?:=|:)\s*(.+)$/);
       if (!kvMatch) {
         out.push('echo: expected KEY=VALUE or key: value inside quotes.');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var echoFiles = getAccessibleFiles(world, d);
       var matchedEchoFile = resolveRepoFile(echoMatch[2], echoFiles);
       if (!matchedEchoFile) {
         out.push('echo: ' + echoMatch[2] + ': file not unlocked or not found (run ls).');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var eKey = kvMatch[1].trim();
       var eVal = kvMatch[2].trim().replace(/^["']|["']$/g, '');
@@ -611,31 +778,12 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('cat ') === 0) {
-      var target = cmd.slice(4).trim();
-      var resolvedCat = resolveRepoFile(target, getAccessibleFiles(world, d)) || target;
-      var catBody = (world.workingFiles && world.workingFiles[resolvedCat]) || (world.files && world.files[resolvedCat]);
-      if (typeof catBody === 'string') {
-        var isMod = world.files && world.files[resolvedCat] !== catBody;
-        out.push('--- ' + resolvedCat + (isMod ? ' [WORKING TREE — UNAPPLIED]' : '') + ' ---');
-        catBody.split(/\r?\n/).forEach(function (l) { out.push(l); });
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      if (d.RUNBOOKS[target]) {
-        out.push('--- ' + target + ' ---');
-        d.RUNBOOKS[target].split(/\r?\n/).forEach(function (l) { out.push(l); });
-        if (target === 'runbooks/capacity-math.md') {
-          recordEv(world, d, {
-            id: 'ev-kv-math',
-            title: 'VRAM & KV Math Runbook',
-            source: 'cat runbooks/capacity-math.md',
-            summary: 'L4 8B INT4+FP8 KV fits ~60 users at 4k (64 KiB/tok); 70B FP8 @ 500 users needs 16 H100s.'
-          }, captured);
-        }
-        return { output: out, capturedEvidence: captured, stateChanged: false };
-      }
-      out.push('cat: ' + target + ': No such file or runbook (run ls).');
-      return { output: out, capturedEvidence: captured, stateChanged: false };
+    if (isCommand(low, 'cat')) {
+      var catArgs = parseArguments(cmd.slice('cat'.length), { '-n': 'numbered', '--number': 'numbered' });
+      if (catArgs.unsupported) out.push(unsupportedMessage(catArgs.unsupported, 'cat', CAT_HINT));
+      else if (!catArgs.words.length) out.push('usage: cat <file> (run ls for the files).');
+      if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      return showFiles(world, d, catArgs.words, !!catArgs.found.numbered);
     }
 
     if (low === 'git status') {
@@ -684,11 +832,21 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('git add') === 0) {
-      var addArg = cmd.slice(7).trim() || '.';
-      var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArg) : { ok: false, reason: 'Unavailable' };
+    if (isCommand(low, 'git add')) {
+      var addArgs = parseArguments(cmd.slice('git add'.length), {
+        '-A': 'everything', '--all': 'everything', '-u': 'everything', '--update': 'everything',
+        '-v': 'verbose', '--verbose': 'verbose', '-f': 'force', '--force': 'force'
+      });
+      if (addArgs.unsupported) out.push(unsupportedMessage(addArgs.unsupported, 'git add', GIT_ADD_HINT));
+      else if (!addArgs.words.length && !addArgs.found.everything) out.push('Nothing specified, nothing added. Name a file, or use git add . for every file.');
+      if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArgs.words.join(' ') || '.') : { ok: false, reason: 'Unavailable' };
       if (!stRes.ok) {
         out.push(stRes.reason);
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if (!stRes.staged.length) {
+        out.push(stRes.note);
         return { output: out, capturedEvidence: captured, stateChanged: false };
       }
       out.push('Staged ' + stRes.staged.length + ' file(s): ' + stRes.staged.join(', '));
@@ -730,13 +888,19 @@
       return { output: out, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low === 'terraform' || low.indexOf('terraform ') === 0) {
+    if (isCommand(low, 'terraform')) {
       var tfSim = terraformSim();
       if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
         out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 2).');
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
-      var tfRes = tfSim.run(world, cmd.slice('terraform'.length), d.Sim.parseKeyValues);
+      var tfArgs = cmd.slice('terraform'.length);
+      var tfPipe = findShellOperator(tfArgs);
+      if (tfPipe && /^\s+(init|plan|apply)\b/i.test(tfArgs)) {
+        var tfCommand = 'terraform' + tfArgs.slice(0, tfArgs.length - tfPipe.length).trimEnd();
+        return { ok: false, output: [unsupportedMessage(tfPipe, tfCommand, 'Run ' + tfCommand + ' on its own.')], capturedEvidence: captured, stateChanged: false };
+      }
+      var tfRes = tfSim.run(world, tfArgs, d.Sim.parseKeyValues);
       if (tfRes.drift) {
         recordEv(world, d, {
           id: 'ev-tf-drift',
@@ -745,7 +909,7 @@
           summary: tfRes.drift.key + ' was changed in the cloud console from ' + tfRes.drift.from + ' to ' + tfRes.drift.to + '; main.tf still says ' + tfRes.drift.from + '.'
         }, captured);
       }
-      return { output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
+      return { ok: tfRes.ok, output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
     }
 
     if (low.indexOf('docker build') === 0) {
@@ -797,17 +961,18 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
+    if (low === 'git checkout' || low === 'git checkout --') {
+      return { ok: false, output: ['usage: git checkout -- <file> (or . for every file).'], capturedEvidence: captured, stateChanged: false };
+    }
     if (low.indexOf('git checkout -- ') === 0) {
-      var resetArg = cmd.slice('git checkout -- '.length).trim();
-      var resetPath = resolveRepoFile(resetArg, getAccessibleFiles(world, d)) || resetArg;
-      if (!d.DEFAULTS[resetPath]) {
-        out.push('error: pathspec ' + resetArg + ' did not match any known config file.');
-      } else if (d.Sim && d.Sim.revertWorkingFile) {
-        var rv = d.Sim.revertWorkingFile(world, resetPath, hooks);
-        out.push(rv.hadLocal ? ('Discarded unapplied Working Tree edits in ' + resetPath + '.') : ('Restored ' + resetPath + ' from starter baseline.'));
-        stateChanged = true;
-      }
-      return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
+      var checkoutArg = cmd.slice('git checkout -- '.length).trim();
+      var checkoutPipe = findShellOperator(checkoutArg);
+      if (checkoutPipe) return { ok: false, output: [unsupportedMessage(checkoutPipe, 'git checkout', GIT_CHECKOUT_HINT)], capturedEvidence: captured, stateChanged: false };
+      var coRes = d.Sim && d.Sim.checkoutWorkingFiles ? d.Sim.checkoutWorkingFiles(world, checkoutArg) : { ok: false, reason: 'Unavailable' };
+      if (!coRes.ok) return { ok: false, output: [coRes.reason], capturedEvidence: captured, stateChanged: false };
+      out = coRes.discarded.concat(coRes.unchanged).map(describeCheckout);
+      if (!out.length) out.push('Nothing to discard in ' + (/^(\.\/?|\*)$/.test(checkoutArg) ? 'the Working Tree' : checkoutArg) + '.');
+      return { output: out, capturedEvidence: captured, stateChanged: coRes.discarded.length > 0 };
     }
 
     if (low === 'make down' || low === 'make up' || low === 'make rebuild-fresh') {
@@ -819,19 +984,21 @@
           source: cmd,
           summary: 'Cluster lacked `REBUILD_CMD=make-down-up` and `50 EUR` billing circuit breaker.'
         }, captured);
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       if (low === 'make rebuild-fresh') {
         var blocking = (m.issues || []).filter(function (i) { return i.id !== 'e5-fresh'; });
         if (blocking.length > 0) {
           out.push('make rebuild-fresh ABORTED: ' + blocking.length + ' open repo issue(s) remain:');
           blocking.slice(0, 4).forEach(function (b) { out.push('  [' + b.file + '] ' + b.title); });
-          return { output: out, capturedEvidence: captured, stateChanged: false };
+          return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
         }
-        d.Sim.patchFileKey(world, 'platform/gateway/timeouts.yaml', 'fresh_account_rebuilt', 'true', hooks);
+        d.Sim.markFreshRebuild(world, hooks);
         stateChanged = true;
         out.push('Fresh clean-account terraform + helm + Argo CD + Gateway verification succeeded in 18m 12s.');
-        out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml.');
+        out.push('Marked fresh_account_rebuilt: true in platform/gateway/timeouts.yaml and pushed it to origin/main.');
+        var notLive = d.Sim.getUnappliedFiles(world);
+        if (notLive.length) out.push('Working Tree edits are not live (' + notLive.join(', ') + ') and were not part of this rebuild.');
       } else {
         out.push('Recreated 3-node local kind cluster from platform/local/kind.yaml cleanly in 2m 38s.');
         recordEv(world, d, {
@@ -1039,12 +1206,17 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('kubectl apply -f ') === 0) {
-      var ap = cmd.slice('kubectl apply -f '.length).trim();
+    if (isCommand(low, 'kubectl apply')) {
+      var applyArgs = parseApplyArguments(cmd.slice('kubectl apply'.length));
+      if (applyArgs.unsupported) out.push(unsupportedMessage(applyArgs.unsupported, 'kubectl apply', KUBECTL_APPLY_HINT));
+      else if (!applyArgs.files.length) out.push('error: must specify a file. ' + KUBECTL_APPLY_HINT);
+      if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      var ap = applyArgs.files.join(' ');
       var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
       if (!apRes.ok) {
-        out.push(apRes.errCode === 'NotAManifest' ? apRes.reason : 'Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
-        return { output: out, capturedEvidence: captured, stateChanged: false };
+        var refusedLocally = apRes.errCode === 'NotAManifest' || apRes.errCode === 'PathNotFound';
+        out.push(refusedLocally ? apRes.reason : 'Error from server (' + (apRes.errCode || 'ApplyFailed') + '): ' + apRes.reason);
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       if (!apRes.applied || !apRes.applied.length) {
         out.push(apRes.note || 'unchanged');
@@ -1070,7 +1242,9 @@
           source: cmd,
           summary: 'SSE_KEEPALIVE_SEC=0 caused upstream reverse proxy idle timeout mid-stream.'
         }, captured);
-      } else if ((world.eraIdx || 0) >= 7 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
+        return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      }
+      if ((world.eraIdx || 0) >= 7 && !isDirect && (parseFloat(tm.gateway_idle_timeout_sec) || 30) >= (parseFloat(tm.uvicorn_keepalive_sec) || 5)) {
         out.push('curl -> gateway path: 991/1000 HTTP 200, 9/1000 HTTP 502 (0.9% ECONNRESET: connection reset by peer)');
       } else {
         out.push('curl timing (-w): namelookup=2ms connect=4ms pretransfer=7ms starttransfer(TTFT)=' + m.ttftMs + 'ms total=1420ms HTTP=200 (direct_bypass=' + isDirect + ')');
@@ -1237,8 +1411,8 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    out.push('Unknown command ' + cmd + '. Type help or click a quick CLI chip above.');
-    return { output: out, capturedEvidence: captured, stateChanged: false };
+    out.push(whyUnsupported(cmd) || 'Unknown command ' + cmd + '. Type help or click a quick CLI chip above.');
+    return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
   }
 
   AIPE.WorldShell = {
