@@ -6208,6 +6208,20 @@
         "result": "426 passed; 355 passed",
         "verifier": "PASS in round 1 on A1-A7 (5229 runs compared with 4aacd75; Era 0 is identical). It found a bare -f that was ignored, pipes without a space reported as unknown commands, slow patterns, a misleading terraform hint and six breaks no check caught. All fixed after the review with tests; the six breaks are caught now. No second review round."
       }
+    },
+    {
+      "id": "F52",
+      "title": "Commands don't ignore flags",
+      "category": "simulation",
+      "status": "open",
+      "created": "2026-12-28",
+      "description": "Every Desk command either follows the flags and extra words it is given or names the one it does not support and changes nothing.",
+      "passes": false,
+      "notes": "From the F51 finding with the pattern ignored-arguments. git commit, git push, docker build, docker push, docker inspect, ls, kubectl rollout, describe, logs and delete pod, and curl match only their first words and ignore the rest. git push --dry-run really pushes, kubectl delete pod --dry-run really deletes and git commit -am says nothing was added. Decide for each one: support it or name the unsupported part, with the message F51 introduced. F52 follows F51.",
+      "steps": [],
+      "dependsOn": [
+        "F51"
+      ]
     }
   ]
 }
