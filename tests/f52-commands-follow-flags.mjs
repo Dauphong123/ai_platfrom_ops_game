@@ -454,4 +454,32 @@ export function runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandAr
       for (const command of commands) assert.equal(run(world, command).ok, true, command);
     }
   });
+
+  // ---- Review ----
+
+  check('F52 review: curl -w takes a format, and an address after it stays an address', () => {
+    const metrics = outputOf(streamingWorld(), 'curl kestrel-gw/metrics');
+    for (const args of ['-w done kestrel-gw/metrics', '-w "" kestrel-gw/metrics', '-w "t: %{time_total}" kestrel-gw/metrics', '--write-out=done kestrel-gw/metrics']) assert.equal(outputOf(streamingWorld(), `curl ${args}`), metrics, args);
+    for (const address of ['http://nope/a%20b', 'nope.example/x']) assertRefused(`curl -w ${address}`, `curl: (6) Could not resolve host: ${address.replace('http://', '').split('/')[0]}`, streamingWorld);
+  });
+
+  check('F52 review: the long curl flags work and the gateway has one port', () => {
+    const plain = outputOf(streamingWorld(), 'curl');
+    for (const flag of ['--no-buffer', '--include', '--silent', '--header "a: b"']) assert.equal(outputOf(streamingWorld(), `curl ${flag}`), plain, flag);
+    assertRefused('curl kestrel-gw:8000', 'curl: (7) Failed to connect to kestrel-gw port 8000: Connection refused', streamingWorld);
+  });
+
+  check('F52 review: docker names the image that can be pushed and builds only the repo folder', () => {
+    assertRefused('docker push nginx', `denied: An image does not exist locally with the tag nginx:latest. Run docker build -t ${IMAGE} . first.`);
+    assertRefused('docker build ./apps/proxy', unsupported('./apps/proxy', 'docker build', BUILD_HINT));
+  });
+
+  check('F52 review: names that JavaScript objects also have are not special', () => {
+    for (const name of ['constructor/x', 'toString/x']) assertRefused(`kubectl logs ${name}`, unsupported(name, 'kubectl logs', LOGS_HINT));
+    assertRefused('kubectl logs constructor', missing('pods', 'constructor'));
+  });
+
+  check('F52 review: kubectl apply names a quoted path with a space as one path', () => {
+    assertRefused('kubectl apply -f "a b"', 'error: the path "a b" does not exist (run ls).');
+  });
 }

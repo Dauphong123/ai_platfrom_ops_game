@@ -339,7 +339,11 @@
   var CHAT_PATH = '/v1/chat/completions';
   var PROXY_PATHS = ['', CHAT_PATH, '/metrics', '/health'];
 
-  function isCurlFormat(word) { return /[%@\\]/.test(word); }
+  // The word after curl -w is its format unless it looks like an address.
+  function isCurlFormat(word) {
+    if (/^(https?:\/\/|(kestrel-gw|localhost|127\.0\.0\.1)([:\/]|$))/i.test(word)) return false;
+    return /[%@\\\s]/.test(word) || !/[.:\/]/.test(word);
+  }
 
   // Reads a curl command as { service, isDirect } or { problem }. service is 'proxy' or 'vector store'.
   // Without an address curl calls the chat path of the gateway.
@@ -419,7 +423,7 @@
     if (pod) return { pod: pod };
     var slash = name.indexOf('/');
     var kind = slash === -1 ? 'pod' : name.slice(0, slash);
-    if (slash !== -1 && !(isLogs && LOG_KINDS[kind])) return { problem: Args.unsupportedMessage(typed, command, hint) };
+    if (slash !== -1 && !(isLogs && ['deploy', 'job'].indexOf(kind) !== -1)) return { problem: Args.unsupportedMessage(typed, command, hint) };
     return { problem: notFound(LOG_KINDS[kind], typed.slice(typed.indexOf('/') + 1)) };
   }
 
@@ -1385,6 +1389,9 @@
       if (applyArgs.unsupported) out.push(Args.unsupportedMessage(applyArgs.unsupported, 'kubectl apply', KUBECTL_APPLY_HINT));
       else if (!applyArgs.files.length) out.push('error: must specify a file. ' + KUBECTL_APPLY_HINT);
       if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
+      // The simulator takes paths separated by spaces, and no file in the repo has a space in its name.
+      var spacedPath = applyArgs.files.map(Args.unquote).find(function (file) { return /\s/.test(file); });
+      if (spacedPath) return refuse('error: the path "' + spacedPath + '" does not exist (run ls).');
       var ap = applyArgs.files.join(' ');
       var apRes = d.Sim && d.Sim.applyWorkingFiles ? d.Sim.applyWorkingFiles(world, ap, hooks) : { ok: false, reason: 'Unavailable' };
       if (!apRes.ok) {

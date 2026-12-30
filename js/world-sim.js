@@ -2643,7 +2643,7 @@
       return {
         ok: false,
         reason: 'An image does not exist locally with the tag ' + wanted + '. ' +
-          (build ? 'The last build is ' + build.ref + '.' : 'Run docker build -t ' + wanted + ' . first.')
+          (build ? 'The last build is ' + build.ref + '.' : 'Run docker build -t ' + (named.repo === PROXY_IMAGE_REPO ? wanted : DEFAULT_BUILD_REF) + ' . first.')
       };
     }
     if (build.dockerfile !== world.workingFiles[DOCKERFILE_PATH]) {
