@@ -6213,15 +6213,308 @@
       "id": "F52",
       "title": "Commands don't ignore flags",
       "category": "simulation",
-      "status": "open",
+      "status": "in_progress",
       "created": "2026-12-28",
       "description": "Every Desk command either follows the flags and extra words it is given or names the one it does not support and changes nothing.",
       "passes": false,
-      "notes": "From the F51 finding with the pattern ignored-arguments. git commit, git push, docker build, docker push, docker inspect, ls, kubectl rollout, describe, logs and delete pod, and curl match only their first words and ignore the rest. git push --dry-run really pushes, kubectl delete pod --dry-run really deletes and git commit -am says nothing was added. Decide for each one: support it or name the unsupported part, with the message F51 introduced. F52 follows F51.",
-      "steps": [],
+      "notes": "From the F51 finding with the pattern ignored-arguments. git commit, git push, docker build, docker push, docker inspect, ls, kubectl rollout, describe, logs and delete pod, and curl match only their first words and ignore the rest. git push --dry-run really pushes, kubectl delete pod --dry-run really deletes and git commit -am says nothing was added. Decide for each one: support it or name the unsupported part, with the message F51 introduced. F52 follows F51. Reproduced 2026-12-30 on c286d71: git push --dry-run and git push origin feature push, git pushx pushes, git commit --amend commits, docker push of a tag that was never built pushes the last build, kubectl delete pod --dry-run=client deletes, kubectl taint nodes gpu-2 with a trailing minus taints instead of removing the taint, a commit message is cut at an apostrophe, ls nope lists everything, and curl of any address gives the gateway result. Grilled 2026-12-30 (all recommendations accepted): Q1 an unsupported part is named, changes nothing, records no Evidence, costs no Trust and stops the chain; every command the game suggests for the Desk keeps working; Era 0 is unchanged. Q2 --dry-run is refused everywhere. Q3 git commit takes -m, --message, -a and -am; -a stages all changed files; without a message it fails; --amend is refused; apostrophes stay. Q4 git push takes no words, origin, or origin main, with -u or --set-upstream; other branches, remotes and --force are refused. Q5 docker build takes -t, --tag, --no-cache and needs the folder .; without -t it keeps the default tag; docker push needs the image name of the last build. Q6 an unknown pod or container is not found, a missing name gives a usage line, logs, describe and inspect take proxy, deploy/llm-proxy where it fits and the names kubectl get pods prints; delete pod takes only the proxy pod. Q7 kubectl logs takes --tail and really limits the lines, Evidence is still captured; -f and --previous are refused. Q8 rollout status and restart work for deploy/llm-proxy only, also the default; taint needs exactly gpu-2 hardware=xid79:NoSchedule and removing it is refused. Q9 curl knows the gateway, localhost:8000 and localhost:6333/collections/docs, other hosts fail; it takes -N, -s, -i, -w, -d, -H and --direct, without an address it uses the gateway; -X and other flags are refused. Q10 ls <folder> lists that folder and a wrong path fails, -l and -a are accepted; cosign verify needs one ghcr.io/kestrel/proxy image. No new dependency or ADR.",
+      "branch": "feature/F52-commands-follow-flags",
+      "steps": [
+        "Step 1: shared argument rules in js/command-arguments.js and the check that suggested commands are accepted",
+        "Step 2: git commit and git push",
+        "Step 3: docker build, docker push and docker inspect",
+        "Step 4: kubectl logs, describe pod, delete pod, rollout and taint",
+        "Step 5: curl, ls and cosign verify",
+        "Finish: README, help, full suites, independent review"
+      ],
       "dependsOn": [
         "F51"
-      ]
+      ],
+      "contract": [
+        {
+          "criterion": "B1 an unsupported part is named, changes nothing, records no Evidence, costs no Trust and stops the chain",
+          "check": "tests/f52-commands-follow-flags.mjs: every refusal goes through assertRefused"
+        },
+        {
+          "criterion": "B2 git commit and git push follow Q3 and Q4",
+          "check": "tests/f52-commands-follow-flags.mjs: step 2"
+        },
+        {
+          "criterion": "B3 docker build, push and inspect follow Q5 and Q6",
+          "check": "tests/f52-commands-follow-flags.mjs: step 3"
+        },
+        {
+          "criterion": "B4 kubectl logs, describe pod, delete pod, rollout and taint follow Q6-Q8, and --tail limits the lines",
+          "check": "tests/f52-commands-follow-flags.mjs: step 4"
+        },
+        {
+          "criterion": "B5 curl, ls and cosign verify follow Q9 and Q10",
+          "check": "tests/f52-commands-follow-flags.mjs: step 5"
+        },
+        {
+          "criterion": "B6 every command suggested by help, autocomplete, Era hints and teammates is still accepted, with the same Evidence",
+          "check": "tests/f52-commands-follow-flags.mjs: suggested commands"
+        },
+        {
+          "criterion": "B7 joined words such as git pushx are unknown commands and Era 0 is unchanged",
+          "check": "tests/f52-commands-follow-flags.mjs: joined words, and the existing Era 0 checks"
+        }
+      ],
+      "stepStatus": [
+        {
+          "n": 1,
+          "title": "Shared argument rules",
+          "status": "done",
+          "completed": "2026-12-30",
+          "tests": [
+            "tests/f52-commands-follow-flags.mjs: step 1 (3 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (429)"
+            ],
+            "why_sufficient": "The parser checks could not run without the new file; the check of suggested commands guards behavior that already worked. The F47-F51 checks cover the moved helpers.",
+            "result": "429 passed, 0 failed"
+          }
+        },
+        {
+          "n": 2,
+          "title": "Git",
+          "status": "in_progress"
+        },
+        {
+          "n": 3,
+          "title": "Docker",
+          "status": "todo"
+        },
+        {
+          "n": 4,
+          "title": "Kubernetes",
+          "status": "todo"
+        },
+        {
+          "n": 5,
+          "title": "curl, ls and cosign",
+          "status": "todo"
+        },
+        {
+          "n": 6,
+          "title": "Finish",
+          "status": "todo"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "F53",
+      "title": "Fix the display bugs and spoilers from the redundancy audit",
+      "category": "bug-fix",
+      "adr": [],
+      "dependsOn": [],
+      "description": "Fix six small faults caused by duplicated screens and wording.",
+      "steps": [
+        "Title Settings reads `hardcoreMode` (not `hardcore`) for the Hardcore label, the speed text and the disabled speed buttons",
+        "The Pager badges on the Phone home and dock count only Pager alerts; the Phone button may still show the combined total",
+        "At 1280, 1440 and 1920 px wide the top bar does not cover the Desk header or its Back button",
+        "Math drill totals on the Whiteboard come from `MATH_DRILLS.length` (35 today), not a typed number",
+        "An `onIntercept` of kind `celebrate` shows a friendly success toast without the alarm sound or the words \"is confronting you\"",
+        "The Codex incident table hides the proven cause until that Incident Lab is solved, using the same reveal rule as the title Wiki",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F26. Renumbered on 2026-12-30 because F26 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F54",
+      "title": "Practice rewards pay once",
+      "category": "gameplay",
+      "adr": [
+        "0010"
+      ],
+      "dependsOn": [],
+      "description": "Stop farming of XP, Error Budget and Team Trust with one shared first-time-only reward rule, so Rank and Career Endings stay earned.",
+      "steps": [
+        "Incident Labs, blueprints, math drills, module drills and checkpoints, interviews and Lightning Triage give XP and Error Budget only for a first pass or an improved best result; replays stay playable",
+        "Presenting the same Evidence to the same teammate again gives 0 Trust, and Evidence shown to the wrong teammate gives 0 Trust",
+        "An Incident Lab clears an active Recurring Fault only when it matches that fault, never just the first one in the list",
+        "The Era interview status counts only passes in that Era's `interviewFilter` category",
+        "Old saves and Checkpoints load and keep their earned XP, Trust and best scores",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F27. Renumbered on 2026-12-30 because F27 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F55",
+      "title": "One current-task panel with the Desk docked beside it",
+      "category": "ui",
+      "adr": [
+        "0006"
+      ],
+      "dependsOn": [
+        "F53"
+      ],
+      "description": "Show the current task in one place. The Desk covers the Mission Panel today, against ADR-0006, which is why the task is repeated.",
+      "steps": [
+        "On desktop widths the Mission Panel stays visible and usable while the Desk is open; on small screens the task is still reachable",
+        "The Desk task bar, the Steps Checklist and the Codex next-step banner are removed; hints, deploy steps and Fill in Prompt live in the Mission Panel",
+        "The objective bar above the Floor is one line and does not repeat the issue text or the pause button",
+        "The Era intro plays once on arrival and is then reachable from one Briefing button",
+        "The Boardroom shows what blocks shipping and status only for the Blueprint, Incident Lab, drills and interview",
+        "No action is lost: every removed button has one remaining place, listed in the feature notes",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F28. Renumbered on 2026-12-30 because F28 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F56",
+      "title": "Evidence-first diagnosis, Era 1 pilot",
+      "category": "gameplay",
+      "adr": [
+        "0002",
+        "0006"
+      ],
+      "dependsOn": [
+        "F54",
+        "F55"
+      ],
+      "description": "Eras 1-7 can be finished by copying 132 suggested commands. In Era 1, make critical issues a diagnosis: symptom, Evidence, cause, then fix.",
+      "steps": [
+        "An Era 1 critical issue first shows only its symptom, not the broken key, the `FIX` tag or the fix command",
+        "The player captures Evidence with diagnostic commands and picks a cause; the right cause unlocks the fix, a wrong one gets a plain explanation and never blocks the player",
+        "Help comes in order: nudge, then answer; revealing the answer lowers the XP for that issue",
+        "Following only the suggested commands without Evidence or revealed answers no longer finishes Era 1",
+        "Warnings and Eras 2-7 behave as before",
+        "manual: the owner and one beginner play Era 1 and decide whether to extend it to Eras 2-7",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F29. Renumbered on 2026-12-30 because F29 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F57",
+      "title": "Penalties, spend and later Eras have real consequences",
+      "category": "gameplay",
+      "adr": [
+        "0003",
+        "0010"
+      ],
+      "dependsOn": [
+        "F54",
+        "F56"
+      ],
+      "description": "Teammate penalties only add 90 ms TTFT, monthly spend changes nothing, and idle lockdown comes at about 9:16 in six of seven Eras.",
+      "steps": [
+        "Maya's Deploy Freeze blocks deploys until the player shows matching Evidence; the shell explains why and how to lift it, and no softlock is possible, including in Red Alert Lockdown",
+        "Priya's GPU quota penalty really lowers throughput until its issue is fixed; the other penalty labels no longer promise effects they do not have",
+        "Each Era has a monthly spend budget that the Boardroom checks at sign-off, and the blueprint discount helps to meet it; an ADR records how overspend affects Carry-Over State",
+        "The Error Budget drain cap rises by Era, and a simulated idle run shows lockdown earlier in later Eras while the Era 1 pace stays the same",
+        "manual: the owner playtests the pacing of one early and one late Era",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F30. Renumbered on 2026-12-30 because F30 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F58",
+      "title": "One alert per problem",
+      "category": "ui",
+      "adr": [
+        "0003"
+      ],
+      "dependsOn": [],
+      "description": "Ten idle minutes give about 30 alerts with only 6-7 different texts. Group repeats without weakening Escalation.",
+      "steps": [
+        "A repeated alert for the same issue updates the existing Pager entry with a count and the latest time instead of adding a new one",
+        "The unread badge counts problems, not repeats",
+        "Moving up an Escalation tier still alerts the player",
+        "A simulated 10-minute idle run in each Era leaves at most one Pager entry per open problem and tier",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F31. Renumbered on 2026-12-30 because F31 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F59",
+      "title": "One settings screen and one saves screen",
+      "category": "ui",
+      "adr": [],
+      "dependsOn": [
+        "F53"
+      ],
+      "description": "Settings, Checkpoints and speed controls are built twice or more and have already drifted apart.",
+      "steps": [
+        "Settings are built by one renderer and opened from both the title menu and the Phone",
+        "Checkpoints and Era rewind are built by one renderer and opened from the title menu, the pause menu and the Phone",
+        "Pause and speed have one live control in the top bar and one entry in settings",
+        "Each Phone app appears once, in the grid or in the dock",
+        "Every setting and save action that exists today still works from both entry points",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F32. Renumbered on 2026-12-30 because F32 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F60",
+      "title": "Calmer incident look and unused CSS removal",
+      "category": "ui",
+      "adr": [],
+      "dependsOn": [
+        "F55",
+        "F59"
+      ],
+      "description": "In an incident nearly every border, button and pill turns red, so a real CRIT does not stand out. About 1,900 of 9,072 CSS lines also look unused.",
+      "steps": [
+        "In incident mode red is used only for the alert, CRIT labels and the broken item; normal buttons and panels keep the theme colors",
+        "WARN and CRIT differ by more than color, and text contrast meets WCAG AA in dark and light themes",
+        "Each CSS rule is checked for class names built in JavaScript before it is deleted",
+        "Before and after screenshots of the title, Floor, Desk, Stations, Phone and Codex in both themes show no unintended change",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F33. Renumbered on 2026-12-30 because F33 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
+    },
+    {
+      "id": "F61",
+      "title": "Own blueprint per Era and fewer repeated questions",
+      "category": "content",
+      "adr": [
+        "0012"
+      ],
+      "dependsOn": [
+        "F54"
+      ],
+      "description": "Seven Eras share four blueprints, so one approval counts twice (Eras 1+2, 3+7, 4+5), and a rough text check found 87 similar pairs in 334 practice items.",
+      "steps": [
+        "Eras 1-7 each have their own `blueprintId`, and each card title matches the blueprint it opens; three new blueprints cover the gaps",
+        "Approving one blueprint gives credit and the spend discount to one Era only",
+        "The 87 similar pairs are reviewed; each is kept as deliberate repetition, changed to test a new angle, or removed, with the decision recorded",
+        "New technical facts are checked against current sources, and README counts match the data",
+        "Old saves keep their blueprint scores",
+        "`node tests/verify.mjs` passes"
+      ],
+      "passes": false,
+      "status": "open",
+      "created": "2026-12-22",
+      "notes": "From the 2026-12-22 redundancy audit, where it was numbered F34. Renumbered on 2026-12-30 because F34 was already used. Written against F25: check which parts F26-F52 already fixed before planning."
     }
   ]
 }

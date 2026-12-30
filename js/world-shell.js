@@ -37,6 +37,10 @@
     return null;
   }
 
+  // Reads the words and flags after a command.
+  var Args = AIPE.CommandArguments;
+  if (!Args && typeof require === 'function') Args = require('./command-arguments.js');
+
   function simulatedClis() {
     if (AIPE.SimulatedClis) return AIPE.SimulatedClis;
     if (typeof require === 'function') {
@@ -277,76 +281,21 @@
     'mlflow inspect', 'promptfoo eval', 'litellm top-spenders', 'opencost report', 'audit-log query'
   ];
 
-  function unsupportedMessage(part, command, hint) {
-    return 'error: the Desk does not support "' + part + '" in ' + command + '. ' + hint;
-  }
-
   var KUBECTL_APPLY_HINT = 'Use kubectl apply -f <file>.';
   var GIT_ADD_HINT = 'Use git add <file>, or git add . for every file.';
   var GIT_CHECKOUT_HINT = 'Use git checkout -- <file>.';
   var CAT_HINT = 'Use cat <file>.';
 
-  // The first pipe, redirect or separator outside quotes and everything after it, or ''.
-  function findShellOperator(args) {
-    var unquoted = args.replace(/"[^"]*"|'[^']*'/g, function (quoted) { return quoted.replace(/./g, 'x'); });
-    var at = unquoted.search(/[|<>;&]/);
-    return at === -1 ? '' : args.slice(at);
-  }
-
-  // Splits the text after a command into words. flags maps each supported flag to the name it gets in found.
-  // unsupported is the first part the Desk does not support, or ''. After -- every word is a path.
-  function parseArguments(args, flags) {
-    var parsed = { words: [], found: {}, unsupported: findShellOperator(args) };
-    if (parsed.unsupported) return parsed;
-    var onlyPaths = false;
-    args.split(/\s+/).filter(Boolean).forEach(function (word) {
-      if (onlyPaths || word[0] !== '-') { parsed.words.push(word); return; }
-      if (word === '--') { onlyPaths = true; return; }
-      // -Av means -A -v.
-      var parts = /^-[a-z]{2,}$/i.test(word) ? word.slice(1).split('').map(function (letter) { return '-' + letter; }) : [word];
-      var isKnown = parts.every(function (part) { return Object.prototype.hasOwnProperty.call(flags, part); });
-      if (isKnown) parts.forEach(function (part) { parsed.found[flags[part]] = true; });
-      else if (!parsed.unsupported) parsed.unsupported = word;
-    });
-    return parsed;
-  }
-
-  // The files kubectl apply names with -f or --filename; none when one of them has no file.
-  // unsupported is the first part the Desk does not support, or ''.
-  function parseApplyArguments(args) {
-    var parsed = { files: [], unsupported: findShellOperator(args) };
-    var isFileMissing = false;
-    var words = args.split(/\s+/).filter(Boolean);
-    for (var i = 0; i < words.length && !parsed.unsupported; i++) {
-      var word = words[i];
-      var withValue = word.match(/^(?:-f|--filename)=(.*)$/);
-      var value = null;
-      if (withValue) value = withValue[1];
-      else if (word === '-f' || word === '--filename') {
-        value = words[i + 1] && words[i + 1][0] !== '-' ? words[++i] : '';
-      } else if (word !== '-R' && word !== '--recursive') parsed.unsupported = word;
-      if (value === '') isFileMissing = true;
-      if (value) parsed.files = parsed.files.concat(value.split(',').filter(Boolean));
-    }
-    if (isFileMissing) parsed.files = [];
-    return parsed;
-  }
-
-  // True when low is the command itself or the command with something after it.
-  function isCommand(low, name) {
-    return low.indexOf(name) === 0 && (low.length === name.length || /[\s|<>;&]/.test(low[name.length]));
-  }
-
   // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
   function whyUnsupported(cmd) {
     var low = cmd.toLowerCase();
     var restAfter = function (known) {
-      return isCommand(low, known) ? cmd.slice(known.length).trim() : '';
+      return Args.isCommand(low, known) ? cmd.slice(known.length).trim() : '';
     };
     var checkoutRest = restAfter('git checkout');
-    if (checkoutRest) return unsupportedMessage(checkoutRest, 'git checkout', GIT_CHECKOUT_HINT);
+    if (checkoutRest) return Args.unsupportedMessage(checkoutRest, 'git checkout', GIT_CHECKOUT_HINT);
     var known = PLAIN_COMMANDS.find(restAfter);
-    return known ? unsupportedMessage(restAfter(known), known, 'Run ' + known + ' on its own.') : '';
+    return known ? Args.unsupportedMessage(restAfter(known), known, 'Run ' + known + ' on its own.') : '';
   }
 
   function splitShellChain(raw) {
@@ -778,9 +727,9 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (isCommand(low, 'cat')) {
-      var catArgs = parseArguments(cmd.slice('cat'.length), { '-n': 'numbered', '--number': 'numbered' });
-      if (catArgs.unsupported) out.push(unsupportedMessage(catArgs.unsupported, 'cat', CAT_HINT));
+    if (Args.isCommand(low, 'cat')) {
+      var catArgs = Args.parseArguments(cmd.slice('cat'.length), { '-n': 'numbered', '--number': 'numbered' });
+      if (catArgs.unsupported) out.push(Args.unsupportedMessage(catArgs.unsupported, 'cat', CAT_HINT));
       else if (!catArgs.words.length) out.push('usage: cat <file> (run ls for the files).');
       if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       return showFiles(world, d, catArgs.words, !!catArgs.found.numbered);
@@ -832,12 +781,12 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (isCommand(low, 'git add')) {
-      var addArgs = parseArguments(cmd.slice('git add'.length), {
+    if (Args.isCommand(low, 'git add')) {
+      var addArgs = Args.parseArguments(cmd.slice('git add'.length), {
         '-A': 'everything', '--all': 'everything', '-u': 'everything', '--update': 'everything',
         '-v': 'verbose', '--verbose': 'verbose', '-f': 'force', '--force': 'force'
       });
-      if (addArgs.unsupported) out.push(unsupportedMessage(addArgs.unsupported, 'git add', GIT_ADD_HINT));
+      if (addArgs.unsupported) out.push(Args.unsupportedMessage(addArgs.unsupported, 'git add', GIT_ADD_HINT));
       else if (!addArgs.words.length && !addArgs.found.everything) out.push('Nothing specified, nothing added. Name a file, or use git add . for every file.');
       if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       var stRes = d.Sim && d.Sim.stageWorkingFiles ? d.Sim.stageWorkingFiles(world, addArgs.words.join(' ') || '.') : { ok: false, reason: 'Unavailable' };
@@ -888,17 +837,17 @@
       return { output: out, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (isCommand(low, 'terraform')) {
+    if (Args.isCommand(low, 'terraform')) {
       var tfSim = terraformSim();
       if (!tfSim || getAccessibleFiles(world, d).indexOf(tfSim.TF_PATH) === -1) {
         out.push('terraform: ' + (tfSim ? tfSim.TF_PATH : 'main.tf') + ' is not unlocked yet (the cloud config arrives in Era 2).');
         return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       }
       var tfArgs = cmd.slice('terraform'.length);
-      var tfPipe = findShellOperator(tfArgs);
+      var tfPipe = Args.findShellOperator(tfArgs);
       if (tfPipe && /^\s+(init|plan|apply)\b/i.test(tfArgs)) {
         var tfCommand = 'terraform' + tfArgs.slice(0, tfArgs.length - tfPipe.length).trimEnd();
-        return { ok: false, output: [unsupportedMessage(tfPipe, tfCommand, 'Run ' + tfCommand + ' on its own.')], capturedEvidence: captured, stateChanged: false };
+        return { ok: false, output: [Args.unsupportedMessage(tfPipe, tfCommand, 'Run ' + tfCommand + ' on its own.')], capturedEvidence: captured, stateChanged: false };
       }
       var tfRes = tfSim.run(world, tfArgs, d.Sim.parseKeyValues);
       if (tfRes.drift) {
@@ -966,8 +915,8 @@
     }
     if (low.indexOf('git checkout -- ') === 0) {
       var checkoutArg = cmd.slice('git checkout -- '.length).trim();
-      var checkoutPipe = findShellOperator(checkoutArg);
-      if (checkoutPipe) return { ok: false, output: [unsupportedMessage(checkoutPipe, 'git checkout', GIT_CHECKOUT_HINT)], capturedEvidence: captured, stateChanged: false };
+      var checkoutPipe = Args.findShellOperator(checkoutArg);
+      if (checkoutPipe) return { ok: false, output: [Args.unsupportedMessage(checkoutPipe, 'git checkout', GIT_CHECKOUT_HINT)], capturedEvidence: captured, stateChanged: false };
       var coRes = d.Sim && d.Sim.checkoutWorkingFiles ? d.Sim.checkoutWorkingFiles(world, checkoutArg) : { ok: false, reason: 'Unavailable' };
       if (!coRes.ok) return { ok: false, output: [coRes.reason], capturedEvidence: captured, stateChanged: false };
       out = coRes.discarded.concat(coRes.unchanged).map(describeCheckout);
@@ -1206,9 +1155,9 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (isCommand(low, 'kubectl apply')) {
-      var applyArgs = parseApplyArguments(cmd.slice('kubectl apply'.length));
-      if (applyArgs.unsupported) out.push(unsupportedMessage(applyArgs.unsupported, 'kubectl apply', KUBECTL_APPLY_HINT));
+    if (Args.isCommand(low, 'kubectl apply')) {
+      var applyArgs = Args.parseApplyArguments(cmd.slice('kubectl apply'.length));
+      if (applyArgs.unsupported) out.push(Args.unsupportedMessage(applyArgs.unsupported, 'kubectl apply', KUBECTL_APPLY_HINT));
       else if (!applyArgs.files.length) out.push('error: must specify a file. ' + KUBECTL_APPLY_HINT);
       if (out.length) return { ok: false, output: out, capturedEvidence: captured, stateChanged: false };
       var ap = applyArgs.files.join(' ');

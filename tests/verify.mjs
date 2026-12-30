@@ -51,6 +51,7 @@ const BeginnerGuide = require(path.join(ROOT, 'js/beginner-guide.js'));
 const WorldSim = require(path.join(ROOT, 'js/world-sim.js'));
 const WorldShell = require(path.join(ROOT, 'js/world-shell.js'));
 const TerraformSim = require(path.join(ROOT, 'js/terraform-sim.js'));
+const CommandArguments = require(path.join(ROOT, 'js/command-arguments.js'));
 const WorldTopology = require(path.join(ROOT, 'js/world-topology.js'));
 const OptionalLLM = require(path.join(ROOT, 'js/optional-llm.js'));
 const WorldNpcs = require(path.join(ROOT, 'js/world-npcs.js'));
@@ -245,7 +246,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/beginner-terms.js',
     'data/beginner-terms.js',
     'js/simulated-clis.js',
-    'js/terraform-sim.js'
+    'js/terraform-sim.js',
+    'js/command-arguments.js'
   ];
   for (const f of jsFiles) {
     const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -285,8 +287,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 50 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 50, `Expected 50 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 51 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 51, `Expected 51 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -6595,6 +6597,10 @@ runF50Checks({ check, WorldSim, WorldShell });
 // F51: Desk commands accept their usual arguments or name the part they do not support
 const { runF51Checks } = await import('./f51-usual-arguments.mjs');
 runF51Checks({ check, WorldSim, WorldShell, WorldNpcs, MODULES });
+
+// F52: Desk commands follow their flags and words or name the part they do not support
+const { runF52Checks } = await import('./f52-commands-follow-flags.mjs');
+runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandArguments });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(
