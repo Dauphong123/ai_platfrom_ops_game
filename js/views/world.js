@@ -20,6 +20,7 @@
     lastBriefHtml: '',
     lastMissionHtml: '',
     lastBeatHtml: '',
+    shownVisit: null, // the teammate visit in the story dialog
     lastRenderedStation: null,
     s0HintsOpen: {},
     s0LastTest: {},
@@ -1452,7 +1453,11 @@
     setBannerRoom(null);
   }
 
+  // F41: the story dialog, Missions and the Era banner all wait for a click that is going on, because a change
+  // in one of them can also move the buttons of the others.
   function renderStage0StoryBeat() {
+    if (AIPE.KeepTyping.waitsForClick(renderStage0StoryBeat)) return;
+    ui.shownVisit = null;
     var host = byId('world-story-beat');
     var world = getWorld();
     if (!host || !world || !world.started || world.activeStation) {
@@ -1509,6 +1514,7 @@
 
     if (world.eraIdx !== 0 && world.proactiveDialog) {
       var pd = world.proactiveDialog;
+      ui.shownVisit = pd;
       var goLabel = pd.kind === 'celebrate' ? 'Walk to Boardroom &rarr;' : 'Let us Fix It &rarr;';
       var pillCls = pd.kind === 'celebrate' ? 'pill-ok' : 'pill-err';
       var proHtml =
@@ -1775,6 +1781,7 @@
   }
 
   function renderMissionRail() {
+    if (AIPE.KeepTyping.waitsForClick(renderMissionRail)) return;
     var host = byId('world-mission-rail');
     var world = getWorld();
     if (!host || !world) return;
@@ -2179,6 +2186,7 @@
   }
 
   function renderFloorHudPill() {
+    if (AIPE.KeepTyping.waitsForClick(renderFloorHudPill)) return;
     var host = byId('world-brief-host');
     var world = getWorld();
     if (!host || !world) return;
@@ -2665,7 +2673,8 @@
 
     if (inInput) return false;
 
-    if (!world.activeStation && ((world.eraIdx === 0 && world.stage0ActiveBeat) || (world.eraIdx !== 0 && world.proactiveDialog))) {
+    // F41: a visit that came during a press is not on the screen yet, so the keys are not for it.
+    if (!world.activeStation && ((world.eraIdx === 0 && world.stage0ActiveBeat) || (world.eraIdx !== 0 && ui.shownVisit))) {
       if (e.key === 'Escape') {
         e.preventDefault();
         handleAction(world.eraIdx === 0 ? 'world-s0-beat-dismiss' : 'world-proactive-dismiss');
@@ -2680,7 +2689,7 @@
       }
     }
 
-    if (!world.activeStation && world.eraIdx >= 1 && world.eraArrivalBeat === world.eraIdx && !world.proactiveDialog) {
+    if (!world.activeStation && world.eraIdx >= 1 && world.eraArrivalBeat === world.eraIdx && !ui.shownVisit) {
       if (e.key === 'Escape') {
         e.preventDefault();
         handleAction('world-era-arrival-dismiss');
@@ -3140,7 +3149,7 @@
       return true;
     }
     if (action === 'world-proactive-dismiss' || action === 'world-proactive-chat' || action === 'world-proactive-go') {
-      var pd = AIPE.WorldSim.dismissProactiveDialog(world);
+      var pd = AIPE.WorldSim.dismissProactiveDialog(world, ui.shownVisit);
       AIPE.State.save();
       renderStage0StoryBeat();
       if (pd && action === 'world-proactive-chat') {

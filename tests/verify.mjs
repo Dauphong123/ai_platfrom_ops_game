@@ -51,6 +51,7 @@ const BeginnerGuide = require(path.join(ROOT, 'js/beginner-guide.js'));
 const WorldSim = require(path.join(ROOT, 'js/world-sim.js'));
 const WorldShell = require(path.join(ROOT, 'js/world-shell.js'));
 const TerraformSim = require(path.join(ROOT, 'js/terraform-sim.js'));
+const CommandArguments = require(path.join(ROOT, 'js/command-arguments.js'));
 const WorldTopology = require(path.join(ROOT, 'js/world-topology.js'));
 const OptionalLLM = require(path.join(ROOT, 'js/optional-llm.js'));
 const WorldNpcs = require(path.join(ROOT, 'js/world-npcs.js'));
@@ -245,7 +246,8 @@ check('Zero emoji codepoints in index.html, docs, or js/**/*.js', () => {
     'js/beginner-terms.js',
     'data/beginner-terms.js',
     'js/simulated-clis.js',
-    'js/terraform-sim.js'
+    'js/terraform-sim.js',
+    'js/command-arguments.js'
   ];
   for (const f of jsFiles) {
     const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -285,8 +287,8 @@ check('HTML escaper and State progression/Leitner transitions work end-to-end', 
 });
 
 // 9. Simulated browser VM boot, live 2D Floor & Phone render, & all 6 Tool Drawers
-check('Browser VM boot loads all 50 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
-  assert.equal(scriptMatches.length, 50, `Expected 50 deferred scripts in index.html, got ${scriptMatches.length}`);
+check('Browser VM boot loads all 51 scripts, boots Interactive Floor & Phone HUD, and opens/closes all 6 Tool Drawers', () => {
+  assert.equal(scriptMatches.length, 51, `Expected 51 deferred scripts in index.html, got ${scriptMatches.length}`);
   const { ctx, els } = bootAppVm(ROOT, scriptMatches);
   assert.ok(els['view-world'].innerHTML.length > 500, 'Primary World Floor failed to render on boot');
   assert.ok(els['view-world'].innerHTML.includes('world-start'), 'Fresh boot should render Day-1 Badge Pickup');
@@ -598,6 +600,7 @@ check('5-Era persistent simulation, interactive shell, evidence NPCs, 3-tier esc
   assert.equal(dbg.playerAnim.isMoving, true);
 
   // Verify WorldView pause toggle + walking auto-closes NPC dialog + prevents page scroll
+  require(path.join(ROOT, 'js/keep-typing.js'));
   const WorldView = require(path.join(ROOT, 'js/views/world.js'));
   const stNow = State.get();
   stNow.world = WorldSim.createDefaultWorld();
@@ -4527,7 +4530,7 @@ const F19_TF = 'platform/terraform/main.tf';
 function f19World(eraIdx = 2) { const w = WorldSim.createDefaultWorld(); w.eraIdx = eraIdx; return w; }
 function f19Sh(w, cmd) { return [].concat(WorldShell.exec(w, cmd).output || []).join('\n'); }
 function f19Set(w, key, val) { return f19Sh(w, `set ${F19_TF} ${key} ${val}`); }
-// For a pool size that set refuses since F40, such as one from an older save.
+// For a value that set refuses, such as a pool size (F40) or cluster name (F45) from an older save.
 function f19Write(w, key, val) { w.workingFiles[F19_TF] = WorldSim.setKeyInFile(w.workingFiles[F19_TF], key, val); }
 
 check('F19: main.tf has repo defaults and unlocks from Era 2 (Cluster & GitOps)', () => {
@@ -4567,7 +4570,7 @@ check('F19: plan diffs main.tf against state and apply updates the state', () =>
   assert.ok(/outside of Terraform/.test(f19Sh(w, 'terraform plan')), 'the first plan after an apply shows the scripted drift (step 2)');
   f19Sh(w, 'terraform apply');
   assert.ok(/No changes/.test(f19Sh(w, 'terraform plan')), 'plan is clean once the drift is reconciled');
-  f19Set(w, 'cluster_name', 'kestrel-ai-2');
+  f19Write(w, 'cluster_name', 'kestrel-ai-2');
   assert.ok(f19Sh(w, 'terraform plan').includes('Plan: 1 to add, 0 to change, 1 to destroy.'), 'renaming the cluster forces a replacement');
 });
 
@@ -6562,6 +6565,42 @@ runF35Checks({ check, WorldSim, WorldNpcs, WorldView: require(path.join(ROOT, 'j
 // F40: number settings accept only values inside their own limits
 const { runF40Checks } = await import('./f40-valid-numbers.mjs');
 runF40Checks({ check, WorldSim, WorldShell, WorldTopology, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
+
+// F43: set and echo change a file only when the setting name exists in it
+const { runF43Checks } = await import('./f43-setting-names.mjs');
+runF43Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), BeginnerGuide });
+
+// F45: set and echo cannot change a setting the Desk shows as read-only
+const { runF45Checks } = await import('./f45-read-only-settings.mjs');
+runF45Checks({ check, WorldSim, WorldShell, FileEditorSchema: require(path.join(ROOT, 'js/file-editor-schema.js')), WORLD_DATA });
+
+// F46: make rebuild-fresh keeps the edits that are not live yet
+const { runF46Checks } = await import('./f46-rebuild-keeps-edits.mjs');
+runF46Checks({ check, WorldSim, WorldShell });
+
+// F47: a set, echo or unknown command that changes nothing counts as failed
+const { runF47Checks } = await import('./f47-failed-set-stops.mjs');
+runF47Checks({ check, WorldSim, WorldShell, WorldNpcs });
+
+// F48: the Fresh Rebuild Proof is recorded in Origin, so Argo CD keeps it
+const { runF48Checks } = await import('./f48-argo-keeps-proof.mjs');
+runF48Checks({ check, WorldSim, WorldShell });
+
+// F49: other failed commands stop the chain too
+const { runF49Checks } = await import('./f49-failed-commands-stop.mjs');
+runF49Checks({ check, WorldSim, WorldShell, WorldNpcs });
+
+// F50: git checkout changes only the Working Tree, never the Live Cluster
+const { runF50Checks } = await import('./f50-safe-git-checkout.mjs');
+runF50Checks({ check, WorldSim, WorldShell });
+
+// F51: Desk commands accept their usual arguments or name the part they do not support
+const { runF51Checks } = await import('./f51-usual-arguments.mjs');
+runF51Checks({ check, WorldSim, WorldShell, WorldNpcs, MODULES });
+
+// F52: Desk commands follow their flags and words or name the part they do not support
+const { runF52Checks } = await import('./f52-commands-follow-flags.mjs');
+runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandArguments });
 
 console.log(`PASS: ${passedCount()} verification suites passed.`);
 console.log(

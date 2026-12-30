@@ -750,6 +750,10 @@
     return hasAnyPhrase(qLower, ['unapplied', 'working tree', 'did not apply', "didn't apply", 'not applying', 'what did i change', 'how do i deploy', 'deploy my', 'push my']);
   }
 
+  function describeFailure(lastTerminal) {
+    return 'Your last command (`' + lastTerminal.cmd + '`) reported: ' + lastTerminal.output.split('\n')[0];
+  }
+
   function diagnoseLastTerminalError(world, wantCmd) {
     var lt = world && world.lastTerminal;
     if (!lt || !lt.output) return null;
@@ -757,7 +761,11 @@
     var msg = '';
     var cmd = '';
     var file = '';
-    if (outLow.indexOf('nothing added to commit') !== -1) {
+    // These messages repeat what the player typed or list open issues, so words in them say nothing about the cause.
+    var quoteAsIs = /^(unknown command|usage:|set:|echo:|cat:|ls:|curl: \((6\)|7\) .*connection refused)|fatal: pathspec|nothing specified|denied: an image|error from server \((notfound|badrequest)\)|error: (the path|the desk|a quote|git commit needs|nothing to commit|docker (build|push)|no such object|must specify|-out needs|no plan file|invalid|unsupported)|makefile error|make rebuild-fresh aborted)/.test(outLow);
+    if (quoteAsIs && !lt.ok) {
+      msg = describeFailure(lt);
+    } else if (outLow.indexOf('nothing added to commit') !== -1) {
       msg = 'Your last command `' + lt.cmd + '` failed because Git only commits files that were staged into the index first.';
       cmd = 'git add . && git commit -m "init base"';
       file = 'Makefile';
@@ -788,7 +796,7 @@
       msg = '`503 Service Unavailable` means `kestrel-gw` has no `HTTPRoute` pointing at `svc/llm-proxy` yet.';
       cmd = 'kubectl apply -f platform/k8s/gateway.yaml';
     } else if (!lt.ok) {
-      msg = 'Your last command (`' + lt.cmd + '`) reported: ' + lt.output.split('\n')[0];
+      msg = describeFailure(lt);
     } else {
       return null;
     }
@@ -981,8 +989,8 @@
     var isDirty = !!(liveRaw && workRaw && liveRaw !== workRaw);
     var dirtyNote = isDirty
       ? (fp === 'apps/proxy/Dockerfile'
-          ? ' Working Tree has unapplied edits — run `docker build` + `docker push` + `kubectl apply -f .` to put them live.'
-          : ' Working Tree has unapplied edits — run `kubectl apply -f ' + fp + '` (or `git add . && git commit && git push`) to put them live.')
+          ? ' Working Tree has unapplied edits — run `docker build -t ghcr.io/kestrel/proxy:v2 .` + `docker push ghcr.io/kestrel/proxy:v2` + `kubectl apply -f .` to put them live.'
+          : ' Working Tree has unapplied edits — run `kubectl apply -f ' + fp + '` (or `git add . && git commit -m "fix" && git push`) to put them live.')
       : '';
 
     if (fileIssues.length === 0) {
