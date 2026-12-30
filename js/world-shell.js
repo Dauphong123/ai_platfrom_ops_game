@@ -813,14 +813,14 @@
 
     if (low === 'help') {
       out.push('Available commands:');
-      out.push('  Working Tree:   ls | cat <file|runbook>... | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
+      out.push('  Working Tree:   ls [folder] | cat <file|runbook>... | set <file> <KEY> <VALUE> | echo "KEY=VALUE" >> <file>');
       out.push('  Deploy Loop:    git status | git diff | git add . | git commit -m "msg" | git push');
       out.push('                  docker build -t ghcr.io/kestrel/proxy:v2 . | docker push ghcr.io/kestrel/proxy:v2');
       out.push('                  kubectl apply -f <file|platform/k8s/|.> | kubectl rollout status deploy/llm-proxy');
       out.push('  Cloud (IaC):    terraform init | terraform plan -out=tfplan | terraform apply tfplan   (edit platform/terraform/main.tf)');
       out.push('  Cluster/Lab:    test | status | make up | make down | make rebuild-fresh | kubectl get pods');
-      out.push('                  kubectl describe pod <name> | kubectl logs <name> | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
-      out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl --direct | tcpdump');
+      out.push('                  kubectl describe pod <name> | kubectl logs <name> [--tail=N] | kubectl get netpol | kubectl taint nodes gpu-2 hardware=xid79:NoSchedule');
+      out.push('  Runtime/Net:    docker inspect proxy | ulimit -n | curl -w | curl <address> | curl --direct | tcpdump');
       out.push(helpRow('GPU & LLM:      ', ['nvidia-smi', 'dcgmi dmon', 'dmesg', 'nccl-test', 'vllm metrics', 'guidellm bench']));
       out.push(helpRow('ML & LLMOps:    ', ['kubectl get workloads', 'mlflow inspect', 'promptfoo eval', 'litellm top-spenders']));
       out.push(helpRow('Governance:     ', ['kubectl cost namespace', 'cosign verify <image>', 'audit-log query', 'clear']));
