@@ -6298,12 +6298,24 @@
         {
           "n": 3,
           "title": "Docker",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-30",
+          "tests": [
+            "tests/f52-commands-follow-flags.mjs: step 3 (7 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (443)"
+            ],
+            "why_sufficient": "All seven checks were seen failing first. The F13, F46 and F49 checks cover build, push and the image bump.",
+            "result": "443 passed, 0 failed"
+          }
         },
         {
           "n": 4,
           "title": "Kubernetes",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 5,

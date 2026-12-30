@@ -2633,11 +2633,18 @@
     return { ok: true, tag: build.ref, digest: build.digest, dirty: isImageDirty(world) };
   }
 
-  function pushWorkingImage(world) {
+  // Only the last build exists locally, so ref must name it.
+  function pushWorkingImage(world, ref) {
     ensureWorkingTree(world);
     var build = world.deployState.lastBuild;
-    if (!build) {
-      return { ok: false, reason: 'An image does not exist locally with the tag ' + DEFAULT_BUILD_REF + '. Run docker build -t ' + DEFAULT_BUILD_REF + ' . first.' };
+    var named = parseImageRef(ref || (build ? build.ref : DEFAULT_BUILD_REF));
+    var wanted = named.repo + ':' + named.tag;
+    if (!build || wanted !== build.ref) {
+      return {
+        ok: false,
+        reason: 'An image does not exist locally with the tag ' + wanted + '. ' +
+          (build ? 'The last build is ' + build.ref + '.' : 'Run docker build -t ' + wanted + ' . first.')
+      };
     }
     if (build.dockerfile !== world.workingFiles[DOCKERFILE_PATH]) {
       return { ok: false, reason: 'apps/proxy/Dockerfile changed after the last build. Run docker build -t ' + build.ref + ' . again first.' };

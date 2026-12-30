@@ -291,6 +291,18 @@
     '-a': 'everything', '--all': 'everything',
     '-m': { name: 'message', takesValue: true }, '--message': { name: 'message', takesValue: true }
   };
+  var DOCKER_BUILD_HINT = 'Use docker build -t ghcr.io/kestrel/proxy:v2 .';
+  var DOCKER_PUSH_HINT = 'Use docker push ghcr.io/kestrel/proxy:v2.';
+  var DOCKER_INSPECT_HINT = 'Use docker inspect proxy.';
+  var DOCKER_BUILD_FLAGS = {
+    '-t': { name: 'tag', takesValue: true }, '--tag': { name: 'tag', takesValue: true },
+    '--no-cache': 'no cache'
+  };
+
+  // A name with an optional tag, such as ghcr.io/kestrel/proxy:v2; no digest.
+  function isImageName(text) {
+    return /^[a-z0-9]([a-z0-9._\/:-]*[a-z0-9_])?$/i.test(text || '');
+  }
 
   // The result of a command that fails and changes nothing.
   function refuse(message) {
@@ -897,9 +909,14 @@
       return { ok: tfRes.ok, output: tfRes.output, capturedEvidence: captured, stateChanged: tfRes.stateChanged };
     }
 
-    if (low.indexOf('docker build') === 0) {
-      var tagMatch = cmd.match(/\s-t\s+(\S+)/);
-      var built = d.Sim && d.Sim.buildWorkingImage ? d.Sim.buildWorkingImage(world, tagMatch ? tagMatch[1] : null) : { tag: 'ghcr.io/kestrel/proxy:v2' };
+    if (Args.isCommand(low, 'docker build')) {
+      var buildArgs = readArguments(cmd, 'docker build', DOCKER_BUILD_FLAGS, DOCKER_BUILD_HINT, 1);
+      var buildFolder = buildArgs.words[0];
+      if (buildArgs.problem) return refuse(buildArgs.problem);
+      if (buildArgs.found.tag && !isImageName(buildArgs.values.tag)) return refuse('error: docker build -t needs an image name. ' + DOCKER_BUILD_HINT);
+      if (!buildFolder) return refuse('error: docker build needs the folder to build. ' + DOCKER_BUILD_HINT);
+      if (!/^\.\/?$/.test(buildFolder)) return refuse(Args.unsupportedMessage(buildFolder, 'docker build', DOCKER_BUILD_HINT));
+      var built = d.Sim && d.Sim.buildWorkingImage ? d.Sim.buildWorkingImage(world, buildArgs.values.tag) : { tag: 'ghcr.io/kestrel/proxy:v2' };
       var wdf = d.Sim && d.Sim.parseKeyValues ? d.Sim.parseKeyValues((world.workingFiles && world.workingFiles['apps/proxy/Dockerfile']) || '') : {};
       var dbStream = [
         '[1/4] FROM ' + (wdf.BASE_IMAGE || 'python:3.12-slim'),
@@ -911,8 +928,13 @@
       return { output: dbStream, streamLines: dbStream, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low.indexOf('docker push') === 0) {
-      var dpRes = d.Sim && d.Sim.pushWorkingImage ? d.Sim.pushWorkingImage(world) : { ok: false, reason: 'Unavailable' };
+    if (Args.isCommand(low, 'docker push')) {
+      var imageArgs = readArguments(cmd, 'docker push', {}, DOCKER_PUSH_HINT, 1);
+      var imageName = imageArgs.words[0];
+      if (imageArgs.problem) return refuse(imageArgs.problem);
+      if (!imageName) return refuse('error: docker push needs an image name. ' + DOCKER_PUSH_HINT);
+      if (!isImageName(imageName)) return refuse(Args.unsupportedMessage(imageName, 'docker push', DOCKER_PUSH_HINT));
+      var dpRes = d.Sim && d.Sim.pushWorkingImage ? d.Sim.pushWorkingImage(world, imageName) : { ok: false, reason: 'Unavailable' };
       if (!dpRes.ok) {
         out.push('denied: ' + dpRes.reason);
         return { output: out, capturedEvidence: captured, stateChanged: false };
@@ -996,7 +1018,13 @@
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
     }
 
-    if (low.indexOf('docker inspect') === 0 || low === 'ulimit -n') {
+    if (Args.isCommand(low, 'docker inspect')) {
+      var inspectArgs = readArguments(cmd, 'docker inspect', {}, DOCKER_INSPECT_HINT, 1);
+      if (inspectArgs.problem) return refuse(inspectArgs.problem);
+      if (!inspectArgs.words[0]) return refuse('usage: docker inspect <container>. ' + DOCKER_INSPECT_HINT);
+      if (inspectArgs.words[0] !== 'proxy') return refuse('Error: No such object: ' + inspectArgs.words[0]);
+    }
+    if (Args.isCommand(low, 'docker inspect') || low === 'ulimit -n') {
       var nofile = parseInt(df.NOFILE_SOFT_LIMIT, 10) || 1024;
       var cpuLimit = parseFloat(k8s.cpu_limit_cores) || 1;
       var workers = parseFloat(k8s.proxy_workers) || 8;
