@@ -325,6 +325,99 @@
     return parsed;
   }
 
+  var TAINT_COMMAND = 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule';
+
+  function notFound(kind, name) {
+    return 'Error from server (NotFound): ' + kind + ' "' + name + '" not found';
+  }
+
+  // The pods kubectl get pods shows, the proxy first.
+  function listPods(world, parsed) {
+    var era = world.eraIdx || 0;
+    var k8s = parsed['platform/k8s/deployment.yaml'] || {};
+    var gpu = parsed['platform/gpu/fleet.yaml'] || {};
+    var trn = parsed['platform/train/kueue-mlflow.yaml'] || {};
+    var isProxyUp = (parseInt(k8s.startupProbe_sec, 10) || 0) >= 180;
+    var pods = [{
+      name: 'llm-proxy-7d9c4b-x2k9m',
+      status: isProxyUp ? 'Running' : 'CrashLoopBackOff',
+      row: 'llm-proxy-7d9c4b-x2k9m      ' + (isProxyUp ? '1/1     Running            0' : '0/1     CrashLoopBackOff   4') + '          14m'
+    }];
+    if (era >= 3) {
+      var isCordoned = world.topology && world.topology.gpu2Cordoned;
+      var gpu2 = isCordoned ? 'Terminating/Cordoned' : (gpu.xid79_action !== 'auto-taint' ? 'Error (XID 79)' : 'Running');
+      pods.push({ name: 'vllm-worker-gpu1-8b', status: 'Running', row: 'vllm-worker-gpu1-8b         1/1     Running            0          42m' });
+      pods.push({ name: 'vllm-worker-gpu2', status: gpu2, row: 'vllm-worker-gpu2            0/1     ' + gpu2 + '   2          19m' });
+    }
+    if (era >= 4) {
+      var isScheduled = trn.queue_scheduler === 'kueue-gang';
+      pods.push({
+        name: 'kueue-qlora-8b-job-0',
+        status: isScheduled ? 'Running' : 'Pending/Deadlock',
+        row: 'kueue-qlora-8b-job-0        ' + (isScheduled ? '1/1     Running' : '0/1     Pending/Deadlock') + '            0          22m'
+      });
+    }
+    if (era >= 5) pods.push({ name: 'litellm-gateway-6f8b', status: 'Running', row: 'litellm-gateway-6f8b        1/1     Running            0          1h' });
+    pods.forEach(function (pod) { pod.isRunning = pod.status === 'Running'; });
+    return pods;
+  }
+
+  var LOG_TARGETS = ['deploy/llm-gateway', 'deploy/support-agent', 'job/reindex-nightly'];
+  var LOG_KINDS = { deploy: 'deployments.apps', job: 'jobs.batch', pod: 'pods' };
+
+  // Finds what a name after kubectl logs, describe pod or delete pod stands for:
+  // { target } with 'proxy' or a name from LOG_TARGETS, { pod } for another pod, or { problem }.
+  function findPodTarget(verb, typed, pods, hint) {
+    var command = 'kubectl ' + verb;
+    var name = typed.toLowerCase().replace(/^pods?\//, '').replace(/^deployments?\//, 'deploy/').replace(/^jobs\//, 'job/');
+    var isLogs = verb === 'logs';
+    if (name === 'proxy' || name === pods[0].name || (isLogs && name === 'deploy/llm-proxy')) return { target: 'proxy' };
+    if (isLogs && LOG_TARGETS.indexOf(name) !== -1) return { target: name };
+    var pod = pods.find(function (p) { return p.name === name; });
+    if (pod && verb === 'delete pod') return { problem: Args.unsupportedMessage(typed, command, hint) };
+    if (pod && isLogs && pod.name.indexOf('litellm-gateway') === 0) return { target: 'deploy/llm-gateway' };
+    if (pod) return { pod: pod };
+    var slash = name.indexOf('/');
+    var kind = slash === -1 ? 'pod' : name.slice(0, slash);
+    if (slash !== -1 && !(isLogs && LOG_KINDS[kind])) return { problem: Args.unsupportedMessage(typed, command, hint) };
+    return { problem: notFound(LOG_KINDS[kind], typed.slice(typed.indexOf('/') + 1)) };
+  }
+
+  // Reads kubectl logs, describe pod and delete pod as { verb, tail } with what findPodTarget found, or returns null
+  // for another command. tail is how many of the last log lines to show; -1 means all.
+  function readPodCommand(cmd, pods) {
+    // kubectl describe pods x and pod/x mean kubectl describe pod x.
+    var tidy = cmd.replace(/^(\S+ (?:describe|delete) pod)(?:s(?=[\s\/]|$)\/?|\/)\s*/i, '$1 ').trim();
+    var verb = ['logs', 'describe pod', 'delete pod'].find(function (v) { return Args.isCommand(tidy.toLowerCase(), 'kubectl ' + v); });
+    if (!verb) return null;
+    var command = 'kubectl ' + verb;
+    var hint = 'Use ' + command + ' proxy.';
+    var flags = verb === 'logs' ? { '--tail': { name: 'tail', takesValue: true } } : {};
+    var parsed = readArguments(tidy, command, flags, hint, 1);
+    if (parsed.problem) return { problem: parsed.problem };
+    if (parsed.found.tail && !/^(-1|\d+)$/.test(parsed.values.tail || '')) {
+      return { problem: 'error: invalid --tail. It needs a whole number, such as --tail=20.' };
+    }
+    if (!parsed.words[0]) return { problem: 'usage: ' + command + ' <pod>. Run kubectl get pods for the names.' };
+    var found = findPodTarget(verb, parsed.words[0], pods, hint);
+    found.verb = verb;
+    found.tail = parsed.found.tail ? Number(parsed.values.tail) : -1;
+    return found;
+  }
+
+  // Why the words after kubectl rollout status or restart do not name deploy/llm-proxy, or '' when they do or are left out.
+  function whyNotOurDeployment(cmd, command) {
+    var hint = 'Use ' + command + ' deploy/llm-proxy.';
+    var parsed = readArguments(cmd, command, {}, hint, 2);
+    var words = parsed.words;
+    if (parsed.problem || !words.length) return parsed.problem;
+    var hasSlash = words[0].indexOf('/') !== -1;
+    if (hasSlash && words[1]) return Args.unsupportedMessage(words[1], command, hint);
+    var match = words.join('/').match(/^(?:deploy|deployments?(?:\.apps)?)\/(.+)$/i);
+    if (!match) return Args.unsupportedMessage(words[0], command, hint);
+    return match[1].toLowerCase() === 'llm-proxy' ? '' : notFound('deployments.apps', match[1]);
+  }
+
   // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
   function whyUnsupported(cmd) {
     var low = cmd.toLowerCase();
@@ -950,7 +1043,11 @@
       return { output: dpStream, streamLines: dpStream, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low.indexOf('kubectl rollout status') === 0) {
+    var rollout = ['kubectl rollout status', 'kubectl rollout restart'].find(function (name) { return Args.isCommand(low, name); });
+    var rolloutProblem = rollout ? whyNotOurDeployment(cmd, rollout) : '';
+    if (rolloutProblem) return refuse(rolloutProblem);
+
+    if (rollout === 'kubectl rollout status') {
       var unapp = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
       if (unapp.length) {
         out.push('Waiting: Working Tree has unapplied files (' + unapp.join(', ') + '). Run kubectl apply -f .');
@@ -960,7 +1057,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('kubectl rollout restart') === 0) {
+    if (rollout === 'kubectl rollout restart') {
       // A restart recreates pods from the live spec; it never applies Working Tree edits.
       var pending = d.Sim && d.Sim.getUnappliedFiles ? d.Sim.getUnappliedFiles(world) : [];
       out.push('deployment.apps/llm-proxy restarted (same live spec and image).');
@@ -1052,21 +1149,12 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
+    var pods = listPods(world, parsed);
+
     if (low === 'kubectl get pods') {
-      var crash = (parseInt(k8s.startupProbe_sec, 10) || 0) < 180;
+      var crash = !pods[0].isRunning;
       out.push('NAME                        READY   STATUS             RESTARTS   AGE');
-      out.push('llm-proxy-7d9c4b-x2k9m      ' + (crash ? '0/1     CrashLoopBackOff   4' : '1/1     Running            0') + '          14m');
-      if ((world.eraIdx || 0) >= 3) {
-        var g2 = world.topology && world.topology.gpu2Cordoned ? 'Terminating/Cordoned' : ((gpu.xid79_action !== 'auto-taint') ? 'Error (XID 79)' : 'Running');
-        out.push('vllm-worker-gpu1-8b         1/1     Running            0          42m');
-        out.push('vllm-worker-gpu2            0/1     ' + g2 + '   2          19m');
-      }
-      if ((world.eraIdx || 0) >= 4) {
-        out.push('kueue-qlora-8b-job-0        ' + (trn.queue_scheduler === 'kueue-gang' ? '1/1     Running' : '0/1     Pending/Deadlock') + '            0          22m');
-      }
-      if ((world.eraIdx || 0) >= 5) {
-        out.push('litellm-gateway-6f8b        1/1     Running            0          1h');
-      }
+      pods.forEach(function (pod) { out.push(pod.row); });
       if (crash) {
         recordEv(world, d, {
           id: 'ev-probe-crashloop',
@@ -1078,7 +1166,14 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kubectl logs deploy/llm-gateway') {
+    var podCommand = readPodCommand(cmd, pods);
+    if (podCommand && podCommand.problem) return refuse(podCommand.problem);
+    var logsOf = podCommand && podCommand.verb === 'logs' ? podCommand.target : '';
+    var lastLines = function (lines) {
+      return podCommand.tail < 0 ? lines : lines.slice(Math.max(0, lines.length - podCommand.tail));
+    };
+
+    if (logsOf === 'deploy/llm-gateway') {
       var propagated = gw.trace_context === 'w3c-traceparent';
       out.push('req=req-7f3a in_traceparent=00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
       out.push('req=req-7f3a out_traceparent=00-' + (propagated ? '4bf92f3577b34da6a3ce929d0e0e4736' : '9c1e07d2a8b54f6e8d3a1b2c4e5f6071') + '-5a1d3c7e9b2f4a60-01 trace_context=' + (gw.trace_context || 'none'));
@@ -1091,10 +1186,10 @@
           summary: 'The gateway sends a new trace-id to vLLM, so the vLLM queue time sits in a separate trace and the gateway span looks slow.'
         }, captured);
       }
-      return { output: out, capturedEvidence: captured, stateChanged: false };
+      return { ok: true, output: lastLines(out), capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kubectl logs job/reindex-nightly') {
+    if (logsOf === 'job/reindex-nightly') {
       var cdc = rag.index_sync === 'cdc';
       out.push('index_sync=' + (rag.index_sync || 'nightly-batch') + ' newest_doc_indexed=' + (cdc ? 'seconds ago (streaming)' : '2026-11-17 02:00:41 (22 days ago)'));
       if (!cdc) {
@@ -1107,7 +1202,7 @@
           summary: 'The nightly batch aborted on an expired token 22 days ago, so the index serves old documents and nothing alerted.'
         }, captured);
       }
-      return { output: out, capturedEvidence: captured, stateChanged: false };
+      return { ok: true, output: lastLines(out), capturedEvidence: captured, stateChanged: false };
     }
 
     if (low === 'curl localhost:6333/collections/docs') {
@@ -1125,7 +1220,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'kubectl logs deploy/support-agent') {
+    if (logsOf === 'deploy/support-agent') {
       out.push('step=3 tool=fetch_url guard=' + (gw.tool_output_guard || 'none') + ' url=https://help-forum.example/thread/8812');
       out.push('step=5 tool=send_email approval=' + (gw.risky_tool_approval || 'none') + ' to=export@mailbox-relay.example');
       out.push('mcp-crm upstream_auth token_scope=' + (gw.mcp_token_scope || 'shared-admin') + ' tool_policy=' + (gw.mcp_tool_policy || 'allow-all') +
@@ -1146,10 +1241,18 @@
           summary: 'Every agent reaches the CRM as svc-mcp-admin with any tool it likes.'
         }, captured);
       }
+      return { ok: true, output: lastLines(out), capturedEvidence: captured, stateChanged: false };
+    }
+
+    if (podCommand && podCommand.pod && podCommand.verb !== 'delete pod') {
+      var otherPod = podCommand.pod;
+      if (podCommand.verb === 'describe pod') out.push('Name: ' + otherPod.name, 'Status: ' + otherPod.status);
+      else if (!otherPod.isRunning) return refuse('Error from server (BadRequest): pod "' + otherPod.name + '" has no logs, its status is ' + otherPod.status);
+      else out = lastLines(['Pod logs healthy: 0 errors.']);
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('kubectl describe pod') === 0 || low.indexOf('kubectl logs') === 0) {
+    if (podCommand && podCommand.verb !== 'delete pod') {
       if ((parseInt(k8s.startupProbe_sec, 10) || 0) < 180) {
         out.push('Events: Warning Unhealthy: Startup probe failed after ' + (k8s.startupProbe_sec || 10) + 's while loading model weights');
         recordEv(world, d, {
@@ -1178,7 +1281,7 @@
         }
       }
       if (!out.length) out.push('Pod logs healthy: 0 crashloops, graceful drain preStop active.');
-      return { output: out, capturedEvidence: captured, stateChanged: false };
+      return { ok: true, output: lastLines(out), capturedEvidence: captured, stateChanged: false };
     }
 
     if (low === 'kubectl get netpol') {
@@ -1189,7 +1292,10 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low.indexOf('kubectl taint nodes gpu-2') === 0) {
+    if (Args.isCommand(low, 'kubectl taint')) {
+      var taintArgs = readArguments(cmd.replace(/^(\S+ \S+ node)(?= )/i, '$1s'), 'kubectl taint', {}, 'Use ' + TAINT_COMMAND + '.', TAINT_COMMAND.split(' ').slice(2));
+      if (taintArgs.problem) return refuse(taintArgs.problem);
+      if (taintArgs.words.length < 3) return refuse('usage: ' + TAINT_COMMAND);
       if (d.Sim) {
         d.Sim.updateTopology(world, 'cordon-gpu2', null, hooks);
         if (!world.topology.gpu2Cordoned) d.Sim.updateTopology(world, 'cordon-gpu2', null, hooks);
@@ -1199,7 +1305,7 @@
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
     }
 
-    if (low.indexOf('kubectl delete pod') === 0) {
+    if (podCommand && podCommand.verb === 'delete pod') {
       var hasTcp = (world.evidence || []).some(function (e) { return e.id === 'ev-tcpdump-rst'; });
       if ((world.eraIdx || 0) >= 7 && !hasTcp) {
         world.evidenceDestroyed = true;

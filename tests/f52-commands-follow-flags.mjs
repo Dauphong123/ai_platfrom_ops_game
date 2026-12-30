@@ -229,4 +229,136 @@ export function runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandAr
       assert.ok(reply.includes(`reported: ${message}`), `${command}: ${reply}`);
     }
   });
+
+  // ---- Step 4: kubectl logs, describe pod, delete pod, rollout and taint ----
+
+  const PROXY_POD = 'llm-proxy-7d9c4b-x2k9m';
+  const LOGS_HINT = 'Use kubectl logs proxy.';
+  const DESCRIBE_HINT = 'Use kubectl describe pod proxy.';
+  const DELETE_HINT = 'Use kubectl delete pod proxy.';
+  const TAINT = 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule';
+  const missing = (kind, name) => `Error from server (NotFound): ${kind} "${name}" not found`;
+
+  // Era 5 with a gateway that splits traces and a nightly job that failed.
+  function brokenGateway() {
+    const world = worldWithEdit(5);
+    world.evidence = [];
+    WorldSim.patchFileKey(world, 'platform/llmops/gateway.yaml', 'trace_context', 'none');
+    WorldSim.patchFileKey(world, 'platform/rag/retrieval.yaml', 'index_sync', 'nightly-batch');
+    return world;
+  }
+
+  check('F52 step 4: kubectl logs and describe take every name of the proxy pod', () => {
+    const world = worldWithEdit();
+    const logs = outputOf(world, 'kubectl logs proxy');
+    assert.match(logs, /uvicorn access log/);
+    for (const name of [PROXY_POD, 'pod/proxy', 'deploy/llm-proxy', 'deployment/llm-proxy', '"proxy"']) assert.equal(outputOf(world, `kubectl logs ${name}`), logs, name);
+    for (const args of ['pod proxy', 'pods proxy', 'pod/proxy', `pod ${PROXY_POD}`]) assert.equal(outputOf(world, `kubectl describe ${args}`), logs, args);
+  });
+
+  check('F52 step 4: every pod kubectl get pods lists has its own logs and description', () => {
+    const world = worldWithEdit();
+    const rows = [...run(world, 'kubectl get pods').output].slice(1).map((line) => line.split(/\s+/)[0]);
+    assert.equal(rows.length, 5);
+    const proxyLogs = outputOf(world, 'kubectl logs proxy');
+    for (const name of rows.filter((row) => row !== PROXY_POD)) {
+      const described = outputOf(world, `kubectl describe pod ${name}`);
+      assert.match(described, new RegExp(`^Name: ${name}\\nStatus: `), name);
+      const logs = outputOf(world, `kubectl logs ${name}`);
+      assert.notEqual(logs, proxyLogs, name);
+      assert.doesNotMatch(logs, /NotFound/, name);
+    }
+    assert.equal(outputOf(world, 'kubectl logs litellm-gateway-6f8b'), outputOf(world, 'kubectl logs deploy/llm-gateway'));
+    const early = () => worldWithEdit(1);
+    for (const verb of ['logs', 'describe pod', 'delete pod']) assertRefused(`kubectl ${verb} vllm-worker-gpu2`, missing('pods', 'vllm-worker-gpu2'), early);
+  });
+
+  check('F52 step 4: a pod that does not run has a status and no logs', () => {
+    const world = worldWithEdit();
+    WorldSim.patchFileKey(world, 'platform/train/kueue-mlflow.yaml', 'queue_scheduler', 'best-effort');
+    assert.match(outputOf(world, 'kubectl describe pod kueue-qlora-8b-job-0'), /^Name: kueue-qlora-8b-job-0\nStatus: Pending\/Deadlock/);
+    const result = run(world, 'kubectl logs kueue-qlora-8b-job-0');
+    assert.equal(result.ok, false);
+    assert.equal(result.output[0], 'Error from server (BadRequest): pod "kueue-qlora-8b-job-0" has no logs, its status is Pending/Deadlock');
+  });
+
+  check('F52 step 4: kubectl logs --tail prints only the last lines and still records the Evidence', () => {
+    for (const [target, id] of [['deploy/llm-gateway', 'ev-split-trace'], ['job/reindex-nightly', 'ev-stale-index']]) {
+      const all = [...run(brokenGateway(), `kubectl logs ${target}`).output];
+      assert.equal(all.length, 3, target);
+      for (const [args, count] of [['--tail=2', 2], ['--tail 1', 1], ['--tail=0', 0], ['--tail=99', 3], ['--tail=-1', 3]]) {
+        for (const command of [`kubectl logs ${target} ${args}`, `kubectl logs ${args} ${target}`]) {
+          const result = run(brokenGateway(), command);
+          assert.equal(result.ok, true, command);
+          assert.deepEqual([...result.output], count ? all.slice(-count) : [], command);
+          assert.deepEqual([...result.capturedEvidence].map((e) => e.id), [id], command);
+        }
+      }
+    }
+    for (const args of ['proxy --tail', 'proxy --tail=', '--tail=x proxy', '--tail=1.5 proxy']) {
+      assertRefused(`kubectl logs ${args}`, 'error: invalid --tail. It needs a whole number, such as --tail=20.');
+    }
+  });
+
+  check('F52 step 4: kubectl logs, describe and delete refuse unknown names and flags', () => {
+    for (const [verb, usage, hint] of [['logs', 'kubectl logs <pod>', LOGS_HINT], ['describe pod', 'kubectl describe pod <pod>', DESCRIBE_HINT], ['delete pod', 'kubectl delete pod <pod>', DELETE_HINT]]) {
+      const command = `kubectl ${verb}`;
+      assertRefused(command, `usage: ${usage}. Run kubectl get pods for the names.`);
+      assertRefused(`${command} nope`, missing('pods', 'nope'));
+      for (const [args, part] of [['proxy -n prod', '-n'], ['proxy --dry-run=client', '--dry-run=client'], ['proxy nope', 'nope'], ['--all', '--all'], ['proxy | grep x', '| grep x']]) {
+        assertRefused(`${command} ${args}`, unsupported(part, command, hint));
+      }
+    }
+    for (const flag of ['-f', '--previous']) assertRefused(`kubectl logs proxy ${flag}`, unsupported(flag, 'kubectl logs', LOGS_HINT));
+    assertRefused('kubectl logs deploy/nope', missing('deployments.apps', 'nope'));
+    assertRefused('kubectl logs job/nope', missing('jobs.batch', 'nope'));
+    assertRefused('kubectl logs svc/proxy', unsupported('svc/proxy', 'kubectl logs', LOGS_HINT));
+    assertRefused('kubectl logsx', 'Unknown command kubectl logsx. Type help or click a quick CLI chip above.');
+  });
+
+  check('F52 step 4: kubectl delete pod deletes only the proxy pod', () => {
+    for (const args of ['pod proxy', 'pod/proxy', 'pods proxy', `pod ${PROXY_POD}`]) {
+      const result = run(worldWithEdit(5), `kubectl delete ${args}`);
+      assert.deepEqual([...result.output], ['Deleted and recreated pod cleanly via ReplicaSet.'], args);
+    }
+    assert.equal(run(worldWithEdit(), 'kubectl delete pod proxy').trustDelta, -8);
+    assertRefused('kubectl delete pod vllm-worker-gpu2', unsupported('vllm-worker-gpu2', 'kubectl delete pod', DELETE_HINT));
+  });
+
+  check('F52 step 4: kubectl rollout works for deploy/llm-proxy only', () => {
+    for (const verb of ['status', 'restart']) {
+      const command = `kubectl rollout ${verb}`;
+      const hint = `Use ${command} deploy/llm-proxy.`;
+      const plain = outputOf(worldWithEdit(), command);
+      for (const args of ['deploy/llm-proxy', 'deployment/llm-proxy', 'deployment llm-proxy', 'deployment.apps/llm-proxy']) assert.equal(outputOf(worldWithEdit(), `${command} ${args}`), plain, args);
+      assertRefused(`${command} deploy/nope`, missing('deployments.apps', 'nope'));
+      assertRefused(`${command} deploy nope`, missing('deployments.apps', 'nope'));
+      for (const [args, part] of [['deploy/llm-proxy --dry-run=client', '--dry-run=client'], ['--watch', '--watch'], ['deploy/llm-proxy x', 'x'], ['deploy llm-proxy x', 'x'], ['sts/db', 'sts/db'], ['deploy', 'deploy']]) {
+        assertRefused(`${command} ${args}`, unsupported(part, command, hint));
+      }
+    }
+  });
+
+  check('F52 step 4: kubectl taint adds only the taint it names', () => {
+    for (const command of [TAINT, TAINT.replace('nodes', 'node')]) {
+      const world = worldWithEdit();
+      world.topology.gpu2Cordoned = false;
+      assert.equal(run(world, command).stateChanged, true);
+      assert.equal(world.topology.gpu2Cordoned, true);
+    }
+    const hint = `Use ${TAINT}.`;
+    for (const [args, part] of [['nodes gpu-2 hardware=xid79:NoSchedule-', 'hardware=xid79:NoSchedule-'], ['nodes gpu-2 hardware=xid79:NoSchedule --dry-run=client', '--dry-run=client'], ['nodes gpu-20 hardware=xid79:NoSchedule', 'gpu-20'], ['nodes gpu-2 a=b:NoSchedule', 'a=b:NoSchedule'], ['pods gpu-2', 'pods']]) {
+      assertRefused(`kubectl taint ${args}`, unsupported(part, 'kubectl taint', hint));
+    }
+    for (const args of ['', ' nodes', ' nodes gpu-2']) assertRefused(`kubectl taint${args}`, `usage: ${TAINT}`);
+  });
+
+  check('F52 step 4: a teammate quotes the new kubectl messages', () => {
+    for (const command of ['kubectl logs pending', 'kubectl logs', 'kubectl delete pod pending', 'kubectl logs proxy --tail=pending', 'kubectl rollout status deploy/pending']) {
+      const world = worldWithEdit();
+      const message = outputOf(world, command);
+      const reply = WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+      assert.ok(reply.includes(`reported: ${message}`), `${command}: ${reply}`);
+    }
+  });
 }

@@ -6315,12 +6315,24 @@
         {
           "n": 4,
           "title": "Kubernetes",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-30",
+          "tests": [
+            "tests/f52-commands-follow-flags.mjs: step 4 (9 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (452)"
+            ],
+            "why_sufficient": "All eight failing checks were seen red first; the check of the proxy names guards behavior that already worked. A log whose first shown line starts with ERROR counted as a failed command and is covered by the --tail check. The F15-F18 and F49 checks cover the Evidence of these commands.",
+            "result": "452 passed, 0 failed"
+          }
         },
         {
           "n": 5,
           "title": "curl, ls and cosign",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 6,
