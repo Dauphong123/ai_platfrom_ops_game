@@ -6332,12 +6332,24 @@
         {
           "n": 5,
           "title": "curl, ls and cosign",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-30",
+          "tests": [
+            "tests/f52-commands-follow-flags.mjs: step 5 (8 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (460)"
+            ],
+            "why_sufficient": "All eight checks were seen failing first. Old and new code were also compared on 168 commands taken from the game's texts, in Eras 1-7 with fixed and unfixed files: every valid suggested command gives the same output, Evidence and state, and Era 0 with its teammate replies is identical.",
+            "result": "460 passed, 0 failed"
+          }
         },
         {
           "n": 6,
           "title": "Finish",
-          "status": "todo"
+          "status": "in_progress"
         }
       ],
       "findings": []

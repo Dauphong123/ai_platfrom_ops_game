@@ -361,4 +361,97 @@ export function runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandAr
       assert.ok(reply.includes(`reported: ${message}`), `${command}: ${reply}`);
     }
   });
+
+  // ---- Step 5: curl, ls and cosign verify ----
+
+  const CURL_HINT = 'Use curl -N or curl <address>.';
+  const COLLECTION = 'localhost:6333/collections/docs';
+  const CHAT = 'http://kestrel-gw/v1/chat/completions';
+
+  // The proxy keeps streams open, so curl gets an answer.
+  function streamingWorld() {
+    const world = worldWithEdit();
+    WorldSim.patchFileKey(world, DOCKERFILE, 'SSE_KEEPALIVE_SEC', '15');
+    return world;
+  }
+
+  check('F52 step 5: curl reaches the gateway and the proxy with the usual flags', () => {
+    const throughGateway = outputOf(streamingWorld(), 'curl -w');
+    assert.match(throughGateway, /9\/1000 HTTP 502/);
+    for (const args of ['', ' -N', ' -sN', ' -s -i', ' -w "%{time_total}\\n"', ` -w "%{time_total}" ${CHAT}`, ` -w ${CHAT}`, ` -N ${CHAT} -d '{"prompt":"a | b & c"}'`, ' http://kestrel-gw/metrics', ' kestrel-gw', ` -H "a: b" -H "c: d" --data='{}' ${CHAT}`]) {
+      assert.equal(outputOf(streamingWorld(), `curl${args}`), throughGateway, args);
+    }
+    const direct = outputOf(streamingWorld(), 'curl --direct');
+    assert.match(direct, /direct_bypass=true/);
+    for (const args of ['localhost:8000/health', 'http://localhost:8000/health', '-s 127.0.0.1:8000', `--direct ${CHAT}`]) assert.equal(outputOf(streamingWorld(), `curl ${args}`), direct, args);
+  });
+
+  check('F52 step 5: curl reads the vector store, also with -s or a scheme', () => {
+    const plain = outputOf(worldWithEdit(5), `curl ${COLLECTION}`);
+    assert.match(plain, /embed-v2\.1/);
+    for (const args of [`-s ${COLLECTION}`, `http://${COLLECTION}`, `"${COLLECTION}/"`]) assert.equal(outputOf(worldWithEdit(5), `curl ${args}`), plain, args);
+  });
+
+  check('F52 step 5: curl refuses other hosts, paths and flags', () => {
+    const makeWorld = streamingWorld;
+    for (const [address, host] of [['https://example.com', 'example.com'], ['nope', 'nope'], ['http://prom:9090/query', 'prom'], ['kestrel-gwx/metrics', 'kestrel-gwx']]) assertRefused(`curl ${address}`, `curl: (6) Could not resolve host: ${host}`, makeWorld);
+    assertRefused('curl localhost:9000/health', 'curl: (7) Failed to connect to localhost port 9000: Connection refused', makeWorld);
+    assertRefused('curl localhost', 'curl: (7) Failed to connect to localhost port 80: Connection refused', makeWorld);
+    for (const [args, part] of [[`-X DELETE ${COLLECTION}`, '-X'], [`-XDELETE ${COLLECTION}`, '-XDELETE'], [`-d {} ${COLLECTION}`, '-d'], ['--data x localhost:8000/health', '-d'], ['kestrel-gw/nope', 'kestrel-gw/nope'], ['localhost:6333/collections', 'localhost:6333/collections'], ['kestrel-gw localhost:8000', 'localhost:8000'], ['--max-time 5', '--max-time'], ['-s kestrel-gw/metrics | grep x', '| grep x']]) {
+      assertRefused(`curl ${args}`, unsupported(part, 'curl', CURL_HINT), makeWorld);
+    }
+    for (const flag of ['-d', '-H']) assertRefused(`curl ${CHAT} ${flag}`, `error: curl ${flag} needs a value. ${CURL_HINT}`, makeWorld);
+    assertRefused('curlx', 'Unknown command curlx. Type help or click a quick CLI chip above.', makeWorld);
+  });
+
+  check('F52 step 5: ls lists only the folder, file or pattern it names', () => {
+    const world = worldWithEdit();
+    const everything = outputOf(world, 'ls');
+    for (const args of ['.', './', '-l', '-la', '-a .']) assert.equal(outputOf(world, `ls ${args}`), everything, args);
+    assert.equal(outputOf(world, 'tree'), everything);
+    assert.equal(outputOf(world, 'ls platform/gateway'), `Repo configs (editable):\n  ${TIMEOUTS}`);
+    for (const args of ['platform/gateway/', './platform/gateway', TIMEOUTS, '-l "platform/gateway"', 'platform/gateway/*.yaml']) assert.equal(outputOf(world, `ls ${args}`), outputOf(world, 'ls platform/gateway'), args);
+    const runbooks = [...run(world, 'ls runbooks').output];
+    assert.equal(runbooks[0], 'Runbooks (cat runbooks/<name>):');
+    assert.ok(runbooks.length > 1 && runbooks.slice(1).every((line) => line.startsWith('  runbooks/')));
+    assert.ok(!everything.split('\n').some((line) => /^ {2}platform/.test(line) && runbooks.includes(line)));
+  });
+
+  check('F52 step 5: ls refuses a wrong path, a locked file and other flags', () => {
+    for (const path of ['nope', 'platform/nope', '*.nope', '""']) assertRefused(`ls ${path}`, `ls: ${path === '""' ? '' : path}: No such file or folder (run ls).`);
+    assertRefused('ls platform/ops', 'ls: platform/ops: No such file or folder (run ls).', () => worldWithEdit(1));
+    for (const [args, part] of [['-R', '-R'], ['runbooks platform', 'platform'], ['| grep yaml', '| grep yaml'], ['> out', '> out']]) assertRefused(`ls ${args}`, unsupported(part, 'ls', 'Use ls <folder>.'));
+  });
+
+  check('F52 step 5: cosign verify checks only the proxy image', () => {
+    const world = worldWithEdit();
+    const verified = outputOf(world, 'cosign verify ghcr.io/kestrel/proxy:prod');
+    assert.match(verified, /^Weights=/);
+    for (const image of [IMAGE, 'ghcr.io/kestrel/proxy', `"${IMAGE}"`, `ghcr.io/kestrel/proxy:v2@sha256:${'a'.repeat(64)}`]) assert.equal(outputOf(world, `cosign verify ${image}`), verified, image);
+    assert.equal(outputOf(world, 'audit-log query'), verified);
+    for (const image of ['nope', 'ghcr.io/other/proxy:v2', 'ghcr.io/kestrel/proxyx:v2']) assertRefused(`cosign verify ${image}`, `error: the Desk can verify only ghcr.io/kestrel/proxy images, not "${image}".`);
+    assertRefused('cosign verify', 'usage: cosign verify ghcr.io/kestrel/proxy:prod');
+    for (const [args, part] of [[`--key k ${IMAGE}`, '--key'], [`${IMAGE} nope`, 'nope'], [`${IMAGE} | jq`, '| jq']]) assertRefused(`cosign verify ${args}`, unsupported(part, 'cosign verify', 'Use cosign verify ghcr.io/kestrel/proxy:prod.'));
+  });
+
+  check('F52 step 5: a teammate quotes the new curl, ls and cosign messages', () => {
+    for (const command of ['curl pending', 'curl localhost:8080/pending', 'ls pending', 'cosign verify pending', 'cosign verify']) {
+      const world = worldWithEdit();
+      const message = outputOf(world, command);
+      const reply = WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+      assert.ok(reply.includes(`reported: ${message}`), `${command}: ${reply}`);
+    }
+  });
+
+  check('F52 step 5: the commands a teammate gives for an edit that is not live all work as written', () => {
+    for (const [question, edit] of [['what is in timeouts.yaml', `set ${TIMEOUTS} ${EDITED} true`], ['what is in the Dockerfile', `set ${DOCKERFILE} RUN_USER 10009`]]) {
+      const world = worldWithEdit();
+      run(world, edit);
+      const reply = WorldNpcs.buildInteractiveReply(world, 'devon', question).text;
+      const note = reply.slice(reply.indexOf('Working Tree has unapplied edits'));
+      const commands = [...note.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+      assert.ok(commands.length >= 2, reply);
+      for (const command of commands) assert.equal(run(world, command).ok, true, command);
+    }
+  });
 }

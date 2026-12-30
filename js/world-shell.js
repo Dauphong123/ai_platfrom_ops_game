@@ -325,6 +325,46 @@
     return parsed;
   }
 
+  var COSIGN_COMMAND = 'cosign verify ghcr.io/kestrel/proxy:prod';
+
+  var CURL_HINT = 'Use curl -N or curl <address>.';
+  var CURL_FLAGS = {
+    '-N': 'no buffer', '--no-buffer': 'no buffer', '-s': 'silent', '--silent': 'silent', '-i': 'include', '--include': 'include',
+    '--direct': 'direct',
+    '-d': { name: 'data', takesValue: true }, '--data': { name: 'data', takesValue: true },
+    '-H': { name: 'header', takesValue: true, isRepeatable: true }, '--header': { name: 'header', takesValue: true, isRepeatable: true },
+    // The Desk always prints the timings, so -w also works without a format.
+    '-w': { name: 'format', takesValue: true, isValue: isCurlFormat }, '--write-out': { name: 'format', takesValue: true, isValue: isCurlFormat }
+  };
+  var CHAT_PATH = '/v1/chat/completions';
+  var PROXY_PATHS = ['', CHAT_PATH, '/metrics', '/health'];
+
+  function isCurlFormat(word) { return /[%@\\]/.test(word); }
+
+  // Reads a curl command as { service, isDirect } or { problem }. service is 'proxy' or 'vector store'.
+  // Without an address curl calls the chat path of the gateway.
+  function readCurl(cmd) {
+    var parsed = readArguments(cmd, 'curl', CURL_FLAGS, CURL_HINT, 1);
+    if (parsed.problem) return { problem: parsed.problem };
+    if (parsed.missingValue) return { problem: 'error: curl ' + parsed.missingValue + ' needs a value. ' + CURL_HINT };
+    var typed = parsed.words.length ? parsed.words[0] : 'kestrel-gw' + CHAT_PATH;
+    var address = typed.match(/^(?:https?:\/\/)?([^\/:?]*)(?::(\d+))?([^?]*)/i);
+    var host = address[1].toLowerCase();
+    var isLocal = host === 'localhost' || host === '127.0.0.1';
+    var port = address[2] || '80';
+    var path = address[3].replace(/\/$/, '');
+    if (!isLocal && host !== 'kestrel-gw') return { problem: 'curl: (6) Could not resolve host: ' + address[1] };
+    if (isLocal ? port !== '8000' && port !== '6333' : port !== '80') {
+      return { problem: 'curl: (7) Failed to connect to ' + address[1] + ' port ' + port + ': Connection refused' };
+    }
+    var isVectorStore = port === '6333';
+    if (isVectorStore ? path !== '/collections/docs' : PROXY_PATHS.indexOf(path) === -1) {
+      return { problem: Args.unsupportedMessage(typed, 'curl', CURL_HINT) };
+    }
+    if (parsed.found.data && path !== CHAT_PATH) return { problem: Args.unsupportedMessage('-d', 'curl', CURL_HINT) };
+    return { service: isVectorStore ? 'vector store' : 'proxy', isDirect: isLocal || !!parsed.found.direct };
+  }
+
   var TAINT_COMMAND = 'kubectl taint nodes gpu-2 hardware=xid79:NoSchedule';
 
   function notFound(kind, name) {
@@ -729,6 +769,21 @@
     return { ok: !failure, failure: failure, output: out, capturedEvidence: captured, stateChanged: false };
   }
 
+  // ls: the files and runbooks in a folder, or all of them without one.
+  function listFiles(world, d, typed) {
+    var path = typed === undefined ? '.' : d.Sim.normalizeRepoPath(typed);
+    var isListed = function (file) { return typed !== '' && (path === '.' || d.Sim.matchesRepoPath(file, path)); };
+    var files = getAccessibleFiles(world, d).filter(isListed);
+    var runbooks = Object.keys(d.RUNBOOKS).filter(isListed);
+    if (!files.length && !runbooks.length) return refuse('ls: ' + typed + ': No such file or folder (run ls).');
+    var out = [];
+    if (files.length) out.push('Repo configs (editable):');
+    files.forEach(function (f) { out.push('  ' + f); });
+    if (runbooks.length) out.push('Runbooks (cat runbooks/<name>):');
+    runbooks.forEach(function (r) { out.push('  ' + r); });
+    return { output: out, capturedEvidence: [], stateChanged: false };
+  }
+
   function execSingle(world, rawCmd, hooks) {
     var d = deps();
     var cmd = String(rawCmd || '').trim();
@@ -850,13 +905,10 @@
       return { output: out, capturedEvidence: captured, stateChanged: stateChanged };
     }
 
-    if (low === 'ls' || low.indexOf('ls ') === 0 || low === 'tree') {
-      var files = getAccessibleFiles(world, d);
-      out.push('Repo configs (editable):');
-      files.forEach(function (f) { out.push('  ' + f); });
-      out.push('Runbooks (cat runbooks/<name>):');
-      Object.keys(d.RUNBOOKS).forEach(function (r) { out.push('  ' + r); });
-      return { output: out, capturedEvidence: captured, stateChanged: false };
+    if (Args.isCommand(low, 'ls') || low === 'tree') {
+      var lsArgs = readArguments(low === 'tree' ? 'ls' : cmd, 'ls', { '-l': 'long', '-a': 'all' }, 'Use ls <folder>.', 1);
+      if (lsArgs.problem) return refuse(lsArgs.problem);
+      return listFiles(world, d, lsArgs.words[0]);
     }
 
     if (Args.isCommand(low, 'cat')) {
@@ -1205,7 +1257,10 @@
       return { ok: true, output: lastLines(out), capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'curl localhost:6333/collections/docs') {
+    var request = Args.isCommand(low, 'curl') ? readCurl(cmd) : null;
+    if (request && request.problem) return refuse(request.problem);
+
+    if (request && request.service === 'vector store') {
       var pinned = rag.embedding_model_pin === 'pinned-version';
       out.push('{"size":1024,"points":1840221,"embed_model":"embed-v2.1"}  <- model that built the stored vectors');
       out.push('query side embed_model=' + (pinned ? 'embed-v2.1 (pinned)' : 'embed-v3.0 (alias moved)') + ' dims=1024 recall@10=' + (pinned ? '0.91' : '0.38'));
@@ -1351,8 +1406,8 @@
       return { output: apStream, streamLines: apStream, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low.indexOf('curl') === 0) {
-      var isDirect = low.indexOf('--direct') !== -1;
+    if (request) {
+      var isDirect = request.isDirect;
       if ((parseInt(df.SSE_KEEPALIVE_SEC, 10) || 0) <= 0) {
         out.push('HTTP/1.1 200 SSE start... [hung 60s on quiet thinking pause] -> curl: (18) transfer closed with outstanding read data');
         recordEv(world, d, {
@@ -1508,7 +1563,16 @@
       return { output: out, capturedEvidence: captured, stateChanged: false };
     }
 
-    if (low === 'cosign verify' || low.indexOf('cosign verify ') === 0 || low === 'audit-log query') {
+    if (Args.isCommand(low, 'cosign verify')) {
+      var cosignArgs = readArguments(cmd, 'cosign verify', {}, 'Use ' + COSIGN_COMMAND + '.', 1);
+      var signedImage = cosignArgs.words[0];
+      if (cosignArgs.problem) return refuse(cosignArgs.problem);
+      if (!signedImage) return refuse('usage: ' + COSIGN_COMMAND);
+      if (!/^ghcr\.io\/kestrel\/proxy([:@]|$)/i.test(signedImage)) {
+        return refuse('error: the Desk can verify only ghcr.io/kestrel/proxy images, not "' + signedImage + '".');
+      }
+    }
+    if (Args.isCommand(low, 'cosign verify') || low === 'audit-log query') {
       out.push('Weights=' + (gov.weight_format || 'pickle-bin') + ' | Admission=' + (gov.admission_policy || 'none') +
         ' | Retention=' + (gov.audit_retention_months || 1) + 'm | Art25Check=' + (gov.art25_provider_check || 'false'));
       if (gov.weight_format !== 'safetensors' || gov.admission_policy !== 'kyverno-cosign') {

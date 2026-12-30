@@ -80,7 +80,8 @@
   }
 
   // Splits the text after a command into words. flags maps each supported flag to the name it gets in found, or to
-  // { name, takesValue, isRepeatable } when it has a value; values then holds the text of that flag.
+  // { name, takesValue, isRepeatable, isValue } when it has a value; values then holds the text of that flag.
+  // isValue tells whether the next word is the value; with it the value is optional.
   // unsupported is the first part the Desk does not support, or ''. After -- every word is a path.
   // missingValue is a flag that got no value, or ''.
   function parseArguments(args, flags) {
@@ -103,8 +104,12 @@
         if (rule.takesValue) {
           if (parsed.found[rule.name] && !rule.isRepeatable) { parsed.unsupported = word; break; }
           var value = read[j].value;
-          if (value === null && i + 1 < words.length) value = unquote(words[++i]);
-          if (value === null) parsed.missingValue = parsed.missingValue || read[j].flag;
+          var next = i + 1 < words.length ? unquote(words[i + 1]) : null;
+          if (value === null && next !== null && (!rule.isValue || rule.isValue(next))) {
+            value = next;
+            i++;
+          }
+          if (value === null) parsed.missingValue = parsed.missingValue || (rule.isValue ? '' : read[j].flag);
           else parsed.values[rule.name] = value;
         }
         parsed.found[rule.name] = true;

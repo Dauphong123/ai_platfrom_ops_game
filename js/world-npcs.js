@@ -762,7 +762,7 @@
     var cmd = '';
     var file = '';
     // These messages repeat what the player typed or list open issues, so words in them say nothing about the cause.
-    var quoteAsIs = /^(unknown command|usage:|set:|echo:|cat:|fatal: pathspec|nothing specified|denied: an image|error from server \((notfound|badrequest)\)|error: (the path|the desk|a quote|git commit needs|nothing to commit|docker (build|push)|no such object|must specify|-out needs|no plan file|invalid|unsupported)|makefile error|make rebuild-fresh aborted)/.test(outLow);
+    var quoteAsIs = /^(unknown command|usage:|set:|echo:|cat:|ls:|curl: \((6\)|7\) .*connection refused)|fatal: pathspec|nothing specified|denied: an image|error from server \((notfound|badrequest)\)|error: (the path|the desk|a quote|git commit needs|nothing to commit|docker (build|push)|no such object|must specify|-out needs|no plan file|invalid|unsupported)|makefile error|make rebuild-fresh aborted)/.test(outLow);
     if (quoteAsIs && !lt.ok) {
       msg = describeFailure(lt);
     } else if (outLow.indexOf('nothing added to commit') !== -1) {
@@ -989,8 +989,8 @@
     var isDirty = !!(liveRaw && workRaw && liveRaw !== workRaw);
     var dirtyNote = isDirty
       ? (fp === 'apps/proxy/Dockerfile'
-          ? ' Working Tree has unapplied edits — run `docker build` + `docker push` + `kubectl apply -f .` to put them live.'
-          : ' Working Tree has unapplied edits — run `kubectl apply -f ' + fp + '` (or `git add . && git commit && git push`) to put them live.')
+          ? ' Working Tree has unapplied edits — run `docker build -t ghcr.io/kestrel/proxy:v2 .` + `docker push ghcr.io/kestrel/proxy:v2` + `kubectl apply -f .` to put them live.'
+          : ' Working Tree has unapplied edits — run `kubectl apply -f ' + fp + '` (or `git add . && git commit -m "fix" && git push`) to put them live.')
       : '';
 
     if (fileIssues.length === 0) {
