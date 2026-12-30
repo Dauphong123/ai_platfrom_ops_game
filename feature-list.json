@@ -6213,10 +6213,10 @@
       "id": "F52",
       "title": "Commands don't ignore flags",
       "category": "simulation",
-      "status": "in_progress",
+      "status": "done",
       "created": "2026-12-28",
       "description": "Every Desk command either follows the flags and extra words it is given or names the one it does not support and changes nothing.",
-      "passes": false,
+      "passes": true,
       "notes": "From the F51 finding with the pattern ignored-arguments. git commit, git push, docker build, docker push, docker inspect, ls, kubectl rollout, describe, logs and delete pod, and curl match only their first words and ignore the rest. git push --dry-run really pushes, kubectl delete pod --dry-run really deletes and git commit -am says nothing was added. Decide for each one: support it or name the unsupported part, with the message F51 introduced. F52 follows F51. Reproduced 2026-12-30 on c286d71: git push --dry-run and git push origin feature push, git pushx pushes, git commit --amend commits, docker push of a tag that was never built pushes the last build, kubectl delete pod --dry-run=client deletes, kubectl taint nodes gpu-2 with a trailing minus taints instead of removing the taint, a commit message is cut at an apostrophe, ls nope lists everything, and curl of any address gives the gateway result. Grilled 2026-12-30 (all recommendations accepted): Q1 an unsupported part is named, changes nothing, records no Evidence, costs no Trust and stops the chain; every command the game suggests for the Desk keeps working; Era 0 is unchanged. Q2 --dry-run is refused everywhere. Q3 git commit takes -m, --message, -a and -am; -a stages all changed files; without a message it fails; --amend is refused; apostrophes stay. Q4 git push takes no words, origin, or origin main, with -u or --set-upstream; other branches, remotes and --force are refused. Q5 docker build takes -t, --tag, --no-cache and needs the folder .; without -t it keeps the default tag; docker push needs the image name of the last build. Q6 an unknown pod or container is not found, a missing name gives a usage line, logs, describe and inspect take proxy, deploy/llm-proxy where it fits and the names kubectl get pods prints; delete pod takes only the proxy pod. Q7 kubectl logs takes --tail and really limits the lines, Evidence is still captured; -f and --previous are refused. Q8 rollout status and restart work for deploy/llm-proxy only, also the default; taint needs exactly gpu-2 hardware=xid79:NoSchedule and removing it is refused. Q9 curl knows the gateway, localhost:8000 and localhost:6333/collections/docs, other hosts fail; it takes -N, -s, -i, -w, -d, -H and --direct, without an address it uses the gateway; -X and other flags are refused. Q10 ls <folder> lists that folder and a wrong path fails, -l and -a are accepted; cosign verify needs one ghcr.io/kestrel/proxy image. No new dependency or ADR.",
       "branch": "feature/F52-commands-follow-flags",
       "steps": [
@@ -6276,7 +6276,8 @@
             ],
             "why_sufficient": "The parser checks could not run without the new file; the check of suggested commands guards behavior that already worked. The F47-F51 checks cover the moved helpers.",
             "result": "429 passed, 0 failed"
-          }
+          },
+          "commit": "b1fcf0a"
         },
         {
           "n": 2,
@@ -6293,7 +6294,8 @@
             ],
             "why_sufficient": "Six of the seven checks were seen failing first; the check of the accepted git push spellings guards behavior that already worked. The F13 and F46-F51 checks cover commit, push and Argo CD.",
             "result": "436 passed, 0 failed"
-          }
+          },
+          "commit": "87f27a8"
         },
         {
           "n": 3,
@@ -6310,7 +6312,8 @@
             ],
             "why_sufficient": "All seven checks were seen failing first. The F13, F46 and F49 checks cover build, push and the image bump.",
             "result": "443 passed, 0 failed"
-          }
+          },
+          "commit": "92b3d4f"
         },
         {
           "n": 4,
@@ -6327,7 +6330,8 @@
             ],
             "why_sufficient": "All eight failing checks were seen red first; the check of the proxy names guards behavior that already worked. A log whose first shown line starts with ERROR counted as a failed command and is covered by the --tail check. The F15-F18 and F49 checks cover the Evidence of these commands.",
             "result": "452 passed, 0 failed"
-          }
+          },
+          "commit": "ed8f5b5"
         },
         {
           "n": 5,
@@ -6344,15 +6348,74 @@
             ],
             "why_sufficient": "All eight checks were seen failing first. Old and new code were also compared on 168 commands taken from the game's texts, in Eras 1-7 with fixed and unfixed files: every valid suggested command gives the same output, Evidence and state, and Era 0 with its teammate replies is identical.",
             "result": "460 passed, 0 failed"
-          }
+          },
+          "commit": "878d6a0"
         },
         {
           "n": 6,
           "title": "Finish",
-          "status": "in_progress"
+          "status": "done",
+          "commit": "6ac63dd",
+          "completed": "2026-12-30",
+          "tests": [
+            "tests/f52-commands-follow-flags.mjs: review (5 checks)",
+            "node tests/verify.mjs",
+            "tests/smoke"
+          ],
+          "verification": {
+            "escalation": "full: agreed in the plan",
+            "selected": [
+              "node tests/verify.mjs (465)",
+              "tests/smoke (355)"
+            ],
+            "why_sufficient": "The fast suite ran in full on the final code. The browser suite ran in full on the final code in four parallel parts: 348 passed and 7 failed, mostly on timeouts while the computer was busy; those 7 passed when run alone. An earlier, more loaded run had more such failures, and a sample of them also failed on c286d71.",
+            "result": "465 passed; 348 of 355 passed in the full browser run, the other 7 on a rerun",
+            "verifier": "PASS in round 1 on B1-B7 with 6 minor findings and 6 test gaps. Five findings were fixed with tests, and tests were added for the gaps. The teammate text that names docker build and docker push stays, because Era 0 shares it. No second review round."
+          }
         }
       ],
-      "findings": []
+      "findings": [
+        {
+          "where": "js/world-sim.js getGitChangedFiles, commitStagedFiles",
+          "what": "In Era 7 without Argo CD, git commit -am after a push commits the same unchanged file again, because changed also compares with the Live Cluster. Older than F52.",
+          "pattern": "git-changed-vs-live"
+        },
+        {
+          "where": "js/world-npcs.js shellCmd kubectl get nodes",
+          "what": "A teammate topic about the GPU device plugin gives kubectl get nodes, which the Desk does not know. Older than F52.",
+          "pattern": "suggested-command-unknown"
+        },
+        {
+          "where": "js/world-shell.js execSingle",
+          "what": "The file has over 1,600 lines and execSingle handles every Desk command in one function. Older than F52.",
+          "pattern": "large-function"
+        }
+      ],
+      "completed": "2026-12-30",
+      "commit": "6ac63dd",
+      "files": [
+        "README.md",
+        "index.html",
+        "js/command-arguments.js",
+        "js/world-npcs.js",
+        "js/world-shell.js",
+        "js/world-sim.js",
+        "tests/f52-commands-follow-flags.mjs",
+        "tests/verify.mjs"
+      ],
+      "tests": [
+        "tests/f52-commands-follow-flags.mjs (39 checks)"
+      ],
+      "verification": {
+        "escalation": "full: agreed in the plan",
+        "selected": [
+          "node tests/verify.mjs (465)",
+          "tests/smoke (355)"
+        ],
+        "why_sufficient": "The fast suite ran in full on the final code. The browser suite ran in full on the final code in four parallel parts: 348 passed and 7 failed, mostly on timeouts while the computer was busy; those 7 passed when run alone. An earlier, more loaded run had more such failures, and a sample of them also failed on c286d71.",
+        "result": "465 passed; 348 of 355 passed in the full browser run, the other 7 on a rerun",
+        "verifier": "PASS in round 1 on B1-B7 with 6 minor findings and 6 test gaps. Five findings were fixed with tests, and tests were added for the gaps. The teammate text that names docker build and docker push stays, because Era 0 shares it. No second review round."
+      }
     },
     {
       "id": "F53",
