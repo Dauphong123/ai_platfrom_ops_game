@@ -285,6 +285,33 @@
   var GIT_ADD_HINT = 'Use git add <file>, or git add . for every file.';
   var GIT_CHECKOUT_HINT = 'Use git checkout -- <file>.';
   var CAT_HINT = 'Use cat <file>.';
+  var GIT_COMMIT_HINT = 'Use git commit -m "<message>".';
+  var GIT_PUSH_HINT = 'Use git push or git push origin main.';
+  var GIT_COMMIT_FLAGS = {
+    '-a': 'everything', '--all': 'everything',
+    '-m': { name: 'message', takesValue: true }, '--message': { name: 'message', takesValue: true }
+  };
+
+  // The result of a command that fails and changes nothing.
+  function refuse(message) {
+    return { ok: false, output: [message], capturedEvidence: [], stateChanged: false };
+  }
+
+  // Reads the words and flags after a command. allowed is how many words it takes, or the exact words in order.
+  // problem is the message for the first part the Desk cannot follow, or ''.
+  function readArguments(cmd, command, flags, hint, allowed) {
+    var args = cmd.slice(command.length);
+    var parsed = Args.parseArguments(args, flags);
+    var openQuote = Args.findOpenQuote(args);
+    var unsupported = parsed.unsupported || parsed.words.find(function (word, i) {
+      return typeof allowed === 'number' ? i >= allowed : Args.unquote(word) !== allowed[i];
+    });
+    parsed.words = parsed.words.map(Args.unquote);
+    parsed.problem = '';
+    if (openQuote) parsed.problem = 'error: a quote is not closed. Add the missing ' + openQuote + '.';
+    else if (unsupported) parsed.problem = Args.unsupportedMessage(unsupported, command, hint);
+    return parsed;
+  }
 
   // Names what the Desk does not support after a command it knows, or returns '' for an unknown command.
   function whyUnsupported(cmd) {
@@ -803,9 +830,16 @@
       return { output: out, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low.indexOf('git commit') === 0) {
-      var msgMatch = cmd.match(/-m\s+["']?([^"']+)["']?/i);
-      var cmRes = d.Sim && d.Sim.commitStagedFiles ? d.Sim.commitStagedFiles(world, msgMatch ? msgMatch[1] : 'platform update') : { ok: false, reason: 'Unavailable' };
+    if (Args.isCommand(low, 'git commit')) {
+      var commitArgs = readArguments(cmd, 'git commit', GIT_COMMIT_FLAGS, GIT_COMMIT_HINT, 0);
+      var commitMessage = (commitArgs.values.message || '').trim();
+      if (commitArgs.problem) return refuse(commitArgs.problem);
+      if (!commitMessage) return refuse('error: git commit needs a message. ' + GIT_COMMIT_HINT);
+      if (commitArgs.found.everything) {
+        var allStaged = d.Sim.stageWorkingFiles(world, '.');
+        if (!allStaged.staged.length) return refuse('error: nothing to commit, no file has changed.');
+      }
+      var cmRes = d.Sim && d.Sim.commitStagedFiles ? d.Sim.commitStagedFiles(world, commitMessage) : { ok: false, reason: 'Unavailable' };
       if (!cmRes.ok) {
         out.push('error: ' + cmRes.reason);
         return { output: out, capturedEvidence: captured, stateChanged: false };
@@ -816,7 +850,9 @@
       return { output: out, capturedEvidence: captured, stateChanged: true };
     }
 
-    if (low.indexOf('git push') === 0) {
+    if (Args.isCommand(low, 'git push')) {
+      var pushArgs = readArguments(cmd, 'git push', { '-u': 'upstream', '--set-upstream': 'upstream' }, GIT_PUSH_HINT, ['origin', 'main']);
+      if (pushArgs.problem) return refuse(pushArgs.problem);
       var pushRes = d.Sim && d.Sim.pushGitOps ? d.Sim.pushGitOps(world, hooks) : { ok: false, reason: 'Unavailable' };
       if (!pushRes.ok) {
         out.push('! [rejected] ' + pushRes.reason);

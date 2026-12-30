@@ -6281,12 +6281,24 @@
         {
           "n": 2,
           "title": "Git",
-          "status": "in_progress"
+          "status": "done",
+          "completed": "2026-12-30",
+          "tests": [
+            "tests/f52-commands-follow-flags.mjs: step 2 (7 checks)"
+          ],
+          "verification": {
+            "escalation": "none; verify.mjs is one fast suite, so it runs in full",
+            "selected": [
+              "node tests/verify.mjs (436)"
+            ],
+            "why_sufficient": "Six of the seven checks were seen failing first; the check of the accepted git push spellings guards behavior that already worked. The F13 and F46-F51 checks cover commit, push and Argo CD.",
+            "result": "436 passed, 0 failed"
+          }
         },
         {
           "n": 3,
           "title": "Docker",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "n": 4,

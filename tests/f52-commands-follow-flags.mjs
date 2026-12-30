@@ -17,6 +17,7 @@ export function runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandAr
     const world = WorldSim.createDefaultWorld();
     WorldSim.jumpToEra(world, eraIdx);
     world.deployState.originFiles = { ...world.files };
+    world.deployState.gitCommitted = []; // the jump leaves its own files waiting for a push
     if (eraIdx === 7) run(world, `set ${TIMEOUTS} ${EDITED} true`);
     return world;
   }
@@ -96,6 +97,71 @@ export function runF52Checks({ check, WorldSim, WorldShell, WorldNpcs, CommandAr
       if (command.startsWith('git push')) run(world, 'git commit -m "x"');
       const output = outputOf(world, command);
       assert.doesNotMatch(output, /does not support|Unknown command|usage:|not found|No such|Could not resolve|needs a|denied/i, `${command}: ${output}`);
+    }
+  });
+
+  // ---- Step 2: git commit and git push ----
+
+  const COMMIT_HINT = 'Use git commit -m "<message>".';
+  const PUSH_HINT = 'Use git push or git push origin main.';
+  const staged = () => worldAfter('git add .');
+  const committed = () => worldAfter('git add .', 'git commit -m "x"');
+
+  check('F52 step 2: git commit takes the whole message in every usual spelling', () => {
+    for (const [args, message] of [['-m "it\'s ok"', "it's ok"], ["-m 'say \"hi\"'", 'say "hi"'], ['--message="a -m b"', 'a -m b'], ['--message fix', 'fix'], ['-mfix', 'fix'], ['-m "a && b | c"', 'a && b | c']]) {
+      const world = staged();
+      const result = run(world, `git commit ${args}`);
+      assert.equal(result.ok, true, args);
+      assert.ok(result.output[0].endsWith(`] ${message}`), `${args}: ${result.output[0]}`);
+      assert.deepEqual([...world.deployState.gitCommitted], [TIMEOUTS]);
+    }
+  });
+
+  check('F52 step 2: git commit -a stages every changed file first', () => {
+    for (const args of ['-am "fix"', '-a -m fix', '-m fix -a', '--all --message=fix']) {
+      const world = worldWithEdit();
+      assert.equal(run(world, `git commit ${args}`).ok, true, args);
+      assert.deepEqual([...world.deployState.gitCommitted], [TIMEOUTS], args);
+      assert.deepEqual([...world.deployState.gitStaged], [], args);
+    }
+    const clean = () => worldAfter(`git checkout -- ${TIMEOUTS}`);
+    assertRefused('git commit -am "fix"', 'error: nothing to commit, no file has changed.', clean);
+  });
+
+  check('F52 step 2: git commit without a message or with another flag commits nothing', () => {
+    for (const args of ['', ' -a', ' -m', ' -am', ' -m ""', ' -m "  "']) assertRefused(`git commit${args}`, `error: git commit needs a message. ${COMMIT_HINT}`, staged);
+    for (const [args, part] of [['--amend', '--amend'], ['-m x --dry-run', '--dry-run'], ['-m x --no-verify', '--no-verify'], [`-m x ${TIMEOUTS}`, TIMEOUTS], ['-m x -m y', '-m'], ['-m fix the pod', 'the'], ['-m x | cat', '| cat']]) {
+      assertRefused(`git commit ${args}`, unsupported(part, 'git commit', COMMIT_HINT), staged);
+    }
+    assertRefused('git commit -m "x', 'error: a quote is not closed. Add the missing ".', staged);
+    assertRefused("git commit -m it's", "error: a quote is not closed. Add the missing '.", staged);
+    assertRefused('git commit -m x', 'error: nothing added to commit (run git add . first)');
+  });
+
+  check('F52 step 2: git push sends to origin main in every usual spelling', () => {
+    for (const args of ['', ' origin', ' origin main', ' -u origin main', ' --set-upstream origin main', ' origin main -u']) {
+      const world = committed();
+      assert.equal(run(world, `git push${args}`).ok, true, args);
+      assert.equal(WorldSim.parseKeyValues(world.deployState.originFiles[TIMEOUTS])[EDITED], 'true', args);
+    }
+  });
+
+  check('F52 step 2: git push to another place or with another flag pushes nothing', () => {
+    for (const [args, part] of [['--dry-run', '--dry-run'], ['--force', '--force'], ['-f origin main', '-f'], ['origin feature', 'feature'], ['upstream main', 'upstream'], ['main', 'main'], ['origin main extra', 'extra'], ['origin main --tags', '--tags'], ['origin main ""', '""'], ['; git status', '; git status']]) {
+      assertRefused(`git push ${args}`, unsupported(part, 'git push', PUSH_HINT), committed);
+    }
+  });
+
+  check('F52 step 2: a longer word is not the command', () => {
+    for (const command of ['git pushx', 'git commits -m x']) assertRefused(command, `Unknown command ${command}. Type help or click a quick CLI chip above.`, committed);
+  });
+
+  check('F52 step 2: a teammate quotes the new git messages', () => {
+    for (const command of ['git commit', 'git commit -m "pending', 'git push --dry-run']) {
+      const world = staged();
+      const message = outputOf(world, command);
+      const reply = WorldNpcs.buildInteractiveReply(world, 'devon', 'why did that fail?').text;
+      assert.ok(reply.includes(`reported: ${message}`), `${command}: ${reply}`);
     }
   });
 }
